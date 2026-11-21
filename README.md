@@ -27,7 +27,7 @@ Copy-Item .env.example .env.local
 
 ```dotenv
 VITE_ITEMS_DATA_ROOT=/data/items-v1/
-ITEMS_STATIC_DIRECTORY=D:/exports/items-v1
+ITEMS_STATIC_DIRECTORY=local-data/items-v1
 ```
 
 重新启动 `npm run dev`。`ITEMS_STATIC_DIRECTORY` 只给开发／预览服务提供只读静态文件挂载；不会打包游戏 JSON，也不会进入浏览器配置。不要提交 `.env.local` 或全量资料。已有独立静态主机时，只设置 `VITE_ITEMS_DATA_ROOT` 为该入口，跨域主机需允许本站读取。

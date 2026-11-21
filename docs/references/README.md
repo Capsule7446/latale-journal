@@ -1,0 +1,47 @@
+# 本仓库迁入资料
+
+2026-11-22。资料在本仓库独立保存；A 为实际功能依赖，B 为设计参考。来源以资料名称及原始 SHA-256 标识，不依赖原工作区位置。B 仅改写链接、旧路径与迁入说明，需求和确认状态保留；A 的必要适配见用途。
+
+| 文件 | 来源 | 档位 | 用途 | 原始 SHA-256 |
+| --- | --- | --- | --- | --- |
+| [docs/references/specs/wiki-v2/shared-contracts.md](specs/wiki-v2/shared-contracts.md) | 早期 Wiki 设计资料：specs · wiki-v2 · shared-contracts.md | B | 历史业务语义及字段规则；不替代正式契约 | `c7362286ab92646bfa87f833f8342036fa4fa5ddf2747aac5c8ee48ad7eca061` |
+| [docs/references/specs/wiki-v2/sections/advanced/spec.md](specs/wiki-v2/sections/advanced/spec.md) | 早期 Wiki 设计资料：sections · advanced · spec.md | B | 保留板块需求、确认状态与范围边界 | `db7f222eb4180c59dd05ef284a62a4ca2e9c58675c12357359ed3da9f6fca2ec` |
+| [docs/references/specs/wiki-v2/sections/adventure/spec.md](specs/wiki-v2/sections/adventure/spec.md) | 早期 Wiki 设计资料：sections · adventure · spec.md | B | 保留板块需求、确认状态与范围边界 | `30a48f694bd4a0734183cdf42ab19a5dc21c0343af390613ce9e3518d6fe12dc` |
+| [docs/references/specs/wiki-v2/sections/awakening/spec.md](specs/wiki-v2/sections/awakening/spec.md) | 早期 Wiki 设计资料：sections · awakening · spec.md | B | 保留板块需求、确认状态与范围边界 | `64d862164afbe26d9b8832f0a0724ef608c494307c436cee6da67fe29f48953d` |
+| [docs/references/specs/wiki-v2/sections/challenge/spec.md](specs/wiki-v2/sections/challenge/spec.md) | 早期 Wiki 设计资料：sections · challenge · spec.md | B | 保留板块需求、确认状态与范围边界 | `3c5a7b0bd8d8a6001067af43b242d774d363d01c3fe9e0248dea1f536c1b2483` |
+| [docs/references/specs/wiki-v2/sections/chaos/spec.md](specs/wiki-v2/sections/chaos/spec.md) | 早期 Wiki 设计资料：sections · chaos · spec.md | B | 保留板块需求、确认状态与范围边界 | `4352d602f0ac5c21f0b1be50b66e870f6ab09de29bbfb65daf313a55354e3d79` |
+| [docs/references/specs/wiki-v2/sections/classes/spec.md](specs/wiki-v2/sections/classes/spec.md) | 早期 Wiki 设计资料：sections · classes · spec.md | B | 保留板块需求、确认状态与范围边界 | `6355227141c3d5a5f440b6089a2c25f5d247967ee886a476c048b7be60ed1c2b` |
+| [docs/references/specs/wiki-v2/sections/collections/spec.md](specs/wiki-v2/sections/collections/spec.md) | 早期 Wiki 设计资料：sections · collections · spec.md | B | 保留板块需求、确认状态与范围边界 | `332bcc0f228fba07b7e3e1808a70061c48e40017a1449adcdfbf57eae1c5b5e5` |
+| [docs/references/specs/wiki-v2/sections/compare/spec.md](specs/wiki-v2/sections/compare/spec.md) | 早期 Wiki 设计资料：sections · compare · spec.md | B | 保留板块需求、确认状态与范围边界 | `00056ec31cca89a5bd6e53f7d269d32d65b204d91607827971c637d077176942` |
+| [docs/references/specs/wiki-v2/sections/crafting/spec.md](specs/wiki-v2/sections/crafting/spec.md) | 早期 Wiki 设计资料：sections · crafting · spec.md | B | 保留板块需求、确认状态与范围边界 | `80f54e103562d5b86bcfb0a8840e0eb48514b7851f3d812ccdce591c86851a1a` |
+| [docs/references/specs/wiki-v2/sections/dungeons/spec.md](specs/wiki-v2/sections/dungeons/spec.md) | 早期 Wiki 设计资料：sections · dungeons · spec.md | B | 保留板块需求、确认状态与范围边界 | `b8c73dd025ec503c85d68d81c728720cafe80341060e49c4d48fabfe18457f82` |
+| [docs/references/specs/wiki-v2/sections/experience/spec.md](specs/wiki-v2/sections/experience/spec.md) | 早期 Wiki 设计资料：sections · experience · spec.md | B | 保留板块需求、确认状态与范围边界 | `98e778048ac94ffe5340c40f7f682817c7c547b44eb8832db4f9b549e989dc3f` |
+| [docs/references/specs/wiki-v2/sections/explorers/spec.md](specs/wiki-v2/sections/explorers/spec.md) | 早期 Wiki 设计资料：sections · explorers · spec.md | B | 保留板块需求、确认状态与范围边界 | `bbfe85da3fd1fe82fe74ed834bf1e10b6b260d699b5712d552d3f33066c29e76` |
+| [docs/references/specs/wiki-v2/sections/fairies/spec.md](specs/wiki-v2/sections/fairies/spec.md) | 早期 Wiki 设计资料：sections · fairies · spec.md | B | 保留板块需求、确认状态与范围边界 | `44cd688f3a5747aef1628166dc7e1e51dcb3bd9473398c4cfc5015fbdccddc99` |
+| [docs/references/specs/wiki-v2/sections/fashion/spec.md](specs/wiki-v2/sections/fashion/spec.md) | 早期 Wiki 设计资料：sections · fashion · spec.md | B | 保留板块需求、确认状态与范围边界 | `33735276c7cea78b864217df3266ed6ed5d8100405106bfd38ec754016d77906` |
+| [docs/references/specs/wiki-v2/sections/fishing/spec.md](specs/wiki-v2/sections/fishing/spec.md) | 早期 Wiki 设计资料：sections · fishing · spec.md | B | 保留板块需求、确认状态与范围边界 | `c5323baf59f11e15806a8893f0e656169091f272d2e762768bc7eaea1dfe0937` |
+| [docs/references/specs/wiki-v2/sections/guides/spec.md](specs/wiki-v2/sections/guides/spec.md) | 早期 Wiki 设计资料：sections · guides · spec.md | B | 保留板块需求、确认状态与范围边界 | `39962e0ef58a3bc2ad37b64812048d99639e4836c2fce1c20df8beed494fa682` |
+| [docs/references/specs/wiki-v2/sections/guild/spec.md](specs/wiki-v2/sections/guild/spec.md) | 早期 Wiki 设计资料：sections · guild · spec.md | B | 保留板块需求、确认状态与范围边界 | `c2c2e0cbb642ad801cdbf3ab5631e6f60bc972671ae2bd41e650ab2952c240ba` |
+| [docs/references/specs/wiki-v2/sections/home/spec.md](specs/wiki-v2/sections/home/spec.md) | 早期 Wiki 设计资料：sections · home · spec.md | B | 保留板块需求、确认状态与范围边界 | `e8749164c2493ded42c4e10f9a09955adb0e2b35e30884286c7d50f486b634a9` |
+| [docs/references/specs/wiki-v2/sections/items/spec.md](specs/wiki-v2/sections/items/spec.md) | 早期 Wiki 设计资料：sections · items · spec.md | B | 保留板块需求、确认状态与范围边界 | `e21b95f6197e97852fe855db8eeb8f2e502f5a9545c3d46481f1081f83f5514b` |
+| [docs/references/specs/wiki-v2/sections/mainline/spec.md](specs/wiki-v2/sections/mainline/spec.md) | 早期 Wiki 设计资料：sections · mainline · spec.md | B | 保留板块需求、确认状态与范围边界 | `1520cd231e71148c0208fd200b5b57c74bc6a1360078048efdb06f7791f55340` |
+| [docs/references/specs/wiki-v2/sections/maps/spec.md](specs/wiki-v2/sections/maps/spec.md) | 早期 Wiki 设计资料：sections · maps · spec.md | B | 保留板块需求、确认状态与范围边界 | `d1003c54f7bf492ce2437392322829c3ee36f7b965cb7473d647052822225564` |
+| [docs/references/specs/wiki-v2/sections/marriage/spec.md](specs/wiki-v2/sections/marriage/spec.md) | 早期 Wiki 设计资料：sections · marriage · spec.md | B | 保留板块需求、确认状态与范围边界 | `8a69c2745b3a7cc34f7d5fb3e694d405ca6aca742e8377a354573c2ed20852b3` |
+| [docs/references/specs/wiki-v2/sections/mentor/spec.md](specs/wiki-v2/sections/mentor/spec.md) | 早期 Wiki 设计资料：sections · mentor · spec.md | B | 保留板块需求、确认状态与范围边界 | `b65c25842f1f37981f804c34877a96ca0734bb114e43e9bc21589b59e63e60e3` |
+| [docs/references/specs/wiki-v2/sections/monsters/spec.md](specs/wiki-v2/sections/monsters/spec.md) | 早期 Wiki 设计资料：sections · monsters · spec.md | B | 保留板块需求、确认状态与范围边界 | `d6213b7765dfd526b5f7e0984b700297b2cc2b8364730daa5dbda5b79f569e1a` |
+| [docs/references/specs/wiki-v2/sections/npcs/spec.md](specs/wiki-v2/sections/npcs/spec.md) | 早期 Wiki 设计资料：sections · npcs · spec.md | B | 保留板块需求、确认状态与范围边界 | `ed01de838a18e5458c1a2decd860576e46d00104530bf1e90942707e862d35d4` |
+| [docs/references/specs/wiki-v2/sections/partners/spec.md](specs/wiki-v2/sections/partners/spec.md) | 早期 Wiki 设计资料：sections · partners · spec.md | B | 保留板块需求、确认状态与范围边界 | `d57d13cfc3785c095b8c2c5e2d127cbf65c4a438c1c10e374ccefa341efc5637` |
+| [docs/references/specs/wiki-v2/sections/pets/spec.md](specs/wiki-v2/sections/pets/spec.md) | 早期 Wiki 设计资料：sections · pets · spec.md | B | 保留板块需求、确认状态与范围边界 | `1837e6aac0262f1a408cbfe55e731a8195029c7056e6a73452e620a705e19e2e` |
+| [docs/references/specs/wiki-v2/sections/portals/spec.md](specs/wiki-v2/sections/portals/spec.md) | 早期 Wiki 设计资料：sections · portals · spec.md | B | 保留板块需求、确认状态与范围边界 | `4b0505639ff6e39e01b985d8730c2738708c5e305ebde20b7159820f9ed88315` |
+| [docs/references/specs/wiki-v2/sections/quests/spec.md](specs/wiki-v2/sections/quests/spec.md) | 早期 Wiki 设计资料：sections · quests · spec.md | B | 保留板块需求、确认状态与范围边界 | `c53a081edab28cd046aa7e5c70deb0f1ec0dac65fcd0fb321ceb44c577307c33` |
+| [docs/references/specs/wiki-v2/sections/relics/spec.md](specs/wiki-v2/sections/relics/spec.md) | 早期 Wiki 设计资料：sections · relics · spec.md | B | 保留板块需求、确认状态与范围边界 | `83027084fd460bb9d83555e39fa8a0f142a591f8767cf5ca2ed256ea87f54697` |
+| [docs/references/specs/wiki-v2/sections/sets/spec.md](specs/wiki-v2/sections/sets/spec.md) | 早期 Wiki 设计资料：sections · sets · spec.md | B | 保留板块需求、确认状态与范围边界 | `f61040791df527eb6c0d9a4a757d59e7187dd9faa9b0db115779aa947f9fdb6d` |
+| [docs/references/specs/wiki-v2/sections/skills/spec.md](specs/wiki-v2/sections/skills/spec.md) | 早期 Wiki 设计资料：sections · skills · spec.md | B | 保留板块需求、确认状态与范围边界 | `0dffc68f2b064cb8f590bb270c531c26d0ebca2c67a1fcc47de8cd0a91fd6d8a` |
+| [docs/references/specs/wiki-v2/sections/soul-pets/spec.md](specs/wiki-v2/sections/soul-pets/spec.md) | 早期 Wiki 设计资料：sections · soul-pets · spec.md | B | 保留板块需求、确认状态与范围边界 | `82f03b328085fe990565ec1884594b58c553f2241d52c4c6cdf6ed360e9d9d2c` |
+| [docs/references/specs/wiki-v2/sections/supporters/spec.md](specs/wiki-v2/sections/supporters/spec.md) | 早期 Wiki 设计资料：sections · supporters · spec.md | B | 保留板块需求、确认状态与范围边界 | `080891f4133b0ad08bad116f76b9f4b49adb3219137321d8105ca16da2c0a0d3` |
+| [docs/references/specs/wiki-v2/sections/titles/spec.md](specs/wiki-v2/sections/titles/spec.md) | 早期 Wiki 设计资料：sections · titles · spec.md | B | 保留板块需求、确认状态与范围边界 | `c1bcab02584b897d05cd7e6be5c2cde268f293cdeeb05b59104d0307b1543463` |
+| [docs/references/specs/wiki-v2/sections/ultra/spec.md](specs/wiki-v2/sections/ultra/spec.md) | 早期 Wiki 设计资料：sections · ultra · spec.md | B | 保留板块需求、确认状态与范围边界 | `dcc374823c946f5347bf01c7c0df57bcc57086e9f3891dadcb5197bfc8667ae8` |
+| [docs/references/specs/wiki-v2/sections/vip/spec.md](specs/wiki-v2/sections/vip/spec.md) | 早期 Wiki 设计资料：sections · vip · spec.md | B | 保留板块需求、确认状态与范围边界 | `edb33db169deacd66401916a0b4990d3a22d97cd15859b9ffa5579330156ba50` |
+| [docs/references/specs/wiki-v2/sections/zodiac/spec.md](specs/wiki-v2/sections/zodiac/spec.md) | 早期 Wiki 设计资料：sections · zodiac · spec.md | B | 保留板块需求、确认状态与范围边界 | `82311f598d2acd34911aebd8729e36c469d9bdabbc2d1354e3e25b7a9dc40174` |
+
+C 档处理：历史来源清单、运行命令中的机器位置及未继续使用的附件链接改为无路径说明，原有身份哈希保留。任务改用所属仓库 GitHub Issues。已被统一副本规格取代的旧入口不重复迁入。没有迁入运行日志、原始游戏资源、数据库或二进制。
