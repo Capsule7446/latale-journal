@@ -30,4 +30,6 @@ A 为功能依赖，B 为设计参考。清单仅列本轮保留的迁入资料�
 | [docs/references/specs/wiki-v2/sections/supporters/spec.md](specs/wiki-v2/sections/supporters/spec.md) | B | 保留板块需求、确认状态与范围边界；原始 SHA-256：`080891f4133b0ad08bad116f76b9f4b49adb3219137321d8105ca16da2c0a0d3` | [docs/references/specs/wiki-v2/sections/guild/spec.md](specs/wiki-v2/sections/guild/spec.md) |
 | [docs/references/specs/wiki-v2/sections/titles/spec.md](specs/wiki-v2/sections/titles/spec.md) | B | 保留板块需求、确认状态与范围边界；原始 SHA-256：`c1bcab02584b897d05cd7e6be5c2cde268f293cdeeb05b59104d0307b1543463` | [docs/references/specs/wiki-v2/sections/items/spec.md](specs/wiki-v2/sections/items/spec.md)、[docs/references/specs/wiki-v2/sections/mentor/spec.md](specs/wiki-v2/sections/mentor/spec.md) |
 
+**后续裁决优先**：这些参考保留迁入时原文与哈希，不随新裁决改写。凡与 [docs/features](../features/README.md) 中更晚的用户裁决冲突，以后者为准。例如道具板块、高级查询与 `shared-contracts.md` 中的“道具说明／Buff名称与说明／套装名称”三个附加搜索范围（Q32/Q36/Q38），已于 2026-12-01 由 [H01 道具检索](../features/H01-items/SPEC.md)取消；道具与宠物参考中“宠物为属性/获取方式/配合的阵容”已于 2026-12-04 由 [Q20](../features/H01-items/PANELS.md) 改为属性／拼图／潜力／获取方式／配合的阵容；“消耗为使用效果/获取方式”同日补充：有已证投入关系时另有「用途」，有已证分解方案时另有「分解」；其他、任务同样在有已证分解方案时另有「分解」；使用后随机得到一种结果的道具另有「随机获得」。
+
 C 档处理：历史来源清单、运行命令中的机器位置和未使用的附件链接已改为文字说明；原有身份哈希保留，任务采用所属仓库的 GitHub Issues。已被统一规格取代的入口不重复保留，未迁入运行日志、原始游戏资源、数据库或二进制。
