@@ -15,4 +15,4 @@
 1. 从旧兑换深链带商品 ID 进入，即使与人物 ID 重号，也只回家族列表；前进后退不重新打开商品或误选人物。
 2. 反例：某道具仅在支援奖励中出现、没有已证兑换关系时，不能显示鸽酱兑换途径，也不能导出兑换商品。另选确有兑换关系的产物，只在其已接入的道具详情核对材料与产物方向。
 
-来源：[旧三分类处置](../../../docs/references/specs/wiki-v2/sections/supporters/spec.md) · [道具获取方式与材料用途](../../../GLOSSARY.md) · [旧参数语义](../../../docs/references/specs/wiki-v2/shared-contracts.md)。
+来源：[旧三分类处置](../../../docs/references/specs/wiki-v2/sections/supporters/spec.md) · [道具获取方式与用途](../../../GLOSSARY.md) · [旧参数语义](../../../docs/references/specs/wiki-v2/shared-contracts.md)。
