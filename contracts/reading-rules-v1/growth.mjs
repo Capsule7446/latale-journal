@@ -1,0 +1,68 @@
+import { I, N, S, B, Dec, item, opt, list, obj, enm } from './shape.mjs';
+
+const row = fields => obj({ id: I, ...fields });
+const text = opt(S), slotIds = list(obj({ slot: I, id: I }));
+const unit = opt(enm('points', 'percentagePoints', 'tenthsOfPercentagePoint'));
+const attribute = { slot: I, code: I, unit, value: I };
+const attributes = list(obj(attribute)), rankAttributes = list(obj({ ...attribute, perLevel: I }));
+const modelPool = enm('basic', 'advanced');
+
+export default {
+  levelExperience: row({ lowerThreshold: Dec, upperThreshold: Dec }),
+  // Prefixes are inclusive, in row order, within ONE progression. SLv lookup uses the literal display string.
+  transcendLevels: row({ experience: Dec, experienceThroughRow: Dec, sharedPoints: I, sharedBudget: I }),
+  secondTranscendLevels: row({ experience: Dec, experienceThroughRow: Dec, displayLevel: S, points: list(I), budgets: list(I) }),
+  guideGroups: row({ label: text, missions: slotIds, hints: slotIds }),
+  guideMissions: row({ name: text, goals: list(obj({ slot: I, description: text, kind: I, targetCode: I, count: I })),
+    rewards: list(obj({ tier: I, experience: opt(Dec), ely: I, items: list(obj({ slot: I, item, count: I })) })), modelPool }),
+  // Aggregate keyed by its first member mission ID. These are display-model inputs, not player rewards.
+  hormoneExperiencePools: row({ pool: modelPool, missionCount: I, modelExperience: Dec, modelStartingExperienceInLevel: Dec, modelMaximumFirstStageLevel: I }),
+  transcendPointSkills: row({ name: text, description: text, pool: enm('shared', 'perseverance', 'greed', 'fightingSpirit'), modelStageUnlockUlv: opt(I),
+    maxRank: I, firstCost: I, costPerPriorRank: I, firstRequiredUlv: I, requiredUlvPerPriorRank: I, attributes: rankAttributes, effects: slotIds }),
+
+  petCategories: row({ category: opt(I), groupIds: list(I) }),
+  petCategoryFormations: row({ bonusId: I, required: list(obj({ category: I, count: I })) }),
+  petFixedFormations: row({ bonusId: I, required: list(obj({ item, count: I })) }),
+  petBaseFormations: row({ count: I, bonusId: I }),
+  petFormationBonuses: row({ attributes, effects: slotIds }),
+  petFormationGuidance: row({ qualificationText: text, modelMaximumPets: I }),
+  petLevelExperience: row({ level: I, maximumExperience: I, limitExperience: I }),
+  superPetForms: row({ forms: list(obj({ slot: I, level: I, formClassId: I })) }),
+  spiritPetForms: row({ initialSpirit: I }), spiritFood: row({ spiritPerEffectiveFeeding: I }),
+  spiritFeedingGuidance: row({ description: text, modelMaxEffectiveFeedingsPerStage: I }),
+  spiritRebirthConfigurations: row({ form: item, level: I, material: opt(item), tiers: list(obj({ slot: I, modelScoreExclusiveLowerBound: I, result: item })) }),
+  partnerTaming: row({ partnerId: I, level: I, quests: slotIds }),
+  partnerStages: row({ type: I, stage: I, name: text, upgradeExperience: Dec, durationMinutes: I, cooldownMinutes: I,
+    summonItem: opt(item), summonCount: I, forcedSummonItem: opt(item), forcedSummonCount: I, skills: slotIds }),
+  partnerSkills: row({ name: text, description: text, maxRank: I, configuredBasePercent: N, cooldownSeconds: N,
+    upgradeItem: opt(item), upgradeItemCount: I, upgradeEly: I, attributes: rankAttributes, effects: slotIds }),
+  partnerAwakeningStages: row({ type: I, stage: I, passiveMasteries: slotIds, activeMasteries: slotIds }),
+  partnerMasteries: row({ name: text, description: text, maxRank: I, attributes: rankAttributes }),
+  partnerAwakeningExperience: row({ experience: Dec, points: I }),
+
+  classes: row({ name: text }),
+  classLevelStats: row({ classId: I, level: I, baseHp: I, baseSp: I }),
+  classPotentialStats: row({ classId: I, level: I, extraHp: I, extraSp: I }),
+  classChangeConfigurations: row({ sourceClassIds: list(I), targetClassId: I, requiredLevels: list(I),
+    requiredItems: list(obj({ slot: I, item, count: I })), consumptionItem: opt(item), otherConditionSlots: list(I) }),
+  classSkillMenus: row({ classId: I, name: text, sections: list(obj({ slot: I, subId: I, skills: list(obj({ grid: I, skillId: I })) })) }),
+  classAwakeningQuests: row({ classId: I, quests: slotIds, otherConditionSlots: list(I) }),
+  classAwakeningAttributes: row({ name: text, attributes }),
+  skills: row({ name: text, description: text, baseRank: I, maxRank: I, attributes: rankAttributes, useStageIds: list(I) }),
+  skillUseStages: row({ skillId: I, stage: I, cooldownConfigured: I, cooldownPerRankConfigured: I, maxTargets: I, maxTargetsPerRank: I,
+    selfEffects: slotIds, targetEffects: slotIds, loopSelfEffects: slotIds, loopTargetEffects: slotIds }),
+  titles: row({ name: text, description: text, attributes, effects: list(obj({ slot: I, id: I, description: text })) }),
+  titleBookGrants: row({ description: text, statedPercent: opt(N), grants: list(obj({ slot: I, effectId: I, titleId: I, targetPresent: B,
+    configuredPercent: N, comparison: enm('notComparable','agrees','conflict') })) }),
+  petSkillItems: row({ skills: slotIds }), spiritSkillBooks: row({ configuredSpiritThreshold: Dec, description: text,
+    skills: list(obj({ slot: I, id: I, configuredSkillScore: opt(I) })) }),
+  itemDirectAttributes: row({ attributes }), growthAttributeTypes: row({ template: S, unit }),
+  consumableBuffSlots: row({ description: text, slots: list(obj({ slot: I, id: I, kind: enm('randomAlternative','directAttribute','otherEffect') })),
+    // Present only for randomAlternative rows: an inferred display model, not an official or sampled rate.
+    randomDraw: opt(obj({ model: enm('sequentialOverride'), basis: enm('inferred'),
+      outcomes: list(obj({ slot: I, effectId: I, configuredRaw: I, inferredPercent: N })) })) }),
+  growthEffects: row({ name: text, description: text, buffId: opt(I), directAttribute: opt(obj({ code: I, unit, value: I })),
+    configuredProbabilityRaw: I, durationTenthsOfSecond: opt(I), saveCheck: opt(I),
+    conditions: list(obj({ slot: I, kind: I, code: I, firstValue: S, secondValue: S, firstPerLevel: S, secondPerLevel: S })),
+    configuredAttack: opt(obj({ baseCoefficient: I, perRankCoefficient: I, configuredPercent: N })) }),
+};

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 for (const args of [
   ["contracts/items-v1/build.mjs", "--check"],
   ["scripts/check-items-contract.mjs"],
+  ["contracts/reading-rules-v1/build.mjs", "--check"],
   ["scripts/check.mjs"],
   [
     "--test",
@@ -10,6 +11,7 @@ for (const args of [
     "tests/catalog.test.ts",
     "tests/routes.test.ts",
     "tests/load-items.test.ts",
+    "tests/reading-contract.test.mjs",
   ],
   ["node_modules/typescript/bin/tsc", "--noEmit"],
   ["node_modules/vite/bin/vite.js", "build"],
