@@ -821,7 +821,7 @@ legend {
   }
 }
 @container (max-width:1023px) {
-  .expand-button {
+  .detail-toolbar-actions .expand-button {
     display: none;
   }
 }

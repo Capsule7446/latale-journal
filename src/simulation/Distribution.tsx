@@ -39,17 +39,18 @@ export function Distribution({
   }
   const { data } = result;
   const { buckets, summary } = data;
-  const unit = data.basis === "value" ? "折算总值（Ely）" : "Ely";
+  const attempts = data.basis === "attempts";
+  const unit = attempts ? "每轮尝试次数" : data.basis === "value" ? "折算总值（Ely）" : "Ely";
   const plotWidth = WIDTH - PAD_X * 2;
   const plotHeight = HEIGHT - TOP - BOTTOM;
   const peak = Math.max(...buckets.map((bucket) => bucket.count));
   const barWidth = plotWidth / buckets.length;
   const x = (value: number) => PAD_X + positionOf(value, summary.min, summary.max) * plotWidth;
-  const label = `花费分布图，横轴是${unit}：最少 ${full(summary.min)}，中位数 ${full(summary.median)}，90% 分位 ${full(summary.p90)}，最多 ${full(summary.max)}`;
+  const label = `${attempts ? "次数" : "花费"}分布图，横轴是${unit}：最少 ${full(summary.min)}，中位数 ${full(summary.median)}，90% 分位 ${full(summary.p90)}，最多 ${full(summary.max)}`;
   return (
     <figure className="sim-distribution" data-testid="sim-distribution" data-basis={data.basis}>
       <figcaption>
-        花费分布 · {full(data.rounds)} 轮 · 横轴：总花费（{unit}）
+        {attempts ? "次数分布" : "花费分布"} · {full(data.rounds)} 轮 · 横轴：{attempts ? unit : `总花费（${unit}）`}
       </figcaption>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={label} className="distribution-chart">
         {buckets.map((bucket, index) => {
@@ -105,7 +106,7 @@ export function Distribution({
         <tbody>
           <tr data-testid="sim-distribution-values">
             {MARKERS.map(([key]) => {
-              const rmb = elyToRmb(summary[key], elyPerRmb);
+              const rmb = attempts ? null : elyToRmb(summary[key], elyPerRmb);
               return (
                 <td key={key} data-marker={key}>
                   {full(summary[key])}

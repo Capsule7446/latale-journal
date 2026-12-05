@@ -2,14 +2,16 @@
  * 多次模拟后的花费分布：横轴是总花费，标出最少、中位数、90% 分位、最多。
  *
  * 横轴取法（INTERACTION 二）：用到的材料都有单价时按折算总值；否则按 Ely，并注明「未含未定价材料」。
- * 没有 Ely 资料（普通强化）又有材料没定价时没有可用的花费，如实说明，不画全零的图。
+ * 没有 Ely 资料（普通强化）又有材料没定价时没有可比的花费：不画全零的图，横轴改用每轮尝试次数并注明，
+ * 填写材料单价后才是折算总值。
  */
 
 import { histogram, summarize } from "./stats.ts";
 import type { Bucket, SeriesStats, Summary } from "./stats.ts";
 
 export interface DistributionData {
-  basis: "value" | "ely";
+  /** value＝折算总值，ely＝Ely，attempts＝每轮尝试次数（没有可比的花费时的兜底）。 */
+  basis: "value" | "ely" | "attempts";
   rounds: number;
   buckets: Bucket[];
   summary: Pick<Summary, "min" | "median" | "p90" | "max">;
@@ -22,6 +24,7 @@ export type DistributionResult =
   | { ok: false; reason: string };
 
 export const UNPRICED_NOTE = "未含未定价材料";
+export const ATTEMPTS_NOTE = "有材料没填单价、本版也没有 Ely 资料，花费无法折算，横轴改为每轮尝试次数；填写材料单价后重新模拟可看折算总值";
 
 const pick = ({ min, median, p90, max }: Summary) => ({ min, median, p90, max });
 
@@ -39,7 +42,16 @@ export function distributionOfStats(stats: SeriesStats, elyKnown = true): Distri
     };
   }
   if (!elyKnown) {
-    return { ok: false, reason: "有材料没填单价，且本版没有 Ely 资料，无法给出花费分布。填写材料单价后重新模拟。" };
+    return {
+      ok: true,
+      data: {
+        basis: "attempts",
+        rounds: stats.rounds,
+        buckets: stats.attemptBuckets,
+        summary: pick(stats.attempts),
+        notes: [ATTEMPTS_NOTE],
+      },
+    };
   }
   notes.push(UNPRICED_NOTE);
   return {
@@ -68,7 +80,16 @@ export function distributionOfAttempts(
   }
   const perAttempt = complete ? perAttemptValue : cost.ely;
   if (!complete && cost.ely <= 0) {
-    return { ok: false, reason: "有材料没填单价，每次洗练又没有 Ely，无法给出花费分布。填写材料单价后重新模拟。" };
+    return {
+      ok: true,
+      data: {
+        basis: "attempts",
+        rounds,
+        buckets: histogram(attempts),
+        summary: pick(summarize(attempts)),
+        notes: [ATTEMPTS_NOTE],
+      },
+    };
   }
   const costs = Float64Array.from(attempts, (n) => n * perAttempt);
   return {

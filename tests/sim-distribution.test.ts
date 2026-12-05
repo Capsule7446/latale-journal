@@ -41,13 +41,19 @@ test("分布：有材料没定价就按 Ely，并注明「未含未定价材料�
   assert.match(UNPRICED_NOTE, /未含未定价材料/);
 });
 
-test("分布：没有 Ely 资料（普通强化）：材料齐全只含材料；没定价则不画全零的图", () => {
+test("分布：没有 Ely 资料（普通强化）：材料齐全只含材料；没定价则不画全零的花费图，改画尝试次数", () => {
   const priced = distributionOfStats(statsFor({ "1": 5, "2": 7 }), false);
   assert.ok(priced.ok);
   assert.match(priced.data.notes.join(""), /只含材料/);
-  const unpriced = distributionOfStats(statsFor({ "1": 5 }), false);
-  assert.equal(unpriced.ok, false);
-  assert.match(unpriced.ok ? "" : unpriced.reason, /没填单价/);
+  const stats = statsFor({ "1": 5 });
+  const unpriced = distributionOfStats(stats, false);
+  assert.ok(unpriced.ok);
+  assert.equal(unpriced.data.basis, "attempts");
+  assert.equal(unpriced.data.summary.min, stats.attempts.min);
+  assert.equal(unpriced.data.summary.max, stats.attempts.max);
+  assert.equal(unpriced.data.buckets.reduce((sum, bucket) => sum + bucket.count, 0), 400);
+  assert.match(unpriced.data.notes.join(""), /没填单价/);
+  assert.match(unpriced.data.notes.join(""), /每轮尝试次数/);
 });
 
 test("分布（觉醒）：次数乘每次花费；材料有未定价就退回 Ely", () => {
@@ -67,9 +73,11 @@ test("分布（觉醒）：次数乘每次花费；材料有未定价就退回 E
   // 非公开材料（没有键）永远定不了价
   const hidden = distributionOfAttempts(attempts, { ely: 100, materials: [{ key: null, count: 1 }] }, { "5": 1 });
   assert.ok(hidden.ok && hidden.data.basis === "ely");
-  // 没有 Ely 又有未定价材料：没有可用的花费
+  // 没有 Ely 又有未定价材料：没有可比的花费，横轴改用洗练次数
   const none = distributionOfAttempts(attempts, { ely: 0, materials: [{ key: "5", count: 1 }] }, {});
-  assert.equal(none.ok, false);
+  assert.ok(none.ok);
+  assert.equal(none.data.basis, "attempts");
+  assert.deepEqual([none.data.summary.min, none.data.summary.max, none.data.summary.median], [1, 10, 5.5]);
 });
 
 test("分布：全部轮次花费相同时只有一桶，标记都放在中间", () => {

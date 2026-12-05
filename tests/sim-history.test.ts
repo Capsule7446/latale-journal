@@ -128,6 +128,7 @@ test("多次摘要：折算总值齐全按总值，否则按 Ely 并注明未含
     materials: {},
     unpriced: [],
     costBuckets: [],
+    attemptBuckets: [],
   };
   const priced = multiSummary({ ...base, value: summary(100, 300, 900, 2000), valueComplete: true, costBasis: "value" });
   assert.match(priced, /折算总值 最少 100 · 中位数 300 · 90% 分位 900 · 最多 2,000/);
