@@ -1423,3 +1423,137 @@ legend {
     transition: none !important;
   }
 }
+
+/* —— 模拟共用设置（强化／镶嵌／觉醒共用） —— */
+.sim-settings {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.sim-settings-note {
+  margin: 0;
+  font-size: 12px;
+}
+.sim-settings-group {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.sim-settings-group > legend {
+  float: left;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sim-settings-group > legend + * {
+  clear: both;
+}
+.sim-settings .bonus-list,
+.sim-settings .price-list,
+.sim-settings .search-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.sim-settings .bonus-text {
+  margin: 0 0 0 24px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sim-settings .bonus-value {
+  color: var(--primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sim-settings .bonus-total {
+  margin: 0;
+  font-size: 12px;
+}
+.sim-settings .bonus-disabled {
+  display: grid;
+  gap: 0;
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+}
+.sim-settings .sim-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--error);
+  color: var(--error);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sim-settings .sim-chip {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.sim-settings .sim-field,
+.sim-settings .price-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sim-settings .sim-field input {
+  width: 9em;
+}
+.sim-settings .price-row > label {
+  flex: 1 1 14em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sim-settings .price-row input {
+  flex: 0 1 9em;
+  width: 9em;
+}
+.sim-settings .price-state {
+  flex: 0 0 5em;
+  font-size: 12px;
+}
+.sim-settings input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.sim-settings .sim-search {
+  display: grid;
+  gap: 6px;
+}
+.sim-settings .search-results button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.sim-settings .search-results button:hover {
+  background: var(--accent);
+  color: var(--primary);
+}
+.sim-settings .sim-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 767px) {
+  .sim-settings .price-row input,
+  .sim-settings .sim-field input {
+    flex: 1 1 8em;
+  }
+  .sim-settings .price-state {
+    flex-basis: 100%;
+  }
+}
