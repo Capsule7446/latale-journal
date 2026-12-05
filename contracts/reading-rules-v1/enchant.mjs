@@ -12,6 +12,8 @@ export default {
     resultOptionId: opt(I), resultState: enm('none', 'resolved', 'missing') }),
   enchantOptions: obj({ id: I, nameTemplate: opt(S), rangeTemplate: opt(S), group: I, level: I,
     initialRange: range, operationRange: range, enchantLimit: I }),
+  // 每件装备的镶嵌次数设置（wiki-data#5）；没有配置的装备不出行。适用操作、二选一与适用装备类型归 J#15。
+  itemEnchantSettings: obj({ id: I, enchantableCount: I, baseSealCount: I }),
   // 圣域只列有条件的逐件候选；书只列系列路线，不把形态与规则作笛卡尔积。
   sanctuaryEnchantCandidates: obj({ id: I, operationIds: list(I) }),
   proofBookEnchantFamilies: obj({ id: I, forms: list(item), operationIds: list(I) }),
