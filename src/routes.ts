@@ -110,3 +110,44 @@ export function toggleRoute(
     : [...current, key];
   return next.length ? JSON.stringify(next) : null;
 }
+
+/* ---- 强化标签的目标阶与所选方案（J#9）：写进 URL，刷新、前进后退都能还原 ---- */
+export type SimGroup = "forge" | "refine";
+export type FailChoice = "stay" | "restart";
+
+/** 每个模拟组用 `<组>-target`（目标阶，1 起）、`<组>-plan`（所选配方 ID，逗号分隔）、`<组>-fail`。 */
+export const simParamNames = (group: SimGroup) => ({
+  target: `${group}-target`,
+  plan: `${group}-plan`,
+  fail: `${group}-fail`,
+});
+/** 换道具时要清掉的参数：别的道具的方案没有意义。 */
+export const SIM_PARAMS = (["forge", "refine"] as const).flatMap((group) =>
+  Object.values(simParamNames(group)),
+);
+
+const positiveInteger = (value: string | null) =>
+  value !== null && /^[1-9]\d{0,5}$/.test(value) ? Number(value) : null;
+
+export function readSimParams(params: URLSearchParams, group: SimGroup) {
+  const names = simParamNames(group);
+  const picks = (params.get(names.plan) ?? "")
+    .split(",")
+    .map(positiveInteger)
+    .filter((id): id is number => id !== null);
+  return {
+    target: positiveInteger(params.get(names.target)),
+    picks: [...new Set(picks)],
+    // 默认留在本阶；其他取值都按默认。
+    fail: (params.get(names.fail) === "restart" ? "restart" : "stay") as FailChoice,
+  };
+}
+
+/** 在某一阶改选方案：先去掉该阶所有选项，再放入新选的；其他阶已选的保留。 */
+export function pickRecipe(
+  picks: readonly number[],
+  stageOptionIds: readonly number[],
+  chosen: number,
+): string {
+  return [...picks.filter((id) => !stageOptionIds.includes(id)), chosen].join(",");
+}

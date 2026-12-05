@@ -1,3 +1,5 @@
+import type { RouteOption, RoutePlan, RouteStage } from "../../display-model.ts";
+
 /**
  * Strengthen route walker (PANELS 三 强化). Pure and request-agnostic: the caller supplies how to
  * read the recipes whose main item is a given item. The route is main item → result, link by link;
@@ -51,3 +53,33 @@ export async function walkChain<T>(
 
 /** "+N · 共 k 阶" label for the target-stage heading (stage count only; names come from data). */
 export const stageCountLabel = (stages: number) => `共 ${stages} 阶`;
+
+/**
+ * 按玩家的选择逐阶连接路线（J#9）。`picks` 是已选的配方 ID：某阶的选项里有被选中的就走它；
+ * 只有一个方案就直接走；多个方案又没选，停在该阶（end: "choose"）。主件一律是上一阶的成品。
+ */
+export async function walkRoute<T>(
+  startId: number,
+  optionsOf: (id: number) => Promise<RouteOption<T>[]>,
+  picks: readonly number[],
+  limit = CHAIN_LIMIT,
+): Promise<RoutePlan<T>> {
+  const chosen = new Set(picks);
+  const stages: RouteStage<T>[] = [];
+  const visited = new Set<number>([startId]);
+  let id = startId;
+  for (;;) {
+    const options = await optionsOf(id);
+    if (options.length === 0) return { stages, end: "end" };
+    const picked =
+      options.find((option) => chosen.has(option.id)) ??
+      (options.length === 1 ? options[0] : null);
+    stages.push({ fromId: id, options, picked });
+    if (!picked) return { stages, end: "choose" };
+    if (picked.result === null) return { stages, end: "unresolved" };
+    id = picked.result;
+    if (visited.has(id)) return { stages, end: "cycle" };
+    if (stages.length >= limit) return { stages, end: "limit" };
+    visited.add(id);
+  }
+}

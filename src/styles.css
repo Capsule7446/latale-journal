@@ -1684,6 +1684,69 @@ legend {
 .growth-stage h4 {
   margin: 0 0 4px;
 }
+/* 强化标签：目标阶、方案选择、模拟区（J#9） */
+.sim-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.sim-target select {
+  max-width: 100%;
+  min-height: 36px;
+}
+.growth-table tr[data-chosen="true"] {
+  background: var(--accent);
+}
+.sim-percent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.sim-percent input {
+  width: 6em;
+  min-height: 32px;
+}
+.sim-run {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 12px 0;
+  padding: 8px 12px;
+}
+.sim-run h4,
+.sim-result h5 {
+  margin: 4px 0;
+}
+.sim-fail {
+  border: 0;
+  margin: 6px 0;
+  padding: 0;
+}
+.sim-fail .check-label {
+  margin-right: 12px;
+}
+.sim-run .button {
+  margin: 6px 0;
+}
+.sim-run .sim-warning {
+  margin: 4px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--error);
+  color: var(--error);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sim-settings-details {
+  margin: 12px 0;
+}
+.sim-settings-details > summary {
+  cursor: pointer;
+}
 .gem-window {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
