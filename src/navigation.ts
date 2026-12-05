@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SIM_PARAMS } from "./routes.ts";
 
 export type Patch = Record<string, string | null>;
 export type Update = (patch: Patch, push?: boolean) => void;
@@ -51,6 +52,8 @@ export function useNavigation() {
   const update: Update = (patch, push = false) => {
     const params = new URLSearchParams(location.search);
     const fromItem = params.get("item");
+    // 换道具：上一件的目标阶和所选方案不属于新道具。
+    if ("item" in patch) for (const key of SIM_PARAMS) params.delete(key);
     for (const [key, value] of Object.entries(patch))
       value === null || value === ""
         ? params.delete(key)

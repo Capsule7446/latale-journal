@@ -213,7 +213,7 @@ export function activations(style: BeautyStyle): Activation[] {
 }
 
 /** Query key that selects the page; absent means the item catalogue. */
-export const VIEW_KEY = "view";
+export const VIEW_KEY = "area";
 export const BEAUTY_VIEW = "beauty";
 export const isBeautyView = (params: URLSearchParams) =>
   params.get(VIEW_KEY) === BEAUTY_VIEW;

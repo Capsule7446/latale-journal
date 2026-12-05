@@ -8,6 +8,7 @@ import type { Update } from "./navigation";
 import { ItemShow } from "./item-show/ItemShow";
 import {
   EVIDENCE_COLLECTIONS,
+  REQUIRED_COLLECTIONS,
   TAB_EVIDENCE,
   TAB_LABELS,
   TAB_PARAM,
@@ -17,9 +18,11 @@ import {
   visibleTabs,
 } from "./detail-tabs";
 import type { ResolvedTab, RuleName, TabKey } from "./detail-tabs";
+import { consumeTabPanels } from "./tabs/consume";
 import { equipTabPanels } from "./tabs/equip";
+import { otherTabPanels } from "./tabs/other";
 import { sharedTabPanels } from "./tabs/shared";
-import { useRuleRow } from "./use-reading-rules";
+import { useCollectionsExported, useRuleRow } from "./use-reading-rules";
 import type { RuleResult } from "./use-reading-rules";
 import { expandedRoutes, groupRoutes, toggleRoute } from "./routes";
 import {
@@ -477,6 +480,8 @@ export const tabPanels: Partial<Record<TabKey, ComponentType<DetailPanelProps>>>
     display: ({ item, manifest }) => <ItemShow item={item} manifest={manifest} />,
     ...sharedTabPanels,
     ...equipTabPanels,
+    ...consumeTabPanels,
+    ...otherTabPanels,
   };
 
 /**
@@ -501,10 +506,19 @@ export function useDetailTabs(
       name,
       useRuleRow(name, id, needed.has(name) ? manifest : undefined) as RuleResult<unknown>,
     );
+  // Collections a tab of this type needs exported at all; read only when such a tab exists.
+  const needsExport = tabs.some(
+    (key) => key !== "display" && TAB_EVIDENCE[key]?.requires,
+  );
+  const exported = useCollectionsExported(
+    REQUIRED_COLLECTIONS,
+    needsExport ? manifest : undefined,
+  );
   const resolved = resolveTabs(
     nativeType,
     (name) => results.get(name) ?? { status: "unconnected" },
     { bag },
+    (name) => (exported.status === "ready" ? exported.value.get(name) : undefined),
   );
   return {
     known,

@@ -33,6 +33,12 @@ function EffectRow({ effect, row }: { effect: Row["effects"][number]; row: Row }
         {info?.description && (
           <small className="original-text block">{info.description}</small>
         )}
+        {info?.buffId != null && (
+          // Buff 原名与原说明不在当前契约里；只留编号，不猜名字。
+          <small className="muted block" data-buff={info.buffId}>
+            关联 Buff #{info.buffId} · 名称与原说明资料未接入
+          </small>
+        )}
       </th>
       <td>
         {info?.durationTenthsOfSecond == null
@@ -59,7 +65,7 @@ function EffectRow({ effect, row }: { effect: Row["effects"][number]; row: Row }
   );
 }
 
-function UseEffects({ row }: { row: Row }) {
+export function UseEffects({ row }: { row: Row }) {
   const listed = row.effects.filter(
     (effect) => effect.effectType !== CANCEL_EFFECT_TYPE && !effect.cancelsSameKind,
   );

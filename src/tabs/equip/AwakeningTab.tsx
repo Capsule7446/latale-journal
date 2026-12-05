@@ -1,6 +1,7 @@
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { fillRange, formatCount, templateName } from "../shared/format";
 import { Facts, MaterialList } from "../shared/parts";
+import { AwakeningSimulation } from "./AwakeningSimulation";
 import {
   Gate,
   Rule,
@@ -86,8 +87,10 @@ function Stages({ stageIds }: { stageIds: number[] }) {
           {ordered.map((stage) => (
             <StageSection key={stage.id} stage={stage} />
           ))}
-          {/* J#11 mount point: 觉醒模拟在此渲染，入参 ordered（按 step 排序的阶段行，含 poolId）。 */}
-          <div data-simulation-slot="awakening" />
+          {/* J#11：觉醒模拟，入参 ordered（按 step 排序的阶段行，含 poolId）。 */}
+          <div data-simulation-slot="awakening">
+            <AwakeningSimulation stages={ordered} nameOf={candidateName} />
+          </div>
           {stages.size < stageIds.length && (
             <p className="muted">
               有 {stageIds.length - stages.size} 个阶段编号在资料中没有记录，已保留不列。
@@ -102,7 +105,7 @@ function Stages({ stageIds }: { stageIds: number[] }) {
 
 /**
  * 觉醒词条（装备觉醒）：按阶段分组全部展开、不分页；各阶段的材料与 Ely，候选按原顺序。
- * 不给 85%，不写几率或命中率。J#11 的觉醒模拟挂在 Stages 末尾的标记处（stages 已按 step 排序）。
+ * 不给 85%，不写几率或命中率。末尾的觉醒模拟（J#11）是推算模型，标「推算，非官方」。
  */
 export function AwakeningTab() {
   const id = useItemId();

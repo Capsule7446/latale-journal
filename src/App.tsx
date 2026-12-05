@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   ChevronRight,
+  ScrollText,
   Monitor,
   Moon,
   Rainbow,
@@ -10,7 +11,6 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import type { MouseEvent } from "react";
 import { BeautyPage } from "./BeautyPage";
 import { BEAUTY_VIEW, VIEW_KEY, isBeautyView, viewPatch } from "./beauty";
 import { Empty, Loading, Pager, Retry } from "./components";
@@ -20,6 +20,7 @@ import { categoryLabel } from "./item-data";
 import type { Item } from "./item-data";
 import { filterItems, pageState } from "./catalog";
 import { useNavigation } from "./navigation";
+import { QUESTS_KEYS, QuestsPage } from "./quests/QuestsPage";
 import { useItems } from "./use-items";
 
 type Theme = "system" | "light" | "dark";
@@ -159,30 +160,26 @@ function Settings() {
 }
 
 const NO_ITEMS: Item[] = [];
+const leaveQuests = Object.fromEntries(
+  ["area", ...QUESTS_KEYS].map((key) => [key, null]),
+);
 export function App() {
   const { params, update, back } = useNavigation();
   const data = useItems();
   const items = data.release?.items ?? NO_ITEMS;
+  const beauty = isBeautyView(params);
+  const area = params.get("area") === "quests" ? "quests" : beauty ? "beauty" : "items";
   const requestedId = params.get("item");
   const byId = useMemo(
     () => new Map(items.map((item) => [item.id, item])),
     [items],
   );
   const selected = requestedId ? byId.get(requestedId) : undefined;
-  const beauty = isBeautyView(params);
   const search = useDeferredValue(params.toString());
   const filtered = useMemo(
     () => (beauty ? NO_ITEMS : filterItems(items, new URLSearchParams(search))),
     [items, search, beauty],
   );
-  // Switching pages clears the other page's query keys; a plain click stays in the app.
-  const goView = (event: MouseEvent, view: string | null) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
-    event.preventDefault();
-    const onlyView = [...params.keys()].every((key) => key === VIEW_KEY);
-    if ((view === BEAUTY_VIEW) === beauty && onlyView) return;
-    update(viewPatch(params, view ? { [VIEW_KEY]: view } : {}), true);
-  };
   const page = pageState(params, filtered.length);
   const coverage = data.release?.manifest.coverage;
   const coverageText = coverage
@@ -206,6 +203,17 @@ export function App() {
     if (selected)
       document.getElementById("detail-title")?.focus({ preventScroll: true });
   }, [selected?.id]);
+  // Plain clicks switch area inside the app (history keeps each area's own parameters);
+  // modified clicks fall through to the link so it still opens in a new tab.
+  const openArea = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    patch: Parameters<typeof update>[0] | undefined,
+  ) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    event.preventDefault();
+    if (patch) update(patch, true);
+  };
   const selectItem = (id: string) => {
     update({ item: id, tab: null, "open-routes": null }, true);
     if (innerWidth < 1280) window.scrollTo(0, 0);
@@ -223,16 +231,18 @@ export function App() {
   return (
     <>
       <a className="skip-link" href="#main-content">
-        跳到道具内容
+        {area === "quests" ? "跳到任务内容" : area === "beauty" ? "跳到美容美发内容" : "跳到道具内容"}
       </a>
       <div className="preview-toolbar">
         <span>页面预览</span>
         <span>
-          {coverage?.kind === "producer-test-subset"
-            ? "真实测试子集"
-            : data.release
-              ? "真实基础资料"
-              : "资料未接入"}
+          {area === "quests"
+            ? null
+            : coverage?.kind === "producer-test-subset"
+              ? "真实测试子集"
+              : data.release
+                ? "真实基础资料"
+                : "资料未接入"}
         </span>
       </div>
       <div className="app-frame">
@@ -248,27 +258,55 @@ export function App() {
           <aside className="side-nav" aria-label="资料导航">
             <p className="side-caption">浏览资料</p>
             <a
+              id="side-nav-items"
               href="/"
-              aria-current={beauty ? undefined : "page"}
-              onClick={(event) => goView(event, null)}
+              aria-current={area === "items" ? "page" : undefined}
+              onClick={(event) =>
+                openArea(event, area === "items" ? undefined : viewPatch(params, {}))
+              }
             >
               <BookOpen />
               <span>道具图鉴</span>
             </a>
             <a
+              id="side-nav-beauty"
               href={`/?${VIEW_KEY}=${BEAUTY_VIEW}`}
-              aria-current={beauty ? "page" : undefined}
-              onClick={(event) => goView(event, BEAUTY_VIEW)}
+              aria-current={area === "beauty" ? "page" : undefined}
+              onClick={(event) =>
+                openArea(
+                  event,
+                  area === "beauty" ? undefined : viewPatch(params, { [VIEW_KEY]: BEAUTY_VIEW }),
+                )
+              }
             >
               <Scissors />
               <span>美容美发</span>
             </a>
+            <a
+              id="side-nav-quests"
+              href="/?area=quests"
+              aria-current={area === "quests" ? "page" : undefined}
+              onClick={(event) =>
+                openArea(event, area === "quests" ? undefined : { area: "quests" })
+              }
+            >
+              <ScrollText />
+              <span>任务</span>
+            </a>
             <div className="side-foot">
               客户端资料
-              <span>{data.release ? "基础资料已接入" : "资料未接入"}</span>
+              <span>
+                {area === "quests"
+                  ? "任务资料状态见页内"
+                  : data.release
+                    ? "基础资料已接入"
+                    : "资料未接入"}
+              </span>
             </div>
           </aside>
-          {beauty ? (
+          {area === "quests" ? (
+            <QuestsPage params={params} update={update} />
+          ) : area === "beauty" ? (
             <BeautyPage
               items={items}
               manifest={data.release?.manifest}

@@ -198,7 +198,7 @@ test("道具引用：公开的取同版道具名，缺失只给编号，不公�
 });
 
 test("地址参数：默认发型；皮肤忽略等级与颜色；非法取值回到默认", () => {
-  assert.equal(beautyQuery(new URLSearchParams("view=beauty")).part, "hair");
+  assert.equal(beautyQuery(new URLSearchParams("area=beauty")).part, "hair");
   const skin = beautyQuery(new URLSearchParams("part=skin&lv=1,2&color=multi&gender=2"));
   assert.deepEqual(skin, { part: "skin", q: "", levels: [], color: "", gender: "2" });
   const bad = beautyQuery(new URLSearchParams("part=x&color=y&gender=0&lv=3"));
@@ -206,10 +206,10 @@ test("地址参数：默认发型；皮肤忽略等级与颜色；非法取值�
 });
 
 test("切换页面清掉另一页的全部参数", () => {
-  assert.deepEqual(viewPatch(new URLSearchParams("q=a&page=2&item=5"), { view: "beauty" }), {
+  assert.deepEqual(viewPatch(new URLSearchParams("q=a&page=2&item=5"), { area: "beauty" }), {
     q: null,
     page: null,
     item: null,
-    view: "beauty",
+    area: "beauty",
   });
 });

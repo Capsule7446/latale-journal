@@ -62,9 +62,9 @@ test.describe("美容美发", () => {
   test("入口、三个分页数量与资料包一致，查询 API 不可达也不请求", async ({ page }) => {
     const transport = await mount(page, rules);
     await page.goto("/");
-    await page.getByRole("link", { name: "美容美发" }).click();
-    await expect(page).toHaveURL(/\?view=beauty$/);
-    await expect(page.getByRole("link", { name: "美容美发" })).toHaveAttribute("aria-current", "page");
+    await page.locator("#side-nav-beauty").click();
+    await expect(page).toHaveURL(/\?area=beauty$/);
+    await expect(page.locator("#side-nav-beauty")).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "美容美发", level: 1 })).toBeVisible();
     await expect(page.getByRole("tab", { name: /^发型\s*1,191$/ })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab", { name: /^表情\s*401$/ })).toBeVisible();
@@ -82,7 +82,7 @@ test.describe("美容美发", () => {
 
   test("性别：发型选男只有男和不限；皮肤选男或女都是全部 19 款；切换分页保持", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?view=beauty");
+    await page.goto("/?area=beauty");
     const gender = page.getByRole("combobox", { name: "性别筛选" });
     await gender.selectOption("1");
     await expect(heading(page)).toHaveText(`款式 ${num(expected({ gender: "1" }).length)}`);
@@ -101,7 +101,7 @@ test.describe("美容美发", () => {
 
   test("名称搜索覆盖颜色名：搜「挑染」；等级多选与颜色筛选叠加", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?view=beauty");
+    await page.goto("/?area=beauty");
     await page.getByRole("textbox", { name: "搜索款式名或颜色名" }).fill("挑染");
     await expect(heading(page)).toHaveText(`款式 ${num(expected({ q: "挑染" }).length)}`);
     await expect(page).toHaveURL(/q=%E6%8C%91%E6%9F%93/);
@@ -122,7 +122,7 @@ test.describe("美容美发", () => {
 
   test("月歌 11585：随机 0.10%（2/2084，404 款）、7 色、橙色 41.0%（50/122）、时尚分 70、两张券未证", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?view=beauty&style=11585");
+    await page.goto("/?area=beauty&style=11585");
     await expect(page.locator("#detail-title")).toHaveText("月歌");
     const facts = page.locator(".beauty-facts");
     await expect(facts).toContainText("闪耀");
@@ -154,7 +154,7 @@ test.describe("美容美发", () => {
 
   test("炯炯有神的眼 31101：8 色，前 7 种写无公开道具，页面不出现「头发测试」", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?view=beauty&style=31101");
+    await page.goto("/?area=beauty&style=31101");
     await expect(page.locator("#detail-title")).toHaveText("炯炯有神的眼");
     await expect(page.getByRole("tab", { name: /^表情/ })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("heading", { name: "颜色 8 种" })).toBeVisible();
@@ -172,7 +172,7 @@ test.describe("美容美发", () => {
 
   test("颜色道具链到道具详情，浏览器后退回到款式详情", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?view=beauty");
+    await page.goto("/?area=beauty");
     await page.getByRole("textbox", { name: "搜索款式名或颜色名" }).fill("燕尾头发型");
     await page.locator('[data-style-id="11203"]').click();
     await expect(page).toHaveURL(/style=11203/);
@@ -184,9 +184,9 @@ test.describe("美容美发", () => {
     await link.click();
     await expect(page).toHaveURL(/\/\?item=130117001$/);
     await expect(page.locator("#detail-title")).toHaveText("银色燕尾头_橙红色");
-    await expect(page.getByRole("link", { name: "道具图鉴" })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#side-nav-items")).toHaveAttribute("aria-current", "page");
     await page.goBack();
-    await expect(page).toHaveURL(/view=beauty/);
+    await expect(page).toHaveURL(/area=beauty/);
     await expect(page.locator("#detail-title")).toHaveText("燕尾头发型");
     await page.goForward();
     await expect(page.locator("#detail-title")).toHaveText("银色燕尾头_橙红色");
@@ -194,7 +194,7 @@ test.describe("美容美发", () => {
 
   test("键盘与历史：回车打开款式、后退回列表、方向键切换分页", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?view=beauty");
+    await page.goto("/?area=beauty");
     await expect(heading(page)).toHaveText("款式 1,191");
     const firstId = (await resultIds(page))[0]!;
     await page.locator(`#beauty-link-${firstId}`).focus();
@@ -213,7 +213,7 @@ test.describe("美容美发", () => {
 
   test("未收录的款式编号：说明并可返回", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?view=beauty&style=999999999");
+    await page.goto("/?area=beauty&style=999999999");
     await expect(page.getByText("此资料版本未收录该款式")).toBeVisible();
     await expect(page.getByText("款式编号 #999999999")).toBeVisible();
   });
@@ -221,7 +221,7 @@ test.describe("美容美发", () => {
   test("手机窄屏：选款式后只显示详情，返回恢复列表", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await mount(page, rules);
-    await page.goto("/?view=beauty");
+    await page.goto("/?area=beauty");
     await expect(heading(page)).toHaveText("款式 1,191");
     await page.getByRole("textbox", { name: "搜索款式名或颜色名" }).fill("月歌");
     await page.locator('[data-style-id="11585"]').click();
@@ -248,7 +248,7 @@ test("资料包读取失败：显示错误并可重试，不当作没有款式",
     }
     await route.fallback();
   });
-  await page.goto("/?view=beauty");
+  await page.goto("/?area=beauty");
   await expect(page.getByText("美容美发资料加载失败").first()).toBeVisible();
   await expect(page.locator(".results-heading")).toHaveText("款式 -");
   fail = false;
