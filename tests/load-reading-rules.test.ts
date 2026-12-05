@@ -23,7 +23,7 @@ import type { RulesPackage } from "./fixtures/reading-rules-v1/package.ts";
 // items fixture (20261103 database) and a rules package declared on that same database
 const items = readFixture().manifest;
 const paired = buildRulesPackage({
-  databaseSha256: items.producer.inputSha256,
+  databaseSha256: items.databaseSha256,
 });
 // the unmodified producer subset names the 20261119 database: a different release
 const foreign = buildRulesPackage();
@@ -113,18 +113,25 @@ test("a rules package from another release is rejected as 版本 before any page
   );
   assert.ok(requests.every((path) => !path.includes("/forgeRecipes/")));
   assert.equal(requests.length, 2); // pointer + manifest only
-  // game version named by a future items manifest must agree as well
-  const named = { ...items, gameVersion: "0.0.0" } as typeof items;
-  assert.equal(rulesMatchItems(named, paired.manifest), false);
-  const same = { ...items, gameVersion: paired.manifest.gameVersion } as typeof items;
-  assert.equal(rulesMatchItems(same, paired.manifest), true);
+  // the game version named by the items manifest must agree as well
+  assert.equal(rulesMatchItems({ ...items, gameVersion: "0.0.0" }, paired.manifest), false);
+  assert.equal(rulesMatchItems(items, paired.manifest), true);
 });
 
-test("an items databaseSha256 field, when present, replaces producer.inputSha256", () => {
-  const future = { ...items, databaseSha256: foreign.manifest.databaseSha256 } as typeof items;
-  assert.equal(rulesMatchItems(items, paired.manifest), true);
-  assert.equal(rulesMatchItems(future, paired.manifest), false);
-  assert.equal(rulesMatchItems(future, foreign.manifest), true);
+test("items databaseSha256 decides; producer.inputSha256 is only the fallback", () => {
+  const other = foreign.manifest.databaseSha256;
+  // the items manifest names a database: producer.inputSha256 no longer counts
+  const named = {
+    ...items,
+    databaseSha256: other,
+    producer: { ...items.producer, inputSha256: paired.manifest.databaseSha256 },
+  };
+  assert.equal(rulesMatchItems(named, foreign.manifest), true);
+  assert.equal(rulesMatchItems(named, paired.manifest), false);
+  // no databaseSha256: fall back to the producer's input hash
+  const bare = { producer: { ...items.producer, inputSha256: other } };
+  assert.equal(rulesMatchItems(bare, foreign.manifest), true);
+  assert.equal(rulesMatchItems(bare, paired.manifest), false);
 });
 
 test("pointer, manifest, contract and shard failures are classified and never shown as data", async () => {
