@@ -52,7 +52,30 @@ export const validSamples = {
   itemExchangeResults: { id: 4601, result: ref(4602), count: 1 },
   seedStages: { id: 100001, levels: [{ slot: 1, levelId: 12, gateIds: [3, 4], limit: 20 }] },
   dreamlingFragments: { id: 3101, dreamlingId: 31 },
+  // —— 模拟字段（J#15）——文字字段在这里只能放占位串（<…>），不是游戏原文。
+  // 称号 720：镶嵌与锻造成功率 +5%。
+  successRateBonusSources: { id: 1, source: { kind: 'title', sourceId: 720 }, appliesTo: 'both', addedPercent: '5', evidence: 'verified',
+    statedText: null, exclusion: { state: 'none', text: null } },
+  // 规则 782（体力 Lv1→Lv2，类型 11）：两个材料槽二选一。
+  enchantOperationSeries: { id: 782, series: 'puzzleBlockLv1To10', materialChoice: { state: 'eitherOfSlots', slots: [1, 2] } },
+  enchantSeriesEquipment: { id: 1, series: 'puzzleBlockLv1To10', equipmentOptionTypes: [1, 4, 11] },
+  // 拳套披风 40100101：原文拒绝拼图。optionType 为占位值。
+  itemEnchantEligibility: { id: 40100101, optionType: 99, rejection: { state: 'rejectedByText', text: '<原文占位>' } },
 };
+
+// 同一集合的补充合法变体，覆盖 validSamples 没有展示的分支：{ collection, why, row }。
+export const validVariants = [
+  { collection: 'successRateBonusSources', why: '道具来源经公开道具字典引用，互斥关系保留原文',
+    row: { id: 2, source: { kind: 'item', item: ref(170171328) }, appliesTo: 'enchant', addedPercent: '2.5', evidence: 'unverified',
+      statedText: '<原文占位>', exclusion: { state: 'stated', text: '<原文占位>' } } },
+  { collection: 'successRateBonusSources', why: '互斥关系未读出写 unknown，不写成 none',
+    row: { id: 3, source: { kind: 'effect', sourceId: 13005701 }, appliesTo: 'forge', addedPercent: '1', evidence: 'verified',
+      statedText: null, exclusion: { state: 'unknown', text: null } } },
+  { collection: 'enchantOperationSeries', why: '已证系列里没有二选一的规则',
+    row: { id: 1, series: 'puzzleBlockLv1To10', materialChoice: { state: 'none' } } },
+  { collection: 'itemEnchantEligibility', why: '原文没写拒绝，不等于已证允许',
+    row: { id: 160100501, optionType: 11, rejection: { state: 'notStated', text: null } } },
+];
 
 // 典型错误：每条必须被 assertChunk 拒绝。
 export const invalidSamples = [
@@ -86,4 +109,32 @@ export const invalidSamples = [
     row: { id: 1, parts: [{ slot: 1, part: 1, item: { id: 5, state: 'excluded' }, name: null }] } },
   { collection: 'itemEnchantSettings', why: '次数缺失不能省略字段',
     row: { id: 1, enchantableCount: 5 } },
+  { collection: 'enchantOperationSeries', why: '二选一不能标在非拼图块系列',
+    row: { ...validSamples.enchantOperationSeries, series: 'sanctuaryHole1' } },
+  { collection: 'enchantOperationSeries', why: '二选一至少要两个材料槽',
+    row: { ...validSamples.enchantOperationSeries, materialChoice: { state: 'eitherOfSlots', slots: [1] } } },
+  { collection: 'enchantOperationSeries', why: '没有二选一时不能带槽位',
+    row: { ...validSamples.enchantOperationSeries, materialChoice: { state: 'none', slots: [1, 2] } } },
+  { collection: 'enchantSeriesEquipment', why: '系列的适用装备类型不能为空列表',
+    row: { ...validSamples.enchantSeriesEquipment, equipmentOptionTypes: [] } },
+  { collection: 'successRateBonusSources', why: '加值缺失（省略字段）',
+    row: (({ addedPercent, ...rest }) => rest)(validSamples.successRateBonusSources) },
+  { collection: 'successRateBonusSources', why: '加值未知不能写 null',
+    row: { ...validSamples.successRateBonusSources, addedPercent: null } },
+  { collection: 'successRateBonusSources', why: '加值不能写成 0',
+    row: { ...validSamples.successRateBonusSources, addedPercent: '0' } },
+  { collection: 'successRateBonusSources', why: '加值是十进制字符串，不是数字，且至多两位小数',
+    row: { ...validSamples.successRateBonusSources, addedPercent: 5 } },
+  { collection: 'successRateBonusSources', why: '加值至多两位小数',
+    row: { ...validSamples.successRateBonusSources, addedPercent: '2.555' } },
+  { collection: 'successRateBonusSources', why: '适用范围只能是锻造、镶嵌、两者',
+    row: { ...validSamples.successRateBonusSources, appliesTo: 'socket' } },
+  { collection: 'successRateBonusSources', why: '来源类型只能是已声明的四种（面具、时尚无出处）',
+    row: { ...validSamples.successRateBonusSources, source: { kind: 'mask', sourceId: 1 } } },
+  { collection: 'successRateBonusSources', why: '互斥关系没有原文时不能带文字',
+    row: { ...validSamples.successRateBonusSources, exclusion: { state: 'none', text: '<原文占位>' } } },
+  { collection: 'itemEnchantEligibility', why: '没写拒绝时不能带文字',
+    row: { ...validSamples.itemEnchantEligibility, rejection: { state: 'notStated', text: '<原文占位>' } } },
+  { collection: 'itemEnchantEligibility', why: '拒绝标记不能省略',
+    row: { id: 1, optionType: 1 } },
 ];

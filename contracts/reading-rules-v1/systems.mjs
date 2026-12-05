@@ -12,6 +12,11 @@ const zodiac = { name: label, page: I, level: I, ely: Dec, points: I, requiredPa
 const star = { slot: I, positionId: nullableId, size: I, points: I };
 const calendar = obj({ year: I, month: I, day: I, hour: I, minute: I });
 const reward = obj({ exp: Dec, ely: Dec, points: I, items });
+// 来源：道具（经本包公开道具字典引用）｜称号 TITLE.ID｜外交支持 DIPLOMACY_SUP.ID｜效果 ID。命名空间由 kind 决定。
+const bonusSource = { anyOf: [obj({ kind: enm('item'), item }), obj({ kind: enm('title', 'diplomacySupport', 'effect'), sourceId: { ...I, minimum: 1 } })] };
+const positiveDec2 = { type: 'string', pattern: '^([1-9][0-9]*(\\.[0-9]{1,2})?|0\\.(0[1-9]|[1-9][0-9]?))$' };
+// 互斥关系：stated 带原文；none＝原文没有互斥描述；unknown＝未读出。三者不可混用，none 不是 unknown。
+const exclusion = { anyOf: [obj({ state: enm('stated'), text: S }), obj({ state: enm('none'), text: { type: 'null' } }), obj({ state: enm('unknown'), text: { type: 'null' } })] };
 
 export default {
   growthZodiacLevels: row({ ...zodiac, stars: list(obj({ ...star, values: list(statValue) })), levelStats: list(statValue), cumulativeStats: list(statValue) }),
@@ -50,4 +55,11 @@ export default {
   ultraMissions: row({ name: label, rewardPoints: I, targets: list(obj({ slot: I, kind: enm('item', 'monster'), monsterId: nullableId, item: maybeItem, count: I })) }),
   ultraMemberGrades: row({ memberKind: I, grade: I, name: label, stats, effects, skillId: nullableId, skillName: label, maxSkillLevel: opt(I), levelUpPoints: I, gradeUpPoints: I, gradeUpProbabilityRaw: I }),
   ultraOpeningSeals: row({ name: label, quests: list(obj({ slot: I, questId: I, name: label })) }),
+  // 锻造／镶嵌成功率加成来源（J#15，兼容追加）。id 是生产者按（来源类型，来源 ID）排序后的序号，只作分页键，不是游戏 ID。
+  // 只收客户端有出处的项；没有行 ≠ 没有加成，数值未读出的来源（如外交支持）不出行，不写 0。
+  successRateBonusSources: row({ source: bonusSource, appliesTo: enm('forge', 'enchant', 'both'),
+    // 加算的百分点，十进制字符串（5＝+5%），必须大于 0 且至多两位小数；是否可叠加、叠加后封顶 100% 由界面口径决定，不在此推断。
+    addedPercent: positiveDec2, evidence: enm('verified', 'unverified'),
+    // 原说明里写加成的那句原文；没有则 null。
+    statedText: label, exclusion }),
 };

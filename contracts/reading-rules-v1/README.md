@@ -24,4 +24,18 @@
 | `itemQuestLinks`、`openBoxContents`、`itemExchangeResults`、`seedStages` | 关联任务四组（另有持有要求，不并入四组）、所属任务原值、开包内容（无机率）、兑换成、种子关卡 | #7、#9 |
 | `battlePetProfiles`、`petPotentials`、`petCodexEntries`、`petCodexLinks`、`petFormationLinks`、`spiritGrowthForms`、`spiritRebirthSources` | 战斗宠物段、潜力、图鉴、阵容入口、灵宠成长形态与转生来源 | #10 |
 
-85% 参考值：`reference85.value` 由生产者按“最小＋(最大−最小)×0.85，有小数向上进一位”算出整数；`basis` 区分宝石单词条重洗范围与整件重洗候选范围；觉醒石、觉醒词条、奈落词条为 `null`。它不是几率。镶嵌适用操作、二选一、适用装备类型和成功率加成来源不在本批，归 J#15；美容券部位／等级／性别归 J#14。
+85% 参考值：`reference85.value` 由生产者按“最小＋(最大−最小)×0.85，有小数向上进一位”算出整数；`basis` 区分宝石单词条重洗范围与整件重洗候选范围；觉醒石、觉醒词条、奈落词条为 `null`。它不是几率。镶嵌适用操作、二选一、适用装备类型和成功率加成来源不在本批，见下节（J#15）；美容券部位／等级／性别归 J#14。
+
+## 锻造／镶嵌模拟字段（2026-12-05 增补，兼容追加，J#15）
+
+按 [数据契约协作](../../docs/data-contract.md) 第 4 条判断：只新增 4 个集合，不改任何既有集合的字段与枚举，旧集合的数据与旧读取方式不受影响；`validate.mjs` 仅给数组节点增加可选 `minItems` 检查（旧描述符没有它，行为不变）。所以**不升格式版本**，入口仍是 `reading-rules-v1`，身份以内容哈希为准。新增集合的覆盖要求写在各集合行里；**没有行 ≠ 游戏里没有或不适用**，也不是 0。读法依据：资料仓库 `verified-reading-rules.md` 的 B1、B2（含「拼图块系列」补充）。
+
+| 集合 | `id` | 内容 | 边界 |
+|---|---|---|---|
+| `successRateBonusSources` | 生产者按（来源类型，来源 ID）排序的序号，只作分页键 | `source`：`item`（经本包公开道具字典引用）｜`title`／`diplomacySupport`／`effect`（+ `sourceId`）；`appliesTo`：`forge`／`enchant`／`both`；`addedPercent`：加算百分点，十进制字符串，**大于 0**、至多两位小数（`"5"`＝+5%）；`evidence`：`verified`／`unverified`；`statedText`：说明里写加成的原文或 `null`；`exclusion`：`stated`（带互斥原文）｜`none`（原文没写互斥）｜`unknown`（未读出） | 加值缺失、`null`、`0`、数字类型、超过两位小数都拒绝；数值未读出的来源（如外交支持）**不出行**，不写 0；面具、时尚等无出处的来源不收。是否叠加、封顶 100% 是界面口径，不在契约里推断 |
+| `enchantOperationSeries` | `enchantOperations.id` | `series`：目前只有 `puzzleBlockLv1To10`（拼图块 Lv1～10，B2 补充）；`materialChoice`：`eitherOfSlots`（`slots` 至少两个，如规则 `782` 为 `[1, 2]`，两槽原值都保留，不相加）｜`none` | 二选一**只能**标在已证系列：`series` 枚举就是边界，其他系列（圣域、证明之书、Lv11 起、锤子等）没有行，也就无法带此标记；新增系列要先证明再升级契约 |
+| `enchantSeriesEquipment` | 系列代码（1＝`puzzleBlockLv1To10`） | `equipmentOptionTypes`：该系列全部规则行 `_Item_OptionType` 的并集（装备 `_OptionType` 取值，至少一项） | 只用于判断“该类型被系列覆盖”；逐条规则是否适用仍看 `enchantOperations.prerequisite.optionType` 与装备类型相等。`prerequisite.optionClass` 是材料等级，不拿来比装备 |
+| `itemEnchantEligibility` | 装备道具 ID | `optionType`：装备原 `_OptionType`；`rejection`：`rejectedByText`（带原文，如 `40100101` 拒绝拼图）｜`notStated`（原文没写拒绝） | 拒绝优先于类型覆盖，界面只显示限制，不出规则和模拟；`notStated` **不等于**已证允许；没有行＝资料未接入 |
+
+[samples.mjs](samples.mjs) 的 `validSamples` 含称号 `720`（+5%、`both`）、规则 `782`（`[1, 2]` 二选一）、`40100101`（拒绝）各一行，`validVariants` 补充其他分支，`invalidSamples` 含二选一标在非拼图块系列、加值缺失等错误样本。样本里的文字只是占位串，不是游戏原文。
+

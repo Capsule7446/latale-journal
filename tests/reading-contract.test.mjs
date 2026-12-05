@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { assertManifest, assertChunk, collectionNames, collections, formatVersion, visitItemRefs } from '../contracts/reading-rules-v1/validate.mjs';
-import { validSamples, invalidSamples } from '../contracts/reading-rules-v1/samples.mjs';
+import { validSamples, validVariants, invalidSamples } from '../contracts/reading-rules-v1/samples.mjs';
 import { openRules, versionInput } from '../contracts/reading-rules-v1/read.mjs';
 
 const hash = v => createHash('sha256').update(v).digest('hex');
@@ -41,8 +41,9 @@ test('分片哈希不符必须报错，不能按无记录处理',async()=>{
   await assert.rejects(reader.find('publicItems',1),/damaged shard/);
 });
 
-// —— 道具详情标签补充集合（#18）——
-const detailTabCollections = ['abyssWashPools', 'battlePetProfiles', 'breakdownRuleGroups', 'dreamlingFragments', 'equipmentSetMembers',
+// —— 道具详情标签补充集合（#18）与模拟字段集合（J#15）——
+const simulationCollections = ['enchantOperationSeries', 'enchantSeriesEquipment', 'itemEnchantEligibility', 'successRateBonusSources'];
+const detailTabCollections = [...simulationCollections,'abyssWashPools', 'battlePetProfiles', 'breakdownRuleGroups', 'dreamlingFragments', 'equipmentSetMembers',
   'gemItemPositions', 'gemPositionMembers', 'itemAffixCandidates', 'itemDisplayPanels', 'itemEnchantSettings', 'itemExchangeResults',
   'itemGrowthLinks', 'itemQuestLinks', 'itemSources', 'itemUseEffects', 'itemUses', 'openBoxContents', 'petCodexEntries', 'petCodexLinks',
   'petFormationLinks', 'petPotentials', 'puppetFashionPacks', 'seedStages', 'spiritGrowthForms', 'spiritRebirthSources'];
@@ -84,6 +85,46 @@ test('新增集合里的道具引用都能被引用检查遍历，被过滤目�
   const itemEntries = [];
   visitItemRefs('itemGrowthLinks', validSamples.itemGrowthLinks, ref => itemEntries.push(ref));
   assert.equal(itemEntries.length, 1);
+});
+test('模拟字段：称号 720 +5% 适用锻造和镶嵌、规则 782 二选一、40100101 拒绝标记', () => {
+  const bonus = validSamples.successRateBonusSources;
+  assert.deepEqual(bonus.source, { kind: 'title', sourceId: 720 });
+  assert.equal(bonus.appliesTo, 'both');
+  assert.equal(bonus.addedPercent, '5');
+  const choice = validSamples.enchantOperationSeries;
+  assert.equal(choice.id, 782);
+  assert.deepEqual(choice.materialChoice, { state: 'eitherOfSlots', slots: [1, 2] });
+  const reject = validSamples.itemEnchantEligibility;
+  assert.equal(reject.id, 40100101);
+  assert.equal(reject.rejection.state, 'rejectedByText');
+  for (const name of simulationCollections) assertChunk(name, chunk(name, [validSamples[name]]));
+});
+test('模拟字段：补充合法变体通过校验', () => {
+  assert(validVariants.length >= 4);
+  for (const { collection, row, why } of validVariants) assert.doesNotThrow(() => assertChunk(collection, chunk(collection, [row])), `${collection}: ${why}`);
+});
+test('模拟字段：二选一只能标在已证的拼图块系列，其枚举是唯一边界', () => {
+  const series = collections.enchantOperationSeries.properties.series.enum;
+  assert.deepEqual(series, ['puzzleBlockLv1To10']);
+  assert.deepEqual(collections.enchantSeriesEquipment.properties.series.enum, series);
+  const row = { ...validSamples.enchantOperationSeries, series: 'proofBook' };
+  assert.throws(() => assertChunk('enchantOperationSeries', chunk('enchantOperationSeries', [row])), /invalid field/);
+});
+test('模拟字段：加值缺失、为 0、为 null、为数字都被拒绝，且不改旧集合', () => {
+  const row = validSamples.successRateBonusSources;
+  const bad = v => assert.throws(() => assertChunk('successRateBonusSources', chunk('successRateBonusSources', [v])), /invalid field/);
+  const { addedPercent, ...missing } = row;
+  bad(missing); bad({ ...row, addedPercent: null }); bad({ ...row, addedPercent: '0' }); bad({ ...row, addedPercent: 5 }); bad({ ...row, addedPercent: '-1' });
+  assert.deepEqual(Object.keys(collections.enchantOperations.properties), ['id', 'label', 'type', 'action', 'prerequisite', 'changeGroupCode',
+    'materials', 'ely', 'probabilityRange', 'failureCode', 'failureText', 'resultOptionId', 'resultState']);
+  assert.deepEqual(Object.keys(collections.itemEnchantSettings.properties), ['id', 'enchantableCount', 'baseSealCount']);
+});
+test('模拟字段：道具来源经引用检查遍历，称号来源没有道具引用', () => {
+  const refs = [];
+  visitItemRefs('successRateBonusSources', validVariants.find(v => v.row.id === 2).row, ref => refs.push(ref));
+  assert.deepEqual(refs, [{ id: 170171328, state: 'resolved' }]);
+  visitItemRefs('successRateBonusSources', validSamples.successRateBonusSources, ref => refs.push(ref));
+  assert.equal(refs.length, 1);
 });
 test('consumableBuffSlots.randomDraw 保留在契约里，只能标推算', () => {
   const draw = collections.consumableBuffSlots.properties.randomDraw.anyOf.find(x => x.type === 'object');

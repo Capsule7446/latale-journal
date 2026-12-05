@@ -24,4 +24,11 @@ for(const c of reader.manifest.collections) {
 assert.equal((await reader.find('enchantOperations',16177))?.action,'replace');
 assert.equal((await reader.find('puzzleResetCandidates',166200100))?.eligibility,'disabledByText');
 assert.equal((await reader.find('diplomacyRewards',600101))?.groups[0].groupId,600111);
+// 模拟字段（J#15）：称号 720 +5% 适用锻造和镶嵌；规则 782 两个材料槽二选一；40100101 原文拒绝镶嵌。
+const bonusRows=[],bonus=reader.manifest.collections.find(c=>c.name==='successRateBonusSources');
+for(let i=0;i<bonus.parts.length;i++) bonusRows.push(...await reader.page('successRateBonusSources',i));
+const title720=bonusRows.find(r=>r.source.kind==='title' && r.source.sourceId===720);
+assert(title720 && title720.appliesTo==='both' && title720.addedPercent==='5','successRateBonusSources: title 720 must be +5% for forge and enchant');
+assert.deepEqual((await reader.find('enchantOperationSeries',782))?.materialChoice,{state:'eitherOfSlots',slots:[1,2]});
+assert.equal((await reader.find('itemEnchantEligibility',40100101))?.rejection.state,'rejectedByText');
 console.log(JSON.stringify({format:reader.manifest.formatVersion,dataVersion:version,kind:reader.manifest.kind,collections:reader.manifest.collections.length,shards,rows:count}));

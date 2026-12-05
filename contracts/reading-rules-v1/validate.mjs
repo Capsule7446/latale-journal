@@ -37,7 +37,7 @@ function predicate(s) {
   else if (s.type === 'string') { const re = s.pattern ? new RegExp(s.pattern) : null; test = v => typeof v === 'string' && (!re || re.test(v)); }
   else if (s.type === 'boolean') test = v => typeof v === 'boolean';
   else if (s.type === 'null') test = v => v === null;
-  else if (s.type === 'array') { const element = predicate(s.items); test = v => Array.isArray(v) && v.every(element); }
+  else if (s.type === 'array') { const element = predicate(s.items), min = s.minItems ?? 0; test = v => Array.isArray(v) && v.length >= min && v.every(element); }
   else if (s.type === 'object') {
     const fields = Object.entries(s.properties).map(([k, sub]) => [k, predicate(sub)]);
     test = v => v !== null && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === fields.length && fields.every(([k, check]) => own(v, k) && check(v[k]));
