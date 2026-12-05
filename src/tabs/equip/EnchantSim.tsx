@@ -2,7 +2,16 @@ import { useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { CheckLabel } from "../../components";
+import { ENCHANT_PARAMS, readInteger, readRulePicks, writeRulePicks } from "../../routes.ts";
+import { runEngineInWorker } from "../../simulation/client.ts";
+import { SimHistory } from "../../simulation/History";
+import { sharedHistoryStore } from "../../simulation/history-store.ts";
+import { MultiResult } from "../../simulation/MultiResult";
+import { bonusText, multiSummary, settingsSignature } from "../../simulation/record.ts";
+import { useRestoredResult } from "../../simulation/result-cache.ts";
 import { SettingsPanel } from "../../simulation/SettingsPanel";
+import { SimRunBar } from "../../simulation/SimRunBar";
+import { DEFAULT_ROUNDS, useMultiRun } from "../../simulation/use-multi-run.ts";
 import {
   elyToRmb,
   isPriced,
@@ -12,11 +21,11 @@ import {
 } from "../../simulation/settings";
 import {
   SOCKET_TOTAL_BUDGET,
+  buildSimConfig,
   expectedOperations,
   runSocket,
 } from "../../simulation/socket";
 import type { SocketFailure, SocketResult } from "../../simulation/socket";
-import type { Summary } from "../../simulation/stats";
 import { formatCount, formatPercentRange, templateName } from "../shared/format";
 import { Section, Unproven, useAllRuleRows, useRuleRowsByIds, useTabEnv } from "../shared/rule-data";
 import type { Operation, SeriesRow } from "./enchant-rules";
@@ -34,7 +43,6 @@ import type { RateMode, SimChain } from "./enchant-sim-plan";
 
 type Option = RuleRows["enchantOptions"];
 
-const ROUND_CHOICES = [1, 100, 1_000, 10_000] as const;
 const SCHEME_LABELS = ["方案一", "方案二", "方案三", "方案四"];
 const STATUS_LABEL = { completed: "完成", destroyed: "装备损坏", limit: "达到操作上限" } as const;
 
@@ -61,37 +69,6 @@ function parseValue(text: string): { kind: "empty" } | { kind: "value"; value: n
   return /^\d+$/.test(trimmed) && Number.isSafeInteger(Number(trimmed))
     ? { kind: "value", value: Number(trimmed) }
     : { kind: "invalid" };
-}
-
-function SummaryTable({
-  rows,
-}: {
-  rows: { label: ReactNode; summary: Summary; key: string }[];
-}) {
-  return (
-    <table className="rule-table sim-result-table">
-      <thead>
-        <tr>
-          <th scope="col">项目</th>
-          <th scope="col">最少</th>
-          <th scope="col">中位数</th>
-          <th scope="col">90% 分位</th>
-          <th scope="col">最多</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(({ label, summary, key }) => (
-          <tr key={key} data-row={key}>
-            <th scope="row">{label}</th>
-            <td>{number1(summary.min)}</td>
-            <td>{number1(summary.median)}</td>
-            <td>{number1(summary.p90)}</td>
-            <td>{number1(summary.max)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
 }
 
 function Result({
@@ -122,7 +99,7 @@ function Result({
       <p className="muted">
         〔按配置率模拟，不是服内概率〕种子 {String(result.seed)}（同一设置同一种子可复现）。
       </p>
-      {stats.hitLimit && (
+      {stats.hitLimit && single && (
         <p className="sim-warning" role="status">
           有 {stats.status.limit} 轮达到单轮 10,000,000 次操作的上限后停止，这些轮没有完成。
         </p>
@@ -181,39 +158,26 @@ function Result({
           </div>
         </dl>
       ) : (
-        <>
-          <p data-testid="sim-status-counts">
-            共 {formatCount(result.rounds)} 轮：完成 {formatCount(stats.status.completed)}、装备损坏{" "}
-            {formatCount(stats.status.destroyed)}
-            {stats.status.limit > 0 && `、达到上限 ${formatCount(stats.status.limit)}`}
-            。{levelLabel(startLevel)} 起步。
-          </p>
-          <SummaryTable
-            rows={[
-              { key: "attempts", label: "操作次数", summary: stats.attempts },
-              { key: "successes", label: "成功次数", summary: stats.successes },
-              { key: "level", label: "最终等级", summary: result.finalLevel },
-              ...(result.finalValue
-                ? [{ key: "value", label: "最终数值（完成的轮）", summary: result.finalValue }]
-                : []),
-              { key: "ely", label: "Ely", summary: stats.ely },
-              ...materialKeys.map((key) => ({
-                key: `material-${key}`,
-                label: nameOf(key),
-                summary: stats.materials[key]!,
-              })),
-              ...(stats.value && stats.valueComplete
-                ? [{ key: "total", label: "折算总值（Ely）", summary: stats.value }]
-                : []),
-            ]}
-          />
-          {stats.value && !stats.valueComplete && (
-            <p className="muted" data-testid="sim-unpriced">
-              折算总值未给：这些材料没填单价（不按 0 计）：
-              {stats.unpriced.map(nameOf).join("、")}
-            </p>
-          )}
-        </>
+        <MultiResult
+          stats={stats}
+          nameOf={nameOf}
+          elyPerRmb={elyPerRmb}
+          limitNote={`有 ${stats.status.limit} 轮达到单轮 10,000,000 次操作的上限后停止，这些轮没有完成。`}
+          statusLine={
+            <>
+              共 {formatCount(result.rounds)} 轮：完成 {formatCount(stats.status.completed)}、装备损坏{" "}
+              {formatCount(stats.status.destroyed)}
+              {stats.status.limit > 0 && `、达到上限 ${formatCount(stats.status.limit)}`}
+              。{levelLabel(startLevel)} 起步。
+            </>
+          }
+          extraRows={[
+            { key: "level", label: "最终等级", summary: result.finalLevel },
+            ...(result.finalValue
+              ? [{ key: "value", label: "最终数值（完成的轮）", summary: result.finalValue }]
+              : []),
+          ]}
+        />
       )}
       {result.target && (
         <p data-testid="sim-target">
@@ -241,25 +205,33 @@ export function EnchantSim({
   options: ReadonlyMap<number, Option>;
   series: ReadonlyMap<number, SeriesRow>;
 }) {
-  const { manifest } = useTabEnv();
+  const { manifest, params, update, item } = useTabEnv();
   const chains = useMemo(() => buildChains(operations, options, series), [operations, options, series]);
   const bonusRows = useAllRuleRows("successRateBonusSources", manifest);
   const { settings } = useSimSettings();
   const ids = useId();
 
-  const [groupPick, setGroupPick] = useState<number | null>(null);
-  const [startPick, setStartPick] = useState<number | null>(null);
-  const [targetPick, setTargetPick] = useState<number | null>(null);
-  const [rulePick, setRulePick] = useState<Record<number, number>>({});
-  const [scheme, setScheme] = useState(0);
-  const [rate, setRate] = useState<RateMode>("min");
-  const [failure, setFailure] = useState<SocketFailure>("destroy");
-  const [startText, setStartText] = useState("");
-  const [targetText, setTargetText] = useState("");
-  const [rounds, setRounds] = useState<number>(1);
-  const [outcome, setOutcome] = useState<
-    { kind: "result"; result: SocketResult; startLevel: number } | { kind: "error"; message: string } | null
-  >(null);
+  // 词条组、起点、目标、各级规则、材料方案、取值方式、失败后果都在 URL 里：分享链接与返回都能还原。
+  const groupPick = readInteger(params, ENCHANT_PARAMS.group);
+  const startPick = readInteger(params, ENCHANT_PARAMS.start);
+  const targetPick = readInteger(params, ENCHANT_PARAMS.target);
+  const rulePick = readRulePicks(params);
+  const schemeParam = readInteger(params, ENCHANT_PARAMS.scheme);
+  const scheme = schemeParam !== null && schemeParam < SCHEME_LABELS.length ? schemeParam : 0;
+  const rateParam = params.get(ENCHANT_PARAMS.rate);
+  const rate: RateMode = RATE_MODES.find(({ mode }) => mode === rateParam)?.mode ?? "min";
+  const failure: SocketFailure = params.get(ENCHANT_PARAMS.fail) === "stay" ? "stay" : "destroy";
+  const startText = params.get(ENCHANT_PARAMS.startValue) ?? "";
+  const targetText = params.get(ENCHANT_PARAMS.targetValue) ?? "";
+  const [rounds, setRounds] = useState<number>(DEFAULT_ROUNDS);
+  const multi = useMultiRun();
+  const [outcome, setOutcome] = useRestoredResult<{
+    sig: string;
+    settingsSig: string;
+    result: SocketResult;
+    startLevel: number;
+  }>(`${item.id}:enchant`);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const chain: SimChain | undefined =
     chains.find((entry) => entry.group === groupPick) ?? chains[0];
@@ -318,34 +290,69 @@ export function EnchantSim({
     bonusRows.status === "ready" ? totalBonus(bonusRows.value, "enchant", settings.bonuses) : null;
   const bonusFraction = bonus?.fraction ?? 0;
 
-  const run = () => {
-    if (!built.ok) return;
+  const sig = built.ok ? JSON.stringify(built.plan) : "";
+  const settingsSig = settingsSignature(settings);
+
+  /** 预计操作次数是否在一次能跑的范围内；不在就给出原因。 */
+  const check = (count: number): string | null => {
+    if (!built.ok) return null;
     const expected = expectedOperations(built.plan, bonusFraction);
-    if (!Number.isFinite(expected)) {
-      setOutcome({ kind: "error", message: "取定的成功率为 0，留在原级重试永远不会成功。请换取值方式或选择装备损坏。" });
-      return;
-    }
-    if (expected * rounds > SOCKET_TOTAL_BUDGET) {
-      setOutcome({
-        kind: "error",
-        message: `预计要约 ${formatCount(Math.round(expected * rounds))} 次操作，超过一次能跑的范围，请减少轮数。`,
-      });
-      return;
-    }
+    if (!Number.isFinite(expected))
+      return "取定的成功率为 0，留在原级重试永远不会成功。请换取值方式或选择装备损坏。";
+    if (expected * count > SOCKET_TOTAL_BUDGET)
+      return `预计要约 ${formatCount(Math.round(expected * count))} 次操作，超过一次能跑的范围，请减少轮数。`;
+    return null;
+  };
+  const record = (mode: "single" | "multi", count: number, summary: string) => {
+    if (!built.ok || target === undefined) return;
+    sharedHistoryStore().add(String(item.id), {
+      scene: "enchant",
+      mode,
+      rounds: count,
+      target: levelLabel(target),
+      bonus: bonusText(bonus?.percentagePoints ?? 0),
+      plan:
+        `属性组 ${chain!.group} · 规则 ${built.rules.map((rule) => rule.operation.id).join("、")}` +
+        (alternatives ? ` · ${SCHEME_LABELS[scheme]}` : ""),
+      summary,
+    });
+  };
+  const runOnce = () => {
+    if (!built.ok) return;
+    multi.reset();
+    const message = check(1);
+    setProblem(message);
+    if (message) return;
     try {
-      setOutcome({
-        kind: "result",
-        startLevel: start,
-        result: runSocket({
-          plan: built.plan,
-          bonus: bonusFraction,
-          rounds,
-          prices: priceTable(settings),
-        }),
-      });
+      const result = runSocket({ plan: built.plan, bonus: bonusFraction, rounds: 1, prices: priceTable(settings) });
+      setOutcome({ sig, settingsSig, result, startLevel: start });
+      const { stats } = result;
+      const status = stats.status.completed ? "completed" : stats.status.destroyed ? "destroyed" : "limit";
+      record(
+        "single",
+        1,
+        `${STATUS_LABEL[status]} · 最终 ${levelLabel(result.finalLevel.max)} · 操作 ${formatCount(stats.attempts.max)} 次` +
+          (stats.value && stats.valueComplete ? ` · 折算总值 ${formatCount(Math.round(stats.value.max))} Ely` : " · 折算总值：有材料未定价"),
+      );
     } catch (error) {
-      setOutcome({ kind: "error", message: error instanceof Error ? error.message : String(error) });
+      setProblem(error instanceof Error ? error.message : String(error));
     }
+  };
+  const runMany = async () => {
+    if (!built.ok) return;
+    const message = check(rounds);
+    setProblem(message);
+    if (message) return;
+    const { plan } = built;
+    const count = rounds;
+    const prices = priceTable(settings);
+    const done = await multi.start((progress) =>
+      runEngineInWorker({ config: buildSimConfig(plan, bonusFraction), rounds: count, prices, socket: plan }, progress),
+    );
+    if (!done?.socket) return;
+    const result: SocketResult = { seed: done.seed, rounds: count, stats: done.stats, ...done.socket };
+    setOutcome({ sig, settingsSig, result, startLevel: start });
+    record("multi", count, `完成 ${formatCount(done.stats.status.completed)}／损坏 ${formatCount(done.stats.status.destroyed)} · ${multiSummary(done.stats)}`);
   };
 
   const materialCandidates = useMemo(
@@ -371,23 +378,21 @@ export function EnchantSim({
       <form
         className="sim-form"
         aria-label="镶嵌模拟"
-        onSubmit={(event) => {
-          event.preventDefault();
-          run();
-        }}
+        onSubmit={(event) => event.preventDefault()}
       >
         <div className="sim-field">
           <label htmlFor={`${ids}-group`}>词条</label>
           <select
             id={`${ids}-group`}
             value={chain.group}
-            onChange={(event) => {
-              setGroupPick(Number(event.target.value));
-              setStartPick(null);
-              setTargetPick(null);
-              setRulePick({});
-              setOutcome(null);
-            }}
+            onChange={(event) =>
+              update({
+                [ENCHANT_PARAMS.group]: event.target.value,
+                [ENCHANT_PARAMS.start]: null,
+                [ENCHANT_PARAMS.target]: null,
+                [ENCHANT_PARAMS.rules]: null,
+              })
+            }
           >
             {chains.map((entry) => (
               <option key={entry.group} value={entry.group}>
@@ -401,11 +406,9 @@ export function EnchantSim({
           <select
             id={`${ids}-start`}
             value={start}
-            onChange={(event) => {
-              setStartPick(Number(event.target.value));
-              setTargetPick(null);
-              setOutcome(null);
-            }}
+            onChange={(event) =>
+              update({ [ENCHANT_PARAMS.start]: event.target.value, [ENCHANT_PARAMS.target]: null })
+            }
           >
             {starts.map((level) => (
               <option key={level} value={level}>
@@ -424,7 +427,7 @@ export function EnchantSim({
               placeholder="未填写"
               value={startText}
               aria-invalid={startParsed.kind === "invalid"}
-              onChange={(event) => setStartText(event.target.value)}
+              onChange={(event) => update({ [ENCHANT_PARAMS.startValue]: event.target.value || null })}
             />
             <span className="muted">
               {startRange
@@ -440,10 +443,7 @@ export function EnchantSim({
             id={`${ids}-target`}
             value={target ?? ""}
             disabled={targets.length === 0}
-            onChange={(event) => {
-              setTargetPick(Number(event.target.value));
-              setOutcome(null);
-            }}
+            onChange={(event) => update({ [ENCHANT_PARAMS.target]: event.target.value })}
           >
             {targets.map((level) => (
               <option key={level} value={level}>
@@ -461,7 +461,7 @@ export function EnchantSim({
             placeholder="未填写"
             value={targetText}
             aria-invalid={targetParsed.kind === "invalid"}
-            onChange={(event) => setTargetText(event.target.value)}
+            onChange={(event) => update({ [ENCHANT_PARAMS.targetValue]: event.target.value || null })}
           />
           <span className="muted">只统计完成的轮里数值达标的轮数；不会自动洗练。</span>
         </div>
@@ -480,10 +480,11 @@ export function EnchantSim({
               <select
                 id={`${ids}-rule-${from}`}
                 value={rulePick[from] ?? rules[0]!.operation.id}
-                onChange={(event) => {
-                  setRulePick({ ...rulePick, [from]: Number(event.target.value) });
-                  setOutcome(null);
-                }}
+                onChange={(event) =>
+                  update({
+                    [ENCHANT_PARAMS.rules]: writeRulePicks({ ...rulePick, [from]: Number(event.target.value) }),
+                  })
+                }
               >
                 {rules.map((rule) => (
                   <option key={rule.operation.id} value={rule.operation.id}>
@@ -504,10 +505,7 @@ export function EnchantSim({
                   type="radio"
                   name={`${ids}-scheme`}
                   checked={scheme === index}
-                  onChange={() => {
-                    setScheme(index);
-                    setOutcome(null);
-                  }}
+                  onChange={() => update({ [ENCHANT_PARAMS.scheme]: index ? String(index) : null })}
                 />
                 <span>{label}</span>
               </label>
@@ -521,10 +519,9 @@ export function EnchantSim({
             <select
               id={`${ids}-rate`}
               value={rate}
-              onChange={(event) => {
-                setRate(event.target.value as RateMode);
-                setOutcome(null);
-              }}
+              onChange={(event) =>
+                update({ [ENCHANT_PARAMS.rate]: event.target.value === "min" ? null : event.target.value })
+              }
             >
               {RATE_MODES.map(({ mode, label }) => (
                 <option key={mode} value={mode}>
@@ -544,33 +541,12 @@ export function EnchantSim({
                 type="radio"
                 name={`${ids}-failure`}
                 checked={failure === kind}
-                onChange={() => {
-                  setFailure(kind);
-                  setOutcome(null);
-                }}
+                onChange={() => update({ [ENCHANT_PARAMS.fail]: kind === "destroy" ? null : kind })}
               />
               <span>{FAILURE_LABEL[kind]}</span>
             </label>
           ))}
         </fieldset>
-
-        <div className="sim-field">
-          <label htmlFor={`${ids}-rounds`}>模拟轮数</label>
-          <select
-            id={`${ids}-rounds`}
-            value={rounds}
-            onChange={(event) => {
-              setRounds(Number(event.target.value));
-              setOutcome(null);
-            }}
-          >
-            {ROUND_CHOICES.map((count) => (
-              <option key={count} value={count}>
-                {formatCount(count)}
-              </option>
-            ))}
-          </select>
-        </div>
 
         {built.ok && (
           <table className="rule-table sim-route" aria-label="本次路线">
@@ -616,21 +592,30 @@ export function EnchantSim({
             已计入成功率加成 +{number1(bonus.percentagePoints)}%（来自下方设置；加成后超过 100% 按 100% 算）。
           </p>
         )}
-        <div className="sim-actions">
-          <button type="submit" className="button" disabled={!built.ok}>
-            开始模拟
-          </button>
-          {!built.ok && <span className="muted">{built.reason}</span>}
-        </div>
+        <SimRunBar
+          canRun={built.ok}
+          blocked={built.ok ? undefined : built.reason}
+          rounds={rounds}
+          onRounds={setRounds}
+          run={multi.state}
+          onSingle={runOnce}
+          onMulti={() => void runMany()}
+          onCancel={multi.cancel}
+        />
       </form>
 
       <div aria-live="polite">
-        {outcome?.kind === "error" && (
+        {problem && (
           <p className="sim-warning" role="alert">
-            {outcome.message}
+            {problem}
           </p>
         )}
-        {outcome?.kind === "result" && (
+        {outcome?.sig === sig && outcome.settingsSig !== settingsSig && (
+          <p className="muted" role="status" data-testid="sim-stale">
+            加成或材料单价在这次结果之后改过：下面仍是按当时设置算的结果，重新模拟才会更新。
+          </p>
+        )}
+        {outcome?.sig === sig && (
           <Result
             result={outcome.result}
             nameOf={nameOf}
@@ -639,6 +624,7 @@ export function EnchantSim({
           />
         )}
       </div>
+      <SimHistory itemId={String(item.id)} />
 
       <details className="sim-settings-details">
         <summary>模拟设置：成功率加成、材料单价、人民币兑 Ely</summary>

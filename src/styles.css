@@ -2454,3 +2454,100 @@ legend {
   cursor: pointer;
   font-size: 12px;
 }
+
+/* 模拟共用：运行条、进度、花费分布、历史记录 */
+.sim-run-bar {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.sim-run-bar .sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.sim-run-bar .sim-multi {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sim-run-bar select {
+  min-height: 36px;
+}
+.sim-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.sim-progress progress {
+  flex: 1 1 180px;
+  min-width: 140px;
+  height: 14px;
+}
+.sim-distribution {
+  margin: 14px 0 6px;
+}
+.sim-distribution figcaption {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.distribution-chart {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+}
+.distribution-bar {
+  fill: var(--primary);
+  opacity: 0.65;
+}
+.distribution-axis {
+  stroke: var(--border);
+}
+.distribution-marker line {
+  stroke: var(--allowed);
+  stroke-width: 1.5;
+}
+.distribution-marker text,
+.distribution-tick {
+  fill: var(--foreground);
+  font-size: 11px;
+}
+.distribution-tick {
+  fill: var(--muted-foreground);
+}
+.distribution-table {
+  max-width: 640px;
+}
+.sim-history {
+  margin-top: 22px;
+}
+.sim-history .section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.history-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.history-list > li {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.7;
+}
+.history-list > li:last-child {
+  border-bottom: 0;
+}
+.history-list .sim-chip {
+  margin-left: 6px;
+}

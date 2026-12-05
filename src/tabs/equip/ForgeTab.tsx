@@ -2,12 +2,22 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { ItemRef, RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import type { RoutePlan } from "../../display-model.ts";
-import { pickRecipe, readSimParams, simParamNames } from "../../routes.ts";
+import { pickRecipe, readSimParams, simParamNames, writeRates } from "../../routes.ts";
 import type { FailChoice, SimGroup } from "../../routes.ts";
 import { SettingsPanel } from "../../simulation/SettingsPanel";
-import { elyToRmb, totalBonus, useSimSettings } from "../../simulation/settings.ts";
+import { elyToRmb, priceTable, totalBonus, useSimSettings } from "../../simulation/settings.ts";
 import type { BonusRow } from "../../simulation/settings.ts";
 import { ENHANCE_ATTEMPT_LIMIT } from "../../simulation/engine.ts";
+import { runEngineInWorker } from "../../simulation/client.ts";
+import { SimHistory } from "../../simulation/History";
+import { sharedHistoryStore } from "../../simulation/history-store.ts";
+import { MultiResult } from "../../simulation/MultiResult";
+import { bonusText, multiSummary, settingsSignature } from "../../simulation/record.ts";
+import { useRestoredResult } from "../../simulation/result-cache.ts";
+import type { Seed } from "../../simulation/rng.ts";
+import { SimRunBar } from "../../simulation/SimRunBar";
+import type { SeriesStats } from "../../simulation/stats.ts";
+import { DEFAULT_ROUNDS, useMultiRun } from "../../simulation/use-multi-run.ts";
 import { formatCount } from "../shared/format";
 import { MaterialList } from "../shared/parts";
 import {
@@ -207,6 +217,15 @@ const END_LABEL = {
   limit: `到达 ${formatCount(ENHANCE_ATTEMPT_LIMIT)} 次上限，已停止`,
 } as const;
 
+type SingleRound = ReturnType<typeof runSimulation>;
+/** 本次结果；sig 是路线与选择（不含加成、单价），settingsSig 是当时的加成与单价。 */
+type Outcome =
+  | { kind: "single"; sig: string; settingsSig: string; round: SingleRound }
+  | { kind: "multi"; sig: string; settingsSig: string; seed: Seed; stats: SeriesStats };
+
+const materialName = (names: ReadonlyMap<number, string>, key: string) =>
+  names.get(Number(key)) ?? (/^\d+$/.test(key) ? `道具 #${key}` : "非公开道具");
+
 function SimResult({
   round,
   materialKeys,
@@ -224,8 +243,7 @@ function SimResult({
   const total = value.priced + (hasEly ? round.ely : 0);
   const rmb = value.complete ? elyToRmb(total, settings.elyPerRmb) : null;
   const usedKeys = materialKeys.filter((key) => (usage[key] ?? 0) > 0);
-  const nameOf = (key: string) =>
-    names.get(Number(key)) ?? (/^\d+$/.test(key) ? `道具 #${key}` : "非公开道具");
+  const nameOf = (key: string) => materialName(names, key);
   return (
     <div className="sim-result" data-testid="sim-result" data-status={round.status}>
       <dl className="fact-list">
@@ -279,19 +297,23 @@ function SimResult({
 }
 
 function RouteGroup({ group, title, note, plan, stages, names, bonus, bonusNote, hasEly }: GroupProps) {
-  const { params, update } = useTabEnv();
+  const { params, update, item } = useTabEnv();
   const { settings } = useSimSettings();
   const paramNames = simParamNames(group);
-  const { target: requested, picks, fail } = readSimParams(params, group);
-  const [percents, setPercents] = useState<Record<number, number>>({});
-  const [outcome, setOutcome] = useState<{ sig: string; round: ReturnType<typeof runSimulation> } | null>(null);
+  // 目标阶、所选方案、失败选择、区间内取值都在 URL 里：分享链接与返回都能还原。
+  const { target: requested, picks, fail, percents } = readSimParams(params, group);
+  const [outcome, setOutcome] = useRestoredResult<Outcome>(`${item.id}:${group}`);
+  const [rounds, setRounds] = useState<number>(DEFAULT_ROUNDS);
+  const multi = useMultiRun();
 
   const picked = stages.filter((stage) => stage.pickedId !== null);
   const target = requested !== null && requested <= picked.length ? requested : null;
   const optionOf = (stage: StageRow) => stage.options.find((o) => o.recipeId === stage.pickedId);
   const inputs = picked.map((stage) => optionOf(stage)!.input);
   const build = target ? buildSimulation(inputs, target, { unset: fail, percents, bonus }) : null;
-  const sig = build?.ok ? JSON.stringify([group, build.config]) : "";
+  // 加成属于设置，不进签名：改了加成，结果仍在，只提示它按运行时的设置算。
+  const sig = build?.ok ? JSON.stringify([group, { ...build.config, bonus: 0 }]) : "";
+  const settingsSig = settingsSignature(settings);
 
   const nameOf = (stage: StageRow) => {
     const option = optionOf(stage)!;
@@ -301,8 +323,43 @@ function RouteGroup({ group, title, note, plan, stages, names, bonus, bonusNote,
   };
   const more = plan.end === "choose" || plan.end === "limit";
 
-  const run = () => {
-    if (build?.ok) setOutcome({ sig, round: runSimulation(build.config) });
+  const record = (mode: "single" | "multi", count: number, summary: string) => {
+    if (!target) return;
+    sharedHistoryStore().add(String(item.id), {
+      scene: group,
+      mode,
+      rounds: count,
+      target: `+${target}`,
+      bonus: bonusText(bonus * 100),
+      plan: `配方 ${picked.slice(0, target).map((stage) => `#${stage.pickedId}`).join("、")}`,
+      summary,
+    });
+  };
+  const runOnce = () => {
+    if (!build?.ok) return;
+    multi.reset();
+    const round = runSimulation(build.config);
+    setOutcome({ kind: "single", sig, settingsSig, round });
+    const value = valueOfUsage(round.materials, settings.prices);
+    record(
+      "single",
+      1,
+      `${formatCount(round.attempts)} 次（成功 ${formatCount(round.successes)}／失败 ${formatCount(round.failures)}）` +
+        (hasEly ? ` · ${formatCount(round.ely)} Ely` : "") +
+        (value.complete
+          ? ` · 折算总值 ${formatCount(value.priced + (hasEly ? round.ely : 0))} Ely`
+          : " · 折算总值：有材料未定价"),
+    );
+  };
+  const runMany = async () => {
+    if (!build?.ok) return;
+    const { config } = build;
+    const prices = priceTable(settings);
+    const count = rounds;
+    const done = await multi.start((progress) => runEngineInWorker({ config, rounds: count, prices }, progress));
+    if (!done) return;
+    setOutcome({ kind: "multi", sig, settingsSig, seed: done.seed, stats: done.stats });
+    record("multi", count, multiSummary(done.stats, hasEly));
   };
 
   return (
@@ -410,10 +467,12 @@ function RouteGroup({ group, title, note, plan, stages, names, bonus, bonusNote,
                                 value={percent}
                                 onChange={(event) => {
                                   const value = event.target.valueAsNumber;
-                                  setPercents((current) => ({
-                                    ...current,
-                                    [option.recipeId]: Number.isFinite(value) ? value : range.min,
-                                  }));
+                                  update({
+                                    [paramNames.rate]: writeRates({
+                                      ...percents,
+                                      [option.recipeId]: Number.isFinite(value) ? value : range.min,
+                                    }),
+                                  });
                                 }}
                               />
                             </div>
@@ -467,11 +526,32 @@ function RouteGroup({ group, title, note, plan, stages, names, bonus, bonusNote,
               <p className="muted">
                 按配置成功率模拟，配置率不是服内实得概率。{bonusNote}
               </p>
-              <button type="button" className="button" onClick={run}>
-                开始模拟
-              </button>
-              {outcome?.sig === sig && build.ok && (
+              <SimRunBar
+                canRun
+                rounds={rounds}
+                onRounds={setRounds}
+                run={multi.state}
+                onSingle={runOnce}
+                onMulti={() => void runMany()}
+                onCancel={multi.cancel}
+              />
+              {outcome?.sig === sig && outcome.settingsSig !== settingsSig && (
+                <p className="muted" role="status" data-testid="sim-stale">
+                  加成或材料单价在这次结果之后改过：下面仍是按当时设置算的结果，重新模拟才会更新。
+                </p>
+              )}
+              {outcome?.sig === sig && outcome.kind === "single" && build.ok && (
                 <SimResult round={outcome.round} materialKeys={build.materialKeys} names={names} hasEly={hasEly} />
+              )}
+              {outcome?.sig === sig && outcome.kind === "multi" && (
+                <MultiResult
+                  stats={outcome.stats}
+                  hasEly={hasEly}
+                  elyPerRmb={settings.elyPerRmb}
+                  nameOf={(key) => materialName(names, key)}
+                  statusLine={`共 ${formatCount(outcome.stats.rounds)} 轮：${END_LABEL.completed} ${formatCount(outcome.stats.status.completed)}、${END_LABEL.destroyed} ${formatCount(outcome.stats.status.destroyed)}${outcome.stats.status.limit > 0 ? `、${END_LABEL.limit} ${formatCount(outcome.stats.status.limit)}` : ""}。种子 ${String(outcome.seed)}。`}
+                  limitNote={`有 ${formatCount(outcome.stats.status.limit)} 轮达到 ${formatCount(ENHANCE_ATTEMPT_LIMIT)} 次上限后停止，这些轮没有完成。`}
+                />
               )}
             </>
           )}
@@ -578,6 +658,7 @@ function ForgeBody({ id, links }: { id: number; links: RuleRows["itemGrowthLinks
           )}
         </Gate>
       )}
+      {(hasForge || hasRefining) && <SimHistory itemId={String(id)} />}
       {(hasForge || hasRefining) && (
         <details className="sim-settings-details">
           <summary>模拟设置：加成、材料单价、人民币比例</summary>

@@ -11,9 +11,25 @@ import {
   type AwakeningRun,
   type PoolCandidate,
 } from "../../simulation/awakening.ts";
+import { AWAKEN_PARAMS, readInteger } from "../../routes.ts";
+import { runAwakeningInWorker } from "../../simulation/client.ts";
+import { Distribution } from "../../simulation/Distribution.tsx";
+import { distributionOfAttempts } from "../../simulation/distribution.ts";
+import type { DistributionResult } from "../../simulation/distribution.ts";
+import { SimHistory } from "../../simulation/History.tsx";
+import { sharedHistoryStore } from "../../simulation/history-store.ts";
+import { SummaryTable } from "../../simulation/MultiResult.tsx";
+import type { SummaryRow } from "../../simulation/MultiResult.tsx";
+import { settingsSignature } from "../../simulation/record.ts";
+import { useRestoredResult } from "../../simulation/result-cache.ts";
 import { createRng, randomSeed } from "../../simulation/rng.ts";
+import type { Seed } from "../../simulation/rng.ts";
 import { SettingsPanel } from "../../simulation/SettingsPanel.tsx";
-import { elyToRmb, isPriced, useSimSettings, type PriceCandidate } from "../../simulation/settings.ts";
+import { SimRunBar } from "../../simulation/SimRunBar.tsx";
+import { elyToRmb, isPriced, priceTable, useSimSettings, type PriceCandidate } from "../../simulation/settings.ts";
+import { summarize } from "../../simulation/stats.ts";
+import type { Summary } from "../../simulation/stats.ts";
+import { DEFAULT_ROUNDS, useMultiRun } from "../../simulation/use-multi-run.ts";
 import { fillRange, fillTemplate, formatCount } from "../shared/format";
 import { Gate, ItemRefView, useRuleRowsByIds, useTabEnv } from "../shared/rule-data";
 
@@ -100,7 +116,8 @@ function Simulator({
   pools: Map<number, Pool>;
   nameOf: (candidate: Candidate) => string;
 }) {
-  const [stageId, setStageId] = useState(stages[0]?.id ?? 0);
+  const { params, update } = useTabEnv();
+  const stageId = readInteger(params, AWAKEN_PARAMS.stage);
   const stage = stages.find((s) => s.id === stageId) ?? stages[0];
   const prepared = useMemo(
     () => (stage ? prepare(stage, pools.get(stage.poolId)) : null),
@@ -121,7 +138,13 @@ function Simulator({
         <select
           id={stageSelectId}
           value={stage.id}
-          onChange={(event) => setStageId(Number(event.target.value))}
+          onChange={(event) =>
+            update({
+              [AWAKEN_PARAMS.stage]: event.target.value,
+              [AWAKEN_PARAMS.attribute]: null,
+              [AWAKEN_PARAMS.value]: null,
+            })
+          }
         >
           {stages.map((s) => (
             <option key={s.id} value={s.id}>
@@ -141,13 +164,26 @@ function Simulator({
   );
 }
 
-interface RunState {
-  run: AwakeningRun;
-  seed: number;
+interface Common {
+  /** 阶段、目标词条、目标数值；变了，结果就不属于当前选择。 */
+  sig: string;
+  /** 结果出来时的加成与单价；之后改了，结果不重算，只提示。 */
+  settingsSig: string;
+  seed: Seed;
   target: { name: string; value: number };
   /** 本次所选阶段，结果按它计费。 */
   stage: Stage;
 }
+type Outcome =
+  | (Common & { kind: "single"; run: AwakeningRun })
+  | (Common & {
+      kind: "multi";
+      rounds: number;
+      attempts: Summary;
+      /** 达到单次上限仍未命中的轮数（这些轮按上限次数计入）。 */
+      limited: number;
+      distribution: DistributionResult;
+    });
 
 function Form({
   stage,
@@ -167,10 +203,14 @@ function Form({
     () => targets.map((t) => ({ ...t, name: nameOf(candidateById.get(t.first.id)!) })),
     [targets, candidateById, nameOf],
   );
-  const [attribute, setAttribute] = useState(named[0]!.attribute);
+  const { params, update, item } = useTabEnv();
+  const attribute = params.get(AWAKEN_PARAMS.attribute);
   const current = named.find((t) => t.attribute === attribute) ?? named[0]!;
-  const [draft, setDraft] = useState(String(current.max));
-  const [result, setResult] = useState<RunState | null>(null);
+  const draft = params.get(AWAKEN_PARAMS.value) ?? String(current.max);
+  const [result, setResult] = useRestoredResult<Outcome>(`${item.id}:awakening`);
+  const [rounds, setRounds] = useState<number>(DEFAULT_ROUNDS);
+  const multi = useMultiRun();
+  const { settings } = useSimSettings();
   const attributeId = useId();
   const valueId = useId();
   const hintId = useId();
@@ -194,11 +234,82 @@ function Form({
       (itemNames.status === "ready" ? itemNames.value.get(id)?.name : null) ?? `道具 ${id}`,
   }));
 
+  const sig = JSON.stringify([stage.id, current.attribute, value]);
+  const settingsSig = settingsSignature(settings);
+  const record = (mode: "single" | "multi", count: number, summary: string) => {
+    if (value === null) return;
+    sharedHistoryStore().add(String(item.id), {
+      scene: "awakening",
+      mode,
+      rounds: count,
+      target: `${current.name} ≥ ${value}`,
+      bonus: "无加成",
+      plan: `第 ${stage.step} 阶段 · #${stage.id}`,
+      summary: `${summary}（${ESTIMATE_TAG}）`,
+    });
+  };
   const start = () => {
     if (value === null || problem) return;
+    multi.reset();
     const seed = randomSeed();
     const run = simulateAwakening(model, { attribute: current.attribute, value }, createRng(seed));
-    setResult({ run, seed, target: { name: current.name, value }, stage });
+    setResult({ kind: "single", sig, settingsSig, run, seed, target: { name: current.name, value }, stage });
+    const cost = costOf(stage, run.attempts, settings);
+    record(
+      "single",
+      1,
+      `${run.status === "hit" ? "命中" : "达到上限未命中"}，洗练 ${formatCount(run.attempts)} 次 · Ely ${formatCount(cost.ely)}` +
+        (cost.total === null ? " · 折算总值：有材料未定价" : ` · 折算总值 ${money(cost.total)} Ely`),
+    );
+  };
+  const startMany = async () => {
+    if (value === null || problem) return;
+    const count = rounds;
+    const target = { attribute: current.attribute, value };
+    const done = await multi.start((progress) =>
+      runAwakeningInWorker(
+        {
+          candidates: [...model.candidates],
+          thresholds: [...stage.countThresholdPercents],
+          target,
+          rounds: count,
+        },
+        progress,
+      ),
+    );
+    if (!done) return;
+    const distribution = distributionOfAttempts(
+      done.attempts,
+      {
+        ely: stage.ely,
+        materials: stage.materials.map((m) => ({
+          key: m.item.id === null ? null : String(m.item.id),
+          count: m.count,
+        })),
+      },
+      priceTable(settings),
+    );
+    const attempts = summarize(done.attempts);
+    setResult({
+      kind: "multi",
+      sig,
+      settingsSig,
+      seed: done.seed,
+      target: { name: current.name, value },
+      stage,
+      rounds: count,
+      attempts,
+      limited: done.limited,
+      distribution,
+    });
+    record(
+      "multi",
+      count,
+      `洗练次数 中位数 ${formatCount(attempts.median)} · 90% 分位 ${formatCount(attempts.p90)} · 最多 ${formatCount(attempts.max)}` +
+        (distribution.ok
+          ? ` · 花费（${distribution.data.basis === "value" ? "折算总值" : "Ely，未含未定价材料"}）中位数 ${money(distribution.data.summary.median)}`
+          : ""),
+    );
   };
 
   return (
@@ -208,13 +319,9 @@ function Form({
         <select
           id={attributeId}
           value={current.attribute}
-          onChange={(event) => {
-            const next = named.find((t) => t.attribute === event.target.value);
-            if (!next) return;
-            setAttribute(next.attribute);
-            setDraft(String(next.max));
-            setResult(null);
-          }}
+          onChange={(event) =>
+            update({ [AWAKEN_PARAMS.attribute]: event.target.value, [AWAKEN_PARAMS.value]: null })
+          }
         >
           {named.map((t) => (
             <option key={t.attribute} value={t.attribute}>
@@ -232,10 +339,7 @@ function Form({
           value={draft}
           aria-invalid={problem !== null}
           aria-describedby={hintId}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setResult(null);
-          }}
+          onChange={(event) => update({ [AWAKEN_PARAMS.value]: event.target.value })}
         />
         <span id={hintId} className="muted">
           {problem ??
@@ -250,12 +354,27 @@ function Form({
         每次洗练花费所选阶段的材料与 {formatCount(stage.ely)} Ely；抽到目标词条且数值不低于目标即停，
         最多 {formatCount(AWAKENING_ATTEMPT_LIMIT)} 次。
       </p>
-      <div className="sim-actions">
-        <button type="button" className="button" disabled={problem !== null} onClick={start}>
-          开始模拟（{ESTIMATE_TAG}）
-        </button>
-      </div>
-      {result && <Result state={result} nameOf={nameOf} candidateById={candidateById} />}
+      <SimRunBar
+        canRun={problem === null}
+        blocked={problem ?? undefined}
+        rounds={rounds}
+        onRounds={setRounds}
+        run={multi.state}
+        onSingle={start}
+        onMulti={() => void startMany()}
+        onCancel={multi.cancel}
+        note={`模拟结果都是${ESTIMATE_TAG}。多次：每一轮洗练到命中（或到上限）为止，只给最少、中位数、90% 分位、最多，不给平均费用。`}
+      />
+      {result?.sig === sig && result.settingsSig !== settingsSig && (
+        <p className="muted" role="status" data-testid="sim-stale">
+          材料单价在这次结果之后改过：下面仍是按当时设置算的结果，重新模拟才会更新。
+        </p>
+      )}
+      {result?.sig === sig && result.kind === "single" && (
+        <Result state={result} nameOf={nameOf} candidateById={candidateById} />
+      )}
+      {result?.sig === sig && result.kind === "multi" && <MultiOutcome state={result} />}
+      <SimHistory itemId={String(item.id)} />
       <details className="sim-settings-fold">
         <summary>材料单价与人民币比例</summary>
         <SettingsPanel scene="awakening" bonusSources={[]} materials={priceCandidates} />
@@ -264,12 +383,65 @@ function Form({
   );
 }
 
+/** 一次洗练序列的花费：Ely 与折算总值（有材料没填单价则总值为 null，不按 0 计）。 */
+function costOf(stage: Stage, attempts: number, settings: ReturnType<typeof useSimSettings>["settings"]) {
+  const ely = stage.ely * attempts;
+  let materialsValue = 0;
+  let unpriced = false;
+  for (const material of stage.materials) {
+    const key = material.item.id === null ? null : String(material.item.id);
+    if (key === null || !isPriced(settings, key)) unpriced = true;
+    else materialsValue += settings.prices[key]! * material.count * attempts;
+  }
+  return { ely, total: unpriced ? null : ely + materialsValue };
+}
+
+const scale = (summary: Summary, factor: number): Summary => ({
+  min: summary.min * factor,
+  median: summary.median * factor,
+  p90: summary.p90 * factor,
+  max: summary.max * factor,
+  mean: summary.mean * factor,
+});
+
+function MultiOutcome({ state }: { state: Extract<Outcome, { kind: "multi" }> }) {
+  const { settings } = useSimSettings();
+  const { stage, attempts, rounds, limited, target } = state;
+  const rows: SummaryRow[] = [
+    { key: "attempts", label: "洗练次数", summary: attempts },
+    { key: "ely", label: "Ely", summary: scale(attempts, stage.ely) },
+    ...stage.materials.map((m) => ({
+      key: `material-${m.slot}`,
+      label: <ItemRefView item={m.item} count={null} />,
+      summary: scale(attempts, m.count),
+    })),
+  ];
+  return (
+    <div className="sim-result" data-awakening-multi data-rounds={rounds}>
+      <h5>
+        多次模拟结果 <Estimate />
+      </h5>
+      <p data-testid="sim-status-counts">
+        共 {formatCount(rounds)} 轮，每轮洗练到出现目标（{target.name} ≥ {target.value}）为止。第 {stage.step} 阶段 · #
+        {stage.id}，种子 {String(state.seed)}。
+      </p>
+      {limited > 0 && (
+        <p className="sim-warning" role="status">
+          有 {formatCount(limited)} 轮达到 {formatCount(AWAKENING_ATTEMPT_LIMIT)} 次上限仍未命中，这些轮按上限次数计入。
+        </p>
+      )}
+      <SummaryTable rows={rows} />
+      <Distribution result={state.distribution} elyPerRmb={settings.elyPerRmb} />
+    </div>
+  );
+}
+
 function Result({
   state,
   nameOf,
   candidateById,
 }: {
-  state: RunState;
+  state: Extract<Outcome, { kind: "single" }>;
   nameOf: (candidate: Candidate) => string;
   candidateById: ReadonlyMap<number, Candidate>;
 }) {

@@ -120,6 +120,8 @@ export const simParamNames = (group: SimGroup) => ({
   target: `${group}-target`,
   plan: `${group}-plan`,
   fail: `${group}-fail`,
+  /** 配置区间内选的成功率：`配方ID:百分数,…`。 */
+  rate: `${group}-rate`,
 });
 /** 镶嵌标签的选择：词条组、起点、目标等级、各级所选规则、材料方案、取值方式、失败后果。 */
 export const ENCHANT_PARAMS = {
@@ -130,6 +132,9 @@ export const ENCHANT_PARAMS = {
   scheme: "enchant-scheme",
   rate: "enchant-rate",
   fail: "enchant-fail",
+  /** 初始数值、目标数值（可不填；填了才有数值判断）。 */
+  startValue: "enchant-sval",
+  targetValue: "enchant-tval",
 } as const;
 /** 觉醒标签的选择：阶段、目标词条、目标数值。 */
 export const AWAKEN_PARAMS = {
@@ -183,7 +188,28 @@ export function readSimParams(params: URLSearchParams, group: SimGroup) {
     picks: [...new Set(picks)],
     // 默认留在本阶；其他取值都按默认。
     fail: (params.get(names.fail) === "restart" ? "restart" : "stay") as FailChoice,
+    percents: readRates(params.get(names.rate)),
   };
+}
+
+/** `配方ID:百分数,…` → 配方 ID → 百分数；坏项丢弃。区间截取由模拟构建时处理。 */
+export function readRates(text: string | null): Record<number, number> {
+  const rates: Record<number, number> = {};
+  for (const part of (text ?? "").split(",")) {
+    const [id, percent] = part.split(":");
+    if (/^[1-9]\d{0,8}$/.test(id ?? "") && /^\d{1,3}(\.\d{1,4})?$/.test(percent ?? "")) {
+      rates[Number(id)] = Number(percent);
+    }
+  }
+  return rates;
+}
+
+export function writeRates(rates: Readonly<Record<number, number>>): string | null {
+  const text = Object.entries(rates)
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([id, percent]) => `${id}:${percent}`)
+    .join(",");
+  return text || null;
 }
 
 /** 在某一阶改选方案：先去掉该阶所有选项，再放入新选的；其他阶已选的保留。 */
