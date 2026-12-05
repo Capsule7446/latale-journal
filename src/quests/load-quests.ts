@@ -292,6 +292,17 @@ export function createQuestsSource(options: QuestsSourceOptions) {
     }
     return rows as Promise<CollectionRows[K][]>;
   };
-  return { reader, page, all };
+  /**
+   * One row by id: finds the shard whose manifest range holds it and reads only that shard.
+   * `undefined` means the package has no such row (not that the read failed — that throws).
+   */
+  const find = async <K extends QuestsName>(name: K, id: number) => {
+    const { manifest } = await reader();
+    const parts = manifest.collections.find((c) => c.name === name)?.parts ?? [];
+    const ordinal = parts.findIndex((part) => id >= part.first && id <= part.last);
+    if (ordinal < 0) return undefined;
+    return (await page(name, ordinal)).find((row) => row.id === id);
+  };
+  return { reader, page, all, find };
 }
 export type QuestsSource = ReturnType<typeof createQuestsSource>;

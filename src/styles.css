@@ -2358,3 +2358,241 @@ legend {
   cursor: pointer;
   font-size: 12px;
 }
+
+/* —— 任务详情（J#5） —— */
+.quest-detail-panel {
+  padding-bottom: 48px;
+}
+.quest-detail {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  max-width: 880px;
+}
+.quest-back {
+  justify-self: start;
+  min-height: 44px;
+}
+.quest-detail-header {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.quest-detail-header h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.quest-detail-header h2:focus {
+  outline: none;
+}
+.quest-detail-categories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.quest-category-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  color: var(--primary);
+  background: var(--accent);
+}
+.quest-neighbors ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.quest-neighbor a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.quest-neighbor a > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.quest-neighbor a svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.quest-neighbor-next a {
+  justify-content: flex-end;
+  text-align: right;
+}
+.quest-neighbor-next:only-child {
+  grid-column: 2;
+}
+.quest-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.quest-section > h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.quest-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.quest-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.quest-row > dt {
+  color: var(--muted-foreground);
+}
+.quest-row > dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.quest-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.quest-row-note,
+.quest-footnote {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.quest-footnote {
+  margin: 0;
+}
+.quest-tier {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.quest-tier > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.quest-successors {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.quest-successors a,
+.quest-row a,
+.quest-chain-node a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.quest-chain-toggle {
+  justify-self: start;
+  min-height: 44px;
+}
+.quest-chain {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.quest-chain-hint {
+  margin: 0;
+  font-size: 11px;
+}
+.quest-chain-layers {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.quest-chain-layer {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.quest-chain-layer::before {
+  content: counter(list-item);
+  padding-top: 8px;
+  font-size: 11px;
+  text-align: right;
+  color: var(--muted-foreground);
+}
+.quest-chain-layer > ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.quest-chain-node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.quest-chain-node.is-current {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+.quest-chain-here {
+  color: var(--primary);
+  font-size: 11px;
+}
+.quest-chain-tag {
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+@media (max-width: 767px) {
+  .quest-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .quest-neighbors ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quest-neighbor-next:only-child {
+    grid-column: 1;
+  }
+  .quest-chain-layer {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+}

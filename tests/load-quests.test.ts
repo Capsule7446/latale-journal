@@ -131,3 +131,31 @@ test("a failed read is remembered by neither page nor package, so retry succeeds
   for (const [path, bytes] of pack.files) pending.set(path, bytes);
   assert.equal((await late.all("categories")).length, 18);
 });
+
+test("find() reads only the one shard whose id range holds the row; an id outside every range is undefined", async () => {
+  const requests: string[] = [];
+  const quests = source(pack, requests);
+  const rows = slice.collections.quests;
+  const target = rows[Math.floor(rows.length * 0.8)];
+  const found = await quests.find("quests", target.id);
+  assert.deepEqual(found, target);
+  assert.equal(requests.filter((p) => p.includes("/quests/")).length, 1);
+  // the first and the last row of the whole collection
+  assert.deepEqual(await quests.find("quests", rows[0].id), rows[0]);
+  assert.deepEqual(await quests.find("quests", rows.at(-1)!.id), rows.at(-1));
+  // a number inside a shard's range but absent, and one beyond all shards, are both "not in the package"
+  const ids = new Set(rows.map((row) => row.id));
+  let gap = rows[0].id;
+  while (ids.has(gap)) gap++;
+  assert.equal(await quests.find("quests", gap), undefined);
+  assert.equal(await quests.find("quests", 999999999999), undefined);
+  // a collection with several rows per id lookup still works for catalogs and chains
+  assert.deepEqual(await quests.find("chains", slice.collections.chains[3].id), slice.collections.chains[3]);
+  // a failed read throws instead of looking like "not found"
+  const broken = buildQuestsPackage();
+  const path = `${broken.base}quests/0.json`;
+  const shard = Buffer.from(broken.files.get(path)!);
+  shard[shard.length - 3] ^= 1;
+  broken.files.set(path, shard);
+  await assert.rejects(source(broken).find("quests", rows[0].id), code("integrity"));
+});

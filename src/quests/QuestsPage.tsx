@@ -3,10 +3,17 @@ import { Search, X } from "lucide-react";
 import { CheckLabel, Empty, Loading, Pager, Retry } from "../components";
 import { pageState } from "../catalog";
 import type { Update } from "../navigation";
+import { CategoryName } from "./CategoryName";
+import {
+  DETAIL_KEYS,
+  PointDetails,
+  QuestDetails,
+  QuestLink,
+  positiveId,
+} from "./QuestDetails";
 import {
   currentCategory,
   isPagedList,
-  isWikiNamed,
   labelSourceText,
   needsSearchAux,
   searchCategory,
@@ -15,24 +22,16 @@ import type { Category } from "./quest-catalog";
 import { useQuestsQuery } from "./use-quests";
 
 /** URL keys of this page; all are removed when leaving the area (see `QUESTS_KEYS`). */
-export const QUESTS_KEYS = ["qcat", "qq", "qpage", "qsize", "qpurpose"] as const;
+export const QUESTS_KEYS = [
+  "qcat",
+  "qq",
+  "qpage",
+  "qsize",
+  "qpurpose",
+  ...DETAIL_KEYS,
+] as const;
 const PAGER = "q";
 const SIZES = [10, 20, 40];
-
-/** A category name; Wiki-named ones carry the mark so they are never mistaken for game text. */
-function CategoryName({ category }: { category: Category }) {
-  return (
-    <>
-      {category.label}
-      {isWikiNamed(category) && (
-        <sup className="wiki-mark" title="Wiki 定名：非游戏原文">
-          <span aria-hidden="true">Wiki</span>
-          <span className="visually-hidden">（Wiki 定名）</span>
-        </sup>
-      )}
-    </>
-  );
-}
 
 function CategoryBar({
   categories,
@@ -152,6 +151,10 @@ export function QuestsPage({
   }));
   const categories = base.status === "ready" ? base.value.categories : undefined;
   const category = categories && currentCategory(categories, params.get("qcat"));
+  const questId = positiveId(params.get("quest"));
+  const pointId = questId === null ? positiveId(params.get("qpoint")) : null;
+  const detailMode = questId !== null || pointId !== null;
+  // The list's data stays loaded while a detail is open, so going back shows the list at once.
   const paged = !!category && isPagedList(category);
   const query = paged ? (params.get("qq") || "").trim() : "";
   const text = needsSearchAux(query);
@@ -237,7 +240,16 @@ export function QuestsPage({
               data-quest-id={row.id}
               className="quest-result"
             >
-              <span className="game-name">{row.name}</span>
+              <QuestLink
+                id={row.id}
+                categoryKey={category.key}
+                update={update}
+                fromList
+                className="game-name quest-link"
+                elementId={`quest-link-${row.id}`}
+              >
+                {row.name}
+              </QuestLink>
               <small>
                 #{row.id} · 所属大类：
                 {row.categories.map((id, at) => {
@@ -290,6 +302,34 @@ export function QuestsPage({
           </button>
         )}
       </div>
+      {detailMode && (
+        <section className="quests-panel quest-detail-panel" aria-label="任务详情">
+          <div className="page-heading">
+            <h1>任务</h1>
+          </div>
+          {base.status === "ready" && categories ? (
+            questId !== null ? (
+              <QuestDetails
+                id={questId}
+                params={params}
+                update={update}
+                categories={categories}
+              />
+            ) : (
+              <PointDetails
+                id={pointId!}
+                params={params}
+                update={update}
+                categories={categories}
+              />
+            )
+          ) : (
+            body
+          )}
+        </section>
+      )}
+      {!detailMode && (
+      <>
       <section className="search-area" aria-label="任务搜索">
         <div className="page-heading">
           <h1>任务</h1>
@@ -346,6 +386,8 @@ export function QuestsPage({
         )}
         {body}
       </section>
+      </>
+      )}
     </main>
   );
 }
