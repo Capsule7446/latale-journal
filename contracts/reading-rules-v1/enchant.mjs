@@ -23,7 +23,10 @@ export default {
   enchantOptions: obj({ id: I, nameTemplate: opt(S), rangeTemplate: opt(S), group: I, level: I,
     initialRange: range, operationRange: range, enchantLimit: I }),
   // 每件装备的镶嵌次数设置（wiki-data#5）；没有配置的装备不出行。适用操作、二选一与适用装备类型见下方 J#15 增补的四个集合。
-  itemEnchantSettings: obj({ id: I, enchantableCount: I, baseSealCount: I }),
+  // baseSealCount＝ITEM_SEAL._SealCount（按 _SealedItemID 关联），必填。
+  // enchantableCount（可镶嵌次数）在 11.2.1.1 里没有已证来源（装备 _EnchantAllow 只是 0/1 开关，_OptionClass 不是次数）：
+  // 未证写 null，**绝不写 0**；有已证来源后才写正整数。null 在界面显示「未知」，不是 0 次、也不是不可镶嵌（journal#30）。
+  itemEnchantSettings: obj({ id: I, enchantableCount: opt({ ...I, minimum: 1 }), baseSealCount: I }),
   // —— 模拟字段（J#15，兼容追加；不改上方任何集合）——
   // id＝enchantOperations.id。只给已证系列的规则出行；没有行 ≠ 不属于任何系列，更不代表可用或不可用。
   // 二选一只对已证系列成立（拼图块 Lv1～10，读法 B2 补充），series 枚举即其边界：其他系列无法带此标记。

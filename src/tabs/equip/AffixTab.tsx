@@ -9,6 +9,7 @@ import {
 } from "../shared/format";
 import {
   Gate,
+  Rule,
   Section,
   useItemId,
   useRelated,
@@ -16,7 +17,8 @@ import {
   useTabEnv,
 } from "../shared/rule-data";
 
-type Row = RuleRows["itemAffixCandidates"];
+/** The shared candidate payload (R2): `itemAffixCandidates` only holds the item → `setId` link. */
+type Row = RuleRows["affixCandidateSets"];
 type Line = Row["lines"][number];
 
 const GROUP_LABEL: Record<Line["group"], string> = {
@@ -178,7 +180,20 @@ export function AffixTab() {
   const result = useRelated("itemAffixCandidates", id);
   return (
     <Gate result={result} what="本件的候选词条">
-      {(row) => <AffixBody row={row} />}
+      {(link) => (
+        // The item has a link row, so a missing set is a broken package, not "no candidates".
+        <Rule
+          name="affixCandidateSets"
+          id={link.setId}
+          missing={
+            <p role="alert" className="muted">
+              词条组 #{link.setId} 缺失，资料包不完整；这不表示本件没有候选词条。
+            </p>
+          }
+        >
+          {(row) => <AffixBody row={row} />}
+        </Rule>
+      )}
     </Gate>
   );
 }

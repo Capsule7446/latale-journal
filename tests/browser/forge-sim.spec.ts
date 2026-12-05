@@ -43,7 +43,7 @@ const open = async (page: Page, query = "") => {
   await expect(page.locator(".growth-stage").first()).toBeVisible();
 };
 const params = (page: Page) => new URL(page.url()).searchParams;
-const simulate = (page: Page) => page.getByRole("button", { name: "开始模拟" });
+const simulate = (page: Page) => page.getByRole("button", { name: "模拟一次" });
 const attempts = async (page: Page) =>
   Number((await page.getByTestId("sim-attempts").textContent())!.replaceAll(",", ""));
 
@@ -361,7 +361,7 @@ test.describe("强化标签：目标阶路线与随机模拟（结构测试行�
     const sim = page.getByTestId("refine-sim");
     await expect(sim).toContainText("第 1、2、3 阶没配失败结果");
     await expect(sim).toContainText("成功率加成对燃练没有证实");
-    await sim.getByRole("button", { name: "开始模拟" }).click();
+    await sim.getByRole("button", { name: "模拟一次" }).click();
     const ely = Number((await sim.getByTestId("sim-ely").textContent())!.replaceAll(",", ""));
     expect(ely).toBeGreaterThanOrEqual(600000);
     expect(ely % 200000).toBe(0);
@@ -370,7 +370,7 @@ test.describe("强化标签：目标阶路线与随机模拟（结构测试行�
     expect(params(page).get("forge-fail")).toBeNull();
   });
 
-  test("手机窄屏与键盘：不横向撑破页面，选方案、选目标阶、开始模拟都能用键盘完成", async ({ page }) => {
+  test("手机窄屏与键盘：不横向撑破页面，选方案、选目标阶、模拟一次都能用键盘完成", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await mount(page, rules);
     await open(page, "&forge-plan=9001");

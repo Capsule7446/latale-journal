@@ -425,62 +425,10 @@ export function chainLayers(chain: ChainsRow, currentId: number, lookup: Lookup)
     .map(([at, nodes]) => ({ layer: at, nodes }));
 }
 
-/* ---------------- 目录里的上一项／下一项 ---------------- */
-
-/** One stop of a category's reading order, with the directory path it sits under. */
-export type ReadingStop = { questId: number; path: string[] };
+/* 上一项／下一项使用 #4 的目录模型（directory-model.ts），这里不另建阅读顺序。 */
 
 const labelText = (label: Group["label"] | Leaf["label"]) =>
   label.state === "text" ? label.value : label.state === "chapter_row_missing" ? "章缺失" : "未命名";
-
-/**
- * The reading order of a directory category: its groups in table order, each leaf group's members
- * in order. A quest shared by several groups (传奇 across classes) appears once per group, so a
- * position — not the quest id alone — identifies where the reader is.
- *
- * #4 (directory browsing) owns the directory UI. This is the whole interface the detail page
- * needs from it: a flat ordered list. Align the URL position key with #4's when they merge.
- */
-export function readingOrder(catalog: CatalogsRow | undefined): ReadingStop[] {
-  if (!catalog) return [];
-  const stops: ReadingStop[] = [];
-  for (const group of catalog.groups) {
-    const parts = group.children.length ? group.children : [group];
-    for (const part of parts) {
-      const path =
-        part === group ? [labelText(group.label)] : [labelText(group.label), labelText(part.label)];
-      for (const member of part.members) stops.push({ questId: member.questId, path });
-    }
-  }
-  return stops;
-}
-
-export type Neighbors = {
-  position: number;
-  previous: (ReadingStop & { position: number }) | null;
-  next: (ReadingStop & { position: number }) | null;
-};
-
-/**
- * Previous/next in reading order (not the same as prerequisites). `position` from the URL is used
- * when it really points at this quest; otherwise the first occurrence. No occurrence → null.
- */
-export function neighbors(
-  stops: ReadingStop[],
-  questId: number,
-  position: number | null,
-): Neighbors | null {
-  const at =
-    position !== null && stops[position]?.questId === questId
-      ? position
-      : stops.findIndex((stop) => stop.questId === questId);
-  if (at < 0) return null;
-  return {
-    position: at,
-    previous: at > 0 ? { ...stops[at - 1], position: at - 1 } : null,
-    next: at + 1 < stops.length ? { ...stops[at + 1], position: at + 1 } : null,
-  };
-}
 
 /* ---------------- 活跃任务 ---------------- */
 

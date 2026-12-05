@@ -128,6 +128,8 @@ export const equipRows: Rows = {
       id: 1,
       name: "<效果占位>",
       description: null,
+      buffName: null,
+      buffDescription: null,
       buffId: null,
       directAttribute: null,
       configuredProbabilityRaw: 5000,
@@ -140,6 +142,8 @@ export const equipRows: Rows = {
       id: 31,
       name: "<套装效果占位>",
       description: null,
+      buffName: null,
+      buffDescription: null,
       buffId: null,
       directAttribute: null,
       configuredProbabilityRaw: 10000,
@@ -150,9 +154,14 @@ export const equipRows: Rows = {
     },
   ],
   // 85% 值与锤子／重洗卷轴范围：183～1222、300～2000、1745（PANELS 十）
+  // R2: each item only links to a shared candidate set.
   itemAffixCandidates: [
+    { id: BATTLE, setId: 1 },
+    { id: GEM, setId: 2 },
+  ],
+  affixCandidateSets: [
     {
-      id: BATTLE,
+      id: 1,
       statedMaxLines: null,
       pools: [{ slot: 1, groupId: 7, lineOrdinal: null, optionIds: [101, 102] }],
       lines: [
@@ -170,7 +179,7 @@ export const equipRows: Rows = {
       ],
     },
     {
-      id: GEM,
+      id: 2,
       statedMaxLines: null,
       pools: [],
       lines: [
@@ -193,7 +202,8 @@ export const equipRows: Rows = {
     { id: 102, groupId: 7, weightRaw: 1, lineCheck: 0, template: "<奈落词条乙> +%d", rangeTemplate: "%d～%d", type: 1, code: 2, min: 6, max: 9 },
   ],
   // 镶嵌：次数、系列覆盖、规则 782（二选一）、拼图重置（原说明禁用）
-  itemEnchantSettings: [{ id: BATTLE, enchantableCount: 5, baseSealCount: 2 }],
+  // 可镶嵌次数没有已证来源：null（界面显示「未知」，不是 0）
+  itemEnchantSettings: [{ id: BATTLE, enchantableCount: null, baseSealCount: 2 }],
   itemEnchantEligibility: [
     { id: BATTLE, optionType: 11, rejection: { state: "notStated", text: null } },
   ],

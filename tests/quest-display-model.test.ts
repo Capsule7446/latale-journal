@@ -11,9 +11,7 @@ import {
   dungeonsSection,
   giverRows,
   goalsSection,
-  neighbors,
   pointView,
-  readingOrder,
   restoreLineBreaks,
   rewardTiers,
   submissionSection,
@@ -310,33 +308,6 @@ test("chain layers: a merge names every predecessor and appears once", () => {
   assert.deepEqual(last.from, [2, 3]);
   assert.equal(last.current, true);
   assert.equal(layers[0].nodes[0].to.length, 2);
-});
-
-test("reading order flattens a directory; a quest shared by classes keeps its own position", () => {
-  const order = readingOrder(catalogOf("legend1"));
-  const shared = (() => {
-    const seen = new Map<number, number[]>();
-    order.forEach((stop, at) => seen.set(stop.questId, [...(seen.get(stop.questId) ?? []), at]));
-    return [...seen].find(([, at]) => at.length > 1)!;
-  })();
-  const [questId, positions] = shared;
-  // the position from the URL wins when it points at this quest …
-  const second = neighbors(order, questId, positions[1])!;
-  assert.equal(second.position, positions[1]);
-  assert.equal(second.previous?.position, positions[1] - 1);
-  // … and the first occurrence is used when it is missing or wrong
-  assert.equal(neighbors(order, questId, null)!.position, positions[0]);
-  assert.equal(neighbors(order, questId, 0 === positions[0] ? 1 : 0)!.position, positions[0]);
-  assert.equal(neighbors(order, 987654321, null), null);
-  // the first and last stops lack a previous / next
-  assert.equal(neighbors(order, order[0].questId, 0)!.previous, null);
-  assert.equal(neighbors(order, order.at(-1)!.questId, order.length - 1)!.next, null);
-  assert.deepEqual(readingOrder(undefined), []);
-});
-
-test("支线「天衍来客」chapter gap shows as 章缺失 in the path, not a neighbour's name", () => {
-  const order = readingOrder(catalogOf("side"));
-  assert.ok(order.some((stop) => stop.path[0] === "章缺失"));
 });
 
 test("活跃: level band, activity value and raw weight come from the catalog, weight stays raw", () => {

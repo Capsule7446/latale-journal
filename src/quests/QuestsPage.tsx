@@ -13,13 +13,21 @@ import {
 } from "./QuestDetails";
 import {
   currentCategory,
-  isPagedList,
+  isDirectory,
+  isPointList,
   labelSourceText,
   needsSearchAux,
   searchCategory,
 } from "./quest-catalog";
 import type { Category } from "./quest-catalog";
 import { useQuestsQuery } from "./use-quests";
+import { searchDirectory } from "./directory-model";
+import {
+  ActiveChests,
+  DIRECTORY_KEYS,
+  PointMissionList,
+  QuestDirectory,
+} from "./QuestDirectory";
 
 /** URL keys of this page; all are removed when leaving the area (see `QUESTS_KEYS`). */
 export const QUESTS_KEYS = [
@@ -29,6 +37,7 @@ export const QUESTS_KEYS = [
   "qsize",
   "qpurpose",
   ...DETAIL_KEYS,
+  ...DIRECTORY_KEYS,
 ] as const;
 const PAGER = "q";
 const SIZES = [10, 20, 40];
@@ -69,12 +78,12 @@ function CategoryBar({
 function SearchBox({
   query,
   category,
-  disabled,
+  placeholder,
   update,
 }: {
   query: string;
   category: Category;
-  disabled: boolean;
+  placeholder: string;
   update: Update;
 }) {
   const [draft, setDraft] = useState(query);
@@ -102,9 +111,8 @@ function SearchBox({
       <Search aria-hidden="true" />
       <input
         id="quest-search"
-        disabled={disabled}
         aria-label={`在「${category.label}」内搜索任务`}
-        placeholder="任务名 / 任务编号 / 任务链成员名 / 奖励道具名"
+        placeholder={placeholder}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onCompositionStart={() => setComposing(true)}
@@ -113,7 +121,7 @@ function SearchBox({
           setDraft(event.currentTarget.value);
         }}
       />
-      {draft && !disabled && (
+      {draft && (
         <button
           className="icon-button"
           type="button"
@@ -154,18 +162,26 @@ export function QuestsPage({
   const questId = positiveId(params.get("quest"));
   const pointId = questId === null ? positiveId(params.get("qpoint")) : null;
   const detailMode = questId !== null || pointId !== null;
-  // The list's data stays loaded while a detail is open, so going back shows the list at once.
-  const paged = !!category && isPagedList(category);
-  const query = paged ? (params.get("qq") || "").trim() : "";
+  const directory = !!category && isDirectory(category);
+  const pointList = !!category && isPointList(category);
+  // Quest categories (everything except the three point-mission ones) read the search index.
+  const quest = !!category && !pointList;
+  const searchable = quest || pointList;
+  const query = searchable ? (params.get("qq") || "").trim() : "";
   const text = needsSearchAux(query);
-  const index = useQuestsQuery("index", (source) => source.all("questIndex"), paged);
+  const index = useQuestsQuery("index", (source) => source.all("questIndex"), quest);
+  const catalogs = useQuestsQuery(
+    "catalogs",
+    (source) => source.all("catalogs"),
+    directory,
+  );
   const aux = useQuestsQuery(
     "aux",
     async (source) => ({
       chains: await source.all("chains"),
       items: await source.all("items"),
     }),
-    paged && text,
+    quest && text,
   );
   const labels = useMemo(
     () => new Map((categories ?? []).map((row) => [row.id, row])),
@@ -175,18 +191,37 @@ export function QuestsPage({
   const auxRows = aux.status === "ready" ? aux.value : undefined;
   const found = useMemo(
     () =>
-      category && paged && indexRows && (!text || auxRows)
+      category && quest && indexRows && (!text || auxRows)
         ? searchCategory(indexRows, category, query, auxRows)
         : undefined,
-    [category, paged, indexRows, auxRows, query, text],
+    [category, quest, indexRows, auxRows, query, text],
+  );
+  const questsById = useMemo(
+    () => new Map((indexRows ?? []).map((row) => [row.id, row])),
+    [indexRows],
+  );
+  const catalog =
+    category && catalogs.status === "ready"
+      ? catalogs.value.find((row) => row.id === category.id)
+      : undefined;
+  const hits = useMemo(
+    () => (query && found ? new Set(found.map((row) => row.id)) : null),
+    [query, found],
+  );
+  const directoryView = useMemo(
+    () => (catalog && hits ? searchDirectory(catalog, hits) : null),
+    [catalog, hits],
   );
   const page = pageState(params, found?.length ?? 0, PAGER, SIZES);
   const showPurpose = params.get("qpurpose") !== "0";
   const manifest = base.status === "ready" ? base.value.manifest : undefined;
 
   const selectCategory = (key: string) =>
-    update({ qcat: key, qq: null, qpage: null });
+    update({ qcat: key, qq: null, qpage: null, qg: null, qs: null, qsel: null });
 
+  const headingCount = query
+    ? `命中 ${(directoryView ? directoryView.rows : (found?.length ?? 0)).toLocaleString("zh-CN")}`
+    : `成员 ${category?.memberCount.toLocaleString("zh-CN")}`;
   const notice = !manifest
     ? base.status === "unconnected"
       ? "资料未接入"
@@ -209,12 +244,14 @@ export function QuestsPage({
       </Empty>
     );
   else if (!category) body = <Empty title="此资料包没有任务大类" />;
-  else if (!paged)
+  else if (pointList)
     body = (
-      <Empty title="目录浏览尚未接入">
-        「{category.label}」在资料包里有 {category.memberCount.toLocaleString("zh-CN")}{" "}
-        个成员；目录浏览与大类内搜索随任务目录页一起开放，现在不显示列表，也不是没有任务。
-      </Empty>
+      <PointMissionList
+        category={category}
+        query={query}
+        params={params}
+        update={update}
+      />
     );
   else if (index.status === "error")
     body = (
@@ -228,7 +265,29 @@ export function QuestsPage({
         {aux.error}
       </Empty>
     );
-  else if (!found) body = <Loading />;
+  else if (directory && catalogs.status === "error")
+    body = (
+      <Empty title="任务目录加载失败" error action={<Retry onClick={catalogs.retry} />}>
+        {catalogs.error}
+      </Empty>
+    );
+  else if (!found || (directory && catalogs.status !== "ready")) body = <Loading />;
+  else if (directory)
+    body = (
+      <>
+        <QuestDirectory
+          category={category}
+          catalog={catalog}
+          quests={questsById}
+          hits={hits}
+          search={directoryView}
+          params={params}
+          update={update}
+          showPurpose={showPurpose}
+        />
+        {category.key === "activity" && !query && <ActiveChests />}
+      </>
+    );
   else
     body = (
       <>
@@ -343,22 +402,23 @@ export function QuestsPage({
               select={selectCategory}
             />
             <SearchBox
-              query={paged ? params.get("qq") || "" : ""}
+              query={params.get("qq") || ""}
               category={category}
-              disabled={!paged}
+              placeholder={
+                pointList
+                  ? "点数任务名"
+                  : "任务名 / 任务编号 / 任务链成员名 / 奖励道具名"
+              }
               update={update}
             />
             <div className="search-scopes">
-              {paged && (
+              {quest && (
                 <CheckLabel
                   checked={showPurpose}
                   onChange={(value) => update({ qpurpose: value ? null : "0" })}
                 >
                   显示原目的摘要
                 </CheckLabel>
-              )}
-              {!paged && (
-                <span className="muted">目录浏览尚未接入，搜索暂不可用。</span>
               )}
             </div>
           </>
@@ -370,9 +430,7 @@ export function QuestsPage({
             <h2>
               <CategoryName category={category} />
               <span>
-                {paged && found
-                  ? `${query ? "命中" : "成员"} ${found.length.toLocaleString("zh-CN")}`
-                  : `成员 ${category.memberCount.toLocaleString("zh-CN")}`}
+                {headingCount}
               </span>
             </h2>
             <small>标签来源：{labelSourceText(category)}</small>

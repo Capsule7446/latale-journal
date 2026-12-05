@@ -107,6 +107,8 @@ export interface SeriesStats {
   /** 花费分布分桶：折算总值齐全时按折算总值，否则按 Ely。 */
   costBuckets: Bucket[];
   costBasis: "value" | "ely";
+  /** 每轮尝试次数的分桶：没有可比的花费（无 Ely 资料又有材料没定价）时，分布图改用它。 */
+  attemptBuckets: Bucket[];
 }
 
 function column(series: RoundSeries, model: CompiledModel, m: number): Float64Array {
@@ -177,5 +179,6 @@ export function summarizeSeries(
     unpriced,
     costBuckets: histogram(useValue ? valueSeries! : ely, options.buckets),
     costBasis: useValue ? "value" : "ely",
+    attemptBuckets: histogram(attempts, options.buckets),
   };
 }

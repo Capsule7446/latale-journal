@@ -124,7 +124,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
   test("镶嵌：次数、二选一方案、不凭类型并入未证系列、拼图重置禁用优先", async ({ page }) => {
     await mount(page, rules);
     await open(page, BATTLE, "enchant");
-    await expect(page.getByTestId("enchantable-count")).toHaveText("5");
+    await expect(page.getByTestId("enchantable-count")).toHaveText("未知");
     await expect(page.getByTestId("base-seal-count")).toHaveText("2");
     // 规则 782：已证系列、类型相同；Lv.2、区间、95%、2,500 Ely，两个材料槽是二选一
     const row = page.locator('tr[data-operation="782"]');
@@ -176,7 +176,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     // 方案二：只扣第二槽（一次尝试，成败都扣，所以用量是确定的）
     await scheme.getByLabel("方案二").check();
     await expect(page.locator('tr[data-stage="2"]')).toContainText("× 2");
-    await form.getByRole("button", { name: "开始模拟" }).click();
+    await form.getByRole("button", { name: "模拟一次" }).click();
     const result = page.getByTestId("enchant-sim-result");
     await expect(result).toContainText("按配置率模拟，不是服内概率");
     await expect(result.locator('[data-material="180190130"]')).toContainText("2");
@@ -188,7 +188,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     // 方案一：只扣第一槽
     await scheme.getByLabel("方案一").check();
     await expect(result).toHaveCount(0); // 改设置后旧结果清掉，不留过期结论
-    await form.getByRole("button", { name: "开始模拟" }).click();
+    await form.getByRole("button", { name: "模拟一次" }).click();
     await expect(result.locator('[data-material="180190113"]')).toContainText("1");
     await expect(result.locator('[data-material="180190130"]')).toHaveCount(0);
 
@@ -215,10 +215,10 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await page.getByRole("checkbox", { name: /称号 720/ }).check();
     await expect(page.getByTestId("sim-bonus")).toContainText("+5%");
     await page.locator(".price-row").filter({ hasText: "180190113" }).locator("input").fill("100");
-    await form.getByLabel("模拟轮数").selectOption("1000");
+    await form.getByLabel("轮数", { exact: true }).selectOption("1000");
 
     // 键盘：焦点在按钮上按 Enter 提交
-    await form.getByRole("button", { name: "开始模拟" }).focus();
+    await form.getByRole("button", { name: "模拟多次" }).focus();
     await page.keyboard.press("Enter");
     const result = page.getByTestId("enchant-sim-result");
     await expect(result).toHaveAttribute("data-rounds", "1000");
@@ -253,7 +253,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(page.locator("[data-eligibility]")).toHaveCount(0);
     // 没有模拟表单，也没有模拟按钮
     await expect(page.getByRole("form", { name: "镶嵌模拟" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "开始模拟" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /模拟(一次|多次)/ })).toHaveCount(0);
   });
 
   test("使用效果：时间读法、授予技能、效果概率为配置率原值、说明持续冲突并列、取消槽不列", async ({ page }) => {

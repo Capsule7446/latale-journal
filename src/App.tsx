@@ -16,6 +16,8 @@ import { BEAUTY_VIEW, VIEW_KEY, isBeautyView, viewPatch } from "./beauty";
 import { Empty, Loading, Pager, Retry } from "./components";
 import { Filters } from "./Filters";
 import { ItemDetails } from "./ItemDetails";
+import { useDetailExpanded } from "./detail-layout";
+import { ItemCatalogContext } from "./item-catalog";
 import { categoryLabel } from "./item-data";
 import type { Item } from "./item-data";
 import { filterItems, pageState } from "./catalog";
@@ -175,6 +177,11 @@ export function App() {
     [items],
   );
   const selected = requestedId ? byId.get(requestedId) : undefined;
+  const [expanded] = useDetailExpanded();
+  const catalog = useMemo(
+    () => ({ byId, manifest: data.release?.manifest }),
+    [byId, data.release?.manifest],
+  );
   const search = useDeferredValue(params.toString());
   const filtered = useMemo(
     () => (beauty ? NO_ITEMS : filterItems(items, new URLSearchParams(search))),
@@ -319,7 +326,7 @@ export function App() {
             <main
               id="main-content"
               data-data-version={data.release?.manifest.dataVersion}
-              className={`site-content${data.release && requestedId ? " has-detail" : ""}`}
+              className={`site-content${data.release && requestedId ? " has-detail" : ""}${data.release && selected && expanded ? " detail-expanded" : ""}`}
             >
               <div className="data-notice">
                 <div className="data-feedback">
@@ -406,13 +413,15 @@ export function App() {
                 </section>
                 <aside className="detail-panel" aria-label="道具详情">
                   {selected ? (
-                    <ItemDetails
-                      item={selected}
-                      manifest={data.release?.manifest}
-                      params={params}
-                      update={update}
-                      back={back}
-                    />
+                    <ItemCatalogContext.Provider value={catalog}>
+                      <ItemDetails
+                        item={selected}
+                        manifest={data.release?.manifest}
+                        params={params}
+                        update={update}
+                        back={back}
+                      />
+                    </ItemCatalogContext.Provider>
                   ) : (
                     <div className="detail-inner">
                       {!data.release ? (

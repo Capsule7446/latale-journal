@@ -27,8 +27,13 @@ export const labelSourceText = (category: Category) =>
     ? `游戏原文（字符串 ${category.labelSource.stringId}）`
     : "Wiki 定名";
 
-/** Paged lists are the only browse mode this page renders itself; the rest wait for 目录浏览. */
+/** Flat lists of quests, sorted and paged like the item list. */
 export const isPagedList = (category: Category) => category.browse === "pagedList";
+/** Directory-type categories: browse by the package's `catalogs` order; a search is not paged. */
+export const isDirectory = (category: Category) =>
+  category.browse === "catalog" || category.browse === "chainOrder";
+/** 觉醒1／觉醒2／超能点数: point missions, not QUEST entities. */
+export const isPointList = (category: Category) => category.browse === "pointList";
 
 /** Quest members of one category, in id order (the package is id-ordered). */
 export const questsOf = (index: QuestIndexRow[], category: Category) =>

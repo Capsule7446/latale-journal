@@ -368,7 +368,10 @@ function EnchantBody({ settings }: { settings: RuleRows["itemEnchantSettings"] }
       <dl className="requirements enchant-counts" aria-label="镶嵌次数">
         <div>
           <dt>可镶嵌次数</dt>
-          <dd data-testid="enchantable-count">{settings.enchantableCount}</dd>
+          {/* null＝没有已证来源（journal#30）：写「未知」，不是 0 次，也不是不可镶嵌。 */}
+          <dd data-testid="enchantable-count">
+            {settings.enchantableCount ?? "未知"}
+          </dd>
         </div>
         <div>
           <dt>基础封印次数</dt>

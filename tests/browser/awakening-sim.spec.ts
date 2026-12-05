@@ -97,7 +97,7 @@ const open = async (page: Page) => {
   await expect(page.locator("[data-awakening-sim]")).toBeVisible();
 };
 const sim = (page: Page) => page.locator("[data-awakening-sim]");
-const startButton = (page: Page) => sim(page).getByRole("button", { name: /开始模拟/ });
+const startButton = (page: Page) => sim(page).getByRole("button", { name: /模拟一次/ });
 const toNumber = (text: string | null) => Number((text ?? "").replace(/[^\d]/g, ""));
 
 test.describe("觉醒洗练模拟（推算，非官方；结构测试行）", () => {
@@ -112,7 +112,7 @@ test.describe("觉醒洗练模拟（推算，非官方；结构测试行）", ()
     const transport = await mount(page, rules);
     await open(page);
 
-    await expect(sim(page).locator("h4")).toContainText("推算，非官方");
+    await expect(sim(page).locator("#awakening-sim-title")).toContainText("推算，非官方");
     await expect(startButton(page)).toHaveCount(1);
     // 阶段 1：材料 A、5000 万 Ely；目标列表只有两种正权重词条
     const options = await sim(page).getByLabel("目标词条").locator("option").allTextContents();

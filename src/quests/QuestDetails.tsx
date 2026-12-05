@@ -5,7 +5,17 @@ import type { QuestIndexRow } from "../../contracts/quests-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
 import type { Update } from "../navigation";
 import { CategoryName } from "./CategoryName";
+import { isDirectory } from "./quest-catalog";
 import type { Category } from "./quest-catalog";
+import {
+  leavesOf,
+  neighbours,
+  nodeName,
+  parseStopKey,
+  stopKey,
+  stopsOf,
+} from "./directory-model";
+import type { LeafRef, Stop } from "./directory-model";
 import {
   activityPlacements,
   basicSection,
@@ -15,9 +25,7 @@ import {
   detailCategory,
   dungeonsSection,
   goalsSection,
-  neighbors,
   pointView,
-  readingOrder,
   rewardTiers,
   submissionSection,
   successorViews,
@@ -26,8 +34,8 @@ import type { Lookup, Piece, Row, Section } from "./quest-display-model";
 import { useQuestsQuery } from "./use-quests";
 
 /** URL keys the detail views add to the quests page (all removed when leaving the area). */
-export const DETAIL_KEYS = ["quest", "qpoint", "qpos", "qchain"] as const;
-const CLEAR_DETAIL = { quest: null, qpoint: null, qpos: null, qchain: null };
+export const DETAIL_KEYS = ["quest", "qpoint", "qchain"] as const;
+const CLEAR_DETAIL = { quest: null, qpoint: null, qchain: null };
 
 export const positiveId = (value: string | null) =>
   value !== null && /^[1-9]\d{0,11}$/.test(value) ? Number(value) : null;
@@ -48,14 +56,29 @@ export function markFromList() {
   );
 }
 
-export const questHref = (id: number, categoryKey: string, position?: number | null) =>
-  `?area=quests&qcat=${categoryKey}&quest=${id}${position != null ? `&qpos=${position}` : ""}`;
+/**
+ * Where a directory reading position sits: the same URL keys the directory uses (`qg`, `qs`,
+ * `qsel`), so 上一项／下一项 here and in the directory are one model and Back lines up.
+ */
+export type Place = { qg: string; qs: string | null; qsel: string };
+export const placeOf = (stop: Stop): Place => ({
+  qg: String(stop.groupIndex),
+  qs: stop.childIndex === null ? null : String(stop.childIndex),
+  qsel: stop.key,
+});
+
+export const questHref = (id: number, categoryKey: string, place?: Place) =>
+  `?area=quests&qcat=${categoryKey}&quest=${id}${
+    place
+      ? `&qg=${place.qg}${place.qs !== null ? `&qs=${place.qs}` : ""}&qsel=${encodeURIComponent(place.qsel)}`
+      : ""
+  }`;
 
 /** Link to a quest detail inside the quests area; modified clicks still open a new tab. */
 export function QuestLink({
   id,
   categoryKey,
-  position,
+  place,
   update,
   fromList = false,
   className,
@@ -64,7 +87,7 @@ export function QuestLink({
 }: {
   id: number;
   categoryKey: string;
-  position?: number | null;
+  place?: Place;
   update: Update;
   fromList?: boolean;
   className?: string;
@@ -75,7 +98,7 @@ export function QuestLink({
     <a
       id={elementId}
       className={className}
-      href={questHref(id, categoryKey, position)}
+      href={questHref(id, categoryKey, place)}
       data-quest-id={id}
       onClick={(event) => {
         if (!plainClick(event)) return;
@@ -86,10 +109,48 @@ export function QuestLink({
             quest: String(id),
             qpoint: null,
             qcat: categoryKey,
-            qpos: position != null ? String(position) : null,
+            // A selection that is not this quest would mislead the directory later.
+            ...(place ? place : { qsel: null }),
           },
           true,
         );
+        if (fromList) markFromList();
+        window.scrollTo(0, 0);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+/** Link to a point-mission detail (觉醒1／觉醒2／超能点数 have their own identity). */
+export function PointLink({
+  id,
+  categoryKey,
+  update,
+  fromList = false,
+  className,
+  elementId,
+  children,
+}: {
+  id: number;
+  categoryKey: string;
+  update: Update;
+  fromList?: boolean;
+  className?: string;
+  elementId?: string;
+  children: ReactNode;
+}) {
+  return (
+    <a
+      id={elementId}
+      className={className}
+      href={`?area=quests&qcat=${categoryKey}&qpoint=${id}`}
+      data-point-id={id}
+      onClick={(event) => {
+        if (!plainClick(event)) return;
+        event.preventDefault();
+        update({ qpoint: String(id), quest: null, qcat: categoryKey }, true);
         if (fromList) markFromList();
         window.scrollTo(0, 0);
       }}
@@ -156,7 +217,7 @@ function RowList({ rows, links }: { rows: Row[]; links: Links }) {
 function SectionView({ section, links }: { section: Section; links: Links }) {
   return (
     <section
-      className="quest-section"
+      className="quest-block"
       data-section={section.key}
       aria-labelledby={`quest-section-${section.key}`}
     >
@@ -340,18 +401,25 @@ export function QuestDetails({
   const successors = successorViews(quest, lookup);
   const chain = ready.chain;
   const layers = chain ? chainLayers(chain, id, lookup) : [];
-  const browseCatalog =
-    category && (category.browse === "catalog" || category.browse === "chainOrder")
-      ? catalogOf(category.id)
-      : undefined;
-  const around = neighbors(
-    readingOrder(browseCatalog),
-    id,
-    (() => {
-      const position = params.get("qpos");
-      return position !== null && /^\d{1,6}$/.test(position) ? Number(position) : null;
-    })(),
-  );
+  // 上一项／下一项 come from the directory model (#4): the reading order of this category's
+  // catalog. `qsel` names the exact position when it points at this quest (a quest shared by
+  // several groups sits in each); otherwise the first position of this quest decides.
+  const browseCatalog = category && isDirectory(category) ? catalogOf(category.id) : undefined;
+  const stops = browseCatalog ? stopsOf(browseCatalog) : [];
+  const leaves = browseCatalog ? leavesOf(browseCatalog) : [];
+  const selected = parseStopKey(params.get("qsel"));
+  const wanted = selected?.questId === id ? stopKey(selected.path, id) : null;
+  const currentStop =
+    stops.find((stop) => stop.key === wanted) ?? stops.find((stop) => stop.questId === id);
+  const around = currentStop ? neighbours(stops, currentStop.key) : undefined;
+  const pathText = (stop: Stop) => {
+    const leaf: LeafRef | undefined = leaves.find((entry) => entry.path === stop.path);
+    if (!leaf) return "";
+    const group = nodeName(leaf.group, leaf.groupIndex + 1).text;
+    return leaf.childIndex === null
+      ? group
+      : `${group} › ${nodeName(leaf.node, leaf.childIndex + 1).text}`;
+  };
 
   const stopLink = (
     stop: NonNullable<typeof around>["previous"],
@@ -371,14 +439,14 @@ export function QuestDetails({
           <QuestLink
             id={stop.questId}
             categoryKey={category.key}
-            position={stop.position}
+            place={placeOf(stop)}
             update={update}
           >
             {direction === "previous" && <Icon aria-hidden="true" />}
             <span>
               <small>{label}</small>
               <span className="game-name">{name}</span>
-              <small>{stop.path.join(" › ")}</small>
+              <small>{pathText(stop)}</small>
             </span>
             {direction === "next" && <Icon aria-hidden="true" />}
           </QuestLink>
@@ -416,7 +484,7 @@ export function QuestDetails({
       ))}
       {tiers.length > 0 && (
         <section
-          className="quest-section"
+          className="quest-block"
           data-section="rewards"
           aria-labelledby="quest-section-rewards"
         >
@@ -440,7 +508,7 @@ export function QuestDetails({
       )}
       {successors.length > 0 && (
         <section
-          className="quest-section"
+          className="quest-block"
           data-section="successors"
           aria-labelledby="quest-section-successors"
         >
@@ -466,7 +534,7 @@ export function QuestDetails({
       )}
       {chain && (
         <section
-          className="quest-section"
+          className="quest-block"
           data-section="chain"
           aria-labelledby="quest-section-chain"
         >

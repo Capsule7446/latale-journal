@@ -68,7 +68,17 @@ export default {
     effects: list(obj({ slot: I, effectId: I, effectType: I, cancelsSameKind: B })),
     statedDurations: list(obj({ slot: I, statedTenthsOfSecond: I, comparison: enm('notComparable','agrees','conflict') })) }),
   // 宠物栏（wiki-data#10）。战斗宠物段、潜力、图鉴、阵容入口、灵宠成长与转生来源。
-  battlePetProfiles: row({ quality: I, levelCap: I, statedLevelCap: opt(I), growthType: I, growthTypeLabel: text }),
+  // growthType／growthTypeLabel＝表值（FIGHTPET_INFO._Up_Attribute 及 FIGHTPET_UPATTRIBUTE._Name）；
+  // statedGrowthType／statedGrowthTypeLabel＝道具说明里写的成长类型（仿 levelCap／statedLevelCap），两者都导出、不互相覆盖：
+  // 291 只里 144 只不同（蛋形态 120 只表值都是攻击型）。statedGrowthType 由生产者在 FIGHTPET_UPATTRIBUTE 里按（本只品质、说明所写名称）
+  // 取行号（同名行按品质区分），说明没写类型或找不到同名行时为 null；statedGrowthTypeLabel 保留说明原文，没写为 null。
+  // 比较与取舍是界面口径，契约不裁决哪个对（journal#31）。
+  battlePetProfiles: row({ quality: I, levelCap: I, statedLevelCap: opt(I), growthType: I, growthTypeLabel: text,
+    statedGrowthType: opt(I), statedGrowthTypeLabel: text }),
+  // 宠物乐园收集数量加成（COLLECT_PETBOUNS，13 行：宠物乐园 I～XIII）。id＝_RowId；collectCount＝_Collect_Count 原值（累计收集数量）。
+  // 加成槽：类型 1＝属性（code＝_Bouns_ID，value＝_Bouns_Value 原值，unit 由属性类型表决定、查不到写 null），空槽（类型 0）不出。
+  // 11.2.1.1 的 13 行槽位类型只有 0 和 1；出现其他类型时生产者应报错停止，不猜读法（所以这里没有 effects）。
+  petCollectionBonuses: row({ label: text, collectCount: I, attributes }),
   petPotentials: row({ activationMaterials: list(obj({ slot: I, item, count: I })),
     tiers: list(obj({ slot: I, mode: enm('normal','aliceArrow'), level: I,
       attributes: list(obj({ slot: I, code: I, unit, min: I, max: I })) })) }),
@@ -78,7 +88,8 @@ export default {
   spiritGrowthForms: row({ forms: list(obj({ slot: I, level: I, formClassId: I })) }),
   spiritRebirthSources: row({ sources: list(obj({ slot: I, configurationId: I })) }),
 
-  growthEffects: row({ name: text, description: text, buffId: opt(I), directAttribute: opt(obj({ code: I, unit, value: I })),
+  // buffName／buffDescription＝EFFECT._Buff_Name／_Buff_Description 原文（Buff 自己的名称与说明），可为 null；与效果本身的 name／description 分开，不互相补。
+  growthEffects: row({ name: text, description: text, buffName: text, buffDescription: text, buffId: opt(I),directAttribute: opt(obj({ code: I, unit, value: I })),
     configuredProbabilityRaw: I, durationTenthsOfSecond: opt(I), saveCheck: opt(I),
     conditions: list(obj({ slot: I, kind: I, code: I, firstValue: S, secondValue: S, firstPerLevel: S, secondPerLevel: S })),
     configuredAttack: opt(obj({ baseCoefficient: I, perRankCoefficient: I, configuredPercent: N })) }),

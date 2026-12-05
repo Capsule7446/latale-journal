@@ -208,10 +208,10 @@ const evidence = <K extends RuleName>(
  */
 export const TAB_EVIDENCE: Record<Exclude<TabKey, "display">, Evidence | null> = {
   set: evidence("itemEconomyDetails", (row) => row.setId !== null),
-  candidates: evidence(
-    "itemAffixCandidates",
-    (row) => row.lines.length > 0 || row.pools.length > 0,
-  ),
+  // R2: the row is only the item → `setId` link, and the producer exports a link only for a set that
+  // has lines or pools (README「R2」), so the row's existence is the evidence. The payload is read from
+  // `affixCandidateSets` by the tab; a link whose set is missing is reported there as a broken package.
+  candidates: evidence("itemAffixCandidates"),
   enchant: evidence("itemEnchantSettings"),
   // Reverse view of the enchant rules: the item is a material of some operation (itemUses →
   // enchantOperations). Until the producer exports the operations the tab stays 未接入.

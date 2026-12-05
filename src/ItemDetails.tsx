@@ -1,11 +1,22 @@
+import { useEffect, useRef, useState } from "react";
 import type { ComponentType } from "react";
-import { ArrowLeft, ChevronDown, ChevronRight, PackageOpen } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Link2,
+  Maximize2,
+  Minimize2,
+  PackageOpen,
+} from "lucide-react";
+import { shareUrl, useDetailExpanded } from "./detail-layout";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import { categoryLabel } from "./item-data";
 import type { Item } from "./item-data";
 import type { ItemView, Reference, Relation } from "./display-model";
 import type { Update } from "./navigation";
 import { ItemShow } from "./item-show/ItemShow";
+import { PreviewLink } from "./ItemPreview";
 import {
   EVIDENCE_COLLECTIONS,
   REQUIRED_COLLECTIONS,
@@ -73,7 +84,8 @@ export function ItemLink({
   return (
     <span className="reference">
       {available ? (
-        <a
+        <PreviewLink
+          itemId={reference.id}
           id={`ref-${focusKey}`}
           href={`?${query}`}
           onClick={(e) => {
@@ -85,7 +97,7 @@ export function ItemLink({
         >
           {reference.name}
           <ChevronRight aria-hidden="true" />
-        </a>
+        </PreviewLink>
       ) : (
         <span>
           {reference.name}
@@ -547,8 +559,19 @@ function DetailTabBar({
   onChange: (key: TabKey) => void;
 }) {
   const enabled = tabs.filter((tab) => tab.status !== "unconnected");
+  const strip = useRef<HTMLDivElement>(null);
+  // 当前标签始终在可见范围内：只横向滚动标签条，不带动页面纵向滚动。
+  useEffect(() => {
+    const bar = strip.current;
+    const current = bar?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!bar || !current) return;
+    const area = bar.getBoundingClientRect();
+    const box = current.getBoundingClientRect();
+    if (box.left < area.left) bar.scrollLeft += box.left - area.left - 12;
+    else if (box.right > area.right) bar.scrollLeft += box.right - area.right + 12;
+  }, [active, tabs.length]);
   return (
-    <div className="detail-tabs" role="tablist" aria-label="道具详情标签">
+    <div className="detail-tabs" role="tablist" aria-label="道具详情标签" ref={strip}>
       {tabs.map((tab) => {
         const disabled = tab.status === "unconnected";
         const index = enabled.indexOf(tab);
@@ -605,17 +628,60 @@ function Panel(props: DetailPanelProps & { detail: ReturnType<typeof useDetailTa
   );
 }
 
+/** 复制分享链接：只含道具、标签、目标阶和所选方案。 */
+function CopyLink({ params }: { params: URLSearchParams }) {
+  const [copied, setCopied] = useState<"done" | "failed" | null>(null);
+  const url = shareUrl(params, location.href);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 2500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      className="button"
+      data-share-url={url}
+      onClick={() =>
+        navigator.clipboard
+          ?.writeText(url)
+          .then(() => setCopied("done"), () => setCopied("failed")) ?? setCopied("failed")
+      }
+    >
+      <Link2 aria-hidden="true" />
+      <span role="status">
+        {copied === "done" ? "已复制链接" : copied === "failed" ? "复制失败，请从地址栏复制" : "复制链接"}
+      </span>
+    </button>
+  );
+}
+
 export function ItemDetails(props: ItemDetailsProps) {
   const { item, manifest, params, update, back } = props;
   const detail = useDetailTabs(item, manifest, params.get(TAB_PARAM));
   const { active } = detail;
-  const label = TAB_LABELS[active];
+  const [expanded, setExpanded] = useDetailExpanded();
   return (
     <div className="detail-inner">
-      <button className="button back-button" onClick={back}>
-        <ArrowLeft />
-        {history.state?.journal?.fromItem ? "返回上一页" : "返回列表"}
-      </button>
+      <div className="detail-toolbar">
+        <button className="button back-button" onClick={back}>
+          <ArrowLeft />
+          {history.state?.journal?.fromItem ? "返回上一页" : "返回列表"}
+        </button>
+        <span className="detail-toolbar-actions">
+          <CopyLink params={params} />
+          {/* 窄屏本来就是全宽：样式把它隐藏（容器宽度 < 1024px）。 */}
+          <button
+            type="button"
+            className="button expand-button"
+            data-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+            {expanded ? "收起" : "展开"}
+          </button>
+        </span>
+      </div>
       <header className="detail-heading">
         <span
           className="item-icon"

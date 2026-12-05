@@ -29,6 +29,8 @@ const effect = (
   id,
   name: `<效果占位 ${id}>`,
   description: null,
+  buffName: null,
+  buffDescription: null,
   buffId: id === 7001 ? 31 : null,
   directAttribute: null,
   configuredProbabilityRaw,

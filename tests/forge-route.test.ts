@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { RuleRows } from "../contracts/reading-rules-v1/types.d.ts";
 import type { RouteOption } from "../src/display-model.ts";
-import { SIM_PARAMS, pickRecipe, readSimParams } from "../src/routes.ts";
+import { SIM_PARAMS, pickRecipe, readRates, readSimParams, writeRates } from "../src/routes.ts";
 import { walkRoute } from "../src/tabs/equip/growth-chain.ts";
 import {
   buildSimulation,
@@ -91,17 +91,32 @@ test("URL：目标阶、所选方案与失败选择；坏值回到默认", () =>
     target: 4,
     picks: [9001, 9004],
     fail: "restart",
+    percents: {},
   });
   assert.deepEqual(readSimParams(new URLSearchParams("refine-target=0&refine-fail=boom"), "refine"), {
     target: null,
     picks: [],
     fail: "stay",
+    percents: {},
   });
   // 两组互不串
   assert.equal(readSimParams(params, "refine").target, null);
+  // 强化、燃练、镶嵌、觉醒的选择都是换道具时要清掉的参数，也是分享链接保留的参数
   assert.deepEqual([...SIM_PARAMS].sort(), [
-    "forge-fail", "forge-plan", "forge-target", "refine-fail", "refine-plan", "refine-target",
+    "awaken-attr", "awaken-stage", "awaken-value",
+    "enchant-fail", "enchant-group", "enchant-rate", "enchant-rules", "enchant-scheme",
+    "enchant-start", "enchant-sval", "enchant-target", "enchant-tval",
+    "forge-fail", "forge-plan", "forge-rate", "forge-target",
+    "refine-fail", "refine-plan", "refine-rate", "refine-target",
   ]);
+});
+
+test("URL：配置区间内选的成功率，坏项丢弃", () => {
+  const params = new URLSearchParams("forge-rate=9001:45.5,9002:abc,0:10,9003:100,x:5");
+  assert.deepEqual(readSimParams(params, "forge").percents, { 9001: 45.5, 9003: 100 });
+  assert.deepEqual(readRates("9001:50,9002:70"), { 9001: 50, 9002: 70 });
+  assert.equal(writeRates({ 9002: 70, 9001: 50 }), "9001:50,9002:70");
+  assert.equal(writeRates({}), null);
 });
 
 test("URL：改选某阶方案只换该阶的选择，其他阶保留", () => {

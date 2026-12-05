@@ -42,7 +42,6 @@ const { context } = readContext(db);
 const all = {};
 for (const domain of ["display-panels", "economy", "growth"])
   Object.assign(all, await (await projector(`${domain}.mjs`)).default(context));
-db.close();
 
 const find = (name, id) => all[name].find((row) => row.id === id);
 const collections = {
@@ -80,6 +79,21 @@ for (const id of ids) {
     if (entry.type === 2) take("growthEffects", entry.code);
   }
 }
+// R2 (journal#31): growthEffects.buffName / buffDescription are EFFECT._Buff_Name / _Buff_Description.
+// The wiki-data projector does not emit them yet, so they are read from the same read-only snapshot
+// with the producer's own text rule (public-name filter, backslash-n → newline, empty → null).
+const buffText = (value) =>
+  typeof value === "string" && value.trim() && context.allowName(value)
+    ? value.replaceAll(String.raw`\n`, "\n")
+    : null;
+const buffRow = db.prepare("SELECT _Buff_Name, _Buff_Description FROM raw_EFFECT WHERE _RowId = ?");
+collections.growthEffects = collections.growthEffects.map((row) => {
+  const raw = buffRow.get(row.id);
+  assert(raw, `EFFECT ${row.id} is not in the snapshot`);
+  const { id, name, description, ...rest } = row;
+  return { id, name, description, buffName: buffText(raw._Buff_Name), buffDescription: buffText(raw._Buff_Description), ...rest };
+});
+db.close();
 for (const rows of Object.values(collections)) rows.sort((a, b) => a.id - b.id);
 
 const hash = await new Promise((resolve, reject) => {
