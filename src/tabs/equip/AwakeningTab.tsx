@@ -42,7 +42,7 @@ function PoolTable({ candidates }: { candidates: Candidate[] }) {
 
 function StageSection({ stage }: { stage: Stage }) {
   return (
-    <section className="awakening-stage" data-step={stage.step} aria-labelledby={`awakening-${stage.id}`}>
+    <section className="awakening-step" data-step={stage.step} aria-labelledby={`awakening-${stage.id}`}>
       <h4 id={`awakening-${stage.id}`}>
         第 {stage.step} 阶段<small className="muted"> · #{stage.id}</small>
       </h4>

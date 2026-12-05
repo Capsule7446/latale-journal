@@ -1423,3 +1423,168 @@ legend {
     transition: none !important;
   }
 }
+
+/* ---- 详情标签内容（J#22 装备栏；shared 部分由 J#23/J#25 复用）---------------------------- */
+.rule-section {
+  margin: 16px 0;
+}
+.rule-section > .section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rule-section > .muted {
+  margin: 4px 0 8px;
+}
+.rule-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.rule-table th,
+.rule-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 8px 6px;
+  text-align: left;
+  font-weight: 400;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.rule-table thead th {
+  color: var(--muted-foreground);
+}
+.rule-table tbody th {
+  font-weight: 600;
+}
+.rule-table small {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.rule-table small.block {
+  display: block;
+}
+.set-full th {
+  color: #8a46c9;
+}
+.set-members,
+.gem-members,
+.plain-list,
+.source-list,
+.material-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.set-members li,
+.gem-members li,
+.source-row {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+.set-members li[aria-current="true"],
+.gem-members li[aria-current="true"] {
+  font-weight: 600;
+  background: var(--accent);
+}
+.source-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.material-list li {
+  padding: 2px 0;
+}
+.unproven {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  margin-left: 4px;
+}
+.quantity {
+  color: var(--muted-foreground);
+}
+.more-row {
+  list-style: none;
+  padding: 6px 0;
+}
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.fact-list {
+  margin: 8px 0;
+}
+.fact-list > div {
+  display: flex;
+  gap: 12px;
+  padding: 4px 0;
+}
+.fact-list dt {
+  min-width: 9em;
+  color: var(--muted-foreground);
+}
+.fact-list dd {
+  margin: 0;
+}
+.enchant-group,
+.pool {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 6px 0;
+  padding: 6px 10px;
+}
+.enchant-group > summary,
+.pool > summary {
+  cursor: pointer;
+}
+.growth-stage {
+  margin: 12px 0;
+}
+.growth-stage h4 {
+  margin: 0 0 4px;
+}
+.gem-window {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
+  gap: 6px;
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.gem-window li {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 12px;
+}
+.gem-window li[data-own="true"] {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+.gem-window li[data-linked="true"] {
+  border-style: dashed;
+  border-color: var(--primary);
+}
+.gem-window small {
+  display: block;
+  color: var(--muted-foreground);
+}
+.awakening-step {
+  margin: 14px 0;
+}
+.enchant-counts {
+  margin-bottom: 8px;
+}
+@media (max-width: 760px) {
+  .rule-table {
+    display: block;
+    overflow-x: auto;
+  }
+}
