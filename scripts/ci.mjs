@@ -14,9 +14,11 @@ for (const args of [
     "tests/reading-contract.test.mjs",
     "src/simulation/rng.test.ts", "src/simulation/engine.test.ts", "src/simulation/stats.test.ts", "src/simulation/worker.test.ts",
     "tests/load-reading-rules.test.ts",
+    "tests/quests-contract.test.mjs",
   ],
   ["node_modules/typescript/bin/tsc", "--noEmit"],
   ["node_modules/vite/bin/vite.js", "build"],
+  ["scripts/check-quests-contract.mjs"],
 ]) {
   execFileSync(process.execPath, args, { stdio: "inherit" });
 }
