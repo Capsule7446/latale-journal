@@ -46,8 +46,11 @@ const open = async (page: Page, id: number, tab?: string) => {
   await expect(page.locator("#detail-title")).toBeVisible();
 };
 const panel = (page: Page) => page.locator("#detail-panel");
-const tabNames = (page: Page) =>
-  page.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.textContent));
+// 标签随规则资料异步出现：先等网络静止再读，否则只读到「展示」。
+const tabNames = async (page: Page) => {
+  await page.waitForLoadState("networkidle");
+  return page.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.textContent));
+};
 
 test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-rows.ts）", () => {
   let rules: RulesPackage;

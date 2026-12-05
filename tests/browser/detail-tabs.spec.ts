@@ -50,8 +50,11 @@ async function mount(page: Page, from: Fixture, rules?: RulesPackage) {
     });
   return transport;
 }
-const tabNames = (page: Page) =>
-  page.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.textContent));
+// 标签随规则资料异步出现：先等网络静止再读，否则只读到「展示」。
+const tabNames = async (page: Page) => {
+  await page.waitForLoadState("networkidle");
+  return page.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.textContent));
+};
 const selected = (page: Page) =>
   page.locator('[role="tab"][aria-selected="true"]');
 
