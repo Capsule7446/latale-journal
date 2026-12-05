@@ -1534,6 +1534,229 @@ legend {
     padding-inline: 16px;
   }
 }
+/* 任务目录浏览（目录型大类、点数任务、活跃宝箱） */
+.quest-directory {
+  min-width: 0;
+}
+.quest-directory-note {
+  margin: 0 0 12px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.quest-picker {
+  margin-bottom: 10px;
+}
+.quest-picker-toggle {
+  display: none;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  text-align: left;
+  background: var(--background);
+}
+.quest-picker-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.quest-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  text-align: left;
+}
+.quest-choice-count {
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+.quest-group {
+  min-width: 0;
+  margin-bottom: 18px;
+}
+.quest-group-heading,
+.quest-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 14px 0 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.quest-section-heading {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.quest-count {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.quest-node-detail {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.quest-stops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.quest-stop-item {
+  border-bottom: 1px solid var(--border);
+}
+.quest-stop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 12px 10px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  text-align: left;
+  scroll-margin-top: 96px;
+}
+.quest-stop:hover {
+  background: var(--muted);
+}
+.quest-stop[aria-pressed="true"] {
+  border-left-color: var(--primary);
+  background: var(--accent);
+}
+.quest-stop > .game-name {
+  font-size: 13px;
+}
+.quest-stop > small {
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.quest-stop > .quest-purpose {
+  font-size: 12px;
+}
+.quest-reading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: var(--accent);
+}
+.quest-reading p {
+  margin: 0;
+}
+.quest-reading-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.quest-reading-now small,
+.quest-reading-note {
+  font-size: 11px;
+}
+.quest-reading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.quest-reading-actions .button {
+  min-height: 44px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  text-align: left;
+}
+.quest-reading-actions .button small {
+  display: block;
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+.quest-points {
+  font-size: 12px;
+}
+.quest-goals {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.quest-chests {
+  margin-top: 24px;
+}
+.quest-chest-bands {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.quest-chest {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.quest-chest h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.quest-chest dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+}
+.quest-chest dt {
+  font-weight: 600;
+}
+.quest-chest dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.quest-chest ul {
+  margin: 0;
+  padding-left: 18px;
+}
+@media (max-width: 767px) {
+  .quest-picker-toggle {
+    display: block;
+  }
+  .quest-picker-list {
+    display: none;
+    margin-top: 8px;
+  }
+  .quest-picker[data-open="true"] .quest-picker-list {
+    display: flex;
+  }
+  .quest-reading-actions .button {
+    flex: 1 1 40%;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

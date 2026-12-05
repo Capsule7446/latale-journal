@@ -82,14 +82,13 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     expect(state.errors).toEqual([]);
   });
 
-  test("目录型大类未接入：说明成员数，不显示成零结果，搜索停用", async ({ page }) => {
+  test("默认打开的主线已是目录浏览：不再有「尚未接入」，搜索可用（详见 quest-directory.spec.ts）", async ({ page }) => {
     await mount(page, pack);
     await open(page);
-    await expect(page.getByText("目录浏览尚未接入").first()).toBeVisible();
-    await expect(page.getByText(`有 ${category("main").memberCount} 个成员`)).toBeVisible();
-    await expect(search(page)).toBeDisabled();
-    await expect(page.getByText("没有匹配的任务")).toHaveCount(0);
-    await expect(rows(page)).toHaveCount(0);
+    await expect(page.getByText("目录浏览尚未接入")).toHaveCount(0);
+    await expect(search(page)).toBeEnabled();
+    await expect(page.locator(".quest-stop").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /主线/ })).toContainText(`成员 ${category("main").memberCount}`);
   });
 
   test("每日：分页列表 10／20／40，名称、编号、所属大类、原目的摘要可开关，断引用单独说明", async ({ page }) => {
