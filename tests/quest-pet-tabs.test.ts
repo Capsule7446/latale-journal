@@ -132,6 +132,8 @@ test("战宠等级上限：说明所写与资料表不同时两者都显示，�
     statedLevelCap,
     growthType: 2,
     growthTypeLabel: null,
+    statedGrowthType: null,
+    statedGrowthTypeLabel: null,
   });
   assert.deepEqual(levelCapLines(profile(60, 50)), [
     ["等级上限（资料表）", 60],
@@ -142,7 +144,7 @@ test("战宠等级上限：说明所写与资料表不同时两者都显示，�
 });
 
 test("成长类型：有导出名称写名称，没有写原值，不自造名称", () => {
-  const base = { id: 1, quality: 1, levelCap: 1, statedLevelCap: null, growthType: 2 };
+  const base = { id: 1, quality: 1, levelCap: 1, statedLevelCap: null, growthType: 2, statedGrowthType: null, statedGrowthTypeLabel: null };
   assert.equal(growthTypeText({ ...base, growthTypeLabel: null }), "类型 2（原值）");
   assert.equal(growthTypeText({ ...base, growthTypeLabel: "<名称>" }), "<名称>");
 });

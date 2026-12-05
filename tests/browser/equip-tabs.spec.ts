@@ -124,7 +124,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
   test("镶嵌：次数、二选一方案、不凭类型并入未证系列、拼图重置禁用优先", async ({ page }) => {
     await mount(page, rules);
     await open(page, BATTLE, "enchant");
-    await expect(page.getByTestId("enchantable-count")).toHaveText("5");
+    await expect(page.getByTestId("enchantable-count")).toHaveText("未知");
     await expect(page.getByTestId("base-seal-count")).toHaveText("2");
     // 规则 782：已证系列、类型相同；Lv.2、区间、95%、2,500 Ely，两个材料槽是二选一
     const row = page.locator('tr[data-operation="782"]');

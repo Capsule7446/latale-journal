@@ -63,6 +63,8 @@ const effect = (id: number, name: string | null, description: string | null): Ru
   id,
   name,
   description,
+  buffName: null,
+  buffDescription: null,
   buffId: null,
   directAttribute: null,
   configuredProbabilityRaw: 10000,
@@ -228,7 +230,7 @@ export const questPetRows: Rows = {
     { id: 4001, name: "<宠物技能甲>", description: "<宠物技能甲原文>", baseRank: 1, maxRank: 1, attributes: [], useStageIds: [] },
   ],
   battlePetProfiles: [
-    { id: PET_ITEM, quality: 3, levelCap: 60, statedLevelCap: 50, growthType: 2, growthTypeLabel: null },
+    { id: PET_ITEM, quality: 3, levelCap: 60, statedLevelCap: 50, growthType: 2, growthTypeLabel: null, statedGrowthType: null, statedGrowthTypeLabel: null },
   ],
   superPetForms: [
     { id: PET_ITEM, forms: [{ slot: 1, level: 1, formClassId: 11 }, { slot: 2, level: 50, formClassId: 12 }] },

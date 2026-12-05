@@ -7,6 +7,10 @@ import { I, S, obj, opt, enm, list, item } from './shape.mjs';
 
 export const formatVersion = 'reading-rules-v1';
 export const pageSize = 1024;
+// R2：单行体积差异极大的集合（itemUses 的行从 154 B 到 232 KB，固定 1024 行时单页最大 4.9 MB）改按字节分页：
+// 每页取尽可能多的连续行，直到再加一行就超过 1 MiB 文件长度或满 1024 行；至少一行。其余集合仍是「除末页外每页满 1024 行」。
+export const pageByteLimit = 1024 * 1024;
+export const byteBoundedCollections = Object.freeze(['itemUses']);
 const own = (o, k) => Object.hasOwn(o, k);
 function requireValue(condition, message) { if (!condition) throw new Error(`reading-rules: ${message}`); }
 export const collections = { publicItems: obj({ id: I, name: S }) };
@@ -67,8 +71,11 @@ export function assertManifest(m) {
   m.collections.forEach(({ name, count, parts }, i) => {
     requireValue(name === collectionNames[i], `unexpected collection: ${name}`);
     let last = -1, total = 0;
+    const byBytes = byteBoundedCollections.includes(name);
     parts.forEach((p, j) => {
-      requireValue(p.path === `${name}/${j}.json` && p.first > last && p.last >= p.first && p.count <= pageSize && (j === parts.length - 1 || p.count === pageSize), `invalid shard index: ${name}/${j}`);
+      // 按字节分页的集合：页不必满 1024 行，但文件不得超过 1 MiB（单行本身超过时独占一页）。
+      const fits = byBytes ? p.bytes <= pageByteLimit || p.count === 1 : j === parts.length - 1 || p.count === pageSize;
+      requireValue(p.path === `${name}/${j}.json` && p.first > last && p.last >= p.first && p.count <= pageSize && fits, `invalid shard index: ${name}/${j}`);
       last = p.last; total += p.count;
     });
     requireValue(total === count, `coverage differs: ${name}`);

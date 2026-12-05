@@ -46,7 +46,9 @@ const simulationCollections = ['enchantOperationSeries', 'enchantSeriesEquipment
 const detailTabCollections = [...simulationCollections,'abyssWashPools', 'battlePetProfiles', 'breakdownRuleGroups', 'dreamlingFragments', 'equipmentSetMembers',
   'gemItemPositions', 'gemPositionMembers', 'itemAffixCandidates', 'itemDisplayPanels', 'itemEnchantSettings', 'itemExchangeResults',
   'itemGrowthLinks', 'itemQuestLinks', 'itemSources', 'itemUseEffects', 'itemUses', 'openBoxContents', 'petCodexEntries', 'petCodexLinks',
-  'petFormationLinks', 'petPotentials', 'puppetFashionPacks', 'seedStages', 'spiritGrowthForms', 'spiritRebirthSources'];
+  'petFormationLinks', 'petPotentials', 'puppetFashionPacks', 'seedStages', 'spiritGrowthForms', 'spiritRebirthSources',
+  // R2（journal#30、#31）
+  'affixCandidateSets', 'clientShopHiddenBundles', 'giftInfoEvents', 'petCollectionBonuses'];
 const chunk = (collection, rows) => ({ formatVersion, collection, rows });
 
 test('每个详情标签新增集合都有契约样本，样本集合名都在清单内', () => {
@@ -144,4 +146,73 @@ test('样本包经 openRules 按编号读回，与契约同口径', async () => 
   const reader = await openRules(async p => files.get(p), m.dataVersion, zero);
   for (const [name, row] of Object.entries(validSamples)) assert.deepEqual(await reader.find(name, row.id), row, name);
   assert.equal(await reader.find('itemSources', 1), undefined);
+});
+
+// —— R2（journal#30、#31）——
+import { pageByteLimit, byteBoundedCollections, pageSize } from '../contracts/reading-rules-v1/validate.mjs';
+const part = (name, j, over) => ({ path: `${name}/${j}.json`, first: j * 10 + 1, last: j * 10 + 10, count: 10, bytes: 1000, sha256: zero, ...over });
+function manifestWith(name, parts) {
+  const m = emptyManifest(), c = m.collections.find(x => x.name === name);
+  c.parts = parts; c.count = parts.reduce((sum, p) => sum + p.count, 0);
+  return m;
+}
+test('R2 可镶嵌次数：未证写 null，不能写 0；基础封印次数仍必填', () => {
+  const ok = row => assert.doesNotThrow(() => assertChunk('itemEnchantSettings', chunk('itemEnchantSettings', [row])));
+  const bad = row => assert.throws(() => assertChunk('itemEnchantSettings', chunk('itemEnchantSettings', [row])), /invalid field/);
+  ok({ id: 1, enchantableCount: null, baseSealCount: 2 });
+  ok({ id: 1, enchantableCount: 3, baseSealCount: 2 });
+  bad({ id: 1, enchantableCount: 0, baseSealCount: 2 });
+  bad({ id: 1, enchantableCount: -1, baseSealCount: 2 });
+  bad({ id: 1, enchantableCount: null, baseSealCount: null });
+  bad({ id: 1, baseSealCount: 2 });
+  assert.equal(validSamples.itemEnchantSettings.enchantableCount, null);
+});
+test('R2 战宠成长类型：表值与说明值各自导出，说明值可空', () => {
+  assert.deepEqual(Object.keys(collections.battlePetProfiles.properties),
+    ['id', 'quality', 'levelCap', 'statedLevelCap', 'growthType', 'growthTypeLabel', 'statedGrowthType', 'statedGrowthTypeLabel']);
+  const { id, ...rest } = validSamples.battlePetProfiles;
+  assert.notEqual(rest.growthType, rest.statedGrowthType);
+  assert.equal(validVariants.filter(v => v.collection === 'battlePetProfiles').length, 2);
+});
+test('R2 宠物乐园收集加成、Buff 名称说明、礼包事件、商城隐藏行都是封闭集合', () => {
+  assert.deepEqual(Object.keys(collections.petCollectionBonuses.properties), ['id', 'label', 'collectCount', 'attributes']);
+  assert.deepEqual(Object.keys(collections.growthEffects.properties).slice(0, 5), ['id', 'name', 'description', 'buffName', 'buffDescription']);
+  const refs = [];
+  visitItemRefs('giftInfoEvents', validSamples.giftInfoEvents, ref => refs.push(ref));
+  assert.deepEqual(refs, [{ id: 1224102, state: 'resolved' }, { id: null, state: 'excluded' }]);
+  refs.length = 0;
+  visitItemRefs('clientShopHiddenBundles', validSamples.clientShopHiddenBundles, ref => refs.push(ref));
+  assert.deepEqual(refs, [{ id: 1224102, state: 'resolved' }]);
+});
+test('R2 来源与用途枚举：新增隐藏商城、礼包事件、兑换分组材料，旧值不变', () => {
+  const entry = collections.itemSources.properties.entries.items.properties;
+  assert.deepEqual(entry.how.enum.slice(0, 12), ['strengthen', 'advance', 'abyssRefining', 'crafting', 'openBox', 'questReward', 'npcShop',
+    'mallShop', 'eventExchange', 'magicBeautyShop', 'breakdown', 'beautyShop']);
+  assert.deepEqual(entry.how.enum.slice(12), ['mallHidden', 'giftEvent']);
+  assert.deepEqual(entry.source.enum.slice(-2), ['clientShopHiddenBundles', 'giftInfoEvents']);
+  const use = collections.itemUses.properties.entries.items.properties;
+  assert.equal(use.use.enum.at(-1), 'exchangeGroupConsume');
+  assert.equal(use.source.enum.at(-1), 'npcExchangeGroups');
+  // 未证的读法必须能标 unverified：证据枚举没有变。
+  assert.deepEqual(entry.evidence.enum, ['verified', 'unverified']);
+});
+test('R2 词条候选按组分片：每件只存组号，载荷在 affixCandidateSets', () => {
+  assert.deepEqual(Object.keys(collections.itemAffixCandidates.properties), ['id', 'setId']);
+  assert.deepEqual(Object.keys(collections.affixCandidateSets.properties), ['id', 'lines', 'pools', 'statedMaxLines']);
+  assert.equal(validSamples.itemAffixCandidates.setId, validSamples.affixCandidateSets.id);
+});
+test('R2 itemUses 按字节分页：页不必满，但单页不超过 1 MiB；其余集合仍须除末页外满页', () => {
+  assert.deepEqual([...byteBoundedCollections], ['itemUses']);
+  assert.equal(pageByteLimit, 1048576);
+  // 不满页但在限内：通过
+  assert.doesNotThrow(() => assertManifest(manifestWith('itemUses', [part('itemUses', 0, { count: 3, bytes: pageByteLimit }), part('itemUses', 1, { count: 5 })])));
+  // 多行页超过 1 MiB：拒绝
+  assert.throws(() => assertManifest(manifestWith('itemUses', [part('itemUses', 0, { count: 3, bytes: pageByteLimit + 1 })])), /invalid shard index: itemUses\/0/);
+  // 单行本身超过 1 MiB：独占一页，允许
+  assert.doesNotThrow(() => assertManifest(manifestWith('itemUses', [part('itemUses', 0, { count: 1, first: 5, last: 5, bytes: pageByteLimit + 1 })])));
+  // 行数上限不变
+  assert.throws(() => assertManifest(manifestWith('itemUses', [part('itemUses', 0, { count: pageSize + 1, last: 2000 })])));
+  // 其他集合：非末页必须满 1024 行，字节不设上限（旧规则不变）
+  assert.throws(() => assertManifest(manifestWith('itemSources', [part('itemSources', 0, { count: 3 }), part('itemSources', 1, { count: 5 })])), /invalid shard index: itemSources\/0/);
+  assert.doesNotThrow(() => assertManifest(manifestWith('itemSources', [part('itemSources', 0, { count: pageSize, last: 1024, bytes: pageByteLimit * 4 }), part('itemSources', 1, { first: 2000, last: 2009 })])));
 });

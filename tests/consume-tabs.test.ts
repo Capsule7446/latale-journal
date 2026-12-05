@@ -278,3 +278,11 @@ test("尚未导出的集合：梦灵与镶嵌材料同样未接入；不依赖�
   assert.equal(material.find((tab) => tab.key === "enchant-material")?.status, "unconnected");
   assert.equal(material.find((tab) => tab.key === "uses")?.status, "absent");
 });
+
+test("R2 候选词条：链接行存在即有证据，不要求词条组集合先导出（缺组由标签报资料包不完整）", () => {
+  assert.equal(TAB_EVIDENCE.candidates?.name, "itemAffixCandidates");
+  assert.equal(TAB_EVIDENCE.candidates?.requires, undefined);
+  const read = (): RuleSnapshot => ready({ id: 1, setId: 7 });
+  assert.equal(tabStatus("candidates", read, { bag: null }, () => false).status, "ready");
+  assert.equal(tabStatus("candidates", () => ({ status: "absent" }), { bag: null }, () => false).status, "absent");
+});

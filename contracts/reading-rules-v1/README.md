@@ -3,7 +3,7 @@
 与 `items-v1` 独立的格式。当前是供两仓验证的契约，是否已冻结须看生产者锁中的真实来源提交，不能用工作区内容冒充已发布版本。
 
 - `manifest.json` 描述一个游戏版本、契约与生产内容身份、各集合的总数及分页。`dataVersion=SHA256(UTF8(versionInput(manifest)))`。`workspace-candidate` 不允许作为正式发布依据；只有 `versioned-export` 才携带已提交的契约与生产代码身份。应用不自动切换到候选。
-- 集合文件为 `集合名/页序号.json`；一页最多 1024 条，每个集合按数值业务 `id` 严格递增。分页索引按首末 ID 定位，ID 不要求连续。一次读取固定同一版本。`read.mjs` 的 `openRules(readBytes, dataVersion, contractSha256)` 验清单，`find(集合,id)` 与 `page(集合,页序号)` 校验字节长度、哈希、结构和顺序后返回资料；读取失败不能显示为未配置。
+- 集合文件为 `集合名/页序号.json`；一页最多 1024 条（除末页外每页满 1024 条；`itemUses` 例外，按字节分页、单页 ≤ 1 MiB，见「R2 修订」），每个集合按数值业务 `id` 严格递增。分页索引按首末 ID 定位，ID 不要求连续。一次读取固定同一版本。`read.mjs` 的 `openRules(readBytes, dataVersion, contractSha256)` 验清单，`find(集合,id)` 与 `page(集合,页序号)` 校验字节长度、哈希、结构和顺序后返回资料；读取失败不能显示为未配置。
 - `publicItems` 是**同一快照**的公开道具身份字典，不是对旧 `items-v1` 补行。受类型约束的道具引用中，`resolved` 只能指向本包字典，非零断链 `missing` 保留 ID，被公开过滤的目标 `excluded` 不暴露 ID，未配置的可空槽为 `null`。其他实体 ID 的命名空间由所在集合与字段决定。没有当前状态、没有玩家价格、没有服务端随机判定。
 - A–E 的字段描述符分别在 `economy.mjs`、`enchant.mjs`、`growth.mjs`、`world.mjs`、`systems.mjs`；`build.mjs` 由这些描述符生成 `schema.json` 和 `types.d.ts`，`validate.mjs` 在两边共用。封闭结构不接收未声明字段；精确的大整数用十进制字符串。原始材料数量、品质、失败结果和效果配置不替代玩家资格；显示模型不称为服内实际概率。`consumableBuffSlots.randomDraw` 只在四选一随机效果行出现：`basis` 恒为 `inferred`，按“依次判定、后者覆盖”（第 k 项 = 本项原值/10000 × 之后各项失败概率，整数精确计算，四舍五入两位小数）推算，须标“推算”并同时显示 `configuredRaw`，不是官方公示或实测概率。2026-12-05 裁决：该字段保留在契约中但**不在界面展示**（随机效果只显示 `itemUseEffects`/`growthEffects` 的配置率原值），不做破坏性升级。
 - `node contracts/reading-rules-v1/build.mjs --check` 检查生成内容。可浏览正例取自生产者同版本真实输出，不能以手写游戏描述充当可浏览测试包。此契约与纯读取接口不代表手札 UI 已接入或已部署。
@@ -68,3 +68,27 @@
 不公开的颜色道具：`colors[].item` 只输出 `excluded`（`id` 为 `null`），字段里没有道具名，不会出现测试名（如「头发测试」）；`colors[].name` 是款式自己的颜色名，没有时为 `null`，界面写「颜色 N」。
 
 样本：[samples.mjs](samples.mjs) 的 `validVariants` 含月歌 11585（权重 2、分母 2084、款数 404，橙色 50/122）、炯炯有神的眼 31101（前 7 种颜色 `excluded`、`noWeight`、`single`）、皮肤码 0（`unknown`、`none`）；`invalidSamples` 含非 `inferred`、零分母、`noWeight` 带权重、`excluded` 带 ID、`allOf` 等错误。`beautyStyles` 不是详情标签新增集合，所以样本在 `validVariants`，不进 `validSamples`。
+
+## R2 修订（2026-12-06，journal#30、#31）
+
+wiki-data#5、#6、#7、#10 导出时发现的契约缺口，一次修订。按 [数据契约协作](../../docs/data-contract.md) 第 4 条判断：既有集合的**形状**有变（`growthEffects`、`battlePetProfiles` 增加必填字段，`itemAffixCandidates` 改形，`itemEnchantSettings.enchantableCount` 变可空），按旧形状生成的这几个集合的分片不再通过校验，须由资料仓库重锁契约后重导。本契约尚未部署（见开头），与 J#14 同样**不升格式版本**，入口仍是 `reading-rules-v1`，身份以内容哈希为准。哈希的文件清单不变（不含 `samples.mjs`）。不包含 #29（specialUpgrades）。
+
+| 项 | 改法 | 资料仓库要做的事 |
+|---|---|---|
+| `itemEnchantSettings.enchantableCount`（#30） | 改为 `null` 或**正整数**；`0`、负数、字符串都拒绝。11.2.1.1 没有已证来源（装备 `_EnchantAllow` 只是 0/1 开关，`_OptionClass` 不是次数），**未证一律写 `null`，绝不写 0**；`baseSealCount` 仍必填（`ITEM_SEAL._SealCount`，按 `_SealedItemID` 关联，840 行）。界面把 `null` 显示为「未知」，不是 0 次、也不是不可镶嵌 | 补导 840 行，`enchantableCount` 全写 `null` |
+| `battlePetProfiles` 说明类型（#31） | 新增 `statedGrowthType`（可空整数，`FIGHTPET_UPATTRIBUTE` 行号）、`statedGrowthTypeLabel`（可空文字，说明原文）；`growthType`／`growthTypeLabel` 仍是表值。两组都导出，不互相覆盖、不裁决哪个对（291 只里 144 只不同）。说明没写类型两者都为 `null`；写了但找不到行时只有 `statedGrowthTypeLabel`。同名行在 `FIGHTPET_UPATTRIBUTE` 里按品质区分，所以按（本只品质，说明所写名称）取行 | 从 `FIGHTPET_INFO` 对应道具说明解析类型名，写上述两个字段 |
+| `petCollectionBonuses`（#31，新集合） | `COLLECT_PETBOUNS`（宠物乐园收集数量加成，13 行）：`id`＝`_RowId`，`label`＝`_Des`，`collectCount`＝`_Collect_Count` 原值，`attributes`＝槽位类型 1 的属性（`code`＝`_Bouns_ID`、`value`＝`_Bouns_Value` 原值，`unit` 查不到写 `null`）。槽位类型只有 0（空槽）和 1；出现其他类型生产者应报错，不猜读法 | 新增导出 |
+| 来源枚举（#31） | `itemSources.how` 增加 `mallHidden`（商城隐藏行，`_CategoryView≠1`，指向新集合 `clientShopHiddenBundles`，形状同 `clientShopBundles`、行互不重叠）、`giftEvent`（`GIFT_INFO` 礼包事件，指向新集合 `giftInfoEvents`：`eventGroup`、`subject`、`description`、`items`（含 `_ItemRare` 品质）、`ely`、`endTimeRaw` 原值）；`source` 命名空间相应增加 `clientShopHiddenBundles`、`giftInfoEvents`。`itemUses.use` 增加 `exchangeGroupConsume`（兑换分组级材料，`NPC_EVENT._RequireItem1/2`，538 个分组），`source` 增加 `npcExchangeGroups`（行 ID＝已有集合 `npcExchangeGroups`）。**读法都未证**：这些条目的 `evidence` 一律写 `unverified`；礼包事件、隐藏行只是配置，不证明玩家能获得 | 新增两个集合与三类条目 |
+| `itemUses` 分页（#31） | 按**字节**分页：行从 154 B 到 232 KB，固定 1024 行时 31 页里单页最大 4.9 MB；改为每页取尽可能多的连续行，直到再加一行就超过 1 MiB（1,048,576 字节，按 `JSON.stringify({formatVersion, collection, rows}) + "\n"` 的 UTF-8 长度）或满 1024 行；至少一行（单行超过 1 MiB 独占一页，目前最大一行 232 KB）。这个集合的页**不必满 1024 行**；`validate.mjs` 的 `byteBoundedCollections` 只列 `itemUses`，清单校验改为「单页 ≤ 1 MiB 或只有一行」。用真实输出（31,220 行）核算：35 页，最大一页 1,048,442 字节。其他集合仍是「除末页外满页」，规则不变 | 导出时按此算法分页 |
+| 词条候选分片（#31） | `itemAffixCandidates` 旧形状每件内嵌全部候选，30,882 行共约 67 MB（31 页，单页最大 4.0 MB），而载荷只有 **114 种**。改为每件只存 `setId`，载荷移入新集合 `affixCandidateSets`（`lines`、`pools`、`statedMaxLines`，含义不变）。组号：按 `itemAffixCandidates` 的道具 ID 升序，载荷规范 JSON 首次出现的顺序，从 1 起连续编号，同一载荷只一行（可复现）。生产者只给**有 `lines` 或 `pools`** 的组导出，也只给指向这类组的件导出链接行，所以链接行存在即有内容。真实输出核算：链接 31 页共 0.83 MB（单页 ≤ 29 KB），组 1 页 0.38 MB | 重导两个集合 |
+| `growthEffects.buffName`、`buffDescription`（#31） | 新增两个可空文字（`EFFECT._Buff_Name`／`_Buff_Description` 原文，空串写 `null`），与效果自己的 `name`／`description` 分开，不互相补 | 补两个字段 |
+
+### 加载方式（给前端）
+
+| 集合 | 读法 |
+|---|---|
+| `itemUses`、`itemSources` | `find(集合, 道具 ID)` 照旧：按清单里各页的 `first`／`last` 二分定位，只下载一页（`itemUses` ≤ 1 MiB）。不要把 `itemUses` 全部页并行下载；页序号与行数无关，按清单取，不假定每页 1024 行 |
+| 词条候选 | 两步：`find('itemAffixCandidates', 道具 ID)` 得 `setId`（页 ≤ 29 KB），再 `find('affixCandidateSets', setId)`（整集合 1 页约 0.38 MB，同一会话内所有道具共用，缓存一次即可）。链接行存在而组缺失是资料包不完整，界面须报错（读取失败），不能当作「没有候选词条」；没有链接行时标签照旧隐藏（无记录） |
+| 宠物乐园加成、礼包事件、商城隐藏行 | 按 `id` 点查，按 1024 行分页（`giftInfoEvents` 原表 25,863 行，其余很小） |
+
+[samples.mjs](samples.mjs) 增加 R2 的合法样本（`enchantableCount: null`、新来源与用途条目、新集合各一行）、变体（正整数次数、说明类型缺失两种、Buff 文本有无）和错误样本（次数 0、说明类型缺失、自造 `how`／`use`、自造命名空间等）。
