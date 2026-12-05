@@ -48,9 +48,12 @@ const collectionNames: string[] = (
   .slice()
   .sort();
 
+const PAGE_SIZE = 1024;
+
 /**
  * Repackages the real subset as an immutable reading-rules-v1 version under the contract
- * this build ships: one page per non-empty collection, every other collection declared empty.
+ * this build ships: pages of at most 1024 rows per non-empty collection, every other collection
+ * declared empty.
  * Only identity fields may be overridden, to build same-database and other-database pairs.
  */
 export function buildRulesPackage(
@@ -60,29 +63,36 @@ export function buildRulesPackage(
   const collections = collectionNames.map((name) => {
     const rows = (slice.collections as Record<string, unknown[]>)[name] ?? [];
     if (!rows.length) return { name, count: 0, parts: [] };
-    const bytes = Buffer.from(
-      JSON.stringify({
-        formatVersion: "reading-rules-v1",
-        collection: name,
-        rows,
-      }) + "\n",
-    );
-    const path = `${name}/0.json`;
-    files.set(path, bytes);
-    return {
-      name,
-      count: rows.length,
-      parts: [
-        {
-          path,
-          bytes: bytes.byteLength,
-          sha256: sha256(bytes),
-          count: rows.length,
-          first: (rows[0] as { id: number }).id,
-          last: (rows.at(-1) as { id: number }).id,
-        },
-      ],
-    };
+    // Same paging as the producer: at most PAGE_SIZE rows per shard, ids ascending.
+    const parts: Array<{
+      path: string;
+      bytes: number;
+      sha256: string;
+      count: number;
+      first: number;
+      last: number;
+    }> = [];
+    for (let offset = 0; offset < rows.length; offset += PAGE_SIZE) {
+      const block = rows.slice(offset, offset + PAGE_SIZE);
+      const bytes = Buffer.from(
+        JSON.stringify({
+          formatVersion: "reading-rules-v1",
+          collection: name,
+          rows: block,
+        }) + "\n",
+      );
+      const path = `${name}/${parts.length}.json`;
+      files.set(path, bytes);
+      parts.push({
+        path,
+        bytes: bytes.byteLength,
+        sha256: sha256(bytes),
+        count: block.length,
+        first: (block[0] as { id: number }).id,
+        last: (block.at(-1) as { id: number }).id,
+      });
+    }
+    return { name, count: rows.length, parts };
   });
   const manifest = {
     ...slice.source,
