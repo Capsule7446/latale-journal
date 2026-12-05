@@ -227,16 +227,18 @@ export function App() {
   return (
     <>
       <a className="skip-link" href="#main-content">
-        跳到道具内容
+        {area === "quests" ? "跳到任务内容" : "跳到道具内容"}
       </a>
       <div className="preview-toolbar">
         <span>页面预览</span>
         <span>
-          {coverage?.kind === "producer-test-subset"
-            ? "真实测试子集"
-            : data.release
-              ? "真实基础资料"
-              : "资料未接入"}
+          {area === "quests"
+            ? null
+            : coverage?.kind === "producer-test-subset"
+              ? "真实测试子集"
+              : data.release
+                ? "真实基础资料"
+                : "资料未接入"}
         </span>
       </div>
       <div className="app-frame">
@@ -275,7 +277,13 @@ export function App() {
             </a>
             <div className="side-foot">
               客户端资料
-              <span>{data.release ? "基础资料已接入" : "资料未接入"}</span>
+              <span>
+                {area === "quests"
+                  ? "任务资料状态见页内"
+                  : data.release
+                    ? "基础资料已接入"
+                    : "资料未接入"}
+              </span>
             </div>
           </aside>
           {area === "quests" ? (

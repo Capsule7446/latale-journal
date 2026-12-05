@@ -139,6 +139,13 @@ export function QuestsPage({
   params: URLSearchParams;
   update: Update;
 }) {
+  useEffect(() => {
+    const previous = document.title;
+    document.title = "任务 · 彩虹岛手札";
+    return () => {
+      document.title = previous;
+    };
+  }, []);
   const base = useQuestsQuery("base", async (source) => ({
     manifest: (await source.reader()).manifest,
     categories: await source.all("categories"),
