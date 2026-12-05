@@ -2,12 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ITEMS_CONTRACT } from "../src/items-contract-lock.ts";
 import { ItemsLoadError, loadItemsRelease } from "../src/load-items.ts";
+import { assertDocument } from "../contracts/items-v1/validate.mjs";
+import type { Item } from "../contracts/items-v1/types.d.ts";
 import {
   DATA_PREFIX,
   DATA_ROOT,
   fixtureFetcher,
   invalidPackage,
   readFixture,
+  type Fixture,
   sha256,
 } from "./fixture-package.ts";
 
@@ -109,7 +112,7 @@ test("contract commit and content hash are independently trusted", async () => {
 
 test("a rehashed manifest still cannot change its release identity", async () => {
   const manifest = structuredClone(fixture.manifest);
-  manifest.producer.commit = "0".repeat(40);
+  manifest.producer.commit = "1".repeat(40);
   const bytes = Buffer.from(JSON.stringify(manifest));
   const current = structuredClone(fixture.current);
   current.manifest.bytes = bytes.byteLength;
@@ -179,4 +182,282 @@ test("the same consumer accepts two independently generated compatible real rele
   assert.notEqual(original.manifest.dataVersion, updated.manifest.dataVersion);
   assert.deepEqual(updated.items, second.document.items);
   assert.deepEqual(original.items, fixture.document.items);
+});
+
+// ---- items-v2 search, placement and requirement fields ----
+// Base fields and placement come from the real producer package; the other new
+// fields in these fixtures are contract samples until a latale-wiki-data
+// package for items-v2 is imported.
+const second = readFixture("items-v1-b");
+const statuses = (source: Fixture, pick: (item: Item) => string) =>
+  [...new Set(source.document.items.map(pick))].sort();
+
+test("fixtures cover required, none and unknown for classes, level, transcend I and II", () => {
+  for (const source of [fixture, second]) {
+    assert.equal(source.current.formatVersion, "items-v2");
+    assert.equal(source.manifest.formatVersion, "items-v2");
+  }
+  for (const source of [fixture, second]) {
+    for (const key of ["classes", "level", "transcend1", "transcend2"] as const) {
+      assert.deepEqual(
+        statuses(source, (item) => item.requirements[key].status),
+        ["none", "required", "unknown"],
+        key,
+      );
+    }
+  }
+  // Values and members exist only on the required state.
+  for (const item of [...fixture.document.items, ...second.document.items]) {
+    const { classes, level, transcend1, transcend2 } = item.requirements;
+    assert.equal(classes.members.length > 0, classes.status === "required");
+    for (const entry of [level, transcend1, transcend2])
+      assert.equal(entry.value !== null, entry.status === "required");
+  }
+  // Transcend II may carry two decimals; level and transcend I are integers.
+  assert.ok(
+    fixture.document.items.some(
+      (item) => (item.requirements.transcend2.value ?? 0) % 1 !== 0,
+    ),
+  );
+});
+
+test("fixtures cover all six bags, unproven placement, search scope, states and initial form", () => {
+  assert.deepEqual(
+    statuses(fixture, (item) => item.placement.bag ?? "unproven"),
+    ["consumables", "equipment", "housing", "other", "pets", "quests"],
+  );
+  assert.deepEqual(
+    statuses(fixture, (item) => item.search.exclusion ?? "included"),
+    ["beauty-voucher", "housing-bag", "included", "locator-follow-grab", "seed"],
+  );
+  assert.ok(
+    second.document.items.some(
+      (i) =>
+        i.placement.status === "missing" &&
+        i.search.scope === "unknown" &&
+        i.initialForm.status === "missing",
+    ),
+  );
+  for (const source of [fixture, second]) {
+    for (const key of ["trade", "storage", "auction"] as const) {
+      assert.deepEqual(
+        statuses(source, (item) => item.states[key]).includes("unknown"),
+        true,
+        key,
+      );
+    }
+  }
+  assert.deepEqual(
+    statuses(fixture, (item) => item.initialForm.status),
+    ["missing", "not-applicable", "success"],
+  );
+  assert.deepEqual(
+    statuses(fixture, (item) => item.placement.second.status),
+    ["missing", "none", "success"],
+  );
+  // The merged 消耗 type (2/1 with 2/3) keeps one key; the detail path stays separate from the bag.
+  const merged = fixture.document.items.filter(
+    (i) => i.placement.nativeType === "2/1" || i.placement.nativeType === "2/3",
+  );
+  assert.equal(merged.length, 2);
+  assert.equal(new Set(merged.map((i) => i.placement.typeKey)).size, 1);
+});
+
+test("old items-v1 packages are not accepted as items-v2", async () => {
+  const files = new Map(fixture.files);
+  files.set(
+    `${DATA_PREFIX}current.json`,
+    Buffer.from(
+      JSON.stringify({ ...fixture.current, formatVersion: "items-v1" }),
+    ),
+  );
+  await rejects(files, "document");
+  await rejects(
+    invalidPackage(fixture, (document) => {
+      (document as { formatVersion: string }).formatVersion = "items-v1";
+    }),
+    "document",
+  );
+});
+
+type Pick = (item: Item) => boolean;
+const check = (name: string, pick: Pick, change: (item: Item, items: Item[]) => void, valid: boolean) =>
+  test(`${valid ? "valid" : "rejected"}: ${name}`, () => {
+    const items = fixture.document.items.map((i) => structuredClone(i));
+    const target = items.find(pick);
+    assert.ok(target, "fixture lacks the case this test mutates");
+    change(target, items);
+    const run = () =>
+      assertDocument("items", { formatVersion: "items-v2", items });
+    if (valid) run();
+    else assert.throws(run);
+  });
+const accepted = (name: string, pick: Pick, change: (item: Item, items: Item[]) => void) =>
+  check(name, pick, change, true);
+const refused = (name: string, pick: Pick, change: (item: Item, items: Item[]) => void) =>
+  check(name, pick, change, false);
+
+const noNodes = (): Item["placement"]["second"] => ({ status: "none", nodes: [] });
+const inBag = (bag: string): Pick => (i) => i.placement.bag === bag;
+const equipmentAuction: Pick = (i) =>
+  i.placement.bag === "equipment" &&
+  i.states.auction === "yes" &&
+  i.initialForm.status === "success" &&
+  i.placement.second.status === "success";
+const required = (key: "level" | "transcend1" | "transcend2"): Pick => (i) =>
+  i.requirements[key].status === "required";
+const asType = (item: Item, nativeType: string, bag: Item["placement"]["bag"], typeLabel: string) => {
+  item.placement.nativeType = nativeType;
+  item.placement.bag = bag;
+  item.placement.typeKey = `native:${nativeType.replace("/", ":")}`;
+  item.placement.typeLabel = typeLabel;
+};
+
+accepted("a seed, a locator and housing are excluded by type", inBag("quests"), (item) => {
+  item.initialForm = { status: "not-applicable", value: null };
+  asType(item, "6/1", "housing", "家具");
+  item.placement.second = noNodes();
+  item.search = { scope: "excluded", exclusion: "housing-bag" };
+});
+accepted("evidence-based exclusions are producer decisions", inBag("pets"), (item) => {
+  item.search = { scope: "excluded", exclusion: "battle-pet" };
+});
+accepted("a searchable item may still be unknown to search", inBag("other"), (item) => {
+  item.search = { scope: "unknown", exclusion: null };
+});
+
+refused("an item without requirements", inBag("equipment"), (item) => {
+  delete (item as Partial<Item>).requirements;
+});
+refused("an unknown extra field", inBag("equipment"), (item) => {
+  (item as unknown as Record<string, unknown>).destroyable = "yes";
+});
+refused("level required without a value", required("level"), (item) => {
+  item.requirements.level.value = null;
+});
+refused("level none that still carries a value", (i) => i.requirements.level.status === "none", (item) => {
+  item.requirements.level.value = 5;
+});
+refused("level unknown that carries 0", (i) => i.requirements.level.status === "unknown", (item) => {
+  item.requirements.level.value = 0;
+});
+refused("required value 0", required("level"), (item) => {
+  item.requirements.level.value = 0;
+});
+refused("fractional level", required("level"), (item) => {
+  item.requirements.level.value = 20.5;
+});
+refused("transcend I with decimals", required("transcend1"), (item) => {
+  item.requirements.transcend1.value = 3.5;
+});
+refused("transcend II with three decimals", required("transcend2"), (item) => {
+  item.requirements.transcend2.value = 12.125;
+});
+refused("required classes without members", (i) => i.requirements.classes.status === "required", (item) => {
+  item.requirements.classes.members = [];
+});
+refused("members on classes none", (i) => i.requirements.classes.status === "none", (item) => {
+  item.requirements.classes.members = [{ key: "class:1", label: "职业1" }];
+});
+refused("class members out of order", (i) => i.requirements.classes.members.length > 1, (item) => {
+  item.requirements.classes.members.reverse();
+});
+refused("duplicate class members", (i) => i.requirements.classes.members.length > 1, (item) => {
+  item.requirements.classes.members[1] = { ...item.requirements.classes.members[0] };
+});
+refused("bag that disagrees with the native type", inBag("equipment"), (item) => {
+  item.placement.bag = "quests";
+});
+refused("dream items (type 7) are not collected", inBag("equipment"), (item) => {
+  asType(item, "7/1", "equipment", "梦境装备");
+});
+refused("unproven placement that still carries a type", inBag("equipment"), (item) => {
+  item.placement.status = "missing";
+});
+refused("unproven placement with a definite search scope", inBag("equipment"), (item) => {
+  item.placement = {
+    status: "missing",
+    nativeType: null,
+    bag: null,
+    typeKey: null,
+    typeLabel: null,
+    second: { status: "missing", nodes: [] },
+  };
+  item.initialForm = { status: "missing", value: null };
+});
+refused("excluded without a reason", inBag("equipment"), (item) => {
+  item.search = { scope: "excluded", exclusion: null };
+});
+refused("included with a reason", inBag("equipment"), (item) => {
+  item.search = { scope: "included", exclusion: "battle-pet" };
+});
+refused("housing bag that is still searchable", inBag("housing"), (item) => {
+  item.search = { scope: "included", exclusion: null };
+});
+refused("beauty voucher 2/3 left in search", (i) => i.placement.nativeType === "2/3", (item) => {
+  item.search = { scope: "included", exclusion: null };
+});
+refused("seed left in search", (i) => i.placement.nativeType === "100/0", (item) => {
+  item.search = { scope: "included", exclusion: null };
+});
+refused("type-derived reason on the wrong type", inBag("equipment"), (item) => {
+  item.search = { scope: "excluded", exclusion: "seed" };
+});
+refused("same type key with two labels in one bag", (i) => i.placement.nativeType === "2/1", (item) => {
+  item.placement.typeLabel = "其他消耗";
+});
+refused("same type label under two keys in one bag", (i) => i.placement.nativeType === "2/1", (item) => {
+  item.placement.typeKey = "native:2:99";
+});
+refused("same second-layer key with two labels", equipmentAuction, (item, items) => {
+  const twin = structuredClone(item);
+  twin.id = String(Number(items.at(-1)!.id) + 1);
+  twin.placement.second.nodes[0].label = "另一个名字";
+  items.push(twin);
+});
+refused("auction on an untradable item", (i) => i.states.trade === "yes" && i.states.auction === "yes", (item) => {
+  item.states.trade = "no";
+});
+refused("auction yes without a category", (i) => i.states.auction === "yes", (item) => {
+  item.auctionCategory = noNodes();
+});
+refused("auction category with one node only", (i) => i.states.auction === "yes", (item) => {
+  item.auctionCategory.nodes.pop();
+});
+refused("auction unknown with a category", (i) => i.states.auction === "yes", (item) => {
+  item.states.auction = "unknown";
+});
+refused("initial form not-applicable on the equipment bag", equipmentAuction, (item) => {
+  item.initialForm = { status: "not-applicable", value: null };
+});
+refused("initial form value outside the equipment bag", inBag("quests"), (item) => {
+  item.initialForm = { status: "success", value: true };
+});
+refused("initial form success without a boolean", equipmentAuction, (item) => {
+  item.initialForm.value = null;
+});
+
+test("manifest carries gameVersion and databaseSha256 that match the rules package names", async () => {
+  for (const source of [fixture, second]) {
+    assert.equal(source.manifest.gameVersion, "11.2.1.1");
+    assert.equal(source.manifest.databaseSha256, source.manifest.producer.inputSha256);
+  }
+  await rejects(
+    invalidPackage(fixture, (_, manifest) => {
+      manifest.databaseSha256 = "1".repeat(64);
+    }),
+    "document",
+  );
+  await rejects(
+    invalidPackage(fixture, (_, manifest) => {
+      (manifest as { gameVersion: string }).gameVersion = "11.2.1.2";
+    }),
+    "document",
+  );
+  await rejects(
+    invalidPackage(fixture, (_, manifest) => {
+      delete (manifest as Partial<typeof manifest>).databaseSha256;
+    }),
+    "document",
+  );
 });
