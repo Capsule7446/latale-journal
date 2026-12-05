@@ -335,7 +335,7 @@ test.describe("宠物栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     expect((await panel(page).textContent()) ?? "").not.toMatch(/\d+(\.\d+)?%/);
   });
 
-  test("集合为空且未列入待导出名单：该标签按无记录不出现，其余标签不受影响", async ({ page }) => {
+  test("集合为空但该标签不要求已导出：该标签按无记录不出现，其余标签不受影响", async ({ page }) => {
     const partial = buildQuestPetPackage(databaseSha256, {}, ["petPotentials"]);
     await mount(page, partial);
     await open(page, PET_ITEM);
