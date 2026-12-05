@@ -34,6 +34,8 @@ const ITEMS_FILES =
   /^(?:current\.json|versions\/[a-f0-9]{64}\/(?:manifest|items)\.json)$/;
 const RULES_FILES =
   /^(?:current\.json|versions\/[a-f0-9]{64}\/(?:manifest\.json|[a-z][a-zA-Z0-9]*\/[0-9]+\.json))$/;
+// quests-v1 has the same layout as reading-rules-v1: pointer, manifest, numbered shards.
+const QUESTS_FILES = RULES_FILES;
 
 // Hash of the contract files this build bundles; same algorithm as verify-reading-version.mjs.
 function readingRulesContractSha256() {
@@ -116,9 +118,12 @@ export default defineConfig(({ mode }) => {
     "ITEMS_STATIC_DIRECTORY",
     "VITE_RULES_DATA_ROOT",
     "RULES_STATIC_DIRECTORY",
+    "VITE_QUESTS_DATA_ROOT",
+    "QUESTS_STATIC_DIRECTORY",
   ]);
   const root = env.VITE_ITEMS_DATA_ROOT || "";
   const rulesRoot = env.VITE_RULES_DATA_ROOT || "";
+  const questsRoot = env.VITE_QUESTS_DATA_ROOT || "";
   return {
     define: {
       __READING_RULES_CONTRACT_SHA256__: JSON.stringify(
@@ -152,6 +157,18 @@ export default defineConfig(({ mode }) => {
           ];
         },
       },
+      {
+        name: "quests-root-configuration",
+        transformIndexHtml() {
+          return [
+            {
+              tag: "meta",
+              attrs: { name: "quests-data-root", content: questsRoot },
+              injectTo: "head",
+            },
+          ];
+        },
+      },
       ...(env.ITEMS_STATIC_DIRECTORY
         ? [
             staticData(
@@ -171,6 +188,17 @@ export default defineConfig(({ mode }) => {
               rulesRoot,
               "/data/reading-rules-v1/",
               RULES_FILES,
+            ),
+          ]
+        : []),
+      ...(env.QUESTS_STATIC_DIRECTORY
+        ? [
+            staticData(
+              "local-static-quests",
+              env.QUESTS_STATIC_DIRECTORY,
+              questsRoot,
+              "/data/quests-v1/",
+              QUESTS_FILES,
             ),
           ]
         : []),

@@ -5,6 +5,7 @@ import type { Item } from "../item-data";
 import { categoryStates } from "../item-data";
 import { useRuleRow } from "../use-reading-rules";
 import type { RuleResult } from "../use-reading-rules";
+import { TitleBookGrants } from "../tabs/consume/TitleBookGrants";
 import { ClassName, EffectLine, Gate, StatLine } from "./parts";
 import { SetPanel } from "./SetPanel";
 import { PetShowBelow } from "../tabs/pet/PetShowBelow";
@@ -80,6 +81,10 @@ export function ItemShow({ item, manifest }: ItemShowProps) {
         )}
         {item.placement.status === "missing" && (
           <p className="muted">道具类型未辨识，只显示基本身份与原说明。</p>
+        )}
+        {(item.placement.bag === "other" || item.placement.bag === "quests") && (
+          // 称号书授予不在游戏面板里：其他栏、任务栏放在这里；消耗品栏放在「使用效果」。
+          <TitleBookGrants id={id} manifest={manifest} detail />
         )}
       </section>
     </div>

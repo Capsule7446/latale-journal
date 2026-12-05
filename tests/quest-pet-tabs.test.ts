@@ -19,8 +19,12 @@ import {
   materialCountText,
 } from "../src/tabs/pet/logic.ts";
 import type { FormationEntry, PotentialTier } from "../src/tabs/pet/logic.ts";
-import { TABS_BY_NATIVE_TYPE, TAB_EVIDENCE } from "../src/detail-tabs.ts";
-import { EXPORT_PENDING } from "../src/tabs/shared/export-pending.ts";
+import {
+  REQUIRED_COLLECTIONS,
+  TABS_BY_NATIVE_TYPE,
+  TAB_EVIDENCE,
+  tabStatus,
+} from "../src/detail-tabs.ts";
 
 const link = (
   slot: number,
@@ -167,6 +171,14 @@ test("标签表：灵宠只有展示、转生、获取方式；任务栏获取�
   assert.ok(TABS_BY_NATIVE_TYPE["4/4"].includes("codex"));
 });
 
-test("尚未导出的集合只有 itemQuestLinks；其余标签的集合已由资料包导出", () => {
-  assert.deepEqual([...EXPORT_PENDING], ["itemQuestLinks"]);
+test("关联任务要求 itemQuestLinks 已导出：集合整体为空时标签未接入，不是无记录", () => {
+  assert.deepEqual(TAB_EVIDENCE.quests?.requires, ["itemQuestLinks"]);
+  assert.ok(REQUIRED_COLLECTIONS.includes("itemQuestLinks"));
+  const read = () => ({ status: "absent" as const });
+  const status = (exported: boolean | undefined) =>
+    tabStatus("quests", read, { bag: "quests" }, () => exported);
+  assert.equal(status(false).status, "unconnected");
+  assert.equal(status(true).status, "absent");
+  // 尚未读到清单：不先下结论
+  assert.equal(status(undefined).status, "absent");
 });

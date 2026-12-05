@@ -8,6 +8,7 @@ import type { Update } from "./navigation";
 import { ItemShow } from "./item-show/ItemShow";
 import {
   EVIDENCE_COLLECTIONS,
+  REQUIRED_COLLECTIONS,
   TAB_EVIDENCE,
   TAB_LABELS,
   TAB_PARAM,
@@ -16,14 +17,14 @@ import {
   tabsForNativeType,
   visibleTabs,
 } from "./detail-tabs";
-import type { ResolvedTab, RuleName, RuleSnapshot, TabKey } from "./detail-tabs";
+import type { ResolvedTab, RuleName, TabKey } from "./detail-tabs";
+import { consumeTabPanels } from "./tabs/consume";
 import { equipTabPanels } from "./tabs/equip";
+import { otherTabPanels } from "./tabs/other";
 import { petTabPanels } from "./tabs/pet";
 import { questTabPanels } from "./tabs/quest";
 import { sharedTabPanels } from "./tabs/shared";
-import { useCollectionExported } from "./tabs/shared/collection-state";
-import { EXPORT_PENDING } from "./tabs/shared/export-pending";
-import { useRuleRow } from "./use-reading-rules";
+import { useCollectionsExported, useRuleRow } from "./use-reading-rules";
 import type { RuleResult } from "./use-reading-rules";
 import { expandedRoutes, groupRoutes, toggleRoute } from "./routes";
 import {
@@ -481,6 +482,8 @@ export const tabPanels: Partial<Record<TabKey, ComponentType<DetailPanelProps>>>
     display: ({ item, manifest }) => <ItemShow item={item} manifest={manifest} />,
     ...sharedTabPanels,
     ...equipTabPanels,
+    ...consumeTabPanels,
+    ...otherTabPanels,
     ...questTabPanels,
     ...petTabPanels,
   };
@@ -507,23 +510,19 @@ export function useDetailTabs(
       name,
       useRuleRow(name, id, needed.has(name) ? manifest : undefined) as RuleResult<unknown>,
     );
-  // A collection the contract names but the package declares empty cannot answer for any item:
-  // that is 未接入, not 无记录 (which would hide the tab). One constant hook per pending collection.
-  const exported = new Map<RuleName, RuleResult<boolean>>();
-  for (const name of EXPORT_PENDING)
-    exported.set(name, useCollectionExported(name, needed.has(name) ? manifest : undefined));
+  // Collections a tab of this type needs exported at all; read only when such a tab exists.
+  const needsExport = tabs.some(
+    (key) => key !== "display" && TAB_EVIDENCE[key]?.requires,
+  );
+  const exported = useCollectionsExported(
+    REQUIRED_COLLECTIONS,
+    needsExport ? manifest : undefined,
+  );
   const resolved = resolveTabs(
     nativeType,
-    (name): RuleSnapshot => {
-      const gate = exported.get(name);
-      if (gate && needed.has(name)) {
-        if (gate.status === "loading") return { status: "loading" };
-        if (gate.status === "error") return { status: "error", error: gate.error };
-        if (gate.status === "ready" && !gate.value) return { status: "unconnected" };
-      }
-      return results.get(name) ?? { status: "unconnected" };
-    },
+    (name) => results.get(name) ?? { status: "unconnected" },
     { bag },
+    (name) => (exported.status === "ready" ? exported.value.get(name) : undefined),
   );
   return {
     known,
@@ -533,8 +532,7 @@ export function useDetailTabs(
     retry: () => {
       for (const [name, result] of results)
         if (needed.has(name) && result.status === "error") result.retry();
-      for (const [name, result] of exported)
-        if (needed.has(name) && result.status === "error") result.retry();
+      if (exported.status === "error") exported.retry();
     },
   };
 }
