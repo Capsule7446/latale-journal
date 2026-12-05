@@ -21,6 +21,8 @@ import type { ResolvedTab, RuleName, TabKey } from "./detail-tabs";
 import { consumeTabPanels } from "./tabs/consume";
 import { equipTabPanels } from "./tabs/equip";
 import { otherTabPanels } from "./tabs/other";
+import { petTabPanels } from "./tabs/pet";
+import { questTabPanels } from "./tabs/quest";
 import { sharedTabPanels } from "./tabs/shared";
 import { useCollectionsExported, useRuleRow } from "./use-reading-rules";
 import type { RuleResult } from "./use-reading-rules";
@@ -482,6 +484,8 @@ export const tabPanels: Partial<Record<TabKey, ComponentType<DetailPanelProps>>>
     ...equipTabPanels,
     ...consumeTabPanels,
     ...otherTabPanels,
+    ...questTabPanels,
+    ...petTabPanels,
   };
 
 /**
@@ -528,6 +532,7 @@ export function useDetailTabs(
     retry: () => {
       for (const [name, result] of results)
         if (needed.has(name) && result.status === "error") result.retry();
+      if (exported.status === "error") exported.retry();
     },
   };
 }

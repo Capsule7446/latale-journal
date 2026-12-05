@@ -2173,6 +2173,136 @@ legend {
   flex: none;
   width: 64px;
   height: 64px;
+}
+
+/* —— 镶嵌模拟表单与结果（J#10）；设置面板的样式见上方 .sim-settings —— */
+.sim-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.sim-form .sim-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sim-form .sim-field > label {
+  flex: 0 0 9em;
+}
+.sim-form .sim-field select,
+.sim-form .sim-field input {
+  flex: 0 1 14em;
+  min-width: 0;
+}
+.sim-form .sim-field > .muted {
+  flex: 1 1 14em;
+  font-size: 12px;
+}
+.sim-form .sim-fieldset {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+}
+.sim-form input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.sim-form .sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sim-form .sim-actions .muted {
+  font-size: 12px;
+}
+.sim-result {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  min-width: 0;
+}
+.sim-result .sim-warning,
+.sim-form + div .sim-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--error);
+  color: var(--error);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sim-result-table,
+.sim-route {
+  font-variant-numeric: tabular-nums;
+}
+.sim-settings-details {
+  margin-top: 12px;
+}
+.sim-settings-details > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+@media (max-width: 767px) {
+  .sim-form .sim-field > label {
+    flex-basis: 100%;
+  }
+  .sim-form .sim-field select,
+  .sim-form .sim-field input {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---- 任务栏与宠物栏标签（J#25）---------------------------------------------------------- */
+.quest-links .source-row small,
+.box-contents .source-row small {
+  margin-left: 2px;
+}
+.monster-book td ul,
+.pet-potential td ul {
+  margin: 0;
+}
+.pet-codex,
+.pet-formations,
+.pet-rebirth {
+  display: grid;
+  gap: 10px;
+}
+.pet-codex .relation-card h4,
+.pet-formations .relation-card h4,
+.pet-rebirth .relation-card h4 {
+  margin: 0 0 6px;
+}
+.formation-effects {
+  margin-top: 8px;
+}
+.formation-effects .block,
+.pet-below .block {
+  display: block;
+}
+.rebirth-results tr[aria-current="true"] {
+  background: var(--accent);
+}
+.rebirth-results tr[aria-current="true"] th {
+  font-weight: 700;
+}
+.pet-below {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pet-below-block h3 {
+  margin: 0 0 6px;
+}
+.pet-below .fact-list {
+  margin: 0;
+}
+
 /* —— 觉醒洗练模拟（推算，非官方） —— */
 .awakening-sim {
   display: grid;

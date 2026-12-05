@@ -201,6 +201,8 @@ export const equipRows: Rows = {
     { id: 1, series: "puzzleBlockLv1To10", equipmentOptionTypes: [1, 4, 11] },
   ],
   enchantOperationSeries: [
+    // 规则 781：Lv0→1 添加（无二选一），成功率为区间 5～95
+    { id: 781, series: "puzzleBlockLv1To10", materialChoice: { state: "none" } },
     {
       id: 782,
       series: "puzzleBlockLv1To10",
@@ -209,11 +211,26 @@ export const equipRows: Rows = {
   ],
   enchantOperations: [
     {
+      id: 781,
+      label: null,
+      type: 1,
+      action: "addOption",
+      prerequisite: { optionType: 11, optionClass: 1, group: 0, level: 0, groupCheck: 0 },
+      changeGroupCode: 0,
+      materials: [{ slot: 1, item: ref(MATERIAL_A), count: 1 }],
+      ely: 1500,
+      probabilityRange: { min: 5, max: 95 },
+      failureCode: 0,
+      failureText: null,
+      resultOptionId: 5000,
+      resultState: "resolved",
+    },
+    {
       id: 782,
       label: null,
       type: 1,
       action: "accumulate",
-      prerequisite: { optionType: 11, optionClass: 0, group: 0, level: 0, groupCheck: 0 },
+      prerequisite: { optionType: 11, optionClass: 2, group: 100, level: 1, groupCheck: 1 },
       changeGroupCode: 0,
       materials: [
         { slot: 1, item: ref(MATERIAL_A), count: 1 },
@@ -245,6 +262,16 @@ export const equipRows: Rows = {
   ],
   enchantOptions: [
     {
+      id: 5000,
+      nameTemplate: "<镶嵌词条占位> +%d",
+      rangeTemplate: "%d～%d",
+      group: 100,
+      level: 1,
+      initialRange: { min: 1, max: 2 },
+      operationRange: { min: 1, max: 3 },
+      enchantLimit: 10,
+    },
+    {
       id: 5001,
       nameTemplate: "<镶嵌词条占位> +%d",
       rangeTemplate: "%d～%d",
@@ -253,6 +280,18 @@ export const equipRows: Rows = {
       initialRange: { min: 1, max: 2 },
       operationRange: { min: 3, max: 6 },
       enchantLimit: 10,
+    },
+  ],
+  // 称号 720：镶嵌与锻造成功率 +5%（结构测试行，名称不收）
+  successRateBonusSources: [
+    {
+      id: 1,
+      source: { kind: "title", sourceId: 720 },
+      appliesTo: "both",
+      addedPercent: "5",
+      evidence: "verified",
+      statedText: null,
+      exclusion: { state: "none", text: null },
     },
   ],
   puzzleResetCandidates: [
