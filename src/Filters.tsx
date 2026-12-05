@@ -6,12 +6,49 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { CategoryNode } from "./display-model";
 import type { Item } from "./item-data";
-import { flagLabels, levelFields } from "./display-model";
-import { categoryTree, values } from "./catalog";
+import { levelFields } from "./display-model";
+import {
+  activeCategories,
+  categoryState,
+  categoryTree,
+  classOptions,
+  rangeError,
+  stateFilters,
+  toggleCategory,
+  values,
+} from "./catalog";
 import { CheckLabel } from "./components";
 import type { Patch, Update } from "./navigation";
+
+/** Tri-state tree checkbox: a ticked bag shows every type below it as ticked. */
+function TreeCheck({
+  state,
+  onChange,
+  children,
+}: {
+  state: "on" | "partial" | "off";
+  onChange: () => void;
+  children: ReactNode;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (input.current) input.current.indeterminate = state === "partial";
+  }, [state]);
+  return (
+    <label className="check-label">
+      <input
+        ref={input}
+        type="checkbox"
+        checked={state === "on"}
+        onChange={onChange}
+      />
+      <span>{children}</span>
+    </label>
+  );
+}
 
 function Tree({
   nodes,
@@ -47,12 +84,12 @@ function Tree({
             ) : (
               <span className="tree-spacer" />
             )}
-            <CheckLabel
-              checked={selected.includes(node.key)}
+            <TreeCheck
+              state={categoryState(selected, node.key)}
               onChange={() => select(node.key)}
             >
               {node.label}
-            </CheckLabel>
+            </TreeCheck>
           </div>
           {node.children.length > 0 && expanded.includes(node.key) && (
             <Tree
@@ -92,7 +129,7 @@ export function Filters({
     );
     return () => clearTimeout(timer);
   }, [draft, composing, query]);
-  const selected = values(params, "cats"),
+  const selected = activeCategories(items, params),
     expanded = values(params, "tree");
   const filter = (patch: Patch) => update({ ...patch, page: "1" });
   const toggle = (key: string, group: string[]) =>
@@ -100,6 +137,16 @@ export function Filters({
       ? group.filter((value) => value !== key)
       : [...group, key];
   const tree = useMemo(() => categoryTree(items), [items]);
+  const classes = useMemo(() => classOptions(items), [items]);
+  const job = params.get("job") || "";
+  const issue = rangeError(params);
+  const conditionCount =
+    (classes.some((option) => option.key === job) ? 1 : 0) +
+    levelFields.filter(
+      ([key]) => params.get(`${key}min`) || params.get(`${key}max`),
+    ).length +
+    stateFilters.filter(([key]) => ["0", "1"].includes(params.get(key) || ""))
+      .length;
   return (
     <section className="search-area" aria-label="搜索与筛选">
       <div className="page-heading">
@@ -161,10 +208,15 @@ export function Filters({
         ))}
       </div>
       <div className="initial-filter">
-        <CheckLabel disabled checked={false} onChange={() => {}}>
-          只看初始状态
+        <CheckLabel
+          checked={params.get("initial") === "1"}
+          onChange={(checked) => filter({ initial: checked ? "1" : null })}
+        >
+          只查初始形态
         </CheckLabel>
-        <span className="muted">初始形态资料未接入，筛选已停用。</span>
+        <span className="muted">
+          只作用于装备栏，其他背包照常搜索；初始形态未知的装备不出现。
+        </span>
       </div>
       <details
         className="filter-box"
@@ -178,6 +230,7 @@ export function Filters({
           <SlidersHorizontal />
           分类与条件
           {selected.length > 0 && <small>已选 {selected.length} 类</small>}
+          {conditionCount > 0 && <small>{conditionCount} 项条件</small>}
           <ChevronDown className="summary-arrow" />
         </summary>
         <div className="filter-columns">
@@ -197,28 +250,32 @@ export function Filters({
               selected={selected}
               expanded={expanded}
               select={(key) =>
-                filter({ cats: toggle(key, selected).join(",") })
+                filter({
+                  cats: toggleCategory(tree, selected, key).join(","),
+                })
               }
               expand={(key) =>
                 update({ tree: toggle(key, expanded).join(",") })
               }
             />
             <p className="muted category-help">
-              分类筛选只包含已辨识路径；清空分类可查看分类缺失的道具。
+              勾背包即勾其下全部道具类型；不进搜索的类型不在树中。清空分类可查看分类缺失的道具。
             </p>
           </section>
-          <fieldset
-            className="conditions"
-            disabled
-            aria-describedby="unsupported-filters"
-          >
-            <p className="muted" id="unsupported-filters">
-              职业、等级、属性和途径资料未接入，相关筛选已停用。
-            </p>
+          <fieldset className="conditions">
             <label className="select-label">
               职业条件
-              <select aria-label="职业条件" value="" onChange={() => {}}>
-                <option value="">资料未接入</option>
+              <select
+                aria-label="职业条件"
+                value={classes.some((option) => option.key === job) ? job : ""}
+                onChange={(event) => filter({ job: event.target.value })}
+              >
+                <option value="">不限</option>
+                {classes.map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </label>
             {levelFields.map(([key, , label]) => (
@@ -227,30 +284,56 @@ export function Filters({
                 <input
                   inputMode={key === "lii" ? "decimal" : "numeric"}
                   aria-label={`${label}最低`}
-                  placeholder="未接入"
-                  value=""
-                  readOnly
+                  placeholder="不限"
+                  value={params.get(`${key}min`) || ""}
+                  onChange={(event) =>
+                    filter({ [`${key}min`]: event.target.value })
+                  }
                 />
                 <span>至</span>
                 <input
                   inputMode={key === "lii" ? "decimal" : "numeric"}
                   aria-label={`${label}最高`}
-                  placeholder="未接入"
-                  value=""
-                  readOnly
+                  placeholder="不限"
+                  value={params.get(`${key}max`) || ""}
+                  onChange={(event) =>
+                    filter({ [`${key}max`]: event.target.value })
+                  }
                 />
               </fieldset>
             ))}
+            {issue && (
+              <p className="validation" role="alert">
+                {issue}
+              </p>
+            )}
+            <div>
+              <CheckLabel
+                checked={params.get("exact") === "1"}
+                onChange={(checked) => filter({ exact: checked ? "1" : null })}
+              >
+                精准匹配
+              </CheckLabel>
+              <p className="muted">
+                勾选后，职业和等级只留明确带该要求且符合的道具，不含全部职业可用或没有该项要求的道具。要求未知的道具只在“不限”时出现。
+              </p>
+            </div>
             <div className="flag-filters">
-              {Object.entries(flagLabels).map(([key, label]) => (
+              {stateFilters.map(([key, label]) => (
                 <label className="select-label" key={key}>
                   {label}
                   <select
                     aria-label={`${label}筛选`}
-                    value=""
-                    onChange={() => {}}
+                    value={
+                      ["0", "1"].includes(params.get(key) || "")
+                        ? params.get(key)!
+                        : ""
+                    }
+                    onChange={(event) => filter({ [key]: event.target.value })}
                   >
-                    <option value="">资料未接入</option>
+                    <option value="">不限</option>
+                    <option value="1">可以</option>
+                    <option value="0">不可以</option>
                   </select>
                 </label>
               ))}

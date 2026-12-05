@@ -2,12 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {
+  activeCategories,
+  categoryState,
   categoryTree,
+  classOptions,
   filterItems,
   pageState,
+  placementKeys,
   rangeError,
   normalize,
+  toggleCategory,
 } from "../src/catalog.ts";
+import { assertDocument } from "../contracts/items-v1/validate.mjs";
+import type { Item } from "../src/item-data.ts";
 import { categoryKey } from "../src/item-data.ts";
 import { readFixture } from "./fixture-package.ts";
 
@@ -119,6 +126,7 @@ test("real records retain exact IDs and same-name identities in stable numeric o
 test("description search includes only the original producer text when explicitly enabled", () => {
   const candidate = items.find(
     (item) =>
+      item.search.scope === "included" &&
       item.description.status === "success" &&
       !normalize(item.name).includes(normalize(item.description.value)),
   );
@@ -129,70 +137,481 @@ test("description search includes only the original producer text when explicitl
   assert.ok(filterItems(items, query).includes(candidate));
 });
 
-test("unsupported legacy conditions never filter verified basic records", () => {
-  for (const query of [
-    "initial=1&lvmin=invalid&lvmax=0&liimin=-1&job=unsupported&trade=0&storage=1&destroy=0&auction=1",
-    "initial=0&buff=1&setname=1&state=empty&source=unsupported&open-routes=obsolete",
-  ])
-    assert.deepEqual(filterItems(items, new URLSearchParams(query)), items);
-});
+const searchable = items.filter((item) => item.search.scope === "included");
+const ids = (list: Item[]) => list.map((item) => item.id);
+const run = (list: Item[], query: string) =>
+  ids(filterItems(list, new URLSearchParams(query)));
+const allBags = "equipment,consumables,other,quests,pets";
+// Category keys are percent-encoded segments, so the whole list is encoded once more.
+const cats = (keys: string[]) => `cats=${encodeURIComponent(keys.join(","))}`;
 
-test("any category selection excludes incomplete paths, clearing selection restores the same record", () => {
-  const missing = items.find((item) => item.category.status !== "success");
-  assert.ok(missing);
-  const query = new URLSearchParams({ q: missing.id });
-  assert.deepEqual(filterItems(items, query), [missing]);
-  query.set("cats", "equipment,consumables,other,quests,pets");
-  assert.deepEqual(filterItems(items, query), []);
-  query.delete("cats");
-  assert.deepEqual(filterItems(items, query), [missing]);
-  assert.equal(
-    filterItems(
-      items,
-      new URLSearchParams("cats=equipment,consumables,other,quests,pets"),
-    ).length,
-    items.filter((item) => item.category.status === "success").length,
-  );
-});
-
-test("classification uses complete prefixes and does not merge repeated child keys under different parents", () => {
-  const prefixesByKey = new Map<string, Set<string>>();
-  for (const item of items.filter(
-    (item) => item.category.status === "success",
-  )) {
-    const prefix: string[] = [];
-    for (const part of item.category.segments) {
-      prefix.push(part.key);
-      const paths = prefixesByKey.get(part.key) ?? new Set<string>();
-      paths.add(categoryKey(prefix));
-      prefixesByKey.set(part.key, paths);
-    }
-  }
-  const collision = [...prefixesByKey.values()].find((paths) => paths.size > 1);
+test("items outside search never appear, with or without any filter; unknown scope only without a category", () => {
+  const { document: other } = readFixture("items-v1-b");
+  const all = [...items, ...other.items];
+  const excluded = all.filter((item) => item.search.scope === "excluded");
   assert.ok(
-    collision,
-    "Producer fixture must cover repeated child keys under different parents",
+    excluded.length >= 4,
+    "fixtures cover housing, voucher, locator, seed",
   );
-  const tree = categoryTree(items);
-  const flatten = (nodes: typeof tree): string[] =>
-    nodes.flatMap((node) => [node.key, ...flatten(node.children)]);
-  const identities = flatten(tree);
-  assert.equal(identities.length, new Set(identities).size);
-  for (const key of collision) {
-    assert.ok(identities.includes(key));
-    const matches = filterItems(items, new URLSearchParams({ cats: key }));
-    assert.ok(matches.length > 0);
-    assert.ok(
-      matches.every((item) =>
-        item.category.segments.some(
-          (_, index) =>
-            categoryKey(
-              item.category.segments
-                .slice(0, index + 1)
-                .map((part) => part.key),
-            ) === key,
-        ),
-      ),
-    );
+  for (const item of excluded) {
+    assert.deepEqual(run(all, `q=${item.id}`), []);
+    assert.ok(!run(all, "").includes(item.id));
   }
+  assert.equal(run(items, "").length, searchable.length);
+  const unknown = other.items.find((item) => item.search.scope === "unknown")!;
+  assert.ok(unknown);
+  assert.deepEqual(run(other.items, `q=${unknown.id}`), [unknown.id]);
+  assert.deepEqual(run(other.items, `q=${unknown.id}&cats=${allBags}`), []);
+});
+
+test("category tree is bag > type > second layer from searchable items only", () => {
+  const tree = categoryTree(items);
+  assert.ok(!tree.map((node) => node.key).includes("housing"));
+  assert.ok(tree.every((bag) => bag.children.length > 0));
+  for (const item of searchable) {
+    const keys = placementKeys(item);
+    assert.ok(keys.length >= 2);
+    const bag = tree.find((node) => node.key === keys[0])!;
+    const type = bag.children.find((node) => node.key === keys[1])!;
+    assert.ok(type, `${item.id} type present`);
+    if (keys[2]) assert.ok(type.children.some((node) => node.key === keys[2]));
+  }
+  // Excluded types (locator, seed, housing) add no tree nodes.
+  const text = JSON.stringify(tree);
+  assert.ok(
+    !text.includes("定位仪") &&
+      !text.includes("种子") &&
+      !text.includes("外壳"),
+  );
+  // The same second key under different types stays separate nodes.
+  const equipment = tree.find((node) => node.key === "equipment")!;
+  const seconds = equipment.children.flatMap((type) =>
+    type.children.map((node) => node.key),
+  );
+  assert.equal(new Set(seconds).size, seconds.length);
+  const shared = seconds.filter((key) => key.endsWith("/position%3A4"));
+  assert.ok(shared.length > 1);
+});
+
+test("a ticked bag selects the same records as ticking each of its types", () => {
+  const tree = categoryTree(items);
+  for (const bag of tree) {
+    const byBag = run(items, cats([bag.key]));
+    const byTypes = run(items, cats(bag.children.map((type) => type.key)));
+    assert.deepEqual(byBag, byTypes);
+    assert.deepEqual(
+      byBag,
+      ids(searchable.filter((item) => item.placement.bag === bag.key)),
+    );
+    const ticked = toggleCategory(tree, [], bag.key);
+    assert.deepEqual(ticked, [bag.key]);
+    for (const type of bag.children)
+      assert.equal(categoryState(ticked, type.key), "on");
+  }
+});
+
+test("an item with no second layer is reached by its type but not by a sibling second layer", () => {
+  const tree = categoryTree(items);
+  const noSecond = searchable.find(
+    (item) =>
+      item.placement.bag === "equipment" &&
+      item.placement.second.status !== "success",
+  )!;
+  assert.ok(
+    noSecond,
+    "fixture covers an equipment item without a second layer",
+  );
+  const typeKey = placementKeys(noSecond)[1];
+  assert.ok(run(items, cats([typeKey])).includes(noSecond.id));
+  const type = tree
+    .find((node) => node.key === "equipment")!
+    .children.find((node) => node.key === typeKey);
+  for (const child of type?.children ?? [])
+    assert.ok(!run(items, cats([child.key])).includes(noSecond.id));
+});
+
+test("stale or unknown category keys from old links are ignored, not an empty result", () => {
+  assert.deepEqual(run(items, "cats=equipment/old-key,legacy"), run(items, ""));
+  assert.deepEqual(
+    activeCategories(items, new URLSearchParams("cats=legacy,equipment")),
+    ["equipment"],
+  );
+  assert.deepEqual(
+    run(items, "cats=legacy,equipment"),
+    run(items, "cats=equipment"),
+  );
+});
+
+test("initial-form filter touches only the equipment bag", () => {
+  const equipment = searchable.filter(
+    (item) => item.placement.bag === "equipment",
+  );
+  const others = searchable.filter(
+    (item) => item.placement.bag !== "equipment",
+  );
+  const result = run(items, "initial=1");
+  assert.deepEqual(
+    result,
+    ids(
+      searchable.filter(
+        (item) =>
+          item.placement.bag !== "equipment" || item.initialForm.value === true,
+      ),
+    ),
+  );
+  assert.ok(others.every((item) => result.includes(item.id)));
+  // success/false and missing never pass: missing is not treated as an initial form.
+  assert.ok(equipment.some((item) => item.initialForm.status === "missing"));
+  assert.ok(equipment.some((item) => item.initialForm.value === false));
+  assert.ok(
+    equipment
+      .filter((item) => item.initialForm.value !== true)
+      .every((item) => !result.includes(item.id)),
+  );
+  assert.deepEqual(run(items, "initial=0"), run(items, ""));
+});
+
+test("trade, storage and auction filter yes/no and keep unknown only for any", () => {
+  for (const key of ["trade", "storage", "auction"] as const) {
+    const yes = run(items, `${key}=1`),
+      no = run(items, `${key}=0`);
+    assert.deepEqual(
+      yes,
+      ids(searchable.filter((item) => item.states[key] === "yes")),
+    );
+    assert.deepEqual(
+      no,
+      ids(searchable.filter((item) => item.states[key] === "no")),
+    );
+    const unknown = searchable.filter((item) => item.states[key] === "unknown");
+    assert.ok(unknown.length > 0);
+    for (const item of unknown)
+      assert.ok(
+        !yes.includes(item.id) &&
+          !no.includes(item.id) &&
+          run(items, "").includes(item.id),
+      );
+  }
+  assert.deepEqual(
+    run(items, "trade=1&auction=1"),
+    ids(
+      searchable.filter(
+        (item) => item.states.trade === "yes" && item.states.auction === "yes",
+      ),
+    ),
+  );
+});
+
+test("destroy, auction category and other retired parameters never filter", () => {
+  const base = run(items, "");
+  for (const query of [
+    "destroy=0",
+    "destroy=1",
+    "auctioncat=1&acat=x&source=unsupported",
+    "buff=1&setname=1&state=empty&open-routes=obsolete",
+    "initial=0&trade=2&storage=yes&auction=",
+    "job=unsupported&lvmin=invalid&lvmax=0&liimin=-1&limin=1.5",
+    "exact=0",
+    "exact=x",
+    "exact=1",
+  ])
+    assert.deepEqual(run(items, query), base, query);
+});
+
+// Contract-valid samples that mirror the H24 acceptance case. The producer fixture has no
+// warrior and none of these IDs; real-package acceptance is tracked on wiki-data#1.
+const template = items.find((item) => item.id === "84905009")!;
+const warrior = { key: "class:warrior", label: "战士" };
+const mage = { key: "class:mage", label: "法师" };
+type Spec = {
+  id: string;
+  type?: [string, string];
+  native?: string;
+  second?: [string, string] | null;
+  bag?: NonNullable<Item["placement"]["bag"]>;
+  classes?: Item["requirements"]["classes"];
+  level?: Item["requirements"]["level"];
+  scope?: Item["search"];
+};
+const none: Item["requirements"]["classes"] = { status: "none", members: [] };
+const required = (...members: { key: string; label: string }[]) =>
+  ({ status: "required", members }) as Item["requirements"]["classes"];
+const level = (value: number | null, status: "none" | "unknown" = "none") =>
+  (value === null
+    ? { status, value: null }
+    : { status: "required", value }) as Item["requirements"]["level"];
+function sample(spec: Spec): Item {
+  const [typeKey, typeLabel] = spec.type ?? ["native:1:1", "战斗物品"];
+  const bag = spec.bag ?? "equipment";
+  const [major, minor] = typeKey.replace("native:", "").split(":");
+  return {
+    ...structuredClone(template),
+    id: spec.id,
+    name: `样本${spec.id}`,
+    placement: {
+      status: "success",
+      nativeType: spec.native ?? `${major}/${minor}`,
+      bag,
+      typeKey,
+      typeLabel,
+      second: spec.second
+        ? {
+            status: "success",
+            nodes: [{ key: spec.second[0], label: spec.second[1] }],
+          }
+        : { status: "none", nodes: [] },
+    },
+    search: spec.scope ?? { scope: "included", exclusion: null },
+    initialForm:
+      bag === "equipment"
+        ? { status: "success", value: true }
+        : { status: "not-applicable", value: null },
+    requirements: {
+      classes: spec.classes ?? none,
+      level: spec.level ?? level(null),
+      transcend1: { status: "none", value: null },
+      transcend2: { status: "none", value: null },
+    },
+  };
+}
+const samples = [
+  sample({ id: "10210612", second: ["position:2", "手套"], level: level(54) }),
+  sample({ id: "10210613", second: ["position:2", "手套"], level: level(40) }),
+  sample({
+    id: "10210614",
+    second: ["position:2", "手套"],
+    level: level(null, "unknown"),
+  }),
+  sample({
+    id: "80100602",
+    second: ["kind:8", "爪"],
+    classes: required(mage, warrior),
+    level: level(56),
+  }),
+  sample({
+    id: "80100603",
+    second: ["kind:8", "爪"],
+    classes: required(warrior),
+    level: level(40),
+  }),
+  sample({
+    id: "80100604",
+    second: ["kind:8", "爪"],
+    classes: required(mage),
+    level: level(60),
+  }),
+  sample({
+    id: "80100605",
+    second: ["kind:8", "爪"],
+    classes: { status: "unknown", members: [] },
+    level: level(60),
+  }),
+  sample({ id: "200124", bag: "consumables", type: ["native:2:1", "消耗"] }),
+  sample({
+    id: "130117001",
+    bag: "consumables",
+    native: "2/3",
+    type: ["native:2:1", "消耗"],
+    scope: { scope: "excluded", exclusion: "beauty-voucher" },
+  }),
+  sample({
+    id: "13000402",
+    bag: "housing",
+    type: ["native:6:0", "外壳"],
+    scope: { scope: "excluded", exclusion: "housing-bag" },
+  }),
+].sort((a, b) => Number(a.id) - Number(b.id));
+
+test("unticking below a ticked bag keeps its siblings, ticking above absorbs descendants", () => {
+  const tree = categoryTree(samples);
+  const equipment = tree.find((node) => node.key === "equipment")!;
+  const type = equipment.children.find((node) => node.children.length > 1)!;
+  const second = type.children[0];
+  const split = toggleCategory(tree, ["equipment"], second.key);
+  assert.ok(!split.includes("equipment") && !split.includes(second.key));
+  assert.equal(categoryState(split, second.key), "off");
+  assert.equal(categoryState(split, type.key), "partial");
+  assert.equal(categoryState(split, "equipment"), "partial");
+  for (const sibling of type.children.filter((node) => node !== second))
+    assert.equal(categoryState(split, sibling.key), "on");
+  // Splitting must not widen or narrow anything else.
+  const searchableSamples = samples.filter(
+    (item) => item.search.scope === "included",
+  );
+  assert.deepEqual(
+    run(samples, cats(split)),
+    ids(
+      searchableSamples.filter(
+        (item) =>
+          item.placement.bag === "equipment" &&
+          !placementKeys(item).includes(second.key),
+      ),
+    ),
+  );
+  assert.deepEqual(toggleCategory(tree, split, "equipment"), ["equipment"]);
+  assert.deepEqual(toggleCategory(tree, ["equipment"], "equipment"), []);
+  assert.deepEqual(toggleCategory(tree, split, second.key), [
+    ...split.filter((key) => !key.startsWith(`${second.key}/`)),
+    second.key,
+  ]);
+  // Unticking a whole type below a ticked bag keeps every other type ticked.
+  const lone = toggleCategory(tree, ["equipment"], type.key);
+  assert.equal(categoryState(lone, type.key), "off");
+  for (const other of equipment.children.filter((node) => node !== type))
+    assert.equal(categoryState(lone, other.key), "on");
+});
+
+test("sample items are contract-valid", () => {
+  assert.doesNotThrow(() =>
+    assertDocument("items", { formatVersion: "items-v2", items: samples }),
+  );
+});
+
+test("H24 acceptance 3: warrior at level >= 50, default and exact", () => {
+  const base = "job=class%3Awarrior&lvmin=50";
+  const normal = run(samples, base);
+  assert.deepEqual(normal, ["200124", "10210612", "80100602"]);
+  const exact = run(samples, `${base}&exact=1`);
+  assert.deepEqual(exact, ["80100602"]);
+  // Level 40 warrior gear (80100603) is out in both modes; unknown never matches.
+  for (const result of [normal, exact])
+    for (const id of [
+      "80100603",
+      "10210613",
+      "10210614",
+      "80100604",
+      "80100605",
+    ])
+      assert.ok(!result.includes(id), id);
+});
+
+test("unknown requirements appear only when the filter is any", () => {
+  assert.ok(run(samples, "").includes("10210614"));
+  assert.ok(run(samples, "").includes("80100605"));
+  assert.ok(run(samples, "exact=1").includes("10210614"));
+  assert.ok(!run(samples, "lvmax=100").includes("10210614"));
+  assert.ok(!run(samples, "job=class%3Awarrior").includes("80100605"));
+  assert.ok(!run(samples, "job=class%3Awarrior&exact=1").includes("80100605"));
+});
+
+test("level ranges include both ends, single ends constrain one side, none passes unless exact", () => {
+  assert.deepEqual(run(samples, "lvmin=54&lvmax=56"), [
+    "200124",
+    "10210612",
+    "80100602",
+  ]);
+  assert.deepEqual(run(samples, "lvmin=54&lvmax=56&exact=1"), [
+    "10210612",
+    "80100602",
+  ]);
+  assert.deepEqual(run(samples, "lvmax=40&exact=1"), ["10210613", "80100603"]);
+  assert.deepEqual(run(samples, "lvmin=56&lvmax=56&exact=1"), ["80100602"]);
+});
+
+test("transcend ranges and exact apply to their own field, all bags", () => {
+  const withTranscend = samples.map((item) =>
+    item.id === "200124"
+      ? ({
+          ...item,
+          requirements: {
+            ...item.requirements,
+            transcend1: { status: "required", value: 3 },
+            transcend2: { status: "required", value: 2.5 },
+          },
+        } as Item)
+      : item,
+  );
+  assert.deepEqual(run(withTranscend, "limin=3&limax=3&exact=1"), ["200124"]);
+  assert.deepEqual(run(withTranscend, "liimin=2.5&liimax=2.5&exact=1"), [
+    "200124",
+  ]);
+  assert.deepEqual(run(withTranscend, "liimin=2.51&exact=1"), []);
+  // Without exact, items that have no transcend requirement stay.
+  assert.ok(run(withTranscend, "limin=5").includes("10210612"));
+  assert.ok(!run(withTranscend, "limin=5").includes("200124"));
+});
+
+test("an invalid or inverted level field is ignored while its message stays", () => {
+  const params = new URLSearchParams("lvmin=60&lvmax=50");
+  assert.ok(rangeError(params));
+  assert.equal(params.toString(), "lvmin=60&lvmax=50");
+  assert.deepEqual(run(samples, "lvmin=60&lvmax=50"), run(samples, ""));
+  assert.deepEqual(
+    run(samples, "lvmin=60&lvmax=50&limin=3"),
+    run(samples, "limin=3"),
+  );
+});
+
+test("H24 acceptance 4: the equipment bag equals its seven types and housing is absent", () => {
+  const types: [string, string][] = [
+    ["native:1:1", "战斗物品"],
+    ["native:1:2", "时装"],
+    ["native:1:3", "特效物品"],
+    ["native:1:4", "宝石"],
+    ["native:1:5", "觉醒石"],
+    ["native:1:6", "圣石"],
+    ["native:1:22", "傀儡时装包"],
+  ];
+  const world = [
+    ...types.map(([key, label], index) =>
+      sample({ id: String(1000 + index), type: [key, label] }),
+    ),
+    sample({ id: "2000", bag: "consumables", type: ["native:2:1", "消耗"] }),
+    sample({
+      id: "2001",
+      bag: "housing",
+      type: ["native:6:1", "家具"],
+      scope: { scope: "excluded", exclusion: "housing-bag" },
+    }),
+    sample({
+      id: "2002",
+      bag: "consumables",
+      native: "2/3",
+      type: ["native:2:1", "消耗"],
+      scope: { scope: "excluded", exclusion: "beauty-voucher" },
+    }),
+  ];
+  assert.doesNotThrow(() =>
+    assertDocument("items", { formatVersion: "items-v2", items: world }),
+  );
+  const tree = categoryTree(world);
+  assert.deepEqual(
+    tree.map((node) => node.key),
+    ["equipment", "consumables"],
+  );
+  const equipment = tree[0];
+  assert.equal(equipment.children.length, 7);
+  assert.deepEqual(
+    equipment.children.map((node) => node.label),
+    types.map(([, label]) => label),
+  );
+  assert.equal(
+    tree[1].children.length,
+    1,
+    "consumables hold only searchable 消耗",
+  );
+  const byBag = run(world, cats(["equipment"]));
+  assert.deepEqual(
+    byBag,
+    run(world, cats(equipment.children.map((node) => node.key))),
+  );
+  assert.equal(byBag.length, 7);
+  assert.deepEqual(run(world, "cats=housing"), run(world, ""));
+  assert.ok(
+    !run(world, "").includes("2001") && !run(world, "").includes("2002"),
+  );
+});
+
+test("class options list every member once, in key order", () => {
+  assert.deepEqual(
+    classOptions(samples),
+    [warrior, mage].sort((a, b) => a.key.localeCompare(b.key)),
+  );
+  assert.deepEqual(classOptions([]), []);
+  const fixtureClasses = classOptions(items);
+  assert.ok(fixtureClasses.length > 0);
+  assert.equal(
+    new Set(fixtureClasses.map((option) => option.key)).size,
+    fixtureClasses.length,
+  );
 });

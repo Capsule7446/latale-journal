@@ -1,12 +1,23 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { readFixture } from "../fixture-package";
 import { mountFixture } from "./data-fixture";
 
 const fixture = readFixture();
 const items = fixture.document.items;
 const anchor = items.find((item) => item.id === "84905009")!;
+// Items outside search keep their detail page but are never listed.
+const listed = (list: typeof items) =>
+  list.filter((item) => item.search.scope !== "excluded");
+const listedCount = listed(items).length.toLocaleString("zh-CN");
+const resultIds = (page: Page) =>
+  page
+    .locator(".item-result")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("data-item-id")),
+    );
 
-test("real basic fields load through static files, exact IDs stay exact, and unsupported URL filters do nothing", async ({
+test("real basic fields load through static files, exact IDs stay exact, and retired URL filters do nothing", async ({
   page,
 }) => {
   expect(anchor).toBeDefined();
@@ -14,19 +25,19 @@ test("real basic fields load through static files, exact IDs stay exact, and uns
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(
-    "/?state=empty&initial=1&job=unsupported&lvmin=invalid&trade=0&buff=1&setname=1",
+    "/?state=empty&destroy=0&auctioncat=1&source=x&job=unsupported&lvmin=invalid&buff=1&setname=1",
   );
   await expect(page.locator("#data-status")).toContainText(
     `真实测试子集：${items.length.toLocaleString("zh-CN")}`,
   );
   await expect(page.locator(".results-heading")).toHaveText(
-    `资料结果 ${items.length.toLocaleString("zh-CN")}`,
+    `资料结果 ${listedCount}`,
   );
   await expect(
-    page.getByRole("checkbox", { name: "只看初始状态" }),
-  ).toBeDisabled();
+    page.getByRole("checkbox", { name: "只查初始形态" }),
+  ).toBeEnabled();
   await expect(
-    page.getByRole("checkbox", { name: "只看初始状态" }),
+    page.getByRole("checkbox", { name: "只查初始形态" }),
   ).not.toBeChecked();
   await expect(
     page.getByRole("checkbox", { name: /Buff名称与说明/ }),
@@ -58,17 +69,13 @@ test("real basic fields load through static files, exact IDs stay exact, and uns
   expect(errors).toEqual([]);
 });
 
-test("missing fields stay missing, all selected roots exclude missing category records", async ({
+test("missing category stays missing in detail while bag placement drives the tree", async ({
   page,
 }) => {
   const missingCategory = items.find(
     (item) => item.category.status !== "success",
   )!;
-  const missingDescription = items.find(
-    (item) => item.description.status === "missing",
-  )!;
   expect(missingCategory).toBeDefined();
-  expect(missingDescription).toBeDefined();
   await mountFixture(page, fixture);
   await page.goto(`/?q=${missingCategory.id}&item=${missingCategory.id}`);
   await expect(page.locator("#detail-title")).toHaveText(missingCategory.name);
@@ -77,22 +84,17 @@ test("missing fields stay missing, all selected roots exclude missing category r
     "missing",
   );
   await expect(page.locator(".results-heading")).toHaveText("资料结果 1");
+  // The legacy category path is missing, but the new bag placement is proven, so the
+  // bag tree still reaches this record; clearing the tree keeps it too.
   await page.goto(
     `/?q=${missingCategory.id}&cats=equipment,consumables,other,quests,pets&filters=1`,
   );
-  await expect(page.locator(".results-heading")).toHaveText("资料结果 0");
+  await expect(page.locator(".results-heading")).toHaveText("资料结果 1");
   await page.getByRole("button", { name: "清空分类", exact: true }).click();
   await expect(page.locator(".results-heading")).toHaveText("资料结果 1");
   await expect(
     page.getByRole("textbox", { name: "搜索道具名称或精确编号" }),
   ).toHaveValue(missingCategory.id);
-  await page.goto(`/?item=${missingDescription.id}`);
-  await expect(page.locator("#detail-title")).toHaveText(
-    missingDescription.name,
-  );
-  await expect(page.locator('[data-description-status="missing"]')).toHaveText(
-    "说明缺失",
-  );
   const absentId = String(
     Math.max(...items.map((item) => Number(item.id))) + 1,
   );
@@ -101,6 +103,26 @@ test("missing fields stay missing, all selected roots exclude missing category r
     page.getByText("此资料版本未收录该编号", { exact: true }),
   ).toBeVisible();
   await expect(page.locator("#detail-title")).toHaveCount(0);
+});
+
+// The items-v2 producer fixtures carry no record with a missing description (J#17 rebuilt
+// them); the check returns once a producer fixture covers one. Nothing is invented here.
+test("a missing description stays missing in the detail", async ({ page }) => {
+  const missingDescription = items.find(
+    (item) => item.description.status === "missing",
+  );
+  test.skip(
+    !missingDescription,
+    "no producer fixture record has a missing description",
+  );
+  await mountFixture(page, fixture);
+  await page.goto(`/?item=${missingDescription!.id}`);
+  await expect(page.locator("#detail-title")).toHaveText(
+    missingDescription!.name,
+  );
+  await expect(page.locator('[data-description-status="missing"]')).toHaveText(
+    "说明缺失",
+  );
 });
 
 test("request failures can retry; invalid updates keep the last verified release", async ({
@@ -138,7 +160,7 @@ test("request failures can retry; invalid updates keep the last verified release
     fixture.current.dataVersion,
   );
   await expect(page.locator(".results-heading")).toHaveText(
-    `资料结果 ${items.length.toLocaleString("zh-CN")}`,
+    `资料结果 ${listedCount}`,
   );
   transport.files = fixture.files;
   await page
@@ -210,14 +232,14 @@ test("IME composition completes before applying an actual producer name query", 
   await mountFixture(page, fixture);
   await page.goto("/");
   await expect(page.locator(".results-heading")).toHaveText(
-    `资料结果 ${items.length.toLocaleString("zh-CN")}`,
+    `资料结果 ${listedCount}`,
   );
   const input = page.getByRole("textbox", { name: "搜索道具名称或精确编号" });
   await input.dispatchEvent("compositionstart");
   await input.fill(anchor.name);
   await page.waitForTimeout(300);
   await expect(page.locator(".results-heading")).toHaveText(
-    `资料结果 ${items.length.toLocaleString("zh-CN")}`,
+    `资料结果 ${listedCount}`,
   );
   await input.dispatchEvent("compositionend", { data: anchor.name });
   await expect
@@ -246,13 +268,16 @@ test("one unchanged application switches whole producer releases after successfu
     second.current.dataVersion,
   );
   await expect(page.locator(".results-heading")).toHaveText(
-    `资料结果 ${second.document.items.length.toLocaleString("zh-CN")}`,
+    `资料结果 ${listed(second.document.items).length.toLocaleString("zh-CN")}`,
   );
   await expect(page.locator("#data-status")).toContainText(
     `真实测试子集：${second.document.items.length} / ${second.manifest.coverage.fullPublicCount.toLocaleString("zh-CN")}`,
   );
-  const added = second.document.items.find(
-    (item) => !items.some((original) => original.id === item.id),
+  // Both producer releases share IDs; pick a listed record whose content differs.
+  const added = listed(second.document.items).find(
+    (item) =>
+      JSON.stringify(item) !==
+      JSON.stringify(items.find((original) => original.id === item.id)),
   )!;
   expect(added).toBeDefined();
   await page
@@ -266,4 +291,185 @@ test("one unchanged application switches whole producer releases after successfu
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("src"))),
   ).toEqual(scripts);
   expect(transport.apiCalls).toEqual([]);
+});
+
+test("category tree is bag > type > second layer, a ticked bag ticks its types, housing and excluded types are absent", async ({
+  page,
+}) => {
+  await mountFixture(page, fixture);
+  await page.goto("/?filters=1");
+  const tree = page.locator(".category-tree").first();
+  for (const bag of ["装备栏", "消耗品栏", "其他栏", "任务栏", "宠物栏"])
+    await expect(
+      tree.getByRole("checkbox", { name: bag, exact: true }),
+    ).toBeVisible();
+  await expect(tree.getByText("房屋装饰栏")).toHaveCount(0);
+  const equipmentIds = listed(items)
+    .filter((item) => item.placement.bag === "equipment")
+    .map((item) => item.id);
+  const equipment = tree.getByRole("checkbox", { name: "装备栏", exact: true });
+  await equipment.check();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("cats"))
+    .toBe("equipment");
+  await expect(page.locator(".results-heading")).toHaveText(
+    `资料结果 ${equipmentIds.length}`,
+  );
+  await page.getByRole("button", { name: "展开装备栏" }).click();
+  const types = ["战斗物品", "时装", "特效物品", "宝石"];
+  for (const type of types)
+    await expect(
+      tree.getByRole("checkbox", { name: type, exact: true }),
+    ).toBeChecked();
+  // Excluded or housing types never appear below any bag.
+  for (const hidden of ["外壳", "家具", "定位仪", "种子"])
+    await expect(tree.getByText(hidden, { exact: true })).toHaveCount(0);
+  await tree.getByRole("checkbox", { name: "宝石", exact: true }).uncheck();
+  await expect(equipment).not.toBeChecked();
+  expect(
+    await equipment.evaluate((node: HTMLInputElement) => node.indeterminate),
+  ).toBe(true);
+  const gems = listed(items).filter(
+    (item) => item.placement.typeLabel === "宝石",
+  );
+  await expect(page.locator(".results-heading")).toHaveText(
+    `资料结果 ${equipmentIds.length - gems.length}`,
+  );
+  const cats = new URL(page.url()).searchParams.get("cats")!.split(",");
+  expect(cats).toHaveLength(3);
+  expect(cats.every((key) => key.startsWith("equipment/"))).toBe(true);
+  // Ticking the bag again goes back to the single bag key.
+  await equipment.check();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("cats"))
+    .toBe("equipment");
+  await page.getByRole("button", { name: "清空分类", exact: true }).click();
+  await expect(page.locator(".results-heading")).toHaveText(
+    `资料结果 ${listedCount}`,
+  );
+});
+
+test("class, level, exact match and states filter all bags; unknown stays only for any", async ({
+  page,
+}) => {
+  await mountFixture(page, fixture);
+  await page.goto("/?filters=1");
+  const heading = page.locator(".results-heading");
+  await page.getByLabel("职业条件").selectOption({ label: "职业2" });
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("job"))
+    .toBe("class:2");
+  // Default: no class requirement or class 2. Unknown and other classes are out.
+  await expect(heading).toHaveText("资料结果 6");
+  expect(await resultIds(page)).toEqual([
+    "751601",
+    "1044408",
+    "1833017",
+    "8000003",
+    "10318202",
+    "162300006",
+  ]);
+  await page.getByRole("checkbox", { name: "精准匹配" }).check();
+  await expect(heading).toHaveText("资料结果 2");
+  expect(await resultIds(page)).toEqual(["1044408", "162300006"]);
+  await page.getByRole("checkbox", { name: "精准匹配" }).uncheck();
+  // A normal level range also applies to non-equipment bags; unknown levels drop out.
+  await page.getByLabel("普通等级最低").fill("1");
+  await expect(heading).toHaveText("资料结果 4");
+  expect(await resultIds(page)).toEqual([
+    "751601",
+    "1833017",
+    "8000003",
+    "10318202",
+  ]);
+  await page.getByRole("checkbox", { name: "精准匹配" }).check();
+  await expect(heading).toHaveText("资料结果 0");
+  // Inverted range is reported in place, the text is kept and the field is ignored.
+  await page.getByLabel("普通等级最低").fill("60");
+  await page.getByLabel("普通等级最高").fill("50");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "最低值不能大于最高值" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("普通等级最低")).toHaveValue("60");
+  await expect(heading).toHaveText("资料结果 2");
+  await page.getByLabel("普通等级最低").fill("");
+  await page.getByLabel("普通等级最高").fill("");
+  await page.getByRole("checkbox", { name: "精准匹配" }).uncheck();
+  await page.getByLabel("职业条件").selectOption({ label: "不限" });
+  await expect(heading).toHaveText(`资料结果 ${listedCount}`);
+  // States: 可以/不可以 never include unknown.
+  await page.getByLabel("交易筛选").selectOption("1");
+  const yes = listed(items).filter(
+    (item) => item.states.trade === "yes",
+  ).length;
+  await expect(heading).toHaveText(`资料结果 ${yes}`);
+  await page.getByLabel("交易筛选").selectOption("0");
+  const no = listed(items).filter((item) => item.states.trade === "no").length;
+  await expect(heading).toHaveText(`资料结果 ${no}`);
+  expect(yes + no).toBeLessThan(listed(items).length);
+  await expect(page.getByLabel("破坏筛选")).toHaveCount(0);
+});
+
+test("initial form only narrows the equipment bag", async ({ page }) => {
+  await mountFixture(page, fixture);
+  await page.goto("/");
+  await page.getByRole("checkbox", { name: "只查初始形态" }).check();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("initial"))
+    .toBe("1");
+  const expected = listed(items).filter(
+    (item) =>
+      item.placement.bag !== "equipment" || item.initialForm.value === true,
+  );
+  expect(expected.length).toBeLessThan(listed(items).length);
+  await expect(page.locator(".results-heading")).toHaveText(
+    `资料结果 ${expected.length}`,
+  );
+  await page.getByRole("checkbox", { name: "只查初始形态" }).uncheck();
+  await expect(page.locator(".results-heading")).toHaveText(
+    `资料结果 ${listedCount}`,
+  );
+});
+
+test("old links with retired or stale parameters are ignored without an error", async ({
+  page,
+}) => {
+  await mountFixture(page, fixture);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(
+    "/?destroy=0&auctioncat=3&cats=old%2Fpath,legacy&job=gone&lvmin=x&limin=-1&exact=maybe&trade=maybe&initial=0&filters=1",
+  );
+  await expect(page.locator(".results-heading")).toHaveText(
+    `资料结果 ${listedCount}`,
+  );
+  await expect(
+    page.getByRole("alert").filter({ hasText: "请输入非负" }),
+  ).toHaveCount(1);
+  await expect(page.getByLabel("职业条件")).toHaveValue("");
+  expect(errors).toEqual([]);
+});
+
+test("items outside search keep their detail; unproven placement shows only without a category", async ({
+  page,
+}) => {
+  const second = readFixture("items-v1-b");
+  const excluded = second.document.items.find(
+    (item) => item.search.scope === "excluded",
+  )!;
+  const unknown = second.document.items.find(
+    (item) => item.search.scope === "unknown",
+  )!;
+  expect(excluded && unknown).toBeTruthy();
+  await mountFixture(page, second);
+  await page.goto(`/?q=${excluded.id}`);
+  await expect(page.locator(".results-heading")).toHaveText("资料结果 0");
+  await page.goto(`/?item=${excluded.id}`);
+  await expect(page.locator("#detail-title")).toHaveText(excluded.name);
+  await page.goto(`/?q=${unknown.id}`);
+  await expect(page.locator(".results-heading")).toHaveText("资料结果 1");
+  await page.goto(
+    `/?q=${unknown.id}&cats=equipment,consumables,other,quests,pets`,
+  );
+  await expect(page.locator(".results-heading")).toHaveText("资料结果 0");
 });
