@@ -1,0 +1,297 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { DATA_PREFIX, readFixture } from "../fixture-package";
+import { RULES_PREFIX } from "../fixtures/reading-rules-v1/package";
+import type { RulesPackage } from "../fixtures/reading-rules-v1/package";
+import { mountFixture } from "./data-fixture";
+import { BATTLE, GEM, buildEquipPackage } from "./equip-rows";
+
+const fixture = readFixture();
+const databaseSha256 = fixture.manifest.databaseSha256;
+
+async function mount(page: Page, rules: RulesPackage) {
+  const transport = await mountFixture(page, fixture);
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback();
+    const response = await route.fetch();
+    const html = (await response.text())
+      .replace(
+        /<meta\b[^>]*name="items-data-root"[^>]*>/,
+        `<meta name="items-data-root" content="${DATA_PREFIX}">`,
+      )
+      .replace(
+        /<meta\b[^>]*name="rules-data-root"[^>]*>/,
+        `<meta name="rules-data-root" content="${RULES_PREFIX}">`,
+      );
+    await route.fulfill({ response, body: html });
+  });
+  await page.route(`**${RULES_PREFIX}**`, async (route) => {
+    const bytes = rules.files.get(new URL(route.request().url()).pathname);
+    await route.fulfill(
+      bytes
+        ? {
+            status: 200,
+            contentType: "application/json; charset=utf-8",
+            body: bytes,
+          }
+        : { status: 404, body: "Missing static file" },
+    );
+  });
+  return transport;
+}
+
+const open = async (page: Page, id: number, tab?: string) => {
+  await page.goto(`/?item=${id}${tab ? `&tab=${tab}` : ""}`);
+  await expect(page.locator("#detail-title")).toBeVisible();
+};
+const panel = (page: Page) => page.locator("#detail-panel");
+const tabNames = (page: Page) =>
+  page.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.textContent));
+
+test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => {
+  let rules: RulesPackage;
+  test.beforeAll(() => {
+    rules = buildEquipPackage(databaseSha256);
+  });
+
+  test("战斗物品：有记录的十个标签都出现，没有错误也没有查询 API 请求", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const transport = await mount(page, rules);
+    await open(page, BATTLE);
+    await expect(page.getByRole("tab", { name: "材料" })).toBeVisible();
+    expect(await tabNames(page)).toEqual([
+      "展示",
+      "套装",
+      "普通候选词条",
+      "镶嵌",
+      "使用效果",
+      "觉醒词条",
+      "获取方式",
+      "强化",
+      "升阶",
+      "分解",
+      "材料",
+    ]);
+    expect(transport.apiCalls).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("套装：(2)～(5) 按 k+1 件，满套单独一行，效果类型 2 显示效果原名，当前件高亮", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "set");
+    await expect(panel(page)).toHaveAttribute("data-tab", "set");
+    await expect(page.getByTestId("set-name")).toHaveText("<套装名占位>");
+    const pieces = await page
+      .locator(".set-table tbody tr")
+      .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.pieces));
+    expect(pieces).toEqual(["2", "3", "4", "5", "full"]);
+    // ‰ 照写；类型 2 取效果原名
+    await expect(page.locator('tr[data-pieces="4"]')).toContainText("+40‰");
+    await expect(page.locator('tr[data-pieces="5"]')).toContainText("<套装效果占位>");
+    await expect(page.locator('tr[data-pieces="full"]')).toContainText("全套装属性");
+    await expect(page.locator('tr[data-pieces="full"]')).toContainText("+100‰");
+    // 当前件高亮；成员可跳转；非公开成员不暴露编号
+    await expect(page.locator('.set-members li[aria-current="true"]')).toContainText("吴刚猛男斧头");
+    await expect(page.locator(".set-members a").nth(1)).toHaveAttribute("href", /item=40101901/);
+    await expect(page.locator(".set-members li").nth(2)).toContainText("非公开道具");
+    await expect(page.locator(".set-members li").nth(2)).not.toContainText("#");
+  });
+
+  test("普通候选词条：范围、85% 参考值与候选池（宝石有锤子／重洗卷轴列）", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "candidates");
+    await expect(page.locator(".affix-lines th[scope=row]")).toHaveText("<词条占位>");
+    await expect(page.locator(".affix-lines tbody td").first()).toHaveText("100～400");
+    // 没有 85% 证据的件不出该列
+    await expect(page.getByRole("columnheader", { name: "85% 参考值" })).toHaveCount(0);
+    // 候选池折叠；展开才读取词条
+    await page.locator(".pool summary").click();
+    await expect(page.locator(".pool-options")).toContainText("<奈落词条甲>");
+    await expect(page.locator(".pool-options")).toContainText("6～9");
+
+    await open(page, GEM, "candidates");
+    await expect(page.getByRole("columnheader", { name: "锤子打出" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "重洗卷轴洗练范围" })).toBeVisible();
+    const cells = page.locator(".affix-lines tbody td");
+    await expect(cells.nth(1)).toHaveText("183～1222");
+    await expect(cells.nth(2)).toHaveText("300～2000");
+    await expect(cells.nth(3)).toContainText("1,745");
+    await expect(cells.nth(3)).toHaveAttribute("data-reference85", "1745");
+    await expect(panel(page)).toContainText("不是几率");
+  });
+
+  test("镶嵌：次数、二选一方案、不凭类型并入未证系列、拼图重置禁用优先", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "enchant");
+    await expect(page.getByTestId("enchantable-count")).toHaveText("5");
+    await expect(page.getByTestId("base-seal-count")).toHaveText("2");
+    // 规则 782：已证系列、类型相同；Lv.2、区间、95%、2,500 Ely，两个材料槽是二选一
+    const row = page.locator('tr[data-operation="782"]');
+    await page.locator(".enchant-group summary").first().click();
+    await expect(row).toContainText("Lv.2");
+    await expect(row).toContainText("3～6");
+    await expect(row).toContainText("95%");
+    await expect(row).toContainText("2,500");
+    await expect(row.locator("[data-scheme]")).toHaveCount(2);
+    await expect(row.locator('[data-scheme="1"]')).toContainText("方案一");
+    await expect(row.locator('[data-scheme="2"]')).toContainText("方案二");
+    await expect(row).toContainText("二选一");
+    // 783 类型相同但不在已证系列：不列
+    await expect(page.locator('tr[data-operation="783"]')).toHaveCount(0);
+    await expect(panel(page)).not.toContainText("洗练（类型 4）");
+    // 拼图重置：原说明禁用优先，不出费用档
+    await expect(page.locator('[data-eligibility="disabledByText"]')).toContainText("原说明明确禁用重置");
+    await expect(page.locator("[data-fee-band]")).toHaveCount(0);
+    // 不含模拟
+    await expect(page.getByRole("button", { name: /模拟/ })).toHaveCount(0);
+  });
+
+  test("镶嵌：原文拒绝的装备只显示限制，不出规则和重置", async ({ page }) => {
+    const rejected = buildEquipPackage(databaseSha256, {
+      itemEnchantEligibility: [
+        {
+          id: BATTLE,
+          optionType: 99,
+          rejection: { state: "rejectedByText", text: "<原文占位>" },
+        },
+      ],
+    });
+    await mount(page, rejected);
+    await open(page, BATTLE, "enchant");
+    await expect(panel(page)).toContainText("原文拒绝镶嵌");
+    await expect(panel(page)).toContainText("<原文占位>");
+    await expect(page.locator("[data-operation]")).toHaveCount(0);
+    await expect(page.locator("[data-eligibility]")).toHaveCount(0);
+  });
+
+  test("使用效果：时间读法、授予技能、效果概率为配置率原值、说明持续冲突并列、取消槽不列", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "effects");
+    await expect(page.locator(".fact-list")).toContainText("2 分 0.5 秒");
+    await expect(page.locator(".fact-list")).toContainText("720 小时");
+    await expect(page.locator(".granted-skills")).toContainText("<技能占位>");
+    await expect(page.locator(".granted-skills")).toContainText("Lv.10");
+    const effect = page.locator('tr[data-effect="1"]');
+    await expect(effect).toContainText("<效果占位>");
+    await expect(effect).toContainText("1 分");
+    await expect(effect).toContainText("50%");
+    await expect(effect).toContainText("配置率原值 5000");
+    await expect(effect.locator('[data-duration-conflict="true"]')).toContainText("说明另写 30 秒");
+    // 类型 54 的取消槽不列，表下写一句（标推断）
+    await expect(page.locator('tr[data-effect="2"]')).toHaveCount(0);
+    await expect(panel(page)).toContainText("用于取消");
+  });
+
+  test("觉醒词条：按阶段展开、同池各自保留材料与 Ely、不显示 85% 或几率数字", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "awakening");
+    const steps = page.locator(".awakening-step");
+    await expect(steps).toHaveCount(2);
+    await expect(steps.nth(0)).toContainText("第 1 阶段");
+    await expect(steps.nth(0)).toContainText("50,000,000");
+    await expect(steps.nth(1)).toContainText("200,000,000");
+    // 两阶段共用池 36081，候选各自完整展开（负值保留）
+    for (const index of [0, 1]) {
+      await expect(steps.nth(index).locator("[data-candidate]")).toHaveCount(1);
+      await expect(steps.nth(index)).toContainText("-5～10");
+      await expect(steps.nth(index)).toContainText("条数门槛（配置原值）");
+    }
+    const text = (await panel(page).textContent()) ?? "";
+    expect(text).not.toContain("85");
+    expect(text).not.toContain("命中率");
+    await expect(page.getByRole("button", { name: /模拟/ })).toHaveCount(0);
+  });
+
+  test("强化：按主件→成品列出 4 阶，60/50/40/35%，失败后得到回前一阶", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "strengthen");
+    await expect(page.getByTestId("stage-count")).toHaveText("共 4 阶");
+    await expect(page.locator(".growth-stage")).toHaveCount(4);
+    const probabilities = await page
+      .locator('[data-probability="open"]')
+      .allTextContents();
+    expect(probabilities).toEqual(["60%", "50%", "40%", "35%"]);
+    // 第 2 阶失败后得到本件（回前一阶）
+    await expect(page.locator('[data-stage="2"] .failure-list')).toContainText("吴刚猛男斧头");
+    // 第 1 阶：原提示照列；另投材料同 ID 一件与材料十个分行，不合并
+    const materials = page.locator('[data-stage="1"] .material-list li');
+    await expect(materials).toHaveCount(2);
+    await expect(page.getByTestId("chain-end")).toContainText("路线到此为止");
+    await expect(panel(page)).toContainText("未导出");
+    await expect(page.getByRole("button", { name: /模拟/ })).toHaveCount(0);
+  });
+
+  test("升阶：升级成、部位改变标疑似配置错误，特效升级只给配置原值", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "advance");
+    const row = page.locator('tr[data-recipe="9005"]');
+    await expect(row).toContainText("疑似配置错误：部位改变");
+    await expect(row.locator("a").first()).toHaveAttribute("href", /item=40101905/);
+    await expect(page.locator(".special-upgrades tbody td")).toHaveText("5000");
+    await expect(page.locator(".special-upgrades")).not.toContainText("50%");
+  });
+
+  test("获取方式：每类先列 3 条，其余「等 N 条」展开；读法待证标明", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "sources");
+    await expect(page.locator('[data-how="strengthen"] .source-row')).toHaveCount(1);
+    await expect(page.locator('[data-how="openBox"] .source-row')).toHaveCount(3);
+    await page.getByRole("button", { name: /开包等 1 条/ }).click();
+    await expect(page.locator('[data-how="openBox"] .source-row')).toHaveCount(4);
+    await expect(page.locator('[data-how="mallShop"]')).toContainText("读法待证");
+    // 顺序：强化 → 开包 → 商城
+    const order = await page
+      .locator(".source-groups .rule-section h3")
+      .allTextContents();
+    expect(order).toEqual(["由上一阶强化", "开包", "商城"]);
+  });
+
+  test("材料：本件作主件的不算材料，只列作材料的一条", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "materials");
+    await expect(page.locator('[data-use="upgradeMaterial"] .source-row')).toHaveCount(1);
+    await expect(page.locator('[data-use="upgradeMaterial"]')).toContainText("本件 3 个");
+  });
+
+  test("分解：品质 1 三个独立槽各自保留原值，切换品质写进 URL，费用未导出不写免费", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "breakdown");
+    const rows = page.locator(".breakdown-table tbody tr");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0).locator("td").last()).toHaveText("100");
+    await expect(rows.nth(2).locator("td").last()).toHaveText("100");
+    await expect(panel(page)).not.toContainText("必得");
+    await expect(panel(page)).toContainText("未导出");
+    await page.getByRole("tab", { name: "品质 2" }).click();
+    expect(new URL(page.url()).searchParams.get("breakdown-quality")).toBe("2");
+    await expect(page.locator(".breakdown-table tbody tr")).toHaveCount(1);
+    // 概率原值 0 保留为 0，不隐藏该槽
+    await expect(page.locator(".breakdown-table tbody td").last()).toHaveText("0");
+    await page.reload();
+    await expect(page.getByRole("tab", { name: "品质 2" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("宝石：装备位置高亮本孔与关联孔位，不写开启顺序，同孔位其他宝石可跳转", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, GEM);
+    expect(await tabNames(page)).toEqual(["展示", "普通候选词条", "装备位置"]);
+    await page.getByRole("tab", { name: "装备位置" }).click();
+    await expect(page.locator(".gem-window li")).toHaveCount(13);
+    await expect(page.locator('.gem-window li[data-own="true"]')).toHaveAttribute("data-slot", "3");
+    const linked = await page
+      .locator('.gem-window li[data-linked="true"]')
+      .evaluateAll((cells) => cells.map((cell) => (cell as HTMLElement).dataset.slot));
+    expect(linked).toEqual(["4", "5"]);
+    await expect(panel(page)).toContainText("开启顺序资料未证");
+    await expect(page.locator(".gem-members a").nth(1)).toHaveAttribute("href", /item=40101901/);
+  });
+
+  test("无记录与未接入分开：缺套装规则时该部分写无记录，成员照常显示", async ({ page }) => {
+    const partial = buildEquipPackage(databaseSha256, {}, ["equipmentSetRules"]);
+    await mount(page, partial);
+    await open(page, BATTLE, "set");
+    await expect(panel(page)).toContainText("没有记录；这不表示游戏里没有");
+    await expect(page.locator(".set-members li")).toHaveCount(3);
+  });
+});

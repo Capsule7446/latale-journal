@@ -66,7 +66,7 @@ function sourceFor(root: string, items: Manifest) {
   return source;
 }
 
-function useRuleQuery<T>(
+export function useRuleQuery<T>(
   items: Manifest | undefined,
   scope: string,
   run: (source: RulesSource) => Promise<T | undefined>,
