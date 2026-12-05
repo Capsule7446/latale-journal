@@ -263,9 +263,12 @@ export const TAB_EVIDENCE: Record<Exclude<TabKey, "display">, Evidence | null> =
     "dreamlingFragments",
     "dreamlings",
   ]),
+  // wiki-data#9 has not exported itemQuestLinks yet: while the package declares it empty the tab is
+  // 资料未接入 (disabled), not 无记录 (hidden). Drop `requires` once every served package has rows.
   quests: evidence(
     "itemQuestLinks",
     (row) => row.links.length > 0 || row.ownerQuestRaw !== null,
+    ["itemQuestLinks"],
   ),
   openbox: evidence("openBoxContents", (row) => row.results.length > 0),
   exchange: evidence("itemExchangeResults", (row) => row.result !== null),

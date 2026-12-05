@@ -244,7 +244,10 @@ test("标签表：美容券只有展示和获取方式；种子是展示和关�
 const ready = (value: unknown): RuleSnapshot => ({ status: "ready", value });
 
 test("尚未导出的集合：整个标签写「未接入」，已导出但本件没有行才是无记录", () => {
-  assert.deepEqual([...REQUIRED_COLLECTIONS], ["dreamlingFragments", "dreamlings", "enchantOperations", "seedStages"]);
+  assert.deepEqual(
+    [...REQUIRED_COLLECTIONS],
+    ["dreamlingFragments", "dreamlings", "enchantOperations", "itemQuestLinks", "seedStages"],
+  );
   const seed = { id: 1, levels: [{ slot: 1, levelId: 12, gateIds: [3], limit: 20 }] };
   const read = (): RuleSnapshot => ready(seed);
   // 集合没有任何行：未接入，即使别处读到了行也不显示内容
