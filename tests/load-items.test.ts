@@ -436,3 +436,28 @@ refused("initial form value outside the equipment bag", inBag("quests"), (item) 
 refused("initial form success without a boolean", equipmentAuction, (item) => {
   item.initialForm.value = null;
 });
+
+test("manifest carries gameVersion and databaseSha256 that match the rules package names", async () => {
+  for (const source of [fixture, second]) {
+    assert.equal(source.manifest.gameVersion, "11.2.1.1");
+    assert.equal(source.manifest.databaseSha256, source.manifest.producer.inputSha256);
+  }
+  await rejects(
+    invalidPackage(fixture, (_, manifest) => {
+      manifest.databaseSha256 = "1".repeat(64);
+    }),
+    "document",
+  );
+  await rejects(
+    invalidPackage(fixture, (_, manifest) => {
+      (manifest as { gameVersion: string }).gameVersion = "11.2.1.2";
+    }),
+    "document",
+  );
+  await rejects(
+    invalidPackage(fixture, (_, manifest) => {
+      delete (manifest as Partial<typeof manifest>).databaseSha256;
+    }),
+    "document",
+  );
+});

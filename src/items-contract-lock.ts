@@ -2,6 +2,6 @@ import type { Contract } from "../contracts/items-v1/types.d.ts";
 
 // Frozen source bytes are verified by scripts/check-items-contract.mjs in CI.
 export const ITEMS_CONTRACT: Contract = {
-  sourceCommit: "56ba75d0e4833dda218ab5c427c901aa0992e5fa",
-  sha256: "b7723a228d766eeb5dc44f160d5d69e56b999cb1ecead5984980c56f009967c5",
+  sourceCommit: "168e554b9fcf3ffa166f8c82fdf57ed4cfe6f010",
+  sha256: "6c28ec0ddcd8fd64648f8bea61c7fb372de0ddedad526d603c05ca8235e10e43",
 };
