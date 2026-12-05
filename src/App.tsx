@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Empty, Loading, Pager, Retry } from "./components";
 import { Filters } from "./Filters";
-import { BasicItemDetails } from "./BasicItemDetails";
+import { ItemDetails } from "./ItemDetails";
 import { categoryLabel } from "./item-data";
 import type { Item } from "./item-data";
 import { filterItems, pageState } from "./catalog";
@@ -333,7 +333,13 @@ export function App() {
               </section>
               <aside className="detail-panel" aria-label="道具详情">
                 {selected ? (
-                  <BasicItemDetails item={selected} back={back} />
+                  <ItemDetails
+                    item={selected}
+                    manifest={data.release?.manifest}
+                    params={params}
+                    update={update}
+                    back={back}
+                  />
                 ) : (
                   <div className="detail-inner">
                     {!data.release ? (
