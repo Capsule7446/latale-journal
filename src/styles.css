@@ -1554,6 +1554,9 @@ legend {
     flex: 1 1 8em;
   }
   .sim-settings .price-state {
+    flex-basis: 100%;
+  }
+}
 
 /* ---- 详情标签内容（J#22 装备栏；shared 部分由 J#23/J#25 复用）---------------------------- */
 .rule-section {
