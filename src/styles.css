@@ -1856,3 +1856,48 @@ legend {
     flex-basis: 100%;
   }
 }
+
+/* ---- 任务栏与宠物栏标签（J#25）---------------------------------------------------------- */
+.quest-links .source-row small,
+.box-contents .source-row small {
+  margin-left: 2px;
+}
+.monster-book td ul,
+.pet-potential td ul {
+  margin: 0;
+}
+.pet-codex,
+.pet-formations,
+.pet-rebirth {
+  display: grid;
+  gap: 10px;
+}
+.pet-codex .relation-card h4,
+.pet-formations .relation-card h4,
+.pet-rebirth .relation-card h4 {
+  margin: 0 0 6px;
+}
+.formation-effects {
+  margin-top: 8px;
+}
+.formation-effects .block,
+.pet-below .block {
+  display: block;
+}
+.rebirth-results tr[aria-current="true"] {
+  background: var(--accent);
+}
+.rebirth-results tr[aria-current="true"] th {
+  font-weight: 700;
+}
+.pet-below {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pet-below-block h3 {
+  margin: 0 0 6px;
+}
+.pet-below .fact-list {
+  margin: 0;
+}

@@ -7,6 +7,7 @@ import { useRuleRow } from "../use-reading-rules";
 import type { RuleResult } from "../use-reading-rules";
 import { ClassName, EffectLine, Gate, StatLine } from "./parts";
 import { SetPanel } from "./SetPanel";
+import { PetShowBelow } from "../tabs/pet/PetShowBelow";
 import {
   nameColorCss,
   qualityText,
@@ -70,6 +71,7 @@ export function ItemShow({ item, manifest }: ItemShowProps) {
         </article>
         {setId !== null && <SetPanel setId={setId} manifest={manifest} />}
       </div>
+      <PetShowBelow nativeType={item.placement.nativeType} id={id} manifest={manifest} />
       <section className="show-below" aria-label="游戏面板不显示的资料">
         <h3>分类状态</h3>
         <p>{categoryStates[item.category.status]}</p>
