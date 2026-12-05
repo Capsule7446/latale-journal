@@ -5,7 +5,7 @@ import { categoryLabel } from "./item-data";
 import type { Item } from "./item-data";
 import type { ItemView, Reference, Relation } from "./display-model";
 import type { Update } from "./navigation";
-import { DisplayPanel } from "./BasicItemDetails";
+import { ItemShow } from "./item-show/ItemShow";
 import {
   EVIDENCE_COLLECTIONS,
   TAB_EVIDENCE,
@@ -471,7 +471,7 @@ export type DetailPanelProps = ItemDetailsProps & { tab: TabKey };
 
 /** Mount point: later tickets register their tab content here (#21 展示, #22, #23, #25). */
 export const tabPanels: Partial<Record<TabKey, ComponentType<DetailPanelProps>>> =
-  { display: ({ item }) => <DisplayPanel item={item} /> };
+  { display: ({ item, manifest }) => <ItemShow item={item} manifest={manifest} /> };
 
 /**
  * Tab list for one item. Rule rows are read through the shared J#28 hooks, one per collection

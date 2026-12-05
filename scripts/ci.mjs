@@ -16,6 +16,7 @@ for (const args of [
     "tests/load-reading-rules.test.ts",
     "tests/detail-tabs.test.ts",
     "tests/quests-contract.test.mjs",
+    "tests/item-show.test.ts",
   ],
   ["node_modules/typescript/bin/tsc", "--noEmit"],
   ["node_modules/vite/bin/vite.js", "build"],
