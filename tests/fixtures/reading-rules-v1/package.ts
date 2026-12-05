@@ -1,0 +1,117 @@
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { versionInput } from "../../../contracts/reading-rules-v1/read.mjs";
+import type {
+  RuleManifest,
+  RuleRows,
+} from "../../../contracts/reading-rules-v1/types.d.ts";
+
+export const RULES_PREFIX = "/data/reading-rules-v1/";
+export const RULES_ROOT = `http://localhost${RULES_PREFIX}`;
+export const sha256 = (bytes: string | Uint8Array) =>
+  createHash("sha256").update(bytes).digest("hex");
+
+const contractDirectory = new URL(
+  "../../../contracts/reading-rules-v1/",
+  import.meta.url,
+);
+// Same identity algorithm as scripts/verify-reading-version.mjs and vite.config.ts.
+export const contractSha256 = sha256(
+  [
+    "README.md", "build.mjs", "economy.mjs", "enchant.mjs", "growth.mjs",
+    "read.mjs", "read.d.mts", "schema.json", "shape.mjs", "systems.mjs",
+    "types.d.ts", "validate.mjs", "world.mjs",
+  ]
+    .sort()
+    .map(
+      (file) =>
+        `${sha256(readFileSync(new URL(file, contractDirectory)))}  ${file}\n`,
+    )
+    .join(""),
+);
+
+type Rows = { [K in keyof RuleRows]?: RuleRows[K][] };
+type Slice = {
+  source: Omit<RuleManifest, "dataVersion" | "collections">;
+  scope: string;
+  collections: Rows;
+};
+// Real rows copied from a producer package by slice.mjs; never edited by hand.
+export const slice: Slice = JSON.parse(
+  readFileSync(new URL("rows.json", import.meta.url), "utf8"),
+);
+const collectionNames: string[] = (
+  JSON.parse(readFileSync(new URL("schema.json", contractDirectory), "utf8"))
+    .$defs.manifest.properties.collections.items.properties.name
+    .enum as string[]
+)
+  .slice()
+  .sort();
+
+/**
+ * Repackages the real subset as an immutable reading-rules-v1 version under the contract
+ * this build ships: one page per non-empty collection, every other collection declared empty.
+ * Only identity fields may be overridden, to build same-database and other-database pairs.
+ */
+export function buildRulesPackage(
+  override: Partial<Pick<RuleManifest, "databaseSha256" | "contractSha256">> = {},
+) {
+  const files = new Map<string, Buffer>();
+  const collections = collectionNames.map((name) => {
+    const rows = (slice.collections as Record<string, unknown[]>)[name] ?? [];
+    if (!rows.length) return { name, count: 0, parts: [] };
+    const bytes = Buffer.from(
+      JSON.stringify({
+        formatVersion: "reading-rules-v1",
+        collection: name,
+        rows,
+      }) + "\n",
+    );
+    const path = `${name}/0.json`;
+    files.set(path, bytes);
+    return {
+      name,
+      count: rows.length,
+      parts: [
+        {
+          path,
+          bytes: bytes.byteLength,
+          sha256: sha256(bytes),
+          count: rows.length,
+          first: (rows[0] as { id: number }).id,
+          last: (rows.at(-1) as { id: number }).id,
+        },
+      ],
+    };
+  });
+  const manifest = {
+    ...slice.source,
+    ...override,
+    formatVersion: "reading-rules-v1",
+    dataVersion: "",
+    collections,
+  } as RuleManifest;
+  if (!override.contractSha256) manifest.contractSha256 = contractSha256;
+  manifest.dataVersion = sha256(versionInput(manifest));
+  const manifestBytes = Buffer.from(JSON.stringify(manifest) + "\n");
+  const base = `${RULES_PREFIX}versions/${manifest.dataVersion}/`;
+  const served = new Map<string, Buffer>([
+    [`${base}manifest.json`, manifestBytes],
+    ...[...files].map(([path, bytes]) => [`${base}${path}`, bytes] as const),
+  ]);
+  const pointer = {
+    formatVersion: "reading-rules-v1",
+    dataVersion: manifest.dataVersion,
+    manifest: {
+      path: `versions/${manifest.dataVersion}/manifest.json`,
+      bytes: manifestBytes.byteLength,
+      sha256: sha256(manifestBytes),
+    },
+  };
+  served.set(
+    `${RULES_PREFIX}current.json`,
+    Buffer.from(JSON.stringify(pointer) + "\n"),
+  );
+  return { files: served, manifest, pointer, base };
+}
+export type RulesPackage = ReturnType<typeof buildRulesPackage>;

@@ -13,6 +13,7 @@ for (const args of [
     "tests/load-items.test.ts",
     "tests/reading-contract.test.mjs",
     "src/simulation/rng.test.ts", "src/simulation/engine.test.ts", "src/simulation/stats.test.ts", "src/simulation/worker.test.ts",
+    "tests/load-reading-rules.test.ts",
   ],
   ["node_modules/typescript/bin/tsc", "--noEmit"],
   ["node_modules/vite/bin/vite.js", "build"],

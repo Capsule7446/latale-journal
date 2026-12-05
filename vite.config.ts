@@ -1,4 +1,5 @@
-import { createReadStream } from "node:fs";
+import { createHash } from "node:crypto";
+import { createReadStream, readFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { defineConfig, loadEnv } from "vite";
@@ -29,21 +30,44 @@ const rejectRetiredDemo: Plugin = {
   },
 };
 
-function staticData(directory: string, root: string): Plugin {
-  const prefix = new URL(
-    root || "/data/items-v1/",
-    "http://localhost",
-  ).pathname.replace(/\/?$/, "/");
+const ITEMS_FILES =
+  /^(?:current\.json|versions\/[a-f0-9]{64}\/(?:manifest|items)\.json)$/;
+const RULES_FILES =
+  /^(?:current\.json|versions\/[a-f0-9]{64}\/(?:manifest\.json|[a-z][a-zA-Z0-9]*\/[0-9]+\.json))$/;
+
+// Hash of the contract files this build bundles; same algorithm as verify-reading-version.mjs.
+function readingRulesContractSha256() {
+  const directory = resolve("contracts/reading-rules-v1");
+  const sha = (bytes: Buffer | string) =>
+    createHash("sha256").update(bytes).digest("hex");
+  return sha(
+    [
+      "README.md", "build.mjs", "economy.mjs", "enchant.mjs", "growth.mjs",
+      "read.mjs", "read.d.mts", "schema.json", "shape.mjs", "systems.mjs",
+      "types.d.ts", "validate.mjs", "world.mjs",
+    ]
+      .sort()
+      .map((file) => `${sha(readFileSync(resolve(directory, file)))}  ${file}\n`)
+      .join(""),
+  );
+}
+
+function staticData(
+  name: string,
+  directory: string,
+  root: string,
+  fallbackRoot: string,
+  allowed: RegExp,
+): Plugin {
+  const prefix = new URL(root || fallbackRoot, "http://localhost").pathname.replace(
+    /\/?$/,
+    "/",
+  );
   const serve: Connect.NextHandleFunction = (request, response, next) => {
     const pathname = new URL(request.url || "/", "http://localhost").pathname;
     if (!pathname.startsWith(prefix)) return next();
     const relative = pathname.slice(prefix.length);
-    if (
-      !/^(?:current\.json|versions\/[a-f0-9]{64}\/(?:manifest|items)\.json)$/.test(
-        relative,
-      )
-    )
-      return next();
+    if (!allowed.test(relative)) return next();
     if (!["GET", "HEAD"].includes(request.method || "")) {
       response.statusCode = 405;
       response.end();
@@ -76,7 +100,7 @@ function staticData(directory: string, root: string): Plugin {
       });
   };
   return {
-    name: "local-static-items",
+    name,
     configureServer(server) {
       server.middlewares.use(serve);
     },
@@ -90,9 +114,17 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), [
     "VITE_ITEMS_DATA_ROOT",
     "ITEMS_STATIC_DIRECTORY",
+    "VITE_RULES_DATA_ROOT",
+    "RULES_STATIC_DIRECTORY",
   ]);
   const root = env.VITE_ITEMS_DATA_ROOT || "";
+  const rulesRoot = env.VITE_RULES_DATA_ROOT || "";
   return {
+    define: {
+      __READING_RULES_CONTRACT_SHA256__: JSON.stringify(
+        readingRulesContractSha256(),
+      ),
+    },
     plugins: [
       rejectRetiredDemo,
       react(),
@@ -108,8 +140,39 @@ export default defineConfig(({ mode }) => {
           ];
         },
       },
+      {
+        name: "rules-root-configuration",
+        transformIndexHtml() {
+          return [
+            {
+              tag: "meta",
+              attrs: { name: "rules-data-root", content: rulesRoot },
+              injectTo: "head",
+            },
+          ];
+        },
+      },
       ...(env.ITEMS_STATIC_DIRECTORY
-        ? [staticData(env.ITEMS_STATIC_DIRECTORY, root)]
+        ? [
+            staticData(
+              "local-static-items",
+              env.ITEMS_STATIC_DIRECTORY,
+              root,
+              "/data/items-v1/",
+              ITEMS_FILES,
+            ),
+          ]
+        : []),
+      ...(env.RULES_STATIC_DIRECTORY
+        ? [
+            staticData(
+              "local-static-rules",
+              env.RULES_STATIC_DIRECTORY,
+              rulesRoot,
+              "/data/reading-rules-v1/",
+              RULES_FILES,
+            ),
+          ]
         : []),
     ],
   };
