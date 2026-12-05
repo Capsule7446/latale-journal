@@ -8,6 +8,7 @@ import type {
 import type { Manifest } from "../../../contracts/items-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../../components";
 import type { DetailPanelProps } from "../../ItemDetails";
+import { PreviewLink } from "../../ItemPreview";
 import { useRuleQuery, useRuleRow } from "../../use-reading-rules";
 import type { RuleResult } from "../../use-reading-rules";
 import type { RuleName } from "../../load-reading-rules";
@@ -247,7 +248,8 @@ function ResolvedItem({ id }: { id: number }) {
   query.set("item", String(id));
   query.delete("tab");
   return (
-    <a
+    <PreviewLink
+      itemId={id}
       href={`?${query}`}
       data-item-ref={id}
       onClick={(event) => {
@@ -259,7 +261,7 @@ function ResolvedItem({ id }: { id: number }) {
     >
       {name ?? `道具 #${id}`}
       <ChevronRight aria-hidden="true" />
-    </a>
+    </PreviewLink>
   );
 }
 

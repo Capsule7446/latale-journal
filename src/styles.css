@@ -716,6 +716,9 @@ legend {
   margin: -7px 0 18px -9px;
   border-color: transparent;
 }
+.detail-toolbar .back-button {
+  margin-bottom: 0;
+}
 .detail-heading {
   display: flex;
   align-items: flex-start;
@@ -756,22 +759,115 @@ legend {
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
+/* 标签条：一行，超出横向滚动，不折行、不折叠成「更多」；当前标签由脚本滚进可见范围。 */
 .detail-tabs {
   display: flex;
   align-items: stretch;
   gap: 16px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
   border-bottom: 1px solid var(--border);
   margin-bottom: 24px;
 }
 .detail-tabs button {
+  flex: none;
   min-height: 44px;
   min-width: 44px;
   border-bottom: 2px solid transparent;
   padding: 10px 2px;
   font-size: 12px;
-  white-space: normal;
+  white-space: nowrap;
   line-height: 1.6;
+}
+.detail-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.detail-toolbar .back-button {
+  margin: -7px 0 0 -9px;
+}
+.detail-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.detail-toolbar-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.detail-toolbar-actions svg {
+  width: 14px;
+  height: 14px;
+}
+/* 详情展开：桌面把列表（与筛选）收起，详情占满整宽。容器宽度 < 1024px 时本来就是全宽，不显示按钮。 */
+@container (min-width:1024px) {
+  .detail-expanded .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .detail-expanded .results-panel,
+  .detail-expanded .search-area {
+    display: none;
+  }
+  .detail-expanded .detail-inner {
+    max-width: none;
+  }
+}
+@container (max-width:1023px) {
+  .expand-button {
+    display: none;
+  }
+}
+/* 道具名预览：悬停（桌面）或长按（手机）弹出的「展示」面板。 */
+.item-preview-link {
+  -webkit-touch-callout: none;
+}
+@media (pointer: coarse) {
+  .item-preview-link {
+    user-select: none;
+  }
+}
+.item-preview {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 16px));
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.item-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.item-preview-bar a {
+  font-size: 12px;
+  color: var(--primary);
+}
+@media (max-width: 767px) {
+  .item-preview {
+    left: 8px !important;
+    right: 8px;
+    top: auto !important;
+    bottom: 8px !important;
+    width: auto;
+    max-height: 70vh !important;
+  }
 }
 .detail-tabs button[aria-selected="true"] {
   color: var(--primary);

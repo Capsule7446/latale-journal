@@ -121,10 +121,53 @@ export const simParamNames = (group: SimGroup) => ({
   plan: `${group}-plan`,
   fail: `${group}-fail`,
 });
-/** 换道具时要清掉的参数：别的道具的方案没有意义。 */
-export const SIM_PARAMS = (["forge", "refine"] as const).flatMap((group) =>
-  Object.values(simParamNames(group)),
-);
+/** 镶嵌标签的选择：词条组、起点、目标等级、各级所选规则、材料方案、取值方式、失败后果。 */
+export const ENCHANT_PARAMS = {
+  group: "enchant-group",
+  start: "enchant-start",
+  target: "enchant-target",
+  rules: "enchant-rules",
+  scheme: "enchant-scheme",
+  rate: "enchant-rate",
+  fail: "enchant-fail",
+} as const;
+/** 觉醒标签的选择：阶段、目标词条、目标数值。 */
+export const AWAKEN_PARAMS = {
+  stage: "awaken-stage",
+  attribute: "awaken-attr",
+  value: "awaken-value",
+} as const;
+
+/** 换道具时要清掉的参数：别的道具的方案没有意义。也是分享链接里保留的模拟参数。 */
+export const SIM_PARAMS = [
+  ...(["forge", "refine"] as const).flatMap((group) => Object.values(simParamNames(group))),
+  ...Object.values(ENCHANT_PARAMS),
+  ...Object.values(AWAKEN_PARAMS),
+];
+
+/** 从 URL 读非负整数（含 0）；缺失或不合法返回 null。 */
+export function readInteger(params: URLSearchParams, name: string): number | null {
+  const value = params.get(name);
+  return value !== null && /^\d{1,9}$/.test(value) ? Number(value) : null;
+}
+
+/** 镶嵌「各级所选规则」：`起点等级:规则ID,…` 与 Map 互转。 */
+export function readRulePicks(params: URLSearchParams): Record<number, number> {
+  const picks: Record<number, number> = {};
+  for (const part of (params.get(ENCHANT_PARAMS.rules) ?? "").split(",")) {
+    const [from, rule] = part.split(":");
+    if (/^\d{1,3}$/.test(from ?? "") && /^\d{1,9}$/.test(rule ?? "")) picks[Number(from)] = Number(rule);
+  }
+  return picks;
+}
+
+export const writeRulePicks = (picks: Readonly<Record<number, number>>): string | null => {
+  const text = Object.entries(picks)
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([from, rule]) => `${from}:${rule}`)
+    .join(",");
+  return text || null;
+};
 
 const positiveInteger = (value: string | null) =>
   value !== null && /^[1-9]\d{0,5}$/.test(value) ? Number(value) : null;
