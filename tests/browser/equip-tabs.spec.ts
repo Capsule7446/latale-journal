@@ -296,19 +296,21 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
 
   test("强化：按主件→成品列出 4 阶，60/50/40/35%，失败后得到回前一阶", async ({ page }) => {
     await mount(page, rules);
-    await open(page, BATTLE, "strengthen");
-    await expect(page.getByTestId("stage-count")).toHaveText("共 4 阶");
+    // 第 1 阶有强化 9001 与升阶 9005 两个方案，由玩家选；模拟另见 forge-sim.spec.ts
+    await page.goto(`/?item=${BATTLE}&tab=strengthen&forge-plan=9001`);
+    await expect(page.locator("#detail-title")).toBeVisible();
+    await expect(page.getByTestId("forge-stage-count")).toHaveText("共 4 阶");
     await expect(page.locator(".growth-stage")).toHaveCount(4);
     const probabilities = await page
       .locator('[data-probability="open"]')
       .allTextContents();
-    expect(probabilities).toEqual(["60%", "50%", "40%", "35%"]);
+    expect(probabilities).toEqual(["60%", "100%", "50%", "40%", "35%"]);
     // 第 2 阶失败后得到本件（回前一阶）
     await expect(page.locator('[data-stage="2"] .failure-list')).toContainText("吴刚猛男斧头");
     // 第 1 阶：原提示照列；另投材料同 ID 一件与材料十个分行，不合并
-    const materials = page.locator('[data-stage="1"] .material-list li');
+    const materials = page.locator('[data-stage="1"] tr[data-recipe="9001"] .material-list li');
     await expect(materials).toHaveCount(2);
-    await expect(page.getByTestId("chain-end")).toContainText("路线到此为止");
+    await expect(page.getByTestId("forge-chain-end")).toContainText("路线到此为止");
     await expect(panel(page)).toContainText("未导出");
     await expect(page.getByRole("button", { name: /模拟/ })).toHaveCount(0);
   });

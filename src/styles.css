@@ -1368,7 +1368,19 @@ legend {
     display: block;
   }
   .side-nav {
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .side-caption,
+  .side-foot {
     display: none;
+  }
+  .side-nav > a {
+    flex: 1;
+    justify-content: center;
   }
   .site-header {
     min-height: 60px;
@@ -1416,6 +1428,111 @@ legend {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+}
+/* 任务页 */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.side-nav > a:not([aria-current="page"]) {
+  background: transparent;
+}
+.side-nav > a:not([aria-current="page"]):hover {
+  background: var(--secondary);
+}
+.quests-page .search-area {
+  padding: 24px 28px 8px;
+}
+.quest-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.quest-category {
+  min-height: 44px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  background: var(--background);
+}
+.quest-category:hover {
+  background: var(--muted);
+}
+.quest-category[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--accent);
+  color: var(--primary);
+}
+.quest-category-note {
+  margin: 0 0 14px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.wiki-mark {
+  margin-left: 3px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--muted-foreground);
+}
+.quests-panel {
+  padding: 8px 28px 0;
+}
+.quests-panel .results-heading {
+  padding-inline: 0;
+}
+.quest-unresolved {
+  margin: 0 0 12px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.quest-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.quest-result {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--border);
+  scroll-margin-top: 12px;
+}
+.quest-result > .game-name {
+  font-size: 13px;
+}
+.quest-result > small {
+  font-size: 10px;
+  color: var(--muted-foreground);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.quest-purpose {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 767px) {
+  .quests-page .search-area,
+  .quests-panel {
+    padding-inline: 16px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -1667,6 +1784,31 @@ legend {
 .fact-list dd {
   margin: 0;
 }
+/* 消耗品栏／其他栏标签 (J#23) */
+.use-row {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
+}
+.use-product {
+  display: inline-block;
+}
+.beauty-activation {
+  margin-top: 4px;
+}
+.beauty-activation th {
+  width: 6em;
+}
+.title-book {
+  margin-top: 16px;
+}
+.title-book-table .title-attributes {
+  margin: 4px 0 0;
+  color: var(--muted-foreground);
+}
+.enchant-material-table .either-of {
+  display: inline;
+}
 .enchant-group,
 .pool {
   border: 1px solid var(--border);
@@ -1683,6 +1825,69 @@ legend {
 }
 .growth-stage h4 {
   margin: 0 0 4px;
+}
+/* 强化标签：目标阶、方案选择、模拟区（J#9） */
+.sim-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.sim-target select {
+  max-width: 100%;
+  min-height: 36px;
+}
+.growth-table tr[data-chosen="true"] {
+  background: var(--accent);
+}
+.sim-percent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.sim-percent input {
+  width: 6em;
+  min-height: 32px;
+}
+.sim-run {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 12px 0;
+  padding: 8px 12px;
+}
+.sim-run h4,
+.sim-result h5 {
+  margin: 4px 0;
+}
+.sim-fail {
+  border: 0;
+  margin: 6px 0;
+  padding: 0;
+}
+.sim-fail .check-label {
+  margin-right: 12px;
+}
+.sim-run .button {
+  margin: 6px 0;
+}
+.sim-run .sim-warning {
+  margin: 4px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--error);
+  color: var(--error);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sim-settings-details {
+  margin: 12px 0;
+}
+.sim-settings-details > summary {
+  cursor: pointer;
 }
 .gem-window {
   display: grid;
@@ -1938,4 +2143,59 @@ legend {
   .sim-form .sim-field input {
     flex: 1 1 100%;
   }
+
+/* —— 觉醒洗练模拟（推算，非官方） —— */
+.awakening-sim {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.awakening-sim h4,
+.awakening-sim h5 {
+  margin: 0;
+}
+.awakening-sim .sim-note,
+.awakening-sim .sim-cannot {
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.awakening-sim .sim-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.awakening-sim .sim-field select,
+.awakening-sim .sim-field input {
+  min-width: 0;
+  max-width: 100%;
+}
+.awakening-sim .estimate-tag {
+  font-size: 11px;
+  font-weight: normal;
+  color: var(--muted-foreground);
+}
+.awakening-sim .sim-result {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.awakening-sim .awakening-draw {
+  margin: 0;
+  padding-left: 20px;
+}
+.awakening-sim .sim-settings-fold > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: 12px;
 }

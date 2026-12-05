@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   ChevronRight,
+  ScrollText,
   Monitor,
   Moon,
   Rainbow,
@@ -16,6 +17,7 @@ import { categoryLabel } from "./item-data";
 import type { Item } from "./item-data";
 import { filterItems, pageState } from "./catalog";
 import { useNavigation } from "./navigation";
+import { QUESTS_KEYS, QuestsPage } from "./quests/QuestsPage";
 import { useItems } from "./use-items";
 
 type Theme = "system" | "light" | "dark";
@@ -155,10 +157,14 @@ function Settings() {
 }
 
 const NO_ITEMS: Item[] = [];
+const leaveQuests = Object.fromEntries(
+  ["area", ...QUESTS_KEYS].map((key) => [key, null]),
+);
 export function App() {
   const { params, update, back } = useNavigation();
   const data = useItems();
   const items = data.release?.items ?? NO_ITEMS;
+  const area = params.get("area") === "quests" ? "quests" : "items";
   const requestedId = params.get("item");
   const byId = useMemo(
     () => new Map(items.map((item) => [item.id, item])),
@@ -193,6 +199,17 @@ export function App() {
     if (selected)
       document.getElementById("detail-title")?.focus({ preventScroll: true });
   }, [selected?.id]);
+  // Plain clicks switch area inside the app (history keeps each area's own parameters);
+  // modified clicks fall through to the link so it still opens in a new tab.
+  const openArea = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    patch: Parameters<typeof update>[0] | undefined,
+  ) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    event.preventDefault();
+    if (patch) update(patch, true);
+  };
   const selectItem = (id: string) => {
     update({ item: id, tab: null, "open-routes": null }, true);
     if (innerWidth < 1280) window.scrollTo(0, 0);
@@ -210,16 +227,18 @@ export function App() {
   return (
     <>
       <a className="skip-link" href="#main-content">
-        跳到道具内容
+        {area === "quests" ? "跳到任务内容" : "跳到道具内容"}
       </a>
       <div className="preview-toolbar">
         <span>页面预览</span>
         <span>
-          {coverage?.kind === "producer-test-subset"
-            ? "真实测试子集"
-            : data.release
-              ? "真实基础资料"
-              : "资料未接入"}
+          {area === "quests"
+            ? null
+            : coverage?.kind === "producer-test-subset"
+              ? "真实测试子集"
+              : data.release
+                ? "真实基础资料"
+                : "资料未接入"}
         </span>
       </div>
       <div className="app-frame">
@@ -234,135 +253,163 @@ export function App() {
         <div className="site-layout">
           <aside className="side-nav" aria-label="资料导航">
             <p className="side-caption">浏览资料</p>
-            <a href="/" aria-current="page">
+            <a
+              id="side-nav-items"
+              href="/"
+              aria-current={area === "items" ? "page" : undefined}
+              onClick={(event) =>
+                openArea(event, area === "items" ? undefined : leaveQuests)
+              }
+            >
               <BookOpen />
               <span>道具图鉴</span>
             </a>
+            <a
+              id="side-nav-quests"
+              href="/?area=quests"
+              aria-current={area === "quests" ? "page" : undefined}
+              onClick={(event) =>
+                openArea(event, area === "quests" ? undefined : { area: "quests" })
+              }
+            >
+              <ScrollText />
+              <span>任务</span>
+            </a>
             <div className="side-foot">
               客户端资料
-              <span>{data.release ? "基础资料已接入" : "资料未接入"}</span>
+              <span>
+                {area === "quests"
+                  ? "任务资料状态见页内"
+                  : data.release
+                    ? "基础资料已接入"
+                    : "资料未接入"}
+              </span>
             </div>
           </aside>
-          <main
-            id="main-content"
-            data-data-version={data.release?.manifest.dataVersion}
-            className={`site-content${data.release && requestedId ? " has-detail" : ""}`}
-          >
-            <div className="data-notice">
-              <div className="data-feedback">
-                <p id="data-status" role="status">
-                  {statusText}
-                </p>
-                {data.release && data.status !== "ready" && (
-                  <p className="data-coverage">{coverageText}</p>
-                )}
-                {data.release && data.error && <p role="alert">{data.error}</p>}
-              </div>
-              {data.status !== "unconnected" && (
-                <button
-                  className="button"
-                  disabled={data.status === "loading"}
-                  onClick={data.retry}
-                >
-                  {data.status === "error" ? "重试" : "检查资料更新"}
-                </button>
-              )}
-            </div>
-            <fieldset disabled={!data.release} aria-describedby="data-status">
-              <Filters
-                items={items}
-                params={data.release ? params : new URLSearchParams()}
-                update={data.release ? update : () => {}}
-              />
-            </fieldset>
-            <div className="workspace">
-              <section className="results-panel" aria-label="道具搜索结果">
-                <div className="results-heading">
-                  <h2>
-                    资料结果{" "}
-                    <span>
-                      {data.release
-                        ? filtered.length.toLocaleString("zh-CN")
-                        : "-"}
-                    </span>
-                  </h2>
+          {area === "quests" ? (
+            <QuestsPage params={params} update={update} />
+          ) : (
+            <main
+              id="main-content"
+              data-data-version={data.release?.manifest.dataVersion}
+              className={`site-content${data.release && requestedId ? " has-detail" : ""}`}
+            >
+              <div className="data-notice">
+                <div className="data-feedback">
+                  <p id="data-status" role="status">
+                    {statusText}
+                  </p>
+                  {data.release && data.status !== "ready" && (
+                    <p className="data-coverage">{coverageText}</p>
+                  )}
+                  {data.release && data.error && <p role="alert">{data.error}</p>}
                 </div>
-                {!data.release ? (
-                  unavailable
-                ) : (
-                  <>
-                    <div
-                      className="item-results"
-                      aria-busy={search !== params.toString()}
-                    >
-                      {filtered
-                        .slice(page.start, page.start + page.size)
-                        .map((item) => (
-                          <button
-                            key={item.id}
-                            id={`item-link-${item.id}`}
-                            data-item-id={item.id}
-                            className={`item-result${selected?.id === item.id ? " selected" : ""}`}
-                            aria-current={
-                              selected?.id === item.id ? "true" : undefined
-                            }
-                            onClick={() => selectItem(item.id)}
-                          >
-                            <span className="result-copy">
-                              <span className="game-name">{item.name}</span>
-                              <small>
-                                #{item.id} · {categoryLabel(item)}
-                              </small>
-                            </span>
-                            <ChevronRight className="result-arrow" />
-                          </button>
-                        ))}
-                      {!filtered.length && (
-                        <Empty title="没有匹配的道具">
-                          调整名称、编号或分类条件后重试。
-                        </Empty>
-                      )}
-                    </div>
-                    <Pager
-                      total={filtered.length}
+                {data.status !== "unconnected" && (
+                  <button
+                    className="button"
+                    disabled={data.status === "loading"}
+                    onClick={data.retry}
+                  >
+                    {data.status === "error" ? "重试" : "检查资料更新"}
+                  </button>
+                )}
+              </div>
+              <fieldset disabled={!data.release} aria-describedby="data-status">
+                <Filters
+                  items={items}
+                  params={data.release ? params : new URLSearchParams()}
+                  update={data.release ? update : () => {}}
+                />
+              </fieldset>
+              <div className="workspace">
+                <section className="results-panel" aria-label="道具搜索结果">
+                  <div className="results-heading">
+                    <h2>
+                      资料结果{" "}
+                      <span>
+                        {data.release
+                          ? filtered.length.toLocaleString("zh-CN")
+                          : "-"}
+                      </span>
+                    </h2>
+                  </div>
+                  {!data.release ? (
+                    unavailable
+                  ) : (
+                    <>
+                      <div
+                        className="item-results"
+                        aria-busy={search !== params.toString()}
+                      >
+                        {filtered
+                          .slice(page.start, page.start + page.size)
+                          .map((item) => (
+                            <button
+                              key={item.id}
+                              id={`item-link-${item.id}`}
+                              data-item-id={item.id}
+                              className={`item-result${selected?.id === item.id ? " selected" : ""}`}
+                              aria-current={
+                                selected?.id === item.id ? "true" : undefined
+                              }
+                              onClick={() => selectItem(item.id)}
+                            >
+                              <span className="result-copy">
+                                <span className="game-name">{item.name}</span>
+                                <small>
+                                  #{item.id} · {categoryLabel(item)}
+                                </small>
+                              </span>
+                              <ChevronRight className="result-arrow" />
+                            </button>
+                          ))}
+                        {!filtered.length && (
+                          <Empty title="没有匹配的道具">
+                            调整名称、编号或分类条件后重试。
+                          </Empty>
+                        )}
+                      </div>
+                      <Pager
+                        total={filtered.length}
+                        params={params}
+                        update={update}
+                      />
+                    </>
+                  )}
+                </section>
+                <aside className="detail-panel" aria-label="道具详情">
+                  {selected ? (
+                    <ItemDetails
+                      item={selected}
+                      manifest={data.release?.manifest}
                       params={params}
                       update={update}
+                      back={back}
                     />
-                  </>
-                )}
-              </section>
-              <aside className="detail-panel" aria-label="道具详情">
-                {selected ? (
-                  <ItemDetails
-                    item={selected}
-                    manifest={data.release?.manifest}
-                    params={params}
-                    update={update}
-                    back={back}
-                  />
-                ) : (
-                  <div className="detail-inner">
-                    {!data.release ? (
-                      <Empty title="资料未接入" />
-                    ) : requestedId ? (
-                      <Empty
-                        title="此资料版本未收录该编号"
-                        action={
-                          <button className="button" onClick={back}>
-                            返回列表
-                          </button>
-                        }
-                      >
-                        编号 #{requestedId}
-                      </Empty>
-                    ) : (
-                      <Empty title="选择道具查看原说明" />
-                    )}
-                  </div>
-                )}
-              </aside>
-            </div>
-          </main>
+                  ) : (
+                    <div className="detail-inner">
+                      {!data.release ? (
+                        <Empty title="资料未接入" />
+                      ) : requestedId ? (
+                        <Empty
+                          title="此资料版本未收录该编号"
+                          action={
+                            <button className="button" onClick={back}>
+                              返回列表
+                            </button>
+                          }
+                        >
+                          编号 #{requestedId}
+                        </Empty>
+                      ) : (
+                        <Empty title="选择道具查看原说明" />
+                      )}
+                    </div>
+                  )}
+                </aside>
+              </div>
+            </main>
+          )}
         </div>
       </div>
     </>

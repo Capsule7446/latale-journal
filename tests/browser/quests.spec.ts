@@ -1,0 +1,286 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import {
+  QUESTS_PREFIX,
+  buildQuestsPackage,
+  slice,
+} from "../fixtures/quests-v1/package";
+import type { QuestsPackage } from "../fixtures/quests-v1/package";
+
+const { categories, questIndex, quests, items } = slice.collections;
+const category = (key: string) => categories.find((row) => row.key === key)!;
+const membersOf = (key: string) =>
+  questIndex.filter((row) => row.categories.includes(category(key).id));
+const itemName = new Map(items.map((item) => [item.id, item.name]));
+
+async function mount(page: Page, pack: QuestsPackage | null) {
+  const state = { requests: [] as string[], apiCalls: [] as string[], errors: [] as string[] };
+  page.on("pageerror", (error) => state.errors.push(error.message));
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.resourceType() === "document") {
+      const response = await route.fetch();
+      const html = (await response.text()).replace(
+        /<meta\b[^>]*name="quests-data-root"[^>]*>/,
+        `<meta name="quests-data-root" content="${pack ? QUESTS_PREFIX : ""}">`,
+      );
+      await route.fulfill({ response, body: html });
+      return;
+    }
+    if (path.startsWith(QUESTS_PREFIX)) {
+      state.requests.push(path);
+      const bytes = pack?.files.get(path);
+      await route.fulfill(
+        bytes
+          ? { status: 200, contentType: "application/json; charset=utf-8", body: bytes }
+          : { status: 404, body: "Missing static file" },
+      );
+      return;
+    }
+    if (["fetch", "xhr"].includes(request.resourceType())) {
+      state.apiCalls.push(request.url());
+      await route.abort();
+      return;
+    }
+    await route.fallback();
+  });
+  return state;
+}
+
+const pack = buildQuestsPackage();
+const open = async (page: Page, query = "") => {
+  await page.goto(`/?area=quests${query}`);
+  await expect(page.getByRole("navigation", { name: "任务大类" })).toBeVisible();
+};
+const rows = (page: Page) => page.locator(".quest-result");
+const rowIds = (page: Page) =>
+  rows(page).evaluateAll((list) => list.map((row) => Number((row as HTMLElement).dataset.questId)));
+const search = (page: Page) => page.locator("#quest-search");
+
+test.describe("任务页（真实任务包测试子集，见 tests/fixtures/quests-v1）", () => {
+  test("主导航「任务」进入，18 大类按表序，Wiki 定名的标出来，默认主线", async ({ page }) => {
+    const state = await mount(page, pack);
+    await page.goto("/");
+    await page.getByRole("link", { name: "任务" }).first().click();
+    await expect(page).toHaveURL(/\?area=quests$/);
+    const bar = page.getByRole("navigation", { name: "任务大类" });
+    await expect(bar.getByRole("button")).toHaveCount(18);
+    expect(await bar.getByRole("button").evaluateAll((list) => list.map((b) => b.querySelector(".wiki-mark") ? b.firstChild!.textContent : b.textContent))).toEqual(
+      categories.map((row) => row.label),
+    );
+    await expect(page.locator("#quest-cat-main")).toHaveAttribute("aria-pressed", "true");
+    // game text carries no mark; Wiki-named labels do, and say so to assistive tech
+    await expect(page.locator("#quest-cat-main .wiki-mark")).toHaveCount(0);
+    await expect(page.locator("#quest-cat-everyday .wiki-mark")).toHaveCount(0);
+    await expect(page.locator("#quest-cat-class1 .wiki-mark")).toHaveCount(1);
+    await expect(page.locator("#quest-cat-normal")).toContainText("（Wiki 定名）");
+    await expect(page.getByText("标签来源：游戏原文（字符串 2300101）")).toBeVisible();
+    await page.locator("#quest-cat-normal").click();
+    await expect(page.getByText("标签来源：Wiki 定名")).toBeVisible();
+    expect(state.apiCalls).toEqual([]);
+    expect(state.errors).toEqual([]);
+  });
+
+  test("目录型大类未接入：说明成员数，不显示成零结果，搜索停用", async ({ page }) => {
+    await mount(page, pack);
+    await open(page);
+    await expect(page.getByText("目录浏览尚未接入").first()).toBeVisible();
+    await expect(page.getByText(`有 ${category("main").memberCount} 个成员`)).toBeVisible();
+    await expect(search(page)).toBeDisabled();
+    await expect(page.getByText("没有匹配的任务")).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(0);
+  });
+
+  test("每日：分页列表 10／20／40，名称、编号、所属大类、原目的摘要可开关，断引用单独说明", async ({ page }) => {
+    const state = await mount(page, pack);
+    await open(page, "&qcat=everyday");
+    const everyday = membersOf("everyday");
+    await expect(page.getByRole("heading", { name: /每日/ })).toContainText(`成员 ${everyday.length}`);
+    await expect(rows(page)).toHaveCount(10);
+    expect(await rowIds(page)).toEqual(everyday.slice(0, 10).map((row) => row.id));
+    const first = rows(page).first();
+    await expect(first.locator(".game-name")).toHaveText(everyday[0].name);
+    await expect(first.locator("small")).toContainText(`#${everyday[0].id}`);
+    await expect(first.locator("small")).toContainText("所属大类：每日");
+    // unresolved references are not members and not "deleted"
+    await expect(page.getByText("目录里有 46 个编号在资料包里没有对应任务")).toBeVisible();
+    // purpose summary: on by default, original text; off hides it
+    const purpose = everyday.find((row) => row.purpose.state === "present")!;
+    const target = page.locator(`#quest-row-${purpose.id}`);
+    if (await target.count())
+      await expect(target.locator(".quest-purpose")).toHaveText(purpose.purpose.value!);
+    await page.getByLabel("显示原目的摘要").uncheck();
+    await expect(page).toHaveURL(/qpurpose=0/);
+    await expect(page.locator(".quest-purpose")).toHaveCount(0);
+    await page.getByLabel("显示原目的摘要").check();
+    await expect(page).not.toHaveURL(/qpurpose/);
+    // page sizes
+    await page.getByLabel("任务每页条数").selectOption("40");
+    await expect(rows(page)).toHaveCount(40);
+    await page.getByLabel("任务每页条数").selectOption("20");
+    await expect(rows(page)).toHaveCount(20);
+    await page.getByRole("button", { name: "任务下一页" }).click();
+    await expect(page).toHaveURL(/qpage=2/);
+    expect(await rowIds(page)).toEqual(everyday.slice(20, 40).map((row) => row.id));
+    expect(state.apiCalls).toEqual([]);
+    expect(state.errors).toEqual([]);
+  });
+
+  test("搜索：数字精确查编号；同名不同编号分别列出；只在当前大类内", async ({ page }) => {
+    await mount(page, pack);
+    const normal = membersOf("normal");
+    const target = normal[Math.floor(normal.length / 2)];
+    await open(page, "&qcat=normal");
+    await search(page).fill(String(target.id));
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first().locator("small")).toContainText(`#${target.id}`);
+    await expect(page).toHaveURL(/qq=\d+/);
+    // the same number in another category finds nothing there, and says so as 没有匹配
+    await page.locator("#quest-cat-field").click();
+    await expect(search(page)).toHaveValue("");
+    await search(page).fill(String(target.id));
+    await expect(page.getByText("没有匹配的任务")).toBeVisible();
+
+    const counts = new Map<string, number[]>();
+    for (const row of normal) counts.set(row.name, [...(counts.get(row.name) ?? []), row.id]);
+    const [name, twins] = [...counts].find(([, list]) => list.length > 1)!;
+    await page.locator("#quest-cat-normal").click();
+    await search(page).fill(name);
+    await expect.poll(() => rowIds(page)).toEqual(expect.arrayContaining(twins));
+    expect((await rowIds(page)).filter((id) => twins.includes(id))).toEqual(twins);
+  });
+
+  test("搜索：命中实际奖励道具名，提交材料名不命中", async ({ page }) => {
+    await mount(page, pack);
+    const normal = membersOf("normal");
+    const names = normal.map((row) => row.name.toLowerCase());
+    const rewardNames = new Set(
+      questIndex.flatMap((row) => row.rewardItemIds).map((id) => (itemName.get(id) ?? "").toLowerCase()),
+    );
+    const reward = normal.find((row) =>
+      row.rewardItemIds.some((id) => itemName.get(id) && !names.some((n) => n.includes(itemName.get(id)!.toLowerCase()))),
+    )!;
+    const rewardId = reward.rewardItemIds.find(
+      (id) => itemName.get(id) && !names.some((n) => n.includes(itemName.get(id)!.toLowerCase())),
+    )!;
+    await open(page, "&qcat=normal");
+    await search(page).fill(itemName.get(rewardId)!);
+    await expect(page.locator(`#quest-row-${reward.id}`)).toBeVisible();
+
+    const material = quests
+      .filter((quest) => quest.categories.includes(category("normal").id))
+      .flatMap((quest) => quest.consumption)
+      .map((entry) => (entry.item.state === "resolved" ? itemName.get(entry.item.id) : undefined))
+      .find(
+        (name) =>
+          name &&
+          !names.some((n) => n.includes(name.toLowerCase())) &&
+          ![...rewardNames].some((r) => r.includes(name.toLowerCase())),
+      )!;
+    await search(page).fill(material);
+    await expect(page.getByText("没有匹配的任务")).toBeVisible();
+    await expect(rows(page)).toHaveCount(0);
+  });
+
+  test("切大类、改搜索都回第一页", async ({ page }) => {
+    await mount(page, pack);
+    await open(page, "&qcat=normal&qpage=3&qsize=10");
+    await expect(page.getByText("第 3 /")).toBeVisible();
+    await page.locator("#quest-cat-field").click();
+    await expect(page).not.toHaveURL(/qpage/);
+    await expect(page.getByText("第 1 /")).toBeVisible();
+    await page.getByRole("button", { name: "任务下一页" }).click();
+    await page.getByRole("button", { name: "任务下一页" }).click();
+    await expect(page.getByText("第 3 /")).toBeVisible();
+    await search(page).fill("的");
+    await expect(page).toHaveURL(/qq=/);
+    await expect(page).not.toHaveURL(/qpage/);
+    await expect(page.getByText("第 1 /")).toBeVisible();
+  });
+
+  test("离开再返回：恢复大类、搜索、页码、滚动与焦点；前进后退走浏览器历史", async ({ page }) => {
+    await mount(page, pack);
+    await open(page, "&qcat=normal&qsize=10");
+    await search(page).fill("的");
+    await expect(page).toHaveURL(/qq=/);
+    await page.getByRole("button", { name: "任务下一页" }).click();
+    await expect(page).toHaveURL(/qpage=2/);
+    await page.evaluate(() => window.scrollTo(0, 240));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    const before = await page.evaluate(() => window.scrollY);
+    const ids = await rowIds(page);
+    const url = page.url();
+    // The side nav sits above the fold; focus and click it without scrolling, as a keyboard
+    // user would, so the saved position is the one this test scrolled to.
+    await page.locator("#side-nav-items").evaluate((link) => (link as HTMLElement).focus({ preventScroll: true }));
+    await page.locator("#side-nav-items").dispatchEvent("click");
+    await expect(page).not.toHaveURL(/area=quests/);
+    await expect(page.getByRole("heading", { name: "道具图鉴" })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(url);
+    await expect(page.locator("#quest-cat-normal")).toHaveAttribute("aria-pressed", "true");
+    await expect(search(page)).toHaveValue("的");
+    await expect(page.getByText("第 2 /")).toBeVisible();
+    expect(await rowIds(page)).toEqual(ids);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 40);
+    await expect(page.locator("#side-nav-items")).toBeFocused();
+    await page.goForward();
+    await expect(page).not.toHaveURL(/area=quests/);
+  });
+
+  test("手机窄屏：任务入口可达，大类和列表不横向溢出，键盘可切大类", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mount(page, pack);
+    await page.goto("/");
+    await page.getByRole("link", { name: "任务" }).first().click();
+    await expect(page.getByRole("navigation", { name: "任务大类" })).toBeVisible();
+    await page.locator("#quest-cat-everyday").focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/qcat=everyday/);
+    await expect(rows(page)).toHaveCount(10);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Tab");
+    await expect(page.locator(":focus")).toBeVisible();
+  });
+
+  test("资料未接入、分片损坏、契约不符：整块不显示，不说成没有任务", async ({ page }) => {
+    // no data root: 资料未接入
+    await mount(page, null);
+    await page.goto("/?area=quests");
+    await expect(page.getByText("资料未接入").first()).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "任务大类" })).toHaveCount(0);
+
+    // a shard that no longer matches its manifest hash
+    const broken = buildQuestsPackage();
+    const shardPath = `${broken.base}questIndex/0.json`;
+    const shard = Buffer.from(broken.files.get(shardPath)!);
+    shard[shard.length - 3] ^= 1;
+    broken.files.set(shardPath, shard);
+    const second = await page.context().newPage();
+    await mount(second, broken);
+    await second.goto("/?area=quests&qcat=everyday");
+    await expect(second.getByRole("alert").filter({ hasText: "任务资料加载失败" })).toBeVisible();
+    await expect(second.getByText("任务资料分片校验失败")).toBeVisible();
+    await expect(second.getByText("没有匹配的任务")).toHaveCount(0);
+    await expect(second.locator(".quest-result")).toHaveCount(0);
+
+    // a package from another contract is not shown at all
+    const foreign = buildQuestsPackage({ manifest: (m) => { m.contractSha256 = "0".repeat(64); } });
+    const third = await page.context().newPage();
+    await mount(third, foreign);
+    await third.goto("/?area=quests");
+    await expect(third.getByText("任务资料契约身份不受此应用信任")).toBeVisible();
+    await expect(third.getByRole("navigation", { name: "任务大类" })).toHaveCount(0);
+    // retry after the data root recovers
+    await expect(third.getByRole("button", { name: "重试" }).first()).toBeVisible();
+  });
+
+  test("测试子集标明范围，不冒充全量", async ({ page }) => {
+    await mount(page, pack);
+    await open(page);
+    await expect(page.locator("#data-status")).toContainText("真实测试子集");
+    await expect(page.locator("#data-status")).toContainText("不是全量");
+  });
+});

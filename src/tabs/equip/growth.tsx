@@ -3,7 +3,8 @@ import { formatCount, formatPercentRange } from "../shared/format";
 import { MaterialList } from "../shared/parts";
 import { ItemRefView, Unproven } from "../shared/rule-data";
 import { useRuleQuery } from "../../use-reading-rules";
-import { walkChain } from "./growth-chain";
+import { walkChain, walkRoute } from "./growth-chain";
+import type { RoutePlan } from "../../display-model.ts";
 import type { Chain } from "./growth-chain";
 import type { Manifest } from "../../../contracts/items-v1/types.d.ts";
 
@@ -44,6 +45,67 @@ export function useForgeChain(
         },
         (candidate) => resolvedId(candidate.recipe?.result),
         limit,
+      ),
+  );
+}
+
+/**
+ * 强化＋升阶的整条路线（J#9）：每一阶取该主件的全部强化、升阶方案；`picks` 是玩家已选的配方 ID。
+ * 一个主件有多个方案（分叉、按品质分）时停在该阶等玩家选，不替玩家挑。
+ */
+export function useForgeRoute(
+  startId: number,
+  picks: readonly number[],
+  items: Manifest | undefined,
+) {
+  return useRuleQuery<RoutePlan<ForgeCandidate>>(
+    items,
+    `route\nforge\n${startId}\n${picks.join(",")}`,
+    (source) =>
+      walkRoute<ForgeCandidate>(
+        startId,
+        async (id) => {
+          const links = await source.find("itemGrowthLinks", id);
+          const routes = links?.routes ?? [];
+          const recipes = await Promise.all(
+            routes.map((route) => source.find("forgeRecipes", route.recipeId)),
+          );
+          return routes.map((route, index) => ({
+            id: route.recipeId,
+            result: resolvedId(recipes[index]?.result),
+            data: { route, recipe: recipes[index] },
+          }));
+        },
+        picks,
+      ),
+  );
+}
+
+/** 奈落燃练路线：最多 3 阶，同样由玩家选方案；不与普通强化相连。 */
+export function useRefineRoute(
+  startId: number,
+  picks: readonly number[],
+  items: Manifest | undefined,
+) {
+  return useRuleQuery<RoutePlan<AbyssCandidate>>(
+    items,
+    `route\nrefine\n${startId}\n${picks.join(",")}`,
+    (source) =>
+      walkRoute<AbyssCandidate>(
+        startId,
+        async (id) => {
+          const links = await source.find("itemGrowthLinks", id);
+          const ids = links?.refiningRecipeIds ?? [];
+          const recipes = await Promise.all(
+            ids.map((recipeId) => source.find("abyssRefiningRecipes", recipeId)),
+          );
+          return ids.map((recipeId, index) => ({
+            id: recipeId,
+            result: resolvedId(recipes[index]?.result),
+            data: { recipeId, recipe: recipes[index] },
+          }));
+        },
+        picks,
       ),
   );
 }
@@ -118,7 +180,7 @@ export function ForgeFailure({ failure }: { failure: ForgeRecipe["failure"] }) {
 }
 
 /** "疑似配置错误" marks the 4 advance rows whose part changes (PANELS 三 升阶). */
-function PartChange({ partChange }: { partChange: Route["partChange"] }) {
+export function PartChange({ partChange }: { partChange: Route["partChange"] }) {
   if (partChange === "changed") return <Unproven>疑似配置错误：部位改变</Unproven>;
   if (partChange === "unknown") return <small className="muted">部位是否改变未知</small>;
   return null;
