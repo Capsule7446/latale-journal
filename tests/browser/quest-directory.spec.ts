@@ -53,8 +53,11 @@ const open = async (page: Page, query = "") => {
 };
 const search = (page: Page) => page.locator("#quest-search");
 const stops = (page: Page) => page.locator(".quest-stop");
-const stopIds = (locator: Locator) =>
-  locator.evaluateAll((list) => list.map((row) => Number((row as HTMLElement).dataset.questId)));
+// 列表随任务包异步出现：先等第一行挂上再读（空列表最多等一小会儿）。
+const stopIds = async (locator: Locator) => {
+  await locator.first().waitFor({ state: "attached", timeout: 3000 }).catch(() => {});
+  return locator.evaluateAll((list) => list.map((row) => Number((row as HTMLElement).dataset.questId)));
+};
 const stopEl = (page: Page, path: string, id: number) =>
   page.locator(`[id="quest-stop-${path}:${id}"]`);
 const countOf = async (locator: Locator) =>

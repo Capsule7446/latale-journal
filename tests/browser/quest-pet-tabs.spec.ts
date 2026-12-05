@@ -78,8 +78,11 @@ const open = async (page: Page, id: number, tab?: string) => {
   await expect(page.locator("#detail-title")).toBeVisible();
 };
 const panel = (page: Page) => page.locator("#detail-panel");
-const tabNames = (page: Page) =>
-  page.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.textContent));
+// 标签随规则资料异步出现：先等网络静止再读，否则只读到「展示」。
+const tabNames = async (page: Page) => {
+  await page.waitForLoadState("networkidle");
+  return page.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.textContent));
+};
 
 test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", () => {
   let rules: RulesPackage;
@@ -102,8 +105,7 @@ test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await mount(page, rules);
     await open(page, QUEST_ITEM, "quests");
     await expect(panel(page)).toHaveAttribute("data-tab", "quests");
-    const titles = await page.locator(".quest-links .rule-section h3").allTextContents();
-    expect(titles).toEqual([
+    await expect(page.locator(".quest-links .rule-section h3")).toHaveText([
       "所属任务",
       "接任务时得到",
       "任务目标",
