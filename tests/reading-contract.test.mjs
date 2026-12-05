@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { assertManifest, assertChunk, collectionNames, formatVersion } from '../contracts/reading-rules-v1/validate.mjs';
+import { assertManifest, assertChunk, collectionNames, collections, formatVersion, visitItemRefs } from '../contracts/reading-rules-v1/validate.mjs';
+import { validSamples, invalidSamples } from '../contracts/reading-rules-v1/samples.mjs';
 import { openRules, versionInput } from '../contracts/reading-rules-v1/read.mjs';
 
 const hash = v => createHash('sha256').update(v).digest('hex');
@@ -38,4 +39,68 @@ test('分片哈希不符必须报错，不能按无记录处理',async()=>{
   const get=async p=>new TextEncoder().encode(p==='manifest.json'?JSON.stringify(m):'{}');
   const reader=await openRules(get,m.dataVersion,zero);
   await assert.rejects(reader.find('publicItems',1),/damaged shard/);
+});
+
+// —— 道具详情标签补充集合（#18）——
+const detailTabCollections = ['abyssWashPools', 'battlePetProfiles', 'breakdownRuleGroups', 'dreamlingFragments', 'equipmentSetMembers',
+  'gemItemPositions', 'gemPositionMembers', 'itemAffixCandidates', 'itemDisplayPanels', 'itemEnchantSettings', 'itemExchangeResults',
+  'itemGrowthLinks', 'itemQuestLinks', 'itemSources', 'itemUseEffects', 'itemUses', 'openBoxContents', 'petCodexEntries', 'petCodexLinks',
+  'petFormationLinks', 'petPotentials', 'puppetFashionPacks', 'seedStages', 'spiritGrowthForms', 'spiritRebirthSources'];
+const chunk = (collection, rows) => ({ formatVersion, collection, rows });
+
+test('每个详情标签新增集合都有契约样本，样本集合名都在清单内', () => {
+  assert.deepEqual(Object.keys(validSamples).sort(), [...detailTabCollections].sort());
+  for (const name of detailTabCollections) assert(collectionNames.includes(name), name);
+});
+test('合法样本通过校验，并与分片范围一致', () => {
+  for (const [name, row] of Object.entries(validSamples)) {
+    assertChunk(name, chunk(name, [row]), { count: 1, first: row.id, last: row.id });
+    assert.throws(() => assertChunk(name, chunk(name, [row, row])), /row order/, `${name}: 重复 ID 必须拒绝`);
+  }
+});
+test('封闭结构：任何新增集合都拒绝未声明字段和缺字段', () => {
+  for (const [name, row] of Object.entries(validSamples)) {
+    assert.throws(() => assertChunk(name, chunk(name, [{ ...row, _row_index: 0 }])), /undeclared/, `${name}: 未声明字段`);
+    const { id, ...fields } = row;
+    for (const key of Object.keys(fields)) {
+      const { [key]: omitted, ...rest } = row;
+      assert.throws(() => assertChunk(name, chunk(name, [rest])), /invalid field/, `${name}.${key}: 缺字段`);
+    }
+  }
+});
+test('典型错误样本被拒绝（三态要求、85% 口径、来源命名空间、待证标记等）', () => {
+  assert(invalidSamples.length >= 10);
+  for (const { collection, row, why } of invalidSamples) {
+    assert.throws(() => assertChunk(collection, chunk(collection, [row])), /invalid field|row order/, `${collection}: ${why}`);
+  }
+});
+test('新增集合里的道具引用都能被引用检查遍历，被过滤目标不暴露 ID', () => {
+  const seen = [];
+  visitItemRefs('equipmentSetMembers', validSamples.equipmentSetMembers, ref => seen.push(ref));
+  assert.deepEqual(seen, [{ id: 51000644, state: 'resolved' }, { id: null, state: 'excluded' }]);
+  const parts = [];
+  visitItemRefs('puppetFashionPacks', validSamples.puppetFashionPacks, ref => parts.push(ref));
+  assert.deepEqual(parts, [{ id: 5002, state: 'resolved' }]);
+  const itemEntries = [];
+  visitItemRefs('itemGrowthLinks', validSamples.itemGrowthLinks, ref => itemEntries.push(ref));
+  assert.equal(itemEntries.length, 1);
+});
+test('consumableBuffSlots.randomDraw 保留在契约里，只能标推算', () => {
+  const draw = collections.consumableBuffSlots.properties.randomDraw.anyOf.find(x => x.type === 'object');
+  assert.deepEqual(draw.properties.basis.enum, ['inferred']);
+  assert.deepEqual(draw.properties.model.enum, ['sequentialOverride']);
+});
+test('样本包经 openRules 按编号读回，与契约同口径', async () => {
+  const files = new Map(), m = emptyManifest();
+  for (const [name, row] of Object.entries(validSamples)) {
+    const bytes = new TextEncoder().encode(JSON.stringify(chunk(name, [row])));
+    files.set(`${name}/0.json`, bytes);
+    const c = m.collections.find(x => x.name === name);
+    c.count = 1; c.parts = [{ path: `${name}/0.json`, first: row.id, last: row.id, count: 1, bytes: bytes.byteLength, sha256: hash(bytes) }];
+  }
+  m.dataVersion = hash(versionInput(m));
+  files.set('manifest.json', new TextEncoder().encode(JSON.stringify(m)));
+  const reader = await openRules(async p => files.get(p), m.dataVersion, zero);
+  for (const [name, row] of Object.entries(validSamples)) assert.deepEqual(await reader.find(name, row.id), row, name);
+  assert.equal(await reader.find('itemSources', 1), undefined);
 });

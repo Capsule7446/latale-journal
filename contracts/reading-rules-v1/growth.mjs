@@ -61,6 +61,23 @@ export default {
     // Present only for randomAlternative rows: an inferred display model, not an official or sampled rate.
     randomDraw: opt(obj({ model: enm('sequentialOverride'), basis: enm('inferred'),
       outcomes: list(obj({ slot: I, effectId: I, configuredRaw: I, inferredPercent: N })) })) }),
+  // 使用效果（wiki-data#5 装备、#7 消耗品）。冷却原值 ÷10 = 秒；有效期单位小时；cancelsSameKind 对应效果类型 54「用于取消」，界面不列该槽。
+  // effects 含非 Buff 槽（consumableBuffSlots 只收 Buff 槽）；statedDurations 是说明文字另写的持续，与 growthEffects 配置并列比较。
+  itemUseEffects: row({ cooldownTenthsOfSecond: opt(I), validityHours: opt(I),
+    grantedSkills: list(obj({ slot: I, skillId: I, level: I })),
+    effects: list(obj({ slot: I, effectId: I, effectType: I, cancelsSameKind: B })),
+    statedDurations: list(obj({ slot: I, statedTenthsOfSecond: I, comparison: enm('notComparable','agrees','conflict') })) }),
+  // 宠物栏（wiki-data#10）。战斗宠物段、潜力、图鉴、阵容入口、灵宠成长与转生来源。
+  battlePetProfiles: row({ quality: I, levelCap: I, statedLevelCap: opt(I), growthType: I, growthTypeLabel: text }),
+  petPotentials: row({ activationMaterials: list(obj({ slot: I, item, count: I })),
+    tiers: list(obj({ slot: I, mode: enm('normal','aliceArrow'), level: I,
+      attributes: list(obj({ slot: I, code: I, unit, min: I, max: I })) })) }),
+  petCodexEntries: row({ name: text, attributes, effects: slotIds, unlockItems: list(obj({ slot: I, item, count: I })) }),
+  petCodexLinks: row({ codexIds: list(I) }),
+  petFormationLinks: row({ formations: list(obj({ slot: I, source: enm('petFixedFormations','petCategoryFormations'), formationId: I })) }),
+  spiritGrowthForms: row({ forms: list(obj({ slot: I, level: I, formClassId: I })) }),
+  spiritRebirthSources: row({ sources: list(obj({ slot: I, configurationId: I })) }),
+
   growthEffects: row({ name: text, description: text, buffId: opt(I), directAttribute: opt(obj({ code: I, unit, value: I })),
     configuredProbabilityRaw: I, durationTenthsOfSecond: opt(I), saveCheck: opt(I),
     conditions: list(obj({ slot: I, kind: I, code: I, firstValue: S, secondValue: S, firstPerLevel: S, secondPerLevel: S })),

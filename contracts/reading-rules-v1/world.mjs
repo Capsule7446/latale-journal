@@ -59,6 +59,15 @@ export default {
     materials: costs, costEly: I, entries: opt(ids) }),
   npcExchangeGoods: row({ item: maybeItem, count: I, rarity: I, materials: costs, costElyRaw: text, conditions: requirements }),
 
+  // 任务栏与种子（wiki-data#7、#9）。id 为道具 ID。holdRequirement 是持有要求，不等于扣除，界面不并入四组。
+  itemQuestLinks: row({ ownerQuestRaw: id, links: slotted({ questId: I,
+    role: enm('acquireOnAccept','goal','consume','reward','holdRequirement'), count: opt(I), rewardTierId: id }) }),
+  // 开包只给内容，不含机率；钥匙有才有行。
+  openBoxContents: row({ keys: costs, results: slotted({ item: maybeItem, count: I, ely: id }) }),
+  itemExchangeResults: row({ result: maybeItem, count: I }),
+  // 种子关卡（PLANTTOLLGATE）：编号为原值。
+  seedStages: row({ levels: slotted({ levelId: I, gateIds: list(I), limit: id }) }),
+
   worldBosses: row({ name: text, mode: text, mechanic: text, monsterId: id, eventId: id, portalId: id, dungeonId: id, weekRaw: text, weight: I, bossEffects: ids, playerEffects: ids, rewards: pointRewards }),
   worldBossRanks: row({ rank: I, rewards }),
   towerFloors: row({ name: text, floor: I, dungeonId: I, goals, entryEffects: ids, clearRewards: pointRewards, weeklyRewards: pointRewards }),

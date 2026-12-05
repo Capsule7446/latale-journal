@@ -22,6 +22,8 @@ export default {
   dreamlings: row({ name: label, position: I, follow: list(obj({ slot: I, statId: I, value: I, level: I })), fragment: maybeItem,
     fragmentCounts: list(I), originalPoolId: nullableId, growthPoolId: nullableId, originalResetEly: Dec, growthResetEly: Dec }),
   dreamlingPools: row({ options: list(obj({ slot: I, effectId: I, statId: nullableId, min: opt(I), max: opt(I) })) }),
+  // id 为梦灵碎片道具 ID（FAIRY._UpgradeItem）；三阶段碎片数见 dreamlings.fragmentCounts。
+  dreamlingFragments: row({ dreamlingId: I }),
   monsterCards: row({ effects: list(obj({ slot: I, effectId: I, memberId: nullableId, monsterId: nullableId, registrationPercent: N })) }),
   monsterCollectionMembers: row({ monsterId: nullableId, setId: nullableId, stats }),
   monsterCollectionSets: row({ name: label, requiredCount: I, visibleCount: I, memberIds: list(I), bonuses: list(obj({ slot: I, type: I, targetId: I, value: I })) }),

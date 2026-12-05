@@ -8,7 +8,7 @@ const args=process.argv.slice(2);
 assert(args.length===2 && args[0]==='--version-dir','usage: npm run verify:rules-package -- --version-dir <versions/dataVersion>');
 const dir=path.resolve(args[1]),version=path.basename(dir),contract=new URL('../contracts/reading-rules-v1/',import.meta.url);
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const files=['README.md','build.mjs','economy.mjs','enchant.mjs','growth.mjs','read.mjs','read.d.mts','schema.json','shape.mjs','systems.mjs','types.d.ts','validate.mjs','world.mjs'].sort();
+const files=['README.md','build.mjs','economy.mjs','enchant.mjs','growth.mjs','read.mjs','read.d.mts','samples.mjs','schema.json','shape.mjs','systems.mjs','types.d.ts','validate.mjs','world.mjs'].sort();
 const identity=hash(files.map(f=>`${hash(readFileSync(new URL(f,contract)))}  ${f}\n`).join(''));
 assert(lstatSync(dir).isDirectory());
 const read=p=>{
