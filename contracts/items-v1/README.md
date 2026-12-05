@@ -16,6 +16,10 @@
 
 目录名 `contracts/items-v1/` 沿用（脚本与导入路径依赖它），**格式版本号已升为 `items-v2`**。依据 [数据契约协作](../../docs/data-contract.md) 第 4 条：每件道具新增必填字段，而共用校验器对未知字段整体拒绝，旧格式消费者读不了新资料，属于结构变化，须用新格式入口；兼容追加不适用。旧格式的冻结字节保留在提交 `a2164a577833960489e06803aff462e341baa6dd`。`formatVersion` 必须为 `items-v2`；`items-v1` 资料包被拒绝，不做静默兼容。数据根推荐 `/data/items-v2/`。
 
+### 清单新增：与 reading-rules 包比对资料版本
+
+manifest 新增必填 `gameVersion`（现为 `11.2.1.1`）与 `databaseSha256`，名称与取值规则同 reading-rules-v1 清单，供前端核对 items 包与 rules 包来自同一份输入。`databaseSha256` 必须等于 `producer.inputSha256`（校验器强制）；读取方优先用 `databaseSha256`，旧包没有时才退回 `producer.inputSha256`。`archiveSha256` 不在本格式内。
+
 ### 新增字段（每件道具必填）
 
 规格依据：[PANELS 二](../../docs/features/H01-items/PANELS.md)、[H24 筛选条件](../../docs/features/H24-advanced/SPEC.md)、[H01 SPEC](../../docs/features/H01-items/SPEC.md)。旧的 `category` 原样保留，不是新分类树。

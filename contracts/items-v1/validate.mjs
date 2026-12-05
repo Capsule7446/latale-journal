@@ -45,6 +45,7 @@ export function assertDocument(kind, value) {
   if (kind === 'pointer' && value.manifest.path !== `versions/${value.dataVersion}/manifest.json`) fail('$', 'manifest path/version mismatch');
   if (kind === 'manifest') {
     if (value.items.path !== 'items.json') fail('$', 'invalid items path');
+    if (value.databaseSha256 !== value.producer.inputSha256) fail('$', 'databaseSha256 must equal producer.inputSha256');
     const c = value.coverage;
     if (c.count > c.fullPublicCount) fail('$', 'invalid coverage count');
     if (c.kind === 'full-public' && (c.count !== c.fullPublicCount || c.selection.length !== 0)) fail('$', 'incomplete public coverage');

@@ -54,10 +54,12 @@
     },
     "manifest": {
       "type": "object", "additionalProperties": false,
-      "required": ["formatVersion", "dataVersion", "contract", "producer", "coverage", "items"],
+      "required": ["formatVersion", "dataVersion", "gameVersion", "databaseSha256", "contract", "producer", "coverage", "items"],
       "properties": {
         "formatVersion": { "$ref": "#/$defs/version" },
         "dataVersion": { "$ref": "#/$defs/hash" },
+        "gameVersion": { "const": "11.2.1.1" },
+        "databaseSha256": { "$ref": "#/$defs/hash" },
         "contract": { "$ref": "#/$defs/contract" },
         "producer": { "$ref": "#/$defs/producer" },
         "coverage": { "$ref": "#/$defs/coverage" },
