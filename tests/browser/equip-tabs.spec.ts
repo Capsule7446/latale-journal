@@ -139,12 +139,100 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(row).toContainText("二选一");
     // 783 类型相同但不在已证系列：不列
     await expect(page.locator('tr[data-operation="783"]')).toHaveCount(0);
-    await expect(panel(page)).not.toContainText("洗练（类型 4）");
+    // 四组总在；783 不在已证系列，洗练组没有规则行，只写待证（不写成「没有」）
+    await expect(panel(page).getByRole("heading", { name: "洗练（类型 4）" })).toBeVisible();
+    await expect(panel(page)).toContainText("本件是否适用未证");
     // 拼图重置：原说明禁用优先，不出费用档
     await expect(page.locator('[data-eligibility="disabledByText"]')).toContainText("原说明明确禁用重置");
     await expect(page.locator("[data-fee-band]")).toHaveCount(0);
-    // 不含模拟
-    await expect(page.getByRole("button", { name: /模拟/ })).toHaveCount(0);
+  });
+
+  test("镶嵌模拟：规则 782 二选一只扣所选方案；Lv.0→1 区间成功率默认取下限", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const transport = await mount(page, rules);
+    await open(page, BATTLE, "enchant");
+    const form = page.getByRole("form", { name: "镶嵌模拟" });
+    await expect(form).toBeVisible();
+    // 起点含 Lv.0 · 未镶嵌；默认 Lv.0→1，规则 781 的区间 5～95 默认取下限 5%
+    await expect(form.getByLabel("初始等级").locator("option")).toHaveText(["Lv.0 · 未镶嵌", "Lv.1"]);
+    await expect(page.locator('tr[data-stage="1"]')).toContainText("5%");
+    await expect(page.locator('tr[data-stage="1"]')).toContainText("区间 5～95%");
+    await expect(page.getByTestId("scheme-choice")).toHaveCount(0);
+    await form.getByLabel("成功率取值").selectOption("max");
+    await expect(page.locator('tr[data-stage="1"]')).toContainText("95%");
+    await form.getByLabel("成功率取值").selectOption("min");
+
+    // Lv.1 → Lv.2（规则 782）：二选一，2,500 Ely、95%
+    await form.getByLabel("初始等级").selectOption("1");
+    await expect(form.getByLabel("目标等级").locator("option")).toHaveText(["Lv.2"]);
+    const scheme = page.getByTestId("scheme-choice");
+    await expect(scheme).toContainText("方案一");
+    await expect(scheme).toContainText("方案二");
+    await expect(page.locator('tr[data-stage="2"]')).toContainText("95%");
+    await expect(page.locator('tr[data-stage="2"]')).toContainText("2,500");
+    await expect(page.locator('tr[data-stage="2"]')).toContainText("× 1");
+
+    // 方案二：只扣第二槽（一次尝试，成败都扣，所以用量是确定的）
+    await scheme.getByLabel("方案二").check();
+    await expect(page.locator('tr[data-stage="2"]')).toContainText("× 2");
+    await form.getByRole("button", { name: "开始模拟" }).click();
+    const result = page.getByTestId("enchant-sim-result");
+    await expect(result).toContainText("按配置率模拟，不是服内概率");
+    await expect(result.locator('[data-material="180190130"]')).toContainText("2");
+    await expect(result.locator('[data-material="180190113"]')).toHaveCount(0);
+    await expect(page.getByTestId("sim-attempts")).toHaveText("1");
+    await expect(page.getByTestId("sim-ely")).toHaveText("2,500");
+    await expect(page.getByTestId("sim-total")).toContainText("含未定价材料");
+
+    // 方案一：只扣第一槽
+    await scheme.getByLabel("方案一").check();
+    await expect(result).toHaveCount(0); // 改设置后旧结果清掉，不留过期结论
+    await form.getByRole("button", { name: "开始模拟" }).click();
+    await expect(result.locator('[data-material="180190113"]')).toContainText("1");
+    await expect(result.locator('[data-material="180190130"]')).toHaveCount(0);
+
+    // 洗练开关置灰，写资料未接入；失败后果默认装备损坏并标未证
+    await expect(form.getByLabel(/洗练到目标数值/)).toBeDisabled();
+    await expect(form).toContainText("资料未接入");
+    await expect(form.getByLabel(/装备损坏，本次结束/)).toBeChecked();
+    await expect(form).toContainText("未证，黑月做法");
+    expect(errors).toEqual([]);
+    expect(transport.apiCalls).toEqual([]);
+  });
+
+  test("镶嵌模拟：单价、加成、多轮统计；键盘提交；窄屏不横向溢出", async ({ page }) => {
+    await mount(page, rules);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page, BATTLE, "enchant");
+    const form = page.getByRole("form", { name: "镶嵌模拟" });
+    await form.getByLabel("初始等级").selectOption("1");
+    await form.getByLabel("初始数值（可不填）").fill("10");
+    await form.getByLabel("目标数值（可不填）").fill("13");
+
+    // 设置：勾选加成、填单价
+    await page.locator(".sim-settings-details summary").click();
+    await page.getByRole("checkbox", { name: /称号 720/ }).check();
+    await expect(page.getByTestId("sim-bonus")).toContainText("+5%");
+    await page.locator(".price-row").filter({ hasText: "180190113" }).locator("input").fill("100");
+    await form.getByLabel("模拟轮数").selectOption("1000");
+
+    // 键盘：焦点在按钮上按 Enter 提交
+    await form.getByRole("button", { name: "开始模拟" }).focus();
+    await page.keyboard.press("Enter");
+    const result = page.getByTestId("enchant-sim-result");
+    await expect(result).toHaveAttribute("data-rounds", "1000");
+    await expect(page.getByTestId("sim-status-counts")).toContainText("共 1,000 轮");
+    await expect(result.locator('[data-row="attempts"]')).toBeVisible();
+    // 95% + 5% 加成 = 100%：每轮 1 次必成功、全部完成；数值 10 + 3 = 13 必达标
+    await expect(page.getByTestId("sim-status-counts")).toContainText("完成 1,000、装备损坏 0");
+    await expect(page.getByTestId("sim-target")).toContainText("1,000 ／ 1,000");
+    // 材料二（方案一默认是 180190113）已定价；总值按 Ely + 单价给出
+    await expect(result.locator('[data-row="total"]')).toContainText("2,600");
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
   });
 
   test("镶嵌：原文拒绝的装备只显示限制，不出规则和重置", async ({ page }) => {
@@ -163,6 +251,9 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(panel(page)).toContainText("<原文占位>");
     await expect(page.locator("[data-operation]")).toHaveCount(0);
     await expect(page.locator("[data-eligibility]")).toHaveCount(0);
+    // 没有模拟表单，也没有模拟按钮
+    await expect(page.getByRole("form", { name: "镶嵌模拟" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "开始模拟" })).toHaveCount(0);
   });
 
   test("使用效果：时间读法、授予技能、效果概率为配置率原值、说明持续冲突并列、取消槽不列", async ({ page }) => {

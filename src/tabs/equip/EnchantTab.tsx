@@ -1,20 +1,20 @@
 import type { ReactNode } from "react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { Empty } from "../../components";
+import { groupEnchantRules } from "../../display-model";
 import {
   fillRange,
   formatCount,
   formatPercentRange,
-  groupBy,
   templateName,
 } from "../shared/format";
 import { MaterialList } from "../shared/parts";
 import {
   ACTION_LABEL,
-  ENCHANT_TYPES,
   alternativeSlots,
   seriesOperations,
 } from "./enchant-rules";
+import { EnchantSim } from "./EnchantSim";
 import type { Operation, SeriesRow } from "./enchant-rules";
 import {
   Gate,
@@ -122,86 +122,94 @@ function OperationGroups({
   operations,
   options,
   series,
+  showEmptyTypes = false,
+}: {
+  operations: Operation[];
+  options: ReadonlyMap<number, Option>;
+  series: ReadonlyMap<number, SeriesRow>;
+  /** 本件规则区：四组总在，没有规则的组写“待证”；圣域逐件候选只列有规则的组。 */
+  showEmptyTypes?: boolean;
+}) {
+  const types = groupEnchantRules(operations, options).filter(
+    (entry) => showEmptyTypes || entry.attributes.length > 0,
+  );
+  return (
+    <>
+      {types.map(({ type, label, unproven, attributes }) => (
+        <Section
+          key={type}
+          title={`${label}（类型 ${type}）`}
+          note={
+            attributes.length === 0 ? (
+              <Unproven>
+                待证：这一组不在已证系列内，本件是否适用未证，不按类型推；这不表示不能用
+              </Unproven>
+            ) : unproven ? (
+              <Unproven>含义未证，只列原值，不模拟</Unproven>
+            ) : undefined
+          }
+          aside={<span className="muted">{attributes.length} 个属性组</span>}
+        >
+          {attributes.map(({ group, sample, rows }) => (
+            <details className="enchant-group" key={group} data-group={group}>
+              <summary>
+                {group === 0 ? "无结果词条" : `属性组 ${group}`}
+                {sample && (
+                  <small className="muted">
+                    {" "}
+                    · {templateName(sample.nameTemplate) ?? "名称未收录"}
+                  </small>
+                )}
+                <small className="muted"> · {rows.length} 条规则</small>
+              </summary>
+              <table className="rule-table enchant-table">
+                <thead>
+                  <tr>
+                    <th scope="col">升到</th>
+                    <th scope="col">结果区间</th>
+                    <th scope="col">成功率（配置）</th>
+                    <th scope="col">Ely</th>
+                    <th scope="col">材料</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(({ operation, option }) => (
+                    <OperationRow
+                      key={operation.id}
+                      operation={operation}
+                      option={option}
+                      choice={series.get(operation.id)?.materialChoice}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          ))}
+        </Section>
+      ))}
+    </>
+  );
+}
+
+/** 本件被已证系列覆盖：四组规则＋拼图块 Lv1～10 普通规则的模拟。 */
+function CoveredRules({
+  operations,
+  options,
+  series,
 }: {
   operations: Operation[];
   options: ReadonlyMap<number, Option>;
   series: ReadonlyMap<number, SeriesRow>;
 }) {
-  const byType = groupBy(operations, (operation) => operation.type);
   return (
     <>
-      {ENCHANT_TYPES.flatMap(({ type, label, unproven }) => {
-        const rows = byType.get(type);
-        if (!rows) return [];
-        const byGroup = groupBy(rows, (operation) => {
-          const option =
-            operation.resultOptionId === null
-              ? undefined
-              : options.get(operation.resultOptionId);
-          return option?.group ?? 0;
-        });
-        return [
-          <Section
-            key={type}
-            title={`${label}（类型 ${type}）`}
-            note={unproven ? <Unproven>含义未证，只列原值</Unproven> : undefined}
-            aside={<span className="muted">{byGroup.size} 个属性组</span>}
-          >
-            {[...byGroup].map(([group, groupRows]) => {
-              const sample =
-                groupRows[0].resultOptionId === null
-                  ? undefined
-                  : options.get(groupRows[0].resultOptionId);
-              return (
-                <details className="enchant-group" key={group} data-group={group}>
-                  <summary>
-                    {group === 0 ? "无结果词条" : `属性组 ${group}`}
-                    {sample && (
-                      <small className="muted">
-                        {" "}
-                        · {templateName(sample.nameTemplate) ?? "名称未收录"}
-                      </small>
-                    )}
-                    <small className="muted"> · {groupRows.length} 条规则</small>
-                  </summary>
-                  <table className="rule-table enchant-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">升到</th>
-                        <th scope="col">结果区间</th>
-                        <th scope="col">成功率（配置）</th>
-                        <th scope="col">Ely</th>
-                        <th scope="col">材料</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...groupRows]
-                        .sort(
-                          (a, b) =>
-                            (options.get(a.resultOptionId ?? -1)?.level ?? 0) -
-                              (options.get(b.resultOptionId ?? -1)?.level ?? 0) ||
-                            a.id - b.id,
-                        )
-                        .map((operation) => (
-                          <OperationRow
-                            key={operation.id}
-                            operation={operation}
-                            option={
-                              operation.resultOptionId === null
-                                ? undefined
-                                : options.get(operation.resultOptionId)
-                            }
-                            choice={series.get(operation.id)?.materialChoice}
-                          />
-                        ))}
-                    </tbody>
-                  </table>
-                </details>
-              );
-            })}
-          </Section>,
-        ];
-      })}
+      <OperationGroups
+        operations={operations}
+        options={options}
+        series={series}
+        showEmptyTypes
+      />
+      <EnchantSim operations={operations} options={options} series={series} />
     </>
   );
 }
@@ -237,7 +245,7 @@ function Rules({ optionType }: { optionType: number }) {
                 return (
                   <>
                     {covered ? (
-                      <OperationGroups
+                      <CoveredRules
                         operations={seriesOperations(allOperations, seriesById, optionType)}
                         options={optionById}
                         series={seriesById}
@@ -375,7 +383,7 @@ function EnchantBody({ settings }: { settings: RuleRows["itemEnchantSettings"] }
 
 /**
  * 镶嵌：次数、规则区（普通／超级／降级／洗练，按属性组折叠，每级一行，二选一方案）、拼图重置。
- * 原文拒绝的装备只显示限制。不含模拟（J#10 在此基础上加）。
+ * 原文拒绝的装备只显示限制。模拟见 EnchantSim.tsx（J#10）。
  */
 export function EnchantTab() {
   const id = useItemId();

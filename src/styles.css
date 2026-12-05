@@ -1856,3 +1856,86 @@ legend {
     flex-basis: 100%;
   }
 }
+
+/* —— 镶嵌模拟表单与结果（J#10）；设置面板的样式见上方 .sim-settings —— */
+.sim-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.sim-form .sim-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sim-form .sim-field > label {
+  flex: 0 0 9em;
+}
+.sim-form .sim-field select,
+.sim-form .sim-field input {
+  flex: 0 1 14em;
+  min-width: 0;
+}
+.sim-form .sim-field > .muted {
+  flex: 1 1 14em;
+  font-size: 12px;
+}
+.sim-form .sim-fieldset {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+}
+.sim-form input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.sim-form .sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sim-form .sim-actions .muted {
+  font-size: 12px;
+}
+.sim-result {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  min-width: 0;
+}
+.sim-result .sim-warning,
+.sim-form + div .sim-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--error);
+  color: var(--error);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sim-result-table,
+.sim-route {
+  font-variant-numeric: tabular-nums;
+}
+.sim-settings-details {
+  margin-top: 12px;
+}
+.sim-settings-details > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+@media (max-width: 767px) {
+  .sim-form .sim-field > label {
+    flex-basis: 100%;
+  }
+  .sim-form .sim-field select,
+  .sim-form .sim-field input {
+    flex: 1 1 100%;
+  }
+}

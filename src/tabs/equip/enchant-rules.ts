@@ -3,14 +3,6 @@ import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 export type Operation = RuleRows["enchantOperations"];
 export type SeriesRow = RuleRows["enchantOperationSeries"];
 
-/** 规则按 _EnchantType 分四组；超级、降级的含义未证，只列原值。 */
-export const ENCHANT_TYPES: readonly { type: number; label: string; unproven?: boolean }[] = [
-  { type: 1, label: "普通" },
-  { type: 2, label: "超级", unproven: true },
-  { type: 3, label: "降级", unproven: true },
-  { type: 4, label: "洗练" },
-];
-
 export const ACTION_LABEL: Record<Operation["action"], string> = {
   addOption: "添加词条",
   accumulate: "累加",
