@@ -1964,3 +1964,8 @@ legend {
     flex: 1 1 140px;
   }
 }
+.detail-heading > .beauty-icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
