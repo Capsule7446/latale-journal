@@ -1,7 +1,7 @@
 // Generated from schema.json by build.mjs. Do not edit.
 export type Hash = string;
 export type Commit = string;
-export type Version = "items-v1";
+export type Version = "items-v2";
 export type State = "success" | "missing";
 export type File = { "path": string; "sha256": Hash; "bytes": number };
 export type Pointer = { "formatVersion": Version; "dataVersion": Hash; "manifest": File };
@@ -12,5 +12,16 @@ export type Manifest = { "formatVersion": Version; "dataVersion": Hash; "contrac
 export type Description = { "status": "success" | "missing"; "value": string };
 export type Segment = { "key": string; "label": string | null; "status": State };
 export type Category = { "status": State; "segments": Array<Segment>; "continuation": "unresolved" | "native_label_rule_end" };
-export type Item = { "id": string; "name": string; "description": Description; "category": Category };
+export type Tri = "yes" | "no" | "unknown";
+export type Labeled = { "key": string; "label": string };
+export type Layer = { "status": "success" | "none" | "missing"; "nodes": Array<Labeled> };
+export type Placement = { "status": State; "nativeType": string | null; "bag": "equipment" | "consumables" | "other" | "quests" | "pets" | "housing" | null; "typeKey": string | null; "typeLabel": string | null; "second": Layer };
+export type Search = { "scope": "included" | "excluded" | "unknown"; "exclusion": "housing-bag" | "beauty-voucher" | "locator-follow-grab" | "seed" | "puzzle-substitutable" | "battle-pet" | "battle-pet-related" | null };
+export type States = { "trade": Tri; "storage": Tri; "auction": Tri };
+export type InitialForm = { "status": "success" | "missing" | "not-applicable"; "value": boolean | null };
+export type RequirementStatus = "required" | "none" | "unknown";
+export type ClassRequirement = { "status": RequirementStatus; "members": Array<Labeled> };
+export type ValueRequirement = { "status": RequirementStatus; "value": number | null };
+export type Requirements = { "classes": ClassRequirement; "level": ValueRequirement; "transcend1": ValueRequirement; "transcend2": ValueRequirement };
+export type Item = { "id": string; "name": string; "description": Description; "category": Category; "placement": Placement; "search": Search; "states": States; "auctionCategory": Layer; "initialForm": InitialForm; "requirements": Requirements };
 export type Items = { "formatVersion": Version; "items": Array<Item> };
