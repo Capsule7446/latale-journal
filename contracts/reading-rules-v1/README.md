@@ -39,3 +39,32 @@
 
 [samples.mjs](samples.mjs) 的 `validSamples` 含称号 `720`（+5%、`both`）、规则 `782`（`[1, 2]` 二选一）、`40100101`（拒绝）各一行，`validVariants` 补充其他分支，`invalidSamples` 含二选一标在非拼图块系列、加值缺失等错误样本。样本里的文字只是占位串，不是游戏原文。
 
+
+## 美容美发字段（2026-12-05 增补，兼容追加，J#14）
+
+只给 `beautyStyles` 增加字段，不增删集合、不改既有字段与枚举。按 [数据契约协作](../../docs/data-contract.md) 第 4 条，所以**不升格式版本**，入口仍是 `reading-rules-v1`，身份以内容哈希为准；已按旧形状生成的 `beautyStyles` 分片不再通过校验，须由资料仓库用新契约重导（wiki-data#25）。读法依据：资料仓库 `verified-reading-rules.md` 的 D5～D8；界面规格见 [BEAUTY.md](../../docs/features/H25-fashion/BEAUTY.md)。
+
+| 新字段 | 内容 | 边界 |
+|---|---|---|
+| `genderLabel` | 码 1、2 取游戏文字（`GLOBAL_STRING[1200000+码]`），文字或 `null` | `gender` 仍是原码。码 0＝不限是用户裁决的界面固定文字，**不进资料**，标签为 `null`；码不在 0/1/2 或标签缺失也是 `null`，不按款式名猜。界面看 `gender` 码决定写「不限」还是「性别未知」 |
+| `styleDraw` | 随机到本款：`weightRaw`（本款权重）、`groupWeightSum`（同组权重和）、`groupCount`（同组款数） | 同组＝同部位、同等级、同性别的**全部配置行**，不只公开款式（11.2.1.1 男闪耀发型 404 款合计 2084；月歌 11585 权重 2 → 2/2084≈0.10%）。不跨性别、不跨等级合并 |
+| `colorDraw` | 本款各色权重和 `weightSumRaw` | 占比＝`colors[].weightRaw` ÷ 和（月歌橙色 50/122≈41.0%）。和不是 100，不能当百分比 |
+| `activationRelations` | `temporary`（暂时激活）、`permanent`（永久激活）各一个 `kind` 和 `conRaw` | `kind`：`none`＝没有激活券；`single`＝只有一张；`unverified`＝有第二张券，**「都要」还是「任选一」未证**。枚举就是已证边界，证明后才能加 `allOf`／`anyOf` 并升级契约。`conRaw` 是原表 `*_RequireItem_Con` 原值（11.2.1.1 全是 1，没有对照行），`null`＝资料没有该列。两张券都仍在 `dItems`／`pItems`，不合并 |
+
+`styleDraw` 与 `colorDraw` 用同一种三态，**未知、缺失、零值分开**：
+
+| `state` | 含义 | 界面 |
+|---|---|---|
+| `weighted` | 有配置权重，带 `basis: "inferred"` 与权重原值、分母 | 显示占比，必须标「推算、非公告」 |
+| `noWeight` | 配置权重为 0（不在随机池里，如非闪耀发型） | 不显示概率；**不是 0%** |
+| `unknown` | 权重缺失，或分母读不出 | 不显示概率；与 `noWeight` 不同 |
+
+分母为 0 不输出 `weighted`。`probabilityRaw`、`colors[].weightRaw` 仍是原表原值（0 就是 0）。
+
+### 美容概率口径
+
+与 `consumableBuffSlots.randomDraw` 同类：`basis` 恒为 `inferred`，是**配置权重占比的推算，没有游戏公告核对，不是官方公示或实测概率**，界面统一写「概率＝配置权重 ÷ 同组权重和；没有游戏公告核对」。推算依赖三个都没有游戏侧证据的假设（D5）：A 随机池按角色性别分开；B 池不排除已拥有的款，也不排除 `_EventType=2` 的款；C 随机得到发型时的颜色与染色券染出的颜色共用同一组权重。契约只输出权重原值和分母，占比由界面按整数相除计算；`consumableBuffSlots.randomDraw` 的「保留但不展示」裁决不适用于这里，美容概率会展示。
+
+不公开的颜色道具：`colors[].item` 只输出 `excluded`（`id` 为 `null`），字段里没有道具名，不会出现测试名（如「头发测试」）；`colors[].name` 是款式自己的颜色名，没有时为 `null`，界面写「颜色 N」。
+
+样本：[samples.mjs](samples.mjs) 的 `validVariants` 含月歌 11585（权重 2、分母 2084、款数 404，橙色 50/122）、炯炯有神的眼 31101（前 7 种颜色 `excluded`、`noWeight`、`single`）、皮肤码 0（`unknown`、`none`）；`invalidSamples` 含非 `inferred`、零分母、`noWeight` 带权重、`excluded` 带 ID、`allOf` 等错误。`beautyStyles` 不是详情标签新增集合，所以样本在 `validVariants`，不进 `validSamples`。
