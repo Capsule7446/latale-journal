@@ -19,6 +19,7 @@ import {
   createSeries,
   effectiveChance,
   runRounds,
+  type RoundSeries,
   type SimConfig,
 } from "./engine.ts";
 import { createRng, randomSeed, type Seed } from "./rng.ts";
@@ -122,6 +123,9 @@ export interface SocketResult {
 const draw = (rng: () => number, min: number, max: number) =>
   min + Math.floor(rng() * (max - min + 1));
 
+/** 阶梯之外的结果：每轮最终等级与数值。后台多轮与同步单次共用，所以同一种子结果一致。 */
+export type SocketExtras = Pick<SocketResult, "finalLevel" | "finalValue" | "valueRounds" | "target">;
+
 export function runSocket(options: {
   plan: SocketPlan;
   /** 成功率加成，0～1 小数。 */
@@ -137,8 +141,15 @@ export function runSocket(options: {
   const series = createSeries(model, rounds);
   runRounds(model, createRng(seed), series, rounds);
   const stats = summarizeSeries(model, series, { prices: options.prices });
+  return { seed, rounds, stats, ...socketExtras(plan, seed, series) };
+}
 
-  // 每阶成功恰好升一级，且失败不降级，所以第 i 轮成功 k 次就是升了前 k 个阶段。
+/**
+ * 按每轮的成功次数补抽数值。只依赖已跑完的轮次与种子，所以后台跑完后在 Worker 里调用即可。
+ * 每阶成功恰好升一级，且失败不降级，所以第 i 轮成功 k 次就是升了前 k 个阶段。
+ */
+export function socketExtras(plan: SocketPlan, seed: Seed, series: RoundSeries): SocketExtras {
+  const rounds = series.filled;
   const valueRng = createRng(`${seed}:value`);
   const finalLevels = new Float64Array(rounds);
   const values: number[] = [];
@@ -161,9 +172,6 @@ export function runSocket(options: {
     }
   }
   return {
-    seed,
-    rounds,
-    stats,
     finalLevel: summarize(finalLevels),
     finalValue: values.length > 0 ? summarize(values) : null,
     valueRounds: values.length,

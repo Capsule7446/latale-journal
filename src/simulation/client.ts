@@ -1,0 +1,103 @@
+/**
+ * 主线程这一侧：把一次多轮模拟交给后台 Worker，汇报进度，可取消。
+ *
+ * 每次运行新开一个 Worker，结束或取消就 `terminate()`：取消后立刻停下，不会留下半截结果。
+ * 协议与计算在 `worker.ts`，这里只管开关和转发，不含任何模拟规则。
+ */
+
+import type { AwakeningRunRequest, RunRequest, WorkerResponse } from "./worker.ts";
+
+export type Progress = (done: number, total: number) => void;
+
+export interface RunHandle<T> {
+  /** 跑完得到结果；被取消得到 `null`；出错则 reject。 */
+  result: Promise<T | null>;
+  cancel(): void;
+}
+
+type EngineDone = Extract<WorkerResponse, { type: "done" }>;
+type AwakeningDone = Extract<WorkerResponse, { type: "done-awakening" }>;
+
+/** 测试可注入：给定入口，返回一个类似 Worker 的对象。 */
+export interface WorkerLike {
+  postMessage(message: unknown): void;
+  terminate(): void;
+  onmessage: ((event: MessageEvent<WorkerResponse>) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
+}
+export type WorkerFactory = () => WorkerLike;
+
+export const defaultWorkerFactory: WorkerFactory = () =>
+  new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }) as unknown as WorkerLike;
+
+export const workerSupported = () => typeof Worker !== "undefined";
+
+function launch<T extends WorkerResponse>(
+  request: Omit<RunRequest | AwakeningRunRequest, "id">,
+  doneType: T["type"],
+  onProgress: Progress | undefined,
+  factory: WorkerFactory,
+): RunHandle<T> {
+  let worker: WorkerLike | null = null;
+  let settle: (value: T | null) => void = () => {};
+  let fail: (error: Error) => void = () => {};
+  const result = new Promise<T | null>((resolve, reject) => {
+    settle = resolve;
+    fail = reject;
+  });
+  const finish = () => {
+    worker?.terminate();
+    worker = null;
+  };
+  try {
+    worker = factory();
+  } catch (error) {
+    fail(error instanceof Error ? error : new Error(String(error)));
+    return { result, cancel() {} };
+  }
+  const id = 1;
+  worker.onmessage = (event) => {
+    const message = event.data;
+    if (message.id !== id) return;
+    if (message.type === "progress") onProgress?.(message.done, message.total);
+    else if (message.type === doneType) {
+      finish();
+      settle(message as T);
+    } else if (message.type === "cancelled") {
+      finish();
+      settle(null);
+    } else if (message.type === "error") {
+      finish();
+      fail(new Error(message.message));
+    }
+  };
+  worker.onerror = (event) => {
+    finish();
+    fail(new Error(event.message || "后台计算出错"));
+  };
+  worker.postMessage({ ...request, id });
+  return {
+    result,
+    cancel() {
+      if (!worker) return;
+      finish();
+      settle(null);
+    },
+  };
+}
+
+export function runEngineInWorker(
+  request: Omit<RunRequest, "id" | "type">,
+  onProgress?: Progress,
+  factory: WorkerFactory = defaultWorkerFactory,
+): RunHandle<EngineDone> {
+  return launch<EngineDone>({ type: "run", ...request }, "done", onProgress, factory);
+}
+
+export function runAwakeningInWorker(
+  request: Omit<AwakeningRunRequest, "id" | "type">,
+  onProgress?: Progress,
+  factory: WorkerFactory = defaultWorkerFactory,
+): RunHandle<AwakeningDone> {
+  return launch<AwakeningDone>({ type: "run-awakening", ...request }, "done-awakening", onProgress, factory);
+}

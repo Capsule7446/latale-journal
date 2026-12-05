@@ -17,12 +17,21 @@
  */
 
 import {
+  FAILURE_TEXT,
+  compileAwakening,
+  simulateAwakening,
+  type AwakeningTarget,
+  type PoolCandidate,
+} from "./awakening.ts";
+import {
+  MAX_ROUNDS,
   compileModel,
   createSeries,
   runRounds,
   type SimConfig,
 } from "./engine.ts";
 import { createRng, randomSeed, type Seed } from "./rng.ts";
+import { socketExtras, type SocketExtras, type SocketPlan } from "./socket.ts";
 import { summarizeSeries, type SeriesStats } from "./stats.ts";
 
 export interface RunRequest {
@@ -34,6 +43,19 @@ export interface RunRequest {
   seed?: Seed;
   prices?: Record<string, number | undefined>;
   buckets?: number;
+  /** 镶嵌：跑完后再按每轮成功次数补抽数值，结果放在 `done.socket`。 */
+  socket?: SocketPlan;
+}
+
+/** 觉醒：每一轮是「洗练到命中（或到上限）」一次，返回每轮的洗练次数。 */
+export interface AwakeningRunRequest {
+  type: "run-awakening";
+  id: number;
+  candidates: PoolCandidate[];
+  thresholds: number[];
+  target: AwakeningTarget;
+  rounds: number;
+  seed?: Seed;
 }
 
 export interface CancelRequest {
@@ -41,11 +63,20 @@ export interface CancelRequest {
   id: number;
 }
 
-export type WorkerRequest = RunRequest | CancelRequest;
+export type WorkerRequest = RunRequest | AwakeningRunRequest | CancelRequest;
 
 export type WorkerResponse =
   | { type: "progress"; id: number; done: number; total: number }
-  | { type: "done"; id: number; seed: Seed; stats: SeriesStats }
+  | { type: "done"; id: number; seed: Seed; stats: SeriesStats; socket?: SocketExtras }
+  | {
+      type: "done-awakening";
+      id: number;
+      seed: Seed;
+      /** 每轮洗练次数。 */
+      attempts: Float64Array;
+      /** 达到单次上限仍未命中的轮数。 */
+      limited: number;
+    }
   | { type: "cancelled"; id: number }
   | { type: "error"; id: number; message: string };
 
@@ -98,7 +129,55 @@ export function createSimulationController(
         prices: request.prices,
         buckets: request.buckets,
       });
-      post({ type: "done", id: request.id, seed, stats });
+      const socket = request.socket ? socketExtras(request.socket, seed, series) : undefined;
+      post(socket ? { type: "done", id: request.id, seed, stats, socket } : { type: "done", id: request.id, seed, stats });
+    } catch (error) {
+      if (!token.cancelled) {
+        post({
+          type: "error",
+          id: request.id,
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    } finally {
+      if (active === token) active = null;
+    }
+  }
+
+  async function runAwakening(request: AwakeningRunRequest): Promise<void> {
+    if (active) active.cancelled = true;
+    const token = { id: request.id, cancelled: false };
+    active = token;
+    try {
+      if (!Number.isInteger(request.rounds) || request.rounds < 1 || request.rounds > MAX_ROUNDS) {
+        throw new RangeError(`轮数必须是 1～${MAX_ROUNDS} 的整数`);
+      }
+      const compiled = compileAwakening(request.candidates, request.thresholds);
+      if (!compiled.ok) throw new RangeError(FAILURE_TEXT[compiled.reason]);
+      const seed = request.seed ?? randomSeed();
+      const rng = createRng(seed);
+      const attempts = new Float64Array(request.rounds);
+      let finished = 0;
+      let limited = 0;
+
+      post({ type: "progress", id: request.id, done: 0, total: request.rounds });
+      while (finished < request.rounds) {
+        const sliceEnd = now() + SLICE_MS;
+        do {
+          const run = simulateAwakening(compiled.model, request.target, rng);
+          attempts[finished] = run.attempts;
+          if (run.status === "limit") limited += 1;
+          finished += 1;
+        } while (finished < request.rounds && now() < sliceEnd);
+
+        post({ type: "progress", id: request.id, done: finished, total: request.rounds });
+        await yieldToMessages();
+        if (token.cancelled) {
+          post({ type: "cancelled", id: request.id });
+          return;
+        }
+      }
+      post({ type: "done-awakening", id: request.id, seed, attempts, limited });
     } catch (error) {
       if (!token.cancelled) {
         post({
@@ -116,6 +195,8 @@ export function createSimulationController(
     handle(message) {
       if (message.type === "run") {
         void run(message);
+      } else if (message.type === "run-awakening") {
+        void runAwakening(message);
       } else if (message.type === "cancel" && active && active.id === message.id) {
         active.cancelled = true;
       }
