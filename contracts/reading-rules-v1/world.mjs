@@ -11,6 +11,15 @@ const pointRewards = slotted({ item, count: I, rarity: I, point: I });
 const goals = slotted({ type: I, targetId: id, count: I });
 const icon = obj({ resourceId: id, index: I });
 const beautyPart = opt(obj({ category: I, number: I, color: I, position: I }));
+// 美容抽取占比（J#14，读法 wiki-data D5～D8）：只给配置权重原值和同组权重和，占比 = 权重 ÷ 权重和，由界面计算。
+// 三态分开：weighted（有权重）｜noWeight（配置权重为 0，不在随机池里，不是 0%）｜unknown（权重缺失或分母读不出，不输出占比）。
+// basis 恒为 inferred：推算、非公告，不是游戏公告或实测概率；三个假设见 README「美容概率口径」。
+const positive = { ...I, minimum: 1 };
+const inferredDraw = fields => ({ anyOf: [obj({ state: enm('weighted'), basis: enm('inferred'), ...fields }),
+  obj({ state: enm('noWeight') }), obj({ state: enm('unknown') })] });
+// 激活券槽之间的关系：none＝没有非零槽；single＝只有一张；unverified＝有两张，「都要」还是「任选一」未证。
+// 枚举就是已证边界：证明后才能加 allOf／anyOf（升级契约）。conRaw 是原表 *_RequireItem_Con 原值，null＝资料没有该列。
+const activationKind = obj({ kind: enm('none', 'single', 'unverified'), conRaw: opt(I) });
 const fragment = { stage: I, group: I, piece: I };
 const point = { x: I, y: I, full: opt(obj({ x: I, y: I })) };
 const location = obj({ ...fragment, ...point });
@@ -75,8 +84,15 @@ export default {
   weeklyChallengeSteps: row({ difficultyType: I, step: I, candidates: slotted({ detailId: I, weight: I }) }),
   weeklyChallengeDetails: row({ name: text, levelText: text, description: text, detail: text, type: I, goals, points: I, bonusPoints: I, rewards: pointRewards }),
 
-  beautyStyles: row({ name: text, gender: I, part: I, position: I, category: I, categoryName: text, mainItem: maybeItem, mainAppearance: beautyPart, icon, quality: I, probabilityRaw: I,
-    shiningHairDisplayScore: id, colors: slotted({ item, appearance: beautyPart, name: text, weightRaw: I }), dItems: costs, pItems: costs, randomColorItem: maybeItem, randomColorId: id }),
+  // gender 是原码；genderLabel 只在码 1、2 且有标签时给（GLOBAL_STRING），码 0＝不限是界面固定文字，标签为 null。
+  // styleDraw：随机到本款，分母是同（部位、等级、性别）组全部配置行，不只公开款式。colorDraw：本款各色权重和。
+  // 不公开的颜色道具 colors[].item 只给 excluded，不含测试名。
+  beautyStyles: row({ name: text, gender: I, genderLabel: text, part: I, position: I, category: I, categoryName: text, mainItem: maybeItem, mainAppearance: beautyPart, icon, quality: I, probabilityRaw: I,
+    styleDraw: inferredDraw({ weightRaw: positive, groupWeightSum: positive, groupCount: positive }),
+    shiningHairDisplayScore: id, colors: slotted({ item, appearance: beautyPart, name: text, weightRaw: I }),
+    colorDraw: inferredDraw({ weightSumRaw: positive }),
+    dItems: costs, pItems: costs, activationRelations: obj({ temporary: activationKind, permanent: activationKind }),
+    randomColorItem: maybeItem, randomColorId: id }),
   beautyDyeOptions: row({ name: text, mainItem: maybeItem, requiredItem: maybeItem, randomRequiredItem: maybeItem,
     colors: slotted({ item, name: text, showFlag: I, mayRandom: I, weightRaw: I }) }),
   decorations: row({ name: text, type: I, subtype: I, quality: I, icon, activationItem: maybeItem, count: I, footEffectId: id }),

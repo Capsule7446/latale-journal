@@ -7,6 +7,19 @@ const required = value => ({ state: 'required', value });
 const none = { state: 'none', value: null };
 const unknown = { state: 'unknown', value: null };
 
+// 美容款式样本：默认是月歌 11585（男、闪耀发型），按需覆盖字段。
+const beautyStyle = (over = {}) => ({ id: 11585, name: null, gender: 1, genderLabel: null, part: 1, position: 3, category: 3, categoryName: null,
+  mainItem: ref(130128508), mainAppearance: null, icon: { resourceId: 22002102, index: 15 }, quality: 30, probabilityRaw: 2,
+  styleDraw: { state: 'weighted', basis: 'inferred', weightRaw: 2, groupWeightSum: 2084, groupCount: 404 },
+  shiningHairDisplayScore: 70,
+  colors: [[130128508, 50], [130128597, 10], [130128598, 30], [130128599, 10], [130128406, 15], [130128407, 2], [130128408, 5]]
+    .map(([item, weightRaw], i) => ({ slot: i + 1, item: ref(item), appearance: null, name: null, weightRaw })),
+  colorDraw: { state: 'weighted', basis: 'inferred', weightSumRaw: 122 },
+  dItems: [{ slot: 1, item: ref(202012142), count: 1 }, { slot: 2, item: ref(211110384), count: 1 }],
+  pItems: [{ slot: 1, item: ref(191114775), count: 1 }, { slot: 2, item: ref(291114775), count: 1 }],
+  activationRelations: { temporary: { kind: 'unverified', conRaw: 1 }, permanent: { kind: 'unverified', conRaw: 1 } },
+  randomColorItem: ref(201531304), randomColorId: 1, ...over });
+
 // 每个集合一行合法样本；键为集合名。
 export const validSamples = {
   itemDisplayPanels: { id: 51000644, nameColor: { red: 255, green: 200, blue: 0 }, typeCode: 1, subtypeCode: 1, kindLabel: null,
@@ -75,6 +88,22 @@ export const validVariants = [
     row: { id: 1, series: 'puzzleBlockLv1To10', materialChoice: { state: 'none' } } },
   { collection: 'itemEnchantEligibility', why: '原文没写拒绝，不等于已证允许',
     row: { id: 160100501, optionType: 11, rejection: { state: 'notStated', text: null } } },
+  // —— 美容美发（J#14）——数值取自 11.2.1.1 同版本资料；文字只放 null 或占位串。beautyStyles 不进 validSamples（它不是详情标签新增集合）。
+  { collection: 'beautyStyles', why: '月歌 11585：随机到本款 2/2084（男闪耀发型 404 款），橙色 50/122，两张激活券关系未证',
+    row: beautyStyle() },
+  { collection: 'beautyStyles', why: '炯炯有神的眼 31101：前 7 种颜色道具不公开，只给 excluded；没有权重写 noWeight（不是 0%）；单张券 single；码 1 有标签',
+    row: beautyStyle({ id: 31101, genderLabel: '<性别标签占位>', part: 3, position: 4, category: 0, probabilityRaw: 0, quality: 0,
+      styleDraw: { state: 'noWeight' }, shiningHairDisplayScore: null, colorDraw: { state: 'noWeight' },
+      colors: [...[140100101, 140100102, 140100103, 140100104, 140100105, 140100150, 140100151].map((_, i) => ({ slot: i + 1, item: hidden, appearance: null, name: null, weightRaw: 0 })),
+        { slot: 8, item: ref(140100152), appearance: null, name: null, weightRaw: 0 }],
+      dItems: [{ slot: 1, item: ref(190160301), count: 1 }], pItems: [{ slot: 1, item: ref(190147473), count: 1 }],
+      activationRelations: { temporary: { kind: 'single', conRaw: 1 }, permanent: { kind: 'single', conRaw: 1 } },
+      randomColorItem: null, randomColorId: null }) },
+  { collection: 'beautyStyles', why: '皮肤码 0＝不限：标签为 null；权重缺失或分母读不出写 unknown，与 noWeight 分开；没有激活券写 none，Con 列缺失为 null',
+    row: beautyStyle({ id: 51001, gender: 0, genderLabel: null, part: 5, position: 5, category: 0, probabilityRaw: 0, quality: 0,
+      styleDraw: { state: 'unknown' }, shiningHairDisplayScore: null, colorDraw: { state: 'unknown' }, colors: [],
+      dItems: [], pItems: [], activationRelations: { temporary: { kind: 'none', conRaw: null }, permanent: { kind: 'none', conRaw: null } },
+      randomColorItem: null, randomColorId: null }) },
 ];
 
 // 典型错误：每条必须被 assertChunk 拒绝。
@@ -137,4 +166,29 @@ export const invalidSamples = [
     row: { ...validSamples.itemEnchantEligibility, rejection: { state: 'notStated', text: '<原文占位>' } } },
   { collection: 'itemEnchantEligibility', why: '拒绝标记不能省略',
     row: { id: 1, optionType: 1 } },
+  // —— 美容美发（J#14）——
+  { collection: 'beautyStyles', why: '推算占比必须标 inferred，不能写成公告值',
+    row: beautyStyle({ styleDraw: { state: 'weighted', basis: 'announced', weightRaw: 2, groupWeightSum: 2084, groupCount: 404 } }) },
+  { collection: 'beautyStyles', why: '权重为 0 的款写 noWeight，不能写成 weighted 的 0 权重',
+    row: beautyStyle({ styleDraw: { state: 'weighted', basis: 'inferred', weightRaw: 0, groupWeightSum: 2084, groupCount: 404 } }) },
+  { collection: 'beautyStyles', why: '分母（同组权重和）不能是 0 或缺失，读不出写 unknown',
+    row: beautyStyle({ styleDraw: { state: 'weighted', basis: 'inferred', weightRaw: 2, groupWeightSum: 0, groupCount: 404 } }) },
+  { collection: 'beautyStyles', why: '款数缺失（省略字段）',
+    row: beautyStyle({ styleDraw: { state: 'weighted', basis: 'inferred', weightRaw: 2, groupWeightSum: 2084 } }) },
+  { collection: 'beautyStyles', why: 'noWeight 不能带权重或分母',
+    row: beautyStyle({ styleDraw: { state: 'noWeight', weightRaw: 0 } }) },
+  { collection: 'beautyStyles', why: '权重状态只有 weighted／noWeight／unknown，不能用 null',
+    row: beautyStyle({ styleDraw: null }) },
+  { collection: 'beautyStyles', why: '本款各色权重和为 0 不成立，写 noWeight',
+    row: beautyStyle({ colorDraw: { state: 'weighted', basis: 'inferred', weightSumRaw: 0 } }) },
+  { collection: 'beautyStyles', why: '权重和是整数，不接受小数百分比',
+    row: beautyStyle({ colorDraw: { state: 'weighted', basis: 'inferred', weightSumRaw: 122.5 } }) },
+  { collection: 'beautyStyles', why: '不公开的颜色道具只能是 excluded 且不带 ID（不暴露测试道具）',
+    row: beautyStyle({ colors: [{ slot: 1, item: { id: 140100101, state: 'excluded' }, appearance: null, name: null, weightRaw: 0 }] }) },
+  { collection: 'beautyStyles', why: '激活券关系目前只能是 none／single／unverified，「都要」「任选一」未证不能写',
+    row: beautyStyle({ activationRelations: { temporary: { kind: 'allOf', conRaw: 1 }, permanent: { kind: 'unverified', conRaw: 1 } } }) },
+  { collection: 'beautyStyles', why: '激活券关系缺永久激活一侧',
+    row: beautyStyle({ activationRelations: { temporary: { kind: 'unverified', conRaw: 1 } } }) },
+  { collection: 'beautyStyles', why: '性别标签缺失（省略字段）',
+    row: (({ genderLabel, ...rest }) => rest)(beautyStyle()) },
 ];
