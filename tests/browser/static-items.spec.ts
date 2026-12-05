@@ -44,7 +44,7 @@ test("real basic fields load through static files, exact IDs stay exact, and uns
     await page.locator('[data-description-status="success"]').textContent(),
   ).toBe(anchor.description.value);
   await expect(
-    page.getByRole("button", { name: "获取方式（未接入）" }),
+    page.getByRole("tab", { name: "获取方式（未接入）" }),
   ).toBeDisabled();
   await expect(
     page.locator(".route-toggle,.permissions,.stat-list"),

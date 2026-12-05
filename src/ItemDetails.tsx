@@ -1,20 +1,37 @@
-import type { ReactNode } from "react";
-import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
+import type { ComponentType } from "react";
+import { ArrowLeft, ChevronDown, ChevronRight, PackageOpen } from "lucide-react";
+import type { Manifest } from "../contracts/items-v1/types.d.ts";
+import { categoryLabel } from "./item-data";
+import type { Item } from "./item-data";
 import type { ItemView, Reference, Relation } from "./display-model";
 import type { Update } from "./navigation";
+import { DisplayPanel } from "./BasicItemDetails";
+import {
+  EVIDENCE_COLLECTIONS,
+  TAB_EVIDENCE,
+  TAB_LABELS,
+  TAB_PARAM,
+  activeTab,
+  resolveTabs,
+  tabsForNativeType,
+  visibleTabs,
+} from "./detail-tabs";
+import type { ResolvedTab, RuleName, TabKey } from "./detail-tabs";
+import { useRuleRow } from "./use-reading-rules";
+import type { RuleResult } from "./use-reading-rules";
 import { expandedRoutes, groupRoutes, toggleRoute } from "./routes";
 import {
   CopyNames,
   Empty,
-  ItemIcon,
-  ItemName,
+  Loading,
   Paged,
   Permissions,
+  Retry,
   Stats,
   Tabs,
 } from "./components";
 
-type Props = {
+export type Props = {
   item: ItemView;
   items: ItemView[];
   params: URLSearchParams;
@@ -28,7 +45,7 @@ const descriptions = (item: ItemView) => (
   </p>
 );
 
-function ItemLink({
+export function ItemLink({
   reference,
   items,
   onOpen,
@@ -72,7 +89,7 @@ function ItemLink({
     </span>
   );
 }
-function RelationCard({
+export function RelationCard({
   relation,
   props,
   scope,
@@ -144,7 +161,7 @@ function RelationCard({
     </article>
   );
 }
-function Relations({
+export function Relations({
   props,
   direction,
 }: {
@@ -249,7 +266,7 @@ function Relations({
     </>
   );
 }
-function Attributes({ props }: { props: Props }) {
+export function Attributes({ props }: { props: Props }) {
   const { item, items, update } = props;
   const versions = (item.versions || [])
     .map((id) => items.find((candidate) => candidate.id === id))
@@ -388,7 +405,7 @@ function Attributes({ props }: { props: Props }) {
     </>
   );
 }
-function Effects({ item }: { item: ItemView }) {
+export function Effects({ item }: { item: ItemView }) {
   return (
     <>
       {item.title && (
@@ -435,166 +452,183 @@ function Effects({ item }: { item: ItemView }) {
   );
 }
 
-export function ItemDetails(props: Props) {
-  const { item, params, update, back } = props;
-  const hasSet = !!item.set;
-  const tabs: [string, string][] =
-    item.category === "equipment"
-      ? [
-          ["attributes", "属性"],
-          ...(hasSet ? [["set", "套装"] as [string, string]] : []),
-          ["sources", "获取方式"],
-          ["uses", "用途"],
-        ]
-      : item.category === "consumable"
-        ? [
-            ["effects", "使用效果"],
-            ["sources", "获取方式"],
-          ]
-        : item.category === "quest"
-          ? [
-              ["description", "道具说明"],
-              ["quests", "关联任务"],
-              ["uses", "材料用途"],
-              ["sources", "获取方式"],
-            ]
-          : item.category === "pet"
-            ? [
-                ["attributes", "属性"],
-                ["sources", "获取方式"],
-                ["formations", "配合的阵容"],
-              ]
-            : [
-                ["description", "道具说明"],
-                ["uses", "材料用途"],
-                ["sources", "获取方式"],
-              ];
-  const requested = params.get("tab");
-  const tab = tabs.some(([key]) => key === requested) ? requested! : tabs[0][0];
-  let content: ReactNode;
-  if (tab === "attributes") content = <Attributes props={props} />;
-  else if (tab === "effects") content = <Effects item={item} />;
-  else if (tab === "description")
-    content = (
-      <>
-        <section>
-          <h3>道具说明</h3>
-          {descriptions(item)}
-        </section>
-        <Permissions item={item} />
-      </>
+
+/* ------------------------------------------------------------------------------------------
+ * Detail frame for items-v2 `Item` records (live path). Header, tab bar and one mount point.
+ * Tab content is added by registering a component in `tabPanels`; nothing else here changes.
+ * The components above are the earlier ItemView-based blocks, kept for those tickets to reuse.
+ * ---------------------------------------------------------------------------------------- */
+
+export type ItemDetailsProps = {
+  item: Item;
+  /** Items release the record came from; rule lookups are paired with it. */
+  manifest: Manifest | undefined;
+  params: URLSearchParams;
+  update: Update;
+  back: () => void;
+};
+export type DetailPanelProps = ItemDetailsProps & { tab: TabKey };
+
+/** Mount point: later tickets register their tab content here (#21 展示, #22, #23, #25). */
+export const tabPanels: Partial<Record<TabKey, ComponentType<DetailPanelProps>>> =
+  { display: ({ item }) => <DisplayPanel item={item} /> };
+
+/**
+ * Tab list for one item. Rule rows are read through the shared J#28 hooks, one per collection
+ * some tab of this type depends on; the others are not requested. The hook list is constant
+ * (every evidence collection) so hook order never changes between items.
+ */
+export function useDetailTabs(
+  item: Item,
+  manifest: Manifest | undefined,
+  requested: string | null,
+) {
+  const { nativeType, bag } = item.placement;
+  const { known, tabs } = tabsForNativeType(nativeType);
+  const needed = new Set<RuleName>(
+    tabs.flatMap((key) => (key === "display" ? [] : (TAB_EVIDENCE[key]?.name ?? []))),
+  );
+  const id = Number(item.id);
+  const results = new Map<RuleName, RuleResult<unknown>>();
+  for (const name of EVIDENCE_COLLECTIONS)
+    results.set(
+      name,
+      useRuleRow(name, id, needed.has(name) ? manifest : undefined) as RuleResult<unknown>,
     );
-  else if (tab === "sources" || tab === "uses")
-    content = <Relations props={props} direction={tab} />;
-  else if (tab === "set" && item.set)
-    content = (
-      <>
-        <section>
-          <h3>{item.set.name}</h3>
-          <p className="muted">
-            套装 #{item.set.id} · 各档效果分别显示，不累加。
-          </p>
-        </section>
-        {item.set.tiers.map((tier) => (
-          <section key={tier.count}>
-            <h3>{tier.count} 件效果</h3>
-            {tier.effects.map((effect, i) => (
-              <p className="original-text" key={i}>
-                {effect}
-              </p>
-            ))}
-          </section>
-        ))}
-        <section>
-          <h3>套装成员</h3>
-          <ul className="reference-list">
-            {item.set.members.map((member) => (
-              <li key={member.id}>
-                <ItemLink
-                  reference={member}
-                  focusKey={`set-${item.set!.id}-${member.id}`}
-                  {...props}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      </>
+  const resolved = resolveTabs(
+    nativeType,
+    (name) => results.get(name) ?? { status: "unconnected" },
+    { bag },
+  );
+  return {
+    known,
+    resolved,
+    shown: visibleTabs(resolved, requested),
+    active: activeTab(resolved, requested),
+    retry: () => {
+      for (const [name, result] of results)
+        if (needed.has(name) && result.status === "error") result.retry();
+    },
+  };
+}
+
+function DetailTabBar({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: ResolvedTab[];
+  active: TabKey;
+  onChange: (key: TabKey) => void;
+}) {
+  const enabled = tabs.filter((tab) => tab.status !== "unconnected");
+  return (
+    <div className="detail-tabs" role="tablist" aria-label="道具详情标签">
+      {tabs.map((tab) => {
+        const disabled = tab.status === "unconnected";
+        const index = enabled.indexOf(tab);
+        return (
+          <button
+            key={tab.key}
+            id={`detail-tab-${tab.key}`}
+            role="tab"
+            type="button"
+            aria-selected={tab.key === active}
+            aria-controls="detail-panel"
+            disabled={disabled}
+            title={disabled ? "资料未接入" : undefined}
+            tabIndex={tab.key === active ? 0 : -1}
+            onClick={() => onChange(tab.key)}
+            onKeyDown={(event) => {
+              let next = index;
+              if (event.key === "ArrowRight") next = (index + 1) % enabled.length;
+              else if (event.key === "ArrowLeft")
+                next = (index - 1 + enabled.length) % enabled.length;
+              else if (event.key === "Home") next = 0;
+              else if (event.key === "End") next = enabled.length - 1;
+              else return;
+              event.preventDefault();
+              onChange(enabled[next].key);
+              document.getElementById(`detail-tab-${enabled[next].key}`)?.focus();
+            }}
+          >
+            {disabled ? `${tab.label}（未接入）` : tab.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Panel(props: DetailPanelProps & { detail: ReturnType<typeof useDetailTabs> }) {
+  const { tab, detail } = props;
+  const current = detail.resolved.find((entry) => entry.key === tab)!;
+  if (current.status === "unconnected")
+    return <Empty title="资料未接入">此标签的资料来源尚未接入。</Empty>;
+  if (current.status === "loading") return <Loading />;
+  if (current.status === "error")
+    return (
+      <Empty title="资料读取失败" error action={<Retry onClick={detail.retry} />}>
+        {current.error}
+      </Empty>
     );
-  else if (tab === "quests")
-    content = item.quests?.length ? (
-      <>
-        {item.quests.map((quest) => (
-          <article className="relation-card" key={quest.id}>
-            <span className="eyebrow">{quest.role}</span>
-            <h3>{quest.name}</h3>
-            <p>数量：{quest.quantity}</p>
-            <p className="muted">关联任务页面尚未接入。</p>
-          </article>
-        ))}
-      </>
-    ) : (
-      <Empty title="暂未收录关联任务">保留道具记录，等待后续资料接入。</Empty>
-    );
-  else if (tab === "formations")
-    content = item.formations?.length ? (
-      <Paged
-        params={params}
-        update={update}
-        prefix={`${item.id}-formations-`}
-        sizes={[3, 5, 10]}
-        rows={item.formations.map((formation) => (
-          <article className="relation-card" key={formation.id}>
-            <h3>{formation.name}</h3>
-            <Stats rows={formation.stats} />
-            <p className="original-text">{formation.effect}</p>
-          </article>
-        ))}
-      >
-        <p className="muted">按加成方案展示，不展开六宠组合。</p>
-      </Paged>
-    ) : (
-      <Empty title="暂未收录配合的阵容">不代表这只宠物没有阵容加成。</Empty>
-    );
+  const Content = tabPanels[tab];
+  return Content ? (
+    <Content {...props} />
+  ) : (
+    <Empty title="标签内容待接入">此标签的内容由后续任务接入。</Empty>
+  );
+}
+
+export function ItemDetails(props: ItemDetailsProps) {
+  const { item, manifest, params, update, back } = props;
+  const detail = useDetailTabs(item, manifest, params.get(TAB_PARAM));
+  const { active } = detail;
+  const label = TAB_LABELS[active];
   return (
     <div className="detail-inner">
       <button className="button back-button" onClick={back}>
         <ArrowLeft />
-        返回
-        {history.state?.journal?.fromItem ||
-        (history.state?.journal?.depth || 0) > 1
-          ? "上一页"
-          : "列表"}
+        {history.state?.journal?.fromItem ? "返回上一页" : "返回列表"}
       </button>
       <header className="detail-heading">
-        <ItemIcon item={item} />
+        <span
+          className="item-icon"
+          role="img"
+          aria-label="图标资料未接入"
+          title="图标资料未接入"
+        >
+          <PackageOpen />
+        </span>
         <div>
-          <span className="eyebrow">
-            道具 #{item.id}
-            {item.form && ` · ${item.form}版`}
-          </span>
+          <span className="eyebrow">道具 #{item.id}</span>
           <h2 id="detail-title" tabIndex={-1}>
-            <ItemName item={item} />
+            {item.name}
           </h2>
-          <p className="category-path">
-            {item.path.length
-              ? item.path.map((node) => node.label).join(" / ")
-              : "分类尚未辨识"}
+          <p
+            className="category-path"
+            data-category-status={item.category.status}
+          >
+            {categoryLabel(item)}
           </p>
         </div>
       </header>
-      <Tabs
-        tabs={tabs}
-        value={tab}
-        label="道具详情标签"
-        onChange={(value) => update({ tab: value })}
+      <DetailTabBar
+        tabs={detail.shown}
+        active={active}
+        onChange={(key) =>
+          update({ [TAB_PARAM]: key === "display" ? null : key })
+        }
       />
       <div
         className="detail-body"
+        id="detail-panel"
         role="tabpanel"
-        aria-label={tabs.find(([key]) => key === tab)?.[1]}
+        aria-labelledby={`detail-tab-${active}`}
+        data-tab={active}
+        data-type-known={detail.known}
       >
-        {content}
+        <Panel {...props} tab={active} detail={detail} />
       </div>
     </div>
   );
