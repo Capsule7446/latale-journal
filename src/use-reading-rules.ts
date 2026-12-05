@@ -114,6 +114,30 @@ export function useRuleRow<K extends RuleName>(
   );
 }
 
+/**
+ * For each named collection: does the verified package hold at least one row of it? A declared but
+ * empty collection means the producer has not exported it (资料未接入), not that an item has no record.
+ * Pass `items` undefined to skip the read (state stays `loading`).
+ */
+export function useCollectionsExported(
+  names: readonly RuleName[],
+  items: Manifest | undefined,
+) {
+  return useRuleQuery<Map<RuleName, boolean>>(
+    items,
+    `exported\n${names.join(",")}`,
+    async (source) => {
+      const { collections } = (await source.reader()).manifest;
+      return new Map(
+        names.map((name) => [
+          name,
+          (collections.find((entry) => entry.name === name)?.count ?? 0) > 0,
+        ]),
+      );
+    },
+  );
+}
+
 /** One page of a collection; an empty page is reported as 无记录. */
 export function useRuleRows<K extends RuleName>(
   name: K,

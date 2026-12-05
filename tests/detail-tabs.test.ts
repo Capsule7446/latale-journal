@@ -165,8 +165,10 @@ test("展示永远在；没有资料依据的标签写未接入，不写无记�
     unconnected.slice(1).map((tab) => tab.status),
     Array(10).fill("unconnected"),
   );
-  // 镶嵌（作材料时）has no collection in the contract yet, so even a connected package says 未接入.
-  const material = resolveTabs("3/1", every("absent"), { bag: "other" });
+  // 镶嵌（作材料时）needs the producer's enchantOperations: not exported yet → 未接入 (J#23).
+  const material = resolveTabs("3/1", every("absent"), { bag: "other" }, (name) =>
+    name === "enchantOperations" ? false : undefined,
+  );
   assert.deepEqual(
     material.map((tab) => [tab.key, tab.status]),
     [
@@ -257,7 +259,9 @@ test("存在的行不等于有内容：空记录不出标签", () => {
   assert.deepEqual(keys("1/1", growth(["advance"])), ["display", "advance"]);
   assert.deepEqual(keys("1/1", growth([])), ["display"]);
   // 任务栏的用途不含任务提交。
-  const submit = only("itemUses", { entries: [{ use: "questSubmit" }] });
+  const submit = only("itemUses", {
+    entries: [{ use: "questSubmit", role: "material" }],
+  });
   assert.deepEqual(keys("4/1", submit, "quests"), ["display"]);
   assert.deepEqual(keys("2/1", submit, "consumables"), ["display", "uses"]);
   // 材料：本件当主件的不算材料。

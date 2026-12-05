@@ -1667,6 +1667,31 @@ legend {
 .fact-list dd {
   margin: 0;
 }
+/* 消耗品栏／其他栏标签 (J#23) */
+.use-row {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
+}
+.use-product {
+  display: inline-block;
+}
+.beauty-activation {
+  margin-top: 4px;
+}
+.beauty-activation th {
+  width: 6em;
+}
+.title-book {
+  margin-top: 16px;
+}
+.title-book-table .title-attributes {
+  margin: 4px 0 0;
+  color: var(--muted-foreground);
+}
+.enchant-material-table .either-of {
+  display: inline;
+}
 .enchant-group,
 .pool {
   border: 1px solid var(--border);

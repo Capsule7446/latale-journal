@@ -1,4 +1,5 @@
 import type { RuleRows } from "../contracts/reading-rules-v1/types.d.ts";
+import { isUseListed } from "./tabs/consume/use-groups.ts";
 
 /**
  * Detail tabs by 道具类型 (PANELS 三～八). Pure data and rules: no React, no requests, so the
@@ -187,11 +188,18 @@ type Evidence<K extends RuleName = RuleName> = {
   name: K;
   /** The row exists; does it actually hold something this tab would show? */
   has: (row: Row<K>, context: Context) => boolean;
+  /**
+   * Collections the producer must have exported (at least one row anywhere in the package) before
+   * this tab can answer. A declared-but-empty one means 资料未接入 for every item, which is not the
+   * same as "this item has no record".
+   */
+  requires?: readonly RuleName[];
 };
 const evidence = <K extends RuleName>(
   name: K,
   has: Evidence<K>["has"] = () => true,
-) => ({ name, has }) as unknown as Evidence;
+  requires?: readonly RuleName[],
+) => ({ name, has, requires }) as unknown as Evidence;
 
 /**
  * The reading-rules collection (keyed by public item id) that proves a tab has data.
@@ -205,8 +213,13 @@ export const TAB_EVIDENCE: Record<Exclude<TabKey, "display">, Evidence | null> =
     (row) => row.lines.length > 0 || row.pools.length > 0,
   ),
   enchant: evidence("itemEnchantSettings"),
-  // Reverse view of the enchant rules (which materials make which result): not in the contract yet.
-  "enchant-material": null,
+  // Reverse view of the enchant rules: the item is a material of some operation (itemUses →
+  // enchantOperations). Until the producer exports the operations the tab stays 未接入.
+  "enchant-material": evidence(
+    "itemUses",
+    (row) => row.entries.some((entry) => entry.use === "enchantMaterial"),
+    ["enchantOperations"],
+  ),
   effects: evidence(
     "itemUseEffects",
     (row) =>
@@ -242,11 +255,14 @@ export const TAB_EVIDENCE: Record<Exclude<TabKey, "display">, Evidence | null> =
   ),
   position: evidence("gemItemPositions"),
   parts: evidence("puppetFashionPacks", (row) => row.parts.length > 0),
-  // PANELS 六: 任务栏的用途不含任务提交（在关联任务）。
+  // PANELS 六: 任务栏的用途不含任务提交（在关联任务）；四: 消耗品栏、其他栏只列各自的用途分组。
   uses: evidence("itemUses", (row, { bag }) =>
-    row.entries.some((entry) => bag !== "quests" || entry.use !== "questSubmit"),
+    row.entries.some((entry) => isUseListed(bag, entry)),
   ),
-  dreamling: evidence("dreamlingFragments"),
+  dreamling: evidence("dreamlingFragments", () => true, [
+    "dreamlingFragments",
+    "dreamlings",
+  ]),
   quests: evidence(
     "itemQuestLinks",
     (row) => row.links.length > 0 || row.ownerQuestRaw !== null,
@@ -254,7 +270,7 @@ export const TAB_EVIDENCE: Record<Exclude<TabKey, "display">, Evidence | null> =
   openbox: evidence("openBoxContents", (row) => row.results.length > 0),
   exchange: evidence("itemExchangeResults", (row) => row.result !== null),
   codex: evidence("monsterCards", (row) => row.effects.length > 0),
-  stages: evidence("seedStages", (row) => row.levels.length > 0),
+  stages: evidence("seedStages", (row) => row.levels.length > 0, ["seedStages"]),
   potential: evidence(
     "petPotentials",
     (row) => row.tiers.length > 0 || row.activationMaterials.length > 0,
@@ -286,14 +302,31 @@ export type ResolvedTab = {
   error?: string;
 };
 
+/** Collections some tab needs the producer to have exported at all (see `Evidence.requires`). */
+export const REQUIRED_COLLECTIONS: readonly RuleName[] = [
+  ...new Set(
+    Object.values(TAB_EVIDENCE).flatMap((entry) => entry?.requires ?? []),
+  ),
+].sort();
+
+/**
+ * Whether the verified package holds at least one row of the collection.
+ * `false`: declared but empty (not exported yet); `undefined`: not known (still loading, or the
+ * package could not be read) — the tab then follows its own record read.
+ */
+export type ExportedReader = (name: RuleName) => boolean | undefined;
+
 export function tabStatus(
   key: TabKey,
   read: RuleReader,
   context: Context,
+  exported?: ExportedReader,
 ): Pick<ResolvedTab, "status" | "error"> {
   if (key === "display") return { status: "ready" };
   const proof = TAB_EVIDENCE[key];
   if (!proof) return { status: "unconnected" };
+  if (proof.requires?.some((name) => exported?.(name) === false))
+    return { status: "unconnected" };
   const snapshot = read(proof.name);
   if (snapshot.status === "error")
     return { status: "error", error: snapshot.error };
@@ -309,11 +342,12 @@ export function resolveTabs(
   nativeType: string | null,
   read: RuleReader,
   context: Context,
+  exported?: ExportedReader,
 ): ResolvedTab[] {
   return tabsForNativeType(nativeType).tabs.map((key) => ({
     key,
     label: TAB_LABELS[key],
-    ...tabStatus(key, read, context),
+    ...tabStatus(key, read, context, exported),
   }));
 }
 
