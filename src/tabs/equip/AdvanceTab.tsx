@@ -26,7 +26,7 @@ function Recipes({ id }: { id: number }) {
               resultLabel="升级成"
               showPartChange
             />
-            <p className="muted">升阶费用（Ely）本版资料未导出，未接入。不含模拟。</p>
+            <p className="muted">升阶费用（Ely）本版资料未导出，未接入。</p>
           </Section>
         )
       }

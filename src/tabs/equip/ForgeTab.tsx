@@ -85,7 +85,7 @@ function ForgeBody({ id, links }: { id: number; links: RuleRows["itemGrowthLinks
           )}
         </Gate>
       )}
-      <p className="muted">普通强化的费用（Ely）本版资料未导出，未接入。不含模拟。</p>
+      <p className="muted">普通强化的费用（Ely）本版资料未导出，未接入。</p>
     </>
   );
 }

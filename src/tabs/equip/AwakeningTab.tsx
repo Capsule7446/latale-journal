@@ -79,27 +79,30 @@ function Stages({ stageIds }: { stageIds: number[] }) {
   const result = useRuleRowsByIds("equipmentAwakeningStages", stageIds, manifest);
   return (
     <Gate result={result} what="觉醒阶段">
-      {(stages) => (
+      {(stages) => {
+        const ordered = [...stages.values()].sort((a, b) => a.step - b.step);
+        return (
         <>
-          {[...stages.values()]
-            .sort((a, b) => a.step - b.step)
-            .map((stage) => (
-              <StageSection key={stage.id} stage={stage} />
-            ))}
+          {ordered.map((stage) => (
+            <StageSection key={stage.id} stage={stage} />
+          ))}
+          {/* J#11 mount point: 觉醒模拟在此渲染，入参 ordered（按 step 排序的阶段行，含 poolId）。 */}
+          <div data-simulation-slot="awakening" />
           {stages.size < stageIds.length && (
             <p className="muted">
               有 {stageIds.length - stages.size} 个阶段编号在资料中没有记录，已保留不列。
             </p>
           )}
         </>
-      )}
+        );
+      }}
     </Gate>
   );
 }
 
 /**
  * 觉醒词条（装备觉醒）：按阶段分组全部展开、不分页；各阶段的材料与 Ely，候选按原顺序。
- * 不给 85%，不写几率或命中率（觉醒模拟是否启用待用户裁决，J#11 再加）。
+ * 不给 85%，不写几率或命中率。J#11 的觉醒模拟挂在 Stages 末尾的标记处（stages 已按 step 排序）。
  */
 export function AwakeningTab() {
   const id = useItemId();
