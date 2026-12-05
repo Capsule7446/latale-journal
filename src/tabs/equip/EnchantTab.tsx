@@ -10,6 +10,13 @@ import {
 } from "../shared/format";
 import { MaterialList } from "../shared/parts";
 import {
+  ACTION_LABEL,
+  ENCHANT_TYPES,
+  alternativeSlots,
+  seriesOperations,
+} from "./enchant-rules";
+import type { Operation, SeriesRow } from "./enchant-rules";
+import {
   Gate,
   ItemRefView,
   Rule,
@@ -21,42 +28,9 @@ import {
   useTabEnv,
 } from "../shared/rule-data";
 
-type Operation = RuleRows["enchantOperations"];
 type Option = RuleRows["enchantOptions"];
-type SeriesRow = RuleRows["enchantOperationSeries"];
-
-/** 规则按 _EnchantType 分四组；超级、降级的含义未证，只列原值。 */
-export const ENCHANT_TYPES: readonly { type: number; label: string; unproven?: boolean }[] = [
-  { type: 1, label: "普通" },
-  { type: 2, label: "超级", unproven: true },
-  { type: 3, label: "降级", unproven: true },
-  { type: 4, label: "洗练" },
-];
-
-export const ACTION_LABEL: Record<Operation["action"], string> = {
-  addOption: "添加词条",
-  accumulate: "累加",
-  replace: "替换",
-  changeGroup: "换组",
-  advanceOption: "升级词条",
-  downgrade: "降级",
-  remove: "移除",
-  unverified: "含义未证",
-};
 
 const SCHEME_NUMBER = ["一", "二", "三", "四", "五", "六"];
-
-/** Operations of the proven series whose prerequisite type equals the item's own option type. */
-export function seriesOperations(
-  operations: readonly Operation[],
-  series: ReadonlyMap<number, SeriesRow>,
-  optionType: number,
-) {
-  return operations.filter(
-    (operation) =>
-      series.has(operation.id) && operation.prerequisite.optionType === optionType,
-  );
-}
 
 function OperationMaterials({
   operation,
@@ -65,13 +39,14 @@ function OperationMaterials({
   operation: Operation;
   choice: SeriesRow["materialChoice"] | undefined;
 }) {
-  if (choice?.state !== "eitherOfSlots")
+  const slots = alternativeSlots(choice);
+  if (slots.length === 0)
     return <MaterialList materials={operation.materials} />;
   const chosen = operation.materials.filter((material) =>
-    choice.slots.includes(material.slot),
+    slots.includes(material.slot),
   );
   const others = operation.materials.filter(
-    (material) => !choice.slots.includes(material.slot),
+    (material) => !slots.includes(material.slot),
   );
   return (
     <>
