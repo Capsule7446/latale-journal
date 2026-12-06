@@ -193,7 +193,7 @@ test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(panel(page)).toContainText("不是掉卡率");
   });
 
-  test("兑换物 4/6：只有展示与兑换成；兑换成一对一并带数量、可跳转", async ({ page }) => {
+  test("兑换物 4/6：只有展示与兑换成；兑换成一对一、数量未证（null 不写 × 1）、可跳转", async ({ page }) => {
     await mount(page, rules, retyped);
     await open(page, EXCHANGE_ITEM);
     expect(await tabNames(page)).toEqual(["展示", "兑换成"]);

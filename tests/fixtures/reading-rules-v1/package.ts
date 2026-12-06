@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { versionInput } from "../../../contracts/reading-rules-v1/read.mjs";
+// validate.mjs ships no declaration file (adding one would change the contract identity).
+import {
+  byteBoundedCollections,
+  pageByteLimit,
+  // @ts-expect-error TS7016
+} from "../../../contracts/reading-rules-v1/validate.mjs";
 import type {
   RuleManifest,
   RuleRows,
@@ -72,8 +78,25 @@ export function buildRulesPackage(
       first: number;
       last: number;
     }> = [];
-    for (let offset = 0; offset < rows.length; offset += PAGE_SIZE) {
-      const block = rows.slice(offset, offset + PAGE_SIZE);
+    // Byte-bounded collections (R2/R3): as many consecutive rows as fit in 1 MiB, at most
+    // PAGE_SIZE and at least one; everything else keeps full PAGE_SIZE pages.
+    const byteBounded = (byteBoundedCollections as readonly string[]).includes(name);
+    const envelope = Buffer.byteLength(
+      JSON.stringify({ formatVersion: "reading-rules-v1", collection: name, rows: [] }) + "\n",
+    );
+    for (let offset = 0; offset < rows.length; ) {
+      let end = Math.min(offset + PAGE_SIZE, rows.length);
+      if (byteBounded) {
+        let bytes = envelope, n = 0;
+        end = offset;
+        while (end < rows.length && n < PAGE_SIZE) {
+          const next = bytes + Buffer.byteLength(JSON.stringify(rows[end])) + (n > 0 ? 1 : 0);
+          if (n > 0 && next > pageByteLimit) break;
+          bytes = next; end++; n++;
+        }
+      }
+      const block = rows.slice(offset, end);
+      offset = end;
       const bytes = Buffer.from(
         JSON.stringify({
           formatVersion: "reading-rules-v1",
