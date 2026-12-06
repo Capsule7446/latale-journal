@@ -127,10 +127,20 @@ wiki-data#4（specialUpgrades）与 wiki-data#9（任务栏）发现的剩余缺
 |---|---|---|---|
 | 持有要求 | `holdRequirement` 角色**早已在枚举里**（与 `consume` 分开，不并入四组），本轮不新增角色。quests-v1 把 Type 3「所需道具」（`holdItem`）归 `goal`，与其 `consume` 配对表示「持有并交付」；reading-rules 的 `goal` 与它一致，Type 3 继续归 `goal`。`holdRequirement` 只给读法已证的持有要求（R2 对条件 2/1 的语义目前未证，故 11.2.1.1 可以没有行）。quests-v1 不改 | 无（样本补一条带数量的 `holdRequirement`） | 保持现状；条件 2/1 读法证明后再导 |
 | 兑换数量 | `ITEM_INTERCHANGE` 只有（`_Item_ExchangeID`，`_Item_TargetID`）两列、99 行，**没有数量来源**，占位 1 作废 | `itemExchangeResults.count` 改为 `null` 或正整数；`0`、省略都拒绝。11.2.1.1 全部写 `null`＝未证 | 99 行 `count` 全写 `null`；前端显示「数量未证」，不写 × 1 |
-| 开包同行成组 | `GAMBLE_REWARD` 一行最多五件加 `_Ely`；同行是一组 | `results[].group`：正整数，来源行序从 1 起；同行多件与行内 Ely 同组。组与组之间是全得还是抽一**未证**（机率全表为 0） | 同行多件各占一项但同组号；去重只能在整组相同（各件与 Ely 都相同）时进行，不能再按单件去重 |
-| 箱子自身消耗数量 | 来源存在：`GAMBLE` 消耗槽里与行 ID 相同的那个槽的 `_Consumption_ITEMCount`（可在 1-1 或 1-2 槽） | `openBoxContents.boxCount`：正整数或 `null`（没有 `GAMBLE` 行）。`keys` 仍只收钥匙，不含箱子自己 | 导出 `boxCount` |
+| 开包同行成组 | `GAMBLE_REWARD` 一行最多五件加 `_Ely`；同行是一组 | `results[].group`：正整数，编号规则见下文「R3 补充说明」第 3 条；同行多件与行内 Ely 同组。组与组之间是全得还是抽一**未证**（机率全表为 0） | 同行多件各占一项但同组号；去重只能在整组相同（各件与 Ely 都相同）时进行，不能再按单件去重 |
+| 箱子自身消耗数量 | 来源存在：`GAMBLE` 消耗槽里与行 ID 相同的那个槽的 `_Consumption_ITEMCount`（可在 1-1 或 1-2 槽） | `openBoxContents.boxCount`：正整数或 `null`（没有 `GAMBLE` 行，或有 `GAMBLE` 行但消耗槽里没有箱子自身时也为 `null`，见「R3 补充说明」第 2 条）。`keys` 仍只收钥匙，不含箱子自己 | 导出 `boxCount` |
 | 奖励档次序 | `QUEST._Rank{n}_ID1` 的 n 即档次序 | `itemQuestLinks.links[].rank`：1～3 或 `null`；只有 `reward` 带，其余角色 `null`。与 quests-v1 `itemLinks` 的 `rank` 同义；`rewardTierId` 仍是 `questRewardTiers` 行号 | R4 `itemEdges` 已有 `rank`，直接写入 |
 | 大集合字节分页 | 与 `itemUses` 相同算法：每页取尽可能多的连续行直到再加一行就超过 1 MiB 或满 1024 行；至少一行 | `validate.mjs` 的 `byteBoundedCollections` 增加 `petPotentials`、`petFormationLinks`、`beautyStyles`；清单校验对它们改为「单页 ≤ 1 MiB 或只有一行」，页不必满 1024 行 | 三个集合导出时按字节分页 |
 | 契约身份清单 | 见上节：13 个文件，不含 `samples.mjs` | `scripts/verify-reading-version.mjs` 改正 | 生产者清单若含 `samples.mjs`，要去掉 |
+
+### R3 补充说明（journal#33，wiki-data#28 重导后补写；不改任何字段或枚举）
+
+| # | 项 | 规则 | 原因 |
+|---|---|---|---|
+| 1 | 无成品的特效升级行 | `specialUpgrades` **不导出** `_ThirdProperID=0` 的行（11.2.1.1 共 444 行，`_ThirdChance`、`_ThirdNum` 也全为 0）；`result` 保持不可空，不放宽为 `null` | 这些行没有成品，不构成「（成品，材料）」关系，也没有概率或数量可展示；导出会逼 `result` 可空，让每个读取方都要处理「没有成品」。不导出的行不等于「游戏里没有」，前端不得据此显示「无特效升级」之类的结论，只显示导出的条目 |
+| 2 | `boxCount` 为 `null` | 两种情况都写 `null`＝未知：没有 `GAMBLE` 行；**有 `GAMBLE` 行，但消耗槽里没有箱子自身**（11.2.1.1 仅箱子 `302597386`，消耗槽只有两个钥匙类道具）。不写 0 或 1 | 数量来源只有消耗槽里与行 ID 相同的槽，找不到来源就是未知。前端显示「数量未证」，不写 × 1 |
+| 3 | `results[].group` 编号 | 只给**有结果**的 `GAMBLE_REWARD` 行编号：同一箱子的行按 `_RowId` 升序，从 1 起连续，不留空缺（不保留源行序号）。同行多件与行内 Ely 同组。没有任何结果的行不占号；整组重复被丢弃的行也不占号（后出现的整组不列）。去重只在整组逐项相同（各件的道具原 ID 与数量按槽序，加上 Ely）时进行，**件序不同视为不同组**，单件相同而整组不同的各自保留 | 组号只表达「同行成组」，不承载源行位置；连续编号让读取方不必处理空缺。组与组之间是全得还是抽一仍未证 |
+
+校验器（`world.mjs`）只要求 `group` 为正整数、`boxCount` 为正整数或 `null`；连续、升序与去重属于资料仓库的生产规则，契约不新增校验，也未改 schema。
 
 [samples.mjs](samples.mjs) 增加 R3 的合法样本（三张表各一条特效升级、`rank`、`group`、`boxCount`、`count: null`）、变体（只有一张表有的条目、四种角色的 `rank` 为 `null`、`boxCount: null`）和错误样本（表名自造、`applicableTable` 挑表、缺材料、`rank` 越界或缺失、缺组号、`boxCount` 为 0、兑换数量为 0 或缺失）。
