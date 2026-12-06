@@ -166,7 +166,9 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await expect(tiers).toHaveCount(multi.rewards.tiers.length);
     for (let at = 0; at < multi.rewards.tiers.length; at++) {
       await expect(tiers.nth(at)).toHaveAttribute("open", "");
-      await expect(tiers.nth(at).locator("summary")).toHaveText(`第 ${multi.rewards.tiers[at].rank} 档`);
+      await expect(tiers.nth(at).locator("summary")).toHaveText(
+        `第 ${multi.rewards.tiers[at].rank} 档 · 奖励行 #${multi.rewards.tiers[at].rewardId}`,
+      );
     }
     // each tier shows its own numbers; the sum of the tiers' ely appears nowhere
     const resolved = multi.rewards.tiers.flatMap((tier) => (tier.state === "resolved" ? [tier] : []));
