@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, PackageOpen } from "lucide-react";
+import { GameIcon } from "../icons/GameIcon";
 import type { QuestIndexRow } from "../../contracts/quests-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
 import { markOrigin, originOf } from "../navigation";
@@ -210,6 +211,13 @@ function PieceView({ piece, links }: { piece: Piece; links: Links }) {
     // A link only when both packages know the item; a missing target stays plain text.
     return (
       <span className="quest-item" data-item-id={piece.id}>
+        <GameIcon
+          target={{ kind: "item", id: piece.id }}
+          placeholder={<PackageOpen />}
+          unconnectedText="图标资料未接入"
+          className="quest-item-icon"
+          decorative
+        />
         {piece.name !== null ? (
           links.item(piece.id) ? (
             <ItemOpen id={piece.id} links={links}>

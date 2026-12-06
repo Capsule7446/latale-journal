@@ -3,6 +3,9 @@ import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { ArrowLeft, ChevronRight, ImageOff, Search, X } from "lucide-react";
 import { CheckLabel, Empty, Loading, Pager, Retry } from "./components";
 import { pageState } from "./catalog";
+import { GameIcon } from "./icons/GameIcon";
+import { placeholderText } from "./icons/icon-text";
+import { useIcon } from "./icons/use-icons";
 import type { Item } from "./item-data";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import type { Patch, Update } from "./navigation";
@@ -90,6 +93,22 @@ function ChanceText({ chance, label }: { chance: Chance; label: string }) {
   return null;
 }
 
+/** The facts-list line for the header icon: same states and wording as the icon's tooltip. */
+function IconFact({ style }: { style: BeautyStyle }) {
+  const view = useIcon({
+    kind: "frame",
+    resourceId: style.icon.resourceId,
+    index: style.icon.index,
+  });
+  return view.status === "ok" ? (
+    <dd data-icon-fact="ok">已显示</dd>
+  ) : (
+    <dd className="muted" data-icon-fact={view.status}>
+      {placeholderText(view, "图标未接入")}
+    </dd>
+  );
+}
+
 function StyleDetail({
   style,
   nameOf,
@@ -114,14 +133,12 @@ function StyleDetail({
         返回列表
       </button>
       <header className="detail-heading">
-        <div
-          className="item-icon beauty-icon"
-          role="img"
-          aria-label="图标未接入"
-          title="图标未接入"
-        >
-          <ImageOff />
-        </div>
+        <GameIcon
+          target={{ kind: "frame", resourceId: style.icon.resourceId, index: style.icon.index }}
+          placeholder={<ImageOff />}
+          unconnectedText="图标未接入"
+          className="beauty-icon"
+        />
         <div>
           <p className="category-path">美容美发 › {partLabel(style.position)}</p>
           <h2 id="detail-title" tabIndex={-1}>
@@ -164,7 +181,7 @@ function StyleDetail({
             </div>
             <div>
               <dt>图标</dt>
-              <dd className="muted">图标未接入</dd>
+              <IconFact style={style} />
             </div>
           </dl>
         </div>
@@ -513,9 +530,13 @@ export function BeautyPage({
                     aria-current={selected?.id === style.id ? "true" : undefined}
                     onClick={() => select(style.id)}
                   >
-                    <span className="item-icon beauty-icon" aria-hidden="true" title="图标未接入">
-                      <ImageOff />
-                    </span>
+                    <GameIcon
+                      target={{ kind: "frame", resourceId: style.icon.resourceId, index: style.icon.index }}
+                      placeholder={<ImageOff />}
+                      unconnectedText="图标未接入"
+                      className="beauty-icon"
+                      decorative
+                    />
                     <span className="result-copy">
                       <span className="game-name">{style.name ?? "款式名称未收录"}</span>
                       <small>

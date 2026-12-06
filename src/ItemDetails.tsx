@@ -32,6 +32,7 @@ import {
 import type { ResolvedTab, RuleName, TabKey } from "./detail-tabs";
 import { consumeTabPanels } from "./tabs/consume";
 import { equipTabPanels } from "./tabs/equip";
+import { GameIcon } from "./icons/GameIcon";
 import { otherTabPanels } from "./tabs/other";
 import { petTabPanels } from "./tabs/pet";
 import { questTabPanels } from "./tabs/quest";
@@ -688,14 +689,11 @@ export function ItemDetails(props: ItemDetailsProps) {
         </span>
       </div>
       <header className="detail-heading">
-        <span
-          className="item-icon"
-          role="img"
-          aria-label="图标资料未接入"
-          title="图标资料未接入"
-        >
-          <PackageOpen />
-        </span>
+        <GameIcon
+          target={{ kind: "item", id: Number(item.id) }}
+          placeholder={<PackageOpen />}
+          unconnectedText="图标资料未接入"
+        />
         <div>
           <span className="eyebrow">道具 #{item.id}</span>
           <h2 id="detail-title" tabIndex={-1}>

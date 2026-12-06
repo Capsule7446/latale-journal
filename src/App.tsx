@@ -5,6 +5,7 @@ import {
   ScrollText,
   Monitor,
   Moon,
+  PackageOpen,
   Rainbow,
   Scissors,
   Settings2,
@@ -16,6 +17,9 @@ import { BEAUTY_VIEW, VIEW_KEY, isBeautyView, viewPatch } from "./beauty";
 import { Empty, Loading, Pager, Retry } from "./components";
 import { Filters } from "./Filters";
 import { ItemDetails } from "./ItemDetails";
+import { GameIcon } from "./icons/GameIcon";
+import { iconsNoticeText } from "./icons/icon-text";
+import { useIconsNotice } from "./icons/use-icons";
 import { useDetailExpanded } from "./detail-layout";
 import { ItemCatalogContext } from "./item-catalog";
 import { categoryLabel } from "./item-data";
@@ -194,6 +198,7 @@ export function App() {
   );
   const page = pageState(params, filtered.length);
   const coverage = data.release?.manifest.coverage;
+  const iconsNotice = useIconsNotice();
   const coverageText = coverage
     ? coverage.kind === "producer-test-subset"
       ? `真实测试子集：${coverage.count.toLocaleString("zh-CN")} / ${coverage.fullPublicCount.toLocaleString("zh-CN")} 条公开道具，仅搜索此测试范围。`
@@ -256,6 +261,16 @@ export function App() {
                 ? "真实基础资料"
                 : "资料未接入"}
         </span>
+        {iconsNotice.status === "ready" && iconsNoticeText(iconsNotice.manifest) && (
+          <span data-testid="icons-notice" role="note">
+            {iconsNoticeText(iconsNotice.manifest)}
+          </span>
+        )}
+        {iconsNotice.status === "error" && (
+          <span data-testid="icons-notice" role="note">
+            图标资料读取失败：{iconsNotice.message}
+          </span>
+        )}
       </div>
       <div className="app-frame">
         <header className="site-header">
@@ -393,6 +408,12 @@ export function App() {
                               }
                               onClick={() => selectItem(item.id)}
                             >
+                              <GameIcon
+                                target={{ kind: "item", id: Number(item.id) }}
+                                placeholder={<PackageOpen />}
+                                unconnectedText="图标资料未接入"
+                                decorative
+                              />
                               <span className="result-copy">
                                 <span className="game-name">{item.name}</span>
                                 <small>

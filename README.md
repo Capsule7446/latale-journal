@@ -36,6 +36,8 @@ ITEMS_STATIC_DIRECTORY=local-data/items-v1
 
 重新启动 `npm run dev`。`ITEMS_STATIC_DIRECTORY` 只给开发／预览服务提供只读静态文件挂载；不会打包游戏 JSON，也不会进入浏览器配置。不要提交 `.env.local` 或全量资料。已有独立静态主机时，只设置 `VITE_ITEMS_DATA_ROOT` 为该入口，跨域主机需允许本站读取。
 
+图标包（`icons-v1`，journal#36）用同样的两个变量：`VITE_ICONS_DATA_ROOT=/data/icons-v1/`、`ICONS_STATIC_DIRECTORY=<含 current.json 与 files/ 的目录>`。不设置时道具、美容、任务各处图标位保持「图标资料未接入」。读取顺序是 pointer → manifest（契约身份、版本身份）→ 分片（字节数与 SHA-256）→ 图片（字节数、SHA-256、32×32 无损 WebP 头）；任何一步失败显示「图标读取失败」，不当作没有图标，文字不受影响。缺图按契约六个原因显示固定提示。`workspace-candidate` 与 `producer-test-subset` 清单也会打开，页面顶栏标明「候选资料／测试子集」。
+
 配置写入构建 HTML 的 `items-data-root` 元信息，JS 不包含资料版本或全量资料。标准地址为 `/data/items-v1/current.json`。浏览器依次验证 pointer、manifest、items 的共用 Schema、冻结契约身份、字节数、SHA-256、资料版本与覆盖范围后整包展示；请求或校验失败可重试。点击“检查资料更新”重新读取入口，新包失败时保留本次会话已验证的旧版。
 
 1. 名称支持字面包含、NFKC 与英文大小写归一；纯数字只精确查道具编号。同名不同编号分别保留。

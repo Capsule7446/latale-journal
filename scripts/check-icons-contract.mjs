@@ -18,4 +18,9 @@ for (const name of identity.files) {
   if (!readFileSync(file).equals(frozen))
     throw new Error(`契约文件与锁定提交 ${commit} 不一致：${name}`);
 }
+// 前端锁定的身份必须与随构建发布的契约一致，否则加载器会按旧身份拒绝（或误信）图标包。
+const frontend = readFileSync("src/icons/icons-contract-lock.ts", "utf8");
+const pinned = (name) => frontend.match(new RegExp(`${name}:\\s*"([a-f0-9]+)"`))?.[1];
+if (pinned("sha256") !== sha256 || pinned("sourceCommit") !== commit)
+  throw new Error(`src/icons/icons-contract-lock.ts 与 LOCK.md 不一致：${pinned("sha256")}/${pinned("sourceCommit")} ≠ ${sha256}/${commit}`);
 console.log(`icons-v1 contract verified: ${commit} / ${sha256}`);

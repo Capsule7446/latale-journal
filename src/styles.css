@@ -627,6 +627,26 @@ legend {
   height: 25px;
   color: var(--muted-foreground);
 }
+/* icons-v1 images are 32×32 pixel art: native size, nearest-neighbour, never stretched or smoothed. */
+.item-icon img.pixel-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: fill;
+  image-rendering: pixelated;
+}
+.quest-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.item-icon.quest-item-icon {
+  width: 32px;
+  height: 32px;
+}
+.item-icon.quest-item-icon > svg {
+  width: 20px;
+  height: 20px;
+}
 .result-copy {
   display: flex;
   flex-direction: column;
@@ -735,6 +755,15 @@ legend {
 .detail-heading > .item-icon img {
   width: 48px;
   height: 48px;
+}
+/* 2× the native 32×32: an integer factor keeps the pixels crisp. */
+.detail-heading > .item-icon img.pixel-icon {
+  width: 64px;
+  height: 64px;
+}
+.detail-heading > .item-icon.has-image {
+  width: 72px;
+  height: 72px;
 }
 .detail-heading > div {
   min-width: 0;
@@ -1396,6 +1425,14 @@ legend {
   .detail-heading > .item-icon img {
     width: 42px;
     height: 42px;
+  }
+  .detail-heading > .item-icon img.pixel-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .detail-heading > .item-icon.has-image {
+    width: 52px;
+    height: 52px;
   }
   .detail-heading h2 {
     font-size: 20px;
