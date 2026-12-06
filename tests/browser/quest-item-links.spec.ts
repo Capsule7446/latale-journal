@@ -68,6 +68,8 @@ function tabRow(itemId: number): RuleRows["itemQuestLinks"] {
           ? questById.get(link.questId)!.rewards.tiers.find((tier) => tier.rank === link.rank)!
               .rewardId
           : null,
+      // 契约 R3：rank＝奖励档次序，与任务包 itemLinks 的 rank 同义（只有 reward 带）。
+      rank: link.rank,
     })),
   };
 }
@@ -226,6 +228,7 @@ test.describe("道具 → 任务", () => {
       role: "goal",
       count: 2,
       rewardTierId: null,
+      rank: null,
     });
     await mount(page, { rules: rulesFor([missing]), quests: pack });
     await openItem(page, SOUL);
