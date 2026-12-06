@@ -8,7 +8,8 @@ const args=process.argv.slice(2);
 assert(args.length===2 && args[0]==='--version-dir','usage: npm run verify:rules-package -- --version-dir <versions/dataVersion>');
 const dir=path.resolve(args[1]),version=path.basename(dir),contract=new URL('../contracts/reading-rules-v1/',import.meta.url);
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const files=['README.md','build.mjs','economy.mjs','enchant.mjs','growth.mjs','read.mjs','read.d.mts','samples.mjs','schema.json','shape.mjs','systems.mjs','types.d.ts','validate.mjs','world.mjs'].sort();
+// 与 vite.config.ts、tests/fixtures/reading-rules-v1 同一份清单：不含 samples.mjs（它只是结构样本，不进内容身份，应用运行时也不会拿它算身份）。
+const files=['README.md','build.mjs','economy.mjs','enchant.mjs','growth.mjs','read.mjs','read.d.mts','schema.json','shape.mjs','systems.mjs','types.d.ts','validate.mjs','world.mjs'].sort();
 const identity=hash(files.map(f=>`${hash(readFileSync(new URL(f,contract)))}  ${f}\n`).join(''));
 assert(lstatSync(dir).isDirectory());
 const read=p=>{

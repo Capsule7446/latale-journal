@@ -31,7 +31,7 @@ const link = (
   role: QuestLink["role"],
   questId = slot,
   count: number | null = 1,
-): QuestLink => ({ slot, questId, role, count, rewardTierId: null });
+): QuestLink => ({ slot, questId, role, count, rewardTierId: null, rank: null });
 
 test("关联任务：四组按固定顺序，组内按槽位，空组不画，持有要求单列不并入", () => {
   const { groups, holds } = groupQuestLinks([

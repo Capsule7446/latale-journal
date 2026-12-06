@@ -86,7 +86,8 @@ test('新增集合里的道具引用都能被引用检查遍历，被过滤目�
   assert.deepEqual(parts, [{ id: 5002, state: 'resolved' }]);
   const itemEntries = [];
   visitItemRefs('itemGrowthLinks', validSamples.itemGrowthLinks, ref => itemEntries.push(ref));
-  assert.equal(itemEntries.length, 1);
+  // R3：特效升级每条有材料和结果两个道具引用，样本 3 条共 6 个。
+  assert.equal(itemEntries.length, 6);
 });
 test('模拟字段：称号 720 +5% 适用锻造和镶嵌、规则 782 二选一、40100101 拒绝标记', () => {
   const bonus = validSamples.successRateBonusSources;
@@ -201,18 +202,53 @@ test('R2 词条候选按组分片：每件只存组号，载荷在 affixCandidat
   assert.deepEqual(Object.keys(collections.affixCandidateSets.properties), ['id', 'lines', 'pools', 'statedMaxLines']);
   assert.equal(validSamples.itemAffixCandidates.setId, validSamples.affixCandidateSets.id);
 });
-test('R2 itemUses 按字节分页：页不必满，但单页不超过 1 MiB；其余集合仍须除末页外满页', () => {
-  assert.deepEqual([...byteBoundedCollections], ['itemUses']);
+test('R2／R3 按字节分页的集合：页不必满，但单页不超过 1 MiB；其余集合仍须除末页外满页', () => {
+  // R3：petPotentials（约 10 MB）、petFormationLinks（1.4 MB）、beautyStyles（1.05 MB）加入；其余集合不动。
+  assert.deepEqual([...byteBoundedCollections], ['itemUses', 'petPotentials', 'petFormationLinks', 'beautyStyles']);
   assert.equal(pageByteLimit, 1048576);
-  // 不满页但在限内：通过
-  assert.doesNotThrow(() => assertManifest(manifestWith('itemUses', [part('itemUses', 0, { count: 3, bytes: pageByteLimit }), part('itemUses', 1, { count: 5 })])));
-  // 多行页超过 1 MiB：拒绝
-  assert.throws(() => assertManifest(manifestWith('itemUses', [part('itemUses', 0, { count: 3, bytes: pageByteLimit + 1 })])), /invalid shard index: itemUses\/0/);
-  // 单行本身超过 1 MiB：独占一页，允许
-  assert.doesNotThrow(() => assertManifest(manifestWith('itemUses', [part('itemUses', 0, { count: 1, first: 5, last: 5, bytes: pageByteLimit + 1 })])));
-  // 行数上限不变
-  assert.throws(() => assertManifest(manifestWith('itemUses', [part('itemUses', 0, { count: pageSize + 1, last: 2000 })])));
+  for (const name of byteBoundedCollections) {
+    // 不满页但在限内：通过
+    assert.doesNotThrow(() => assertManifest(manifestWith(name, [part(name, 0, { count: 3, bytes: pageByteLimit }), part(name, 1, { count: 5 })])), name);
+    // 多行页超过 1 MiB：拒绝
+    assert.throws(() => assertManifest(manifestWith(name, [part(name, 0, { count: 3, bytes: pageByteLimit + 1 })])), new RegExp(`invalid shard index: ${name}/0`), name);
+    // 单行本身超过 1 MiB：独占一页，允许
+    assert.doesNotThrow(() => assertManifest(manifestWith(name, [part(name, 0, { count: 1, first: 5, last: 5, bytes: pageByteLimit + 1 })])), name);
+    // 行数上限不变
+    assert.throws(() => assertManifest(manifestWith(name, [part(name, 0, { count: pageSize + 1, last: 2000 })])), name);
+  }
   // 其他集合：非末页必须满 1024 行，字节不设上限（旧规则不变）
   assert.throws(() => assertManifest(manifestWith('itemSources', [part('itemSources', 0, { count: 3 }), part('itemSources', 1, { count: 5 })])), /invalid shard index: itemSources\/0/);
   assert.doesNotThrow(() => assertManifest(manifestWith('itemSources', [part('itemSources', 0, { count: pageSize, last: 1024, bytes: pageByteLimit * 4 }), part('itemSources', 1, { first: 2000, last: 2009 })])));
+});
+
+// —— R3（journal#29、#32）——
+test('R3 特效升级：按来源表分别保留，每条带材料，适用表恒为 unknown', () => {
+  const entry = collections.itemGrowthLinks.properties.specialUpgrades.items.properties;
+  assert.deepEqual(Object.keys(entry), ['slot', 'material', 'sourceTable', 'applicableTable', 'result', 'probabilityRaw']);
+  assert.deepEqual(entry.sourceTable.enum, ['UPGRADE', 'ITEM_UPGRADE2', 'EFFCETITEMUPGRADE', 'EFFECTITEMUPGRADE', 'EFFECTTITEMUPGRAD']);
+  assert.deepEqual(entry.applicableTable.enum, ['unknown']);
+  // 样本里同一（成品，材料）在三张表里概率不同，各占一条，没有被合并或相加。
+  const rows = validSamples.itemGrowthLinks.specialUpgrades;
+  assert.deepEqual(rows.map(r => [r.sourceTable, r.probabilityRaw]), [['UPGRADE', 5], ['EFFECTITEMUPGRADE', 10], ['EFFECTTITEMUPGRAD', 0]]);
+  const refs = [];
+  visitItemRefs('itemGrowthLinks', validSamples.itemGrowthLinks, ref => refs.push(ref.id));
+  assert.equal(refs.filter(id => id === 1224103).length, 3, '材料经公开道具字典引用');
+});
+test('R3 任务栏三项：奖励档次序、开包分组与箱子数量、兑换数量可空', () => {
+  assert.deepEqual(Object.keys(collections.itemQuestLinks.properties.links.items.properties), ['slot', 'questId', 'role', 'count', 'rewardTierId', 'rank']);
+  assert.ok(collections.itemQuestLinks.properties.links.items.properties.role.enum.includes('holdRequirement'));
+  assert.deepEqual(Object.keys(collections.openBoxContents.properties), ['id', 'keys', 'boxCount', 'results']);
+  assert.deepEqual(Object.keys(collections.openBoxContents.properties.results.items.properties), ['slot', 'group', 'item', 'count', 'ely']);
+  assert.equal(validSamples.itemExchangeResults.count, null, '兑换数量没有来源，样本不写占位 1');
+  const groups = validSamples.openBoxContents.results.map(r => r.group);
+  assert.deepEqual(groups, [1, 1, 2], '同一来源行的多件同组，Ely 另一行');
+});
+test('R3 契约身份清单：verify 脚本、vite、测试夹具三处一致且都不含 samples.mjs', async () => {
+  const { readFileSync } = await import('node:fs');
+  const list = text => [...text.match(/\[[^\]]*"README\.md"[^\]]*\]|\[[^\]]*'README\.md'[^\]]*\]/s)[0].matchAll(/["']([\w.]+)["']/g)].map(m => m[1]).sort();
+  const sources = ['scripts/verify-reading-version.mjs', 'vite.config.ts', 'tests/fixtures/reading-rules-v1/package.ts', 'tests/fixtures/reading-rules-v1/slice.mjs'];
+  const lists = sources.map(p => list(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')));
+  for (const [i, l] of lists.entries()) assert.deepEqual(l, lists[0], `${sources[i]} 的清单与 ${sources[0]} 不同`);
+  assert.ok(!lists[0].includes('samples.mjs'));
+  assert.equal(lists[0].length, 13);
 });

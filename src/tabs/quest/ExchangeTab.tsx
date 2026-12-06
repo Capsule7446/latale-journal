@@ -14,6 +14,12 @@ export function ExchangeTab() {
           <Section title="兑换成" note="点击兑换物后得到下列道具。">
             <p className="exchange-result" data-testid="exchange-result">
               <ItemRefView item={row.result} count={row.count} />
+              {row.count === null && (
+                <small className="muted" data-testid="exchange-count-unproven">
+                  {" "}
+                  · 数量未证
+                </small>
+              )}
             </p>
           </Section>
         )

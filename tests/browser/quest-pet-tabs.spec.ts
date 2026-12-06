@@ -200,7 +200,9 @@ test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await page.getByRole("tab", { name: "兑换成" }).click();
     const result = page.getByTestId("exchange-result");
     await expect(result).toContainText("<道具9776001>");
-    await expect(result).toContainText("× 2");
+    // 兑换数量没有来源（null）：不写成 × 1，标「数量未证」。
+    await expect(result).not.toContainText("×");
+    await expect(page.getByTestId("exchange-count-unproven")).toContainText("数量未证");
     await expect(result.locator("a")).toHaveAttribute("href", /item=9776001/);
   });
 });

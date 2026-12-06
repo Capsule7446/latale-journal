@@ -87,7 +87,10 @@ export const equipRows: Rows = {
     link(
       BATTLE,
       [route(1, 9001, "strengthen"), route(2, 9005, "advance", "changed")],
-      [{ slot: 1, result: ref(CHAIN[4]), probabilityRaw: 5000 }],
+      [
+        { slot: 1, material: ref(CHAIN[1]), sourceTable: "UPGRADE", applicableTable: "unknown", result: ref(CHAIN[4]), probabilityRaw: 5000 },
+        { slot: 2, material: ref(CHAIN[1]), sourceTable: "EFFECTITEMUPGRADE", applicableTable: "unknown", result: ref(CHAIN[4]), probabilityRaw: 10000 },
+      ],
     ),
     link(CHAIN[0], [route(1, 9002, "strengthen")]),
     link(CHAIN[1], [route(1, 9003, "strengthen")]),

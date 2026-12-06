@@ -34,31 +34,57 @@ function Recipes({ id }: { id: number }) {
   );
 }
 
-function SpecialUpgrades({ rows }: { rows: RuleRows["itemGrowthLinks"]["specialUpgrades"] }) {
+type SpecialUpgrade = RuleRows["itemGrowthLinks"]["specialUpgrades"][number];
+
+/** 按来源表分开，保持资料里的先后；不同表的同一条不合并、不取最大、不相加。 */
+function groupByTable(rows: SpecialUpgrade[]): Array<[string, SpecialUpgrade[]]> {
+  const groups = new Map<string, SpecialUpgrade[]>();
+  for (const row of rows) {
+    const group = groups.get(row.sourceTable);
+    if (group) group.push(row);
+    else groups.set(row.sourceTable, [row]);
+  }
+  return [...groups];
+}
+
+function SpecialUpgrades({ rows }: { rows: SpecialUpgrade[] }) {
   if (rows.length === 0) return null;
   return (
     <Section
       title="特效升级"
-      note="随机结果；概率是配置原值，没有证实的换算，不写成百分比。"
+      note="随机结果；概率是配置原值，没有证实的换算，不写成百分比。资料里有多张布局相同的表，游戏实际用哪张未证，故按来源表分开列出，不合并、不挑最大值、不相加。"
     >
-      <table className="rule-table special-upgrades">
-        <thead>
-          <tr>
-            <th scope="col">结果</th>
-            <th scope="col">概率（配置原值）</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.slot}>
-              <th scope="row">
-                <ItemRefView item={row.result} />
-              </th>
-              <td>{row.probabilityRaw}</td>
+      {groupByTable(rows).map(([table, group]) => (
+        <table
+          key={table}
+          className="rule-table special-upgrades"
+          data-source-table={table}
+        >
+          <caption>
+            来源表 {table}（适用表未证）
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">材料</th>
+              <th scope="col">结果</th>
+              <th scope="col">概率（配置原值）</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {group.map((row) => (
+              <tr key={row.slot}>
+                <td className="special-upgrade-material">
+                  <ItemRefView item={row.material} />
+                </td>
+                <td className="special-upgrade-result">
+                  <ItemRefView item={row.result} />
+                </td>
+                <td className="special-upgrade-probability">{row.probabilityRaw}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
     </Section>
   );
 }

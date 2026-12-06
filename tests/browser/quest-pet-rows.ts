@@ -46,7 +46,8 @@ const link = (
   role: RuleRows["itemQuestLinks"]["links"][number]["role"],
   count: number | null,
   rewardTierId: number | null = null,
-) => ({ slot, questId, role, count, rewardTierId });
+  rank: number | null = rewardTierId === null ? null : 1,
+) => ({ slot, questId, role, count, rewardTierId, rank });
 
 const stat = (id: number, template: string): RuleRows["equipmentStatFormats"] => ({
   id,
@@ -130,19 +131,22 @@ export const questPetRows: Rows = {
     {
       id: EVENT_ITEM,
       keys: [{ slot: 1, item: ref(PLAIN[0]), count: 1 }],
+      boxCount: 1,
       results: [
         ...Array.from({ length: 7 }, (_, index) => ({
           slot: index + 1,
+          group: index + 1,
           item: ref(PLAIN[index % PLAIN.length]) as ItemRef | null,
           count: index + 1,
           ely: null as number | null,
         })),
-        { slot: 8, item: null, count: 0, ely: 5000 },
+        { slot: 8, group: 8, item: null, count: 0, ely: 5000 },
       ],
     },
   ],
   // 4/6（改型副本）：一对一兑换
-  itemExchangeResults: [{ id: EXCHANGE_ITEM, result: ref(PLAIN[2]), count: 2 }],
+  // 数量没有来源：null＝未证，界面不能写成 × 1
+  itemExchangeResults: [{ id: EXCHANGE_ITEM, result: ref(PLAIN[2]), count: null }],
   // 4/4 图鉴：两张卡，一张属于图鉴套装
   monsterCards: [
     {

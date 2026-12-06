@@ -100,7 +100,14 @@ export default {
   abyssWashPools: row({ optionIds: list(I) }),
   // 强化／升阶／燃练／特效升级路线入口（wiki-data#4）。起点为本件；成品再取其自身行。初始形态标记归 items-v1。
   itemGrowthLinks: row({ routes: slots({ recipeId: I, kind: enm('strengthen', 'advance'), partChange: enm('same', 'changed', 'unknown') }),
-    refiningRecipeIds: list(I), specialUpgrades: slots({ result: item, probabilityRaw: I }) }),
+    refiningRecipeIds: list(I),
+    // R3（#29）：特效升级有 5 张布局相同的表，键（_ID，_MaterialID），同一行 _ThirdChance 可能不同；11.2.1.1 没有版本列或引用关系可选表，
+    // 所以按表分别保留：每条带材料（material，经公开道具字典）与来源表（sourceTable），不挑最大值、不相加。
+    // applicableTable 恒为 unknown：「11.2.1.1 实际使用哪张表」未证；枚举就是已证边界，证明后才能加表名（升级契约）。
+    // probabilityRaw 是 _ThirdChance 原值（0 就是 0，不是没有这条）。
+    specialUpgrades: slots({ material: item,
+      sourceTable: enm('UPGRADE', 'ITEM_UPGRADE2', 'EFFCETITEMUPGRADE', 'EFFECTITEMUPGRADE', 'EFFECTTITEMUPGRAD'),
+      applicableTable: enm('unknown'), result: item, probabilityRaw: I }) }),
   // 获取方式／用途的产物与投入反查（wiki-data#6）。how 是 PANELS 分组，source+sourceId 是可跳转的来源行；
   // unverified 表示读法待证（商城、超能探索）。不含开包机率、怪物掉落和玩家价格。
   itemSources: row({ entries: slots({ how: enm('strengthen', 'advance', 'abyssRefining', 'crafting', 'openBox', 'questReward', 'npcShop',

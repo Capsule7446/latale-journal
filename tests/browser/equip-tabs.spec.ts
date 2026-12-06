@@ -324,8 +324,16 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     const row = page.locator('tr[data-recipe="9005"]');
     await expect(row).toContainText("疑似配置错误：部位改变");
     await expect(row.locator("a").first()).toHaveAttribute("href", /item=40101905/);
-    await expect(page.locator(".special-upgrades tbody td")).toHaveText("5000");
-    await expect(page.locator(".special-upgrades")).not.toContainText("50%");
+    // 两张来源表分开列出，各自一张表并标「适用表未证」；概率只给配置原值，不合并、不取大、不相加。
+    const tables = page.locator(".special-upgrades");
+    await expect(tables).toHaveCount(2);
+    await expect(tables.nth(0)).toHaveAttribute("data-source-table", "UPGRADE");
+    await expect(tables.nth(0).locator("caption")).toContainText("适用表未证");
+    await expect(tables.nth(0).locator(".special-upgrade-probability")).toHaveText("5000");
+    await expect(tables.nth(1)).toHaveAttribute("data-source-table", "EFFECTITEMUPGRADE");
+    await expect(tables.nth(1).locator(".special-upgrade-probability")).toHaveText("10000");
+    await expect(page.locator(".special-upgrades").first()).not.toContainText("50%");
+    await expect(page.locator(".special-upgrades").first()).not.toContainText("15000");
   });
 
   test("获取方式：每类先列 3 条，其余「等 N 条」展开；读法待证标明", async ({ page }) => {

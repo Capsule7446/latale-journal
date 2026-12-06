@@ -10,7 +10,8 @@ export const pageSize = 1024;
 // R2：单行体积差异极大的集合（itemUses 的行从 154 B 到 232 KB，固定 1024 行时单页最大 4.9 MB）改按字节分页：
 // 每页取尽可能多的连续行，直到再加一行就超过 1 MiB 文件长度或满 1024 行；至少一行。其余集合仍是「除末页外每页满 1024 行」。
 export const pageByteLimit = 1024 * 1024;
-export const byteBoundedCollections = Object.freeze(['itemUses']);
+// R3：petPotentials（约 10 MB）、petFormationLinks（1.4 MB）、beautyStyles（1.05 MB）固定 1024 行会超 1 MiB，同样按字节分页。
+export const byteBoundedCollections = Object.freeze(['itemUses', 'petPotentials', 'petFormationLinks', 'beautyStyles']);
 const own = (o, k) => Object.hasOwn(o, k);
 function requireValue(condition, message) { if (!condition) throw new Error(`reading-rules: ${message}`); }
 export const collections = { publicItems: obj({ id: I, name: S }) };

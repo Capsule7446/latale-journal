@@ -15,6 +15,7 @@ const beautyPart = opt(obj({ category: I, number: I, color: I, position: I }));
 // 三态分开：weighted（有权重）｜noWeight（配置权重为 0，不在随机池里，不是 0%）｜unknown（权重缺失或分母读不出，不输出占比）。
 // basis 恒为 inferred：推算、非公告，不是游戏公告或实测概率；三个假设见 README「美容概率口径」。
 const positive = { ...I, minimum: 1 };
+const rank3 = { ...I, minimum: 1, maximum: 3 };
 const inferredDraw = fields => ({ anyOf: [obj({ state: enm('weighted'), basis: enm('inferred'), ...fields }),
   obj({ state: enm('noWeight') }), obj({ state: enm('unknown') })] });
 // 激活券槽之间的关系：none＝没有非零槽；single＝只有一张；unverified＝有两张，「都要」还是「任选一」未证。
@@ -69,11 +70,16 @@ export default {
   npcExchangeGoods: row({ item: maybeItem, count: I, rarity: I, materials: costs, costElyRaw: text, conditions: requirements }),
 
   // 任务栏与种子（wiki-data#7、#9）。id 为道具 ID。holdRequirement 是持有要求，不等于扣除，界面不并入四组。
+  // R3（#32）：rank＝奖励档次序 1～3（quests-v1 itemLinks 的 rank 同义，来自 QUEST._Rank{n}_ID1 的 n），只有 reward 带，其他角色为 null；
+  // rewardTierId 仍是奖励档行号（questRewardTiers 行 ID）。holdRequirement 早已在枚举里，与 consume 分开；见 README「R3 修订」。
   itemQuestLinks: row({ ownerQuestRaw: id, links: slotted({ questId: I,
-    role: enm('acquireOnAccept','goal','consume','reward','holdRequirement'), count: opt(I), rewardTierId: id }) }),
+    role: enm('acquireOnAccept','goal','consume','reward','holdRequirement'), count: opt(I), rewardTierId: id, rank: opt(rank3) }) }),
   // 开包只给内容，不含机率；钥匙有才有行。
-  openBoxContents: row({ keys: costs, results: slotted({ item: maybeItem, count: I, ely: id }) }),
-  itemExchangeResults: row({ result: maybeItem, count: I }),
+  // R3（#32）：results[].group＝来源行组号（同一 GAMBLE_REWARD 行的多件与行内 Ely 同组，从 1 起按来源行序；不同组之间的关系——全得／抽一——未证）。
+  // boxCount＝箱子自身在 GAMBLE 消耗槽里的数量（_Consumption_ITEMCount，箱子 ID 与行 ID 相同的那个槽）；没有 GAMBLE 行时 null。
+  openBoxContents: row({ keys: costs, boxCount: opt(positive), results: slotted({ group: positive, item: maybeItem, count: I, ely: id }) }),
+  // R3（#32）：ITEM_INTERCHANGE 只有（_Item_ExchangeID，_Item_TargetID）两列，没有数量来源。count 可空：null＝未证（11.2.1.1 全部为 null），绝不写占位 1。
+  itemExchangeResults: row({ result: maybeItem, count: opt(positive) }),
   // 种子关卡（PLANTTOLLGATE）：编号为原值。
   seedStages: row({ levels: slotted({ levelId: I, gateIds: list(I), limit: id }) }),
 

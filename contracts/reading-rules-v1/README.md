@@ -3,11 +3,11 @@
 与 `items-v1` 独立的格式。当前是供两仓验证的契约，是否已冻结须看生产者锁中的真实来源提交，不能用工作区内容冒充已发布版本。
 
 - `manifest.json` 描述一个游戏版本、契约与生产内容身份、各集合的总数及分页。`dataVersion=SHA256(UTF8(versionInput(manifest)))`。`workspace-candidate` 不允许作为正式发布依据；只有 `versioned-export` 才携带已提交的契约与生产代码身份。应用不自动切换到候选。
-- 集合文件为 `集合名/页序号.json`；一页最多 1024 条（除末页外每页满 1024 条；`itemUses` 例外，按字节分页、单页 ≤ 1 MiB，见「R2 修订」），每个集合按数值业务 `id` 严格递增。分页索引按首末 ID 定位，ID 不要求连续。一次读取固定同一版本。`read.mjs` 的 `openRules(readBytes, dataVersion, contractSha256)` 验清单，`find(集合,id)` 与 `page(集合,页序号)` 校验字节长度、哈希、结构和顺序后返回资料；读取失败不能显示为未配置。
+- 集合文件为 `集合名/页序号.json`；一页最多 1024 条（除末页外每页满 1024 条；`itemUses`、`petPotentials`、`petFormationLinks`、`beautyStyles` 例外，按字节分页、单页 ≤ 1 MiB，见「R2 修订」「R3 修订」），每个集合按数值业务 `id` 严格递增。分页索引按首末 ID 定位，ID 不要求连续。一次读取固定同一版本。`read.mjs` 的 `openRules(readBytes, dataVersion, contractSha256)` 验清单，`find(集合,id)` 与 `page(集合,页序号)` 校验字节长度、哈希、结构和顺序后返回资料；读取失败不能显示为未配置。
 - `publicItems` 是**同一快照**的公开道具身份字典，不是对旧 `items-v1` 补行。受类型约束的道具引用中，`resolved` 只能指向本包字典，非零断链 `missing` 保留 ID，被公开过滤的目标 `excluded` 不暴露 ID，未配置的可空槽为 `null`。其他实体 ID 的命名空间由所在集合与字段决定。没有当前状态、没有玩家价格、没有服务端随机判定。
 - A–E 的字段描述符分别在 `economy.mjs`、`enchant.mjs`、`growth.mjs`、`world.mjs`、`systems.mjs`；`build.mjs` 由这些描述符生成 `schema.json` 和 `types.d.ts`，`validate.mjs` 在两边共用。封闭结构不接收未声明字段；精确的大整数用十进制字符串。原始材料数量、品质、失败结果和效果配置不替代玩家资格；显示模型不称为服内实际概率。`consumableBuffSlots.randomDraw` 只在四选一随机效果行出现：`basis` 恒为 `inferred`，按“依次判定、后者覆盖”（第 k 项 = 本项原值/10000 × 之后各项失败概率，整数精确计算，四舍五入两位小数）推算，须标“推算”并同时显示 `configuredRaw`，不是官方公示或实测概率。2026-12-05 裁决：该字段保留在契约中但**不在界面展示**（随机效果只显示 `itemUseEffects`/`growthEffects` 的配置率原值），不做破坏性升级。
 - `node contracts/reading-rules-v1/build.mjs --check` 检查生成内容。可浏览正例取自生产者同版本真实输出，不能以手写游戏描述充当可浏览测试包。此契约与纯读取接口不代表手札 UI 已接入或已部署。
-- [samples.mjs](samples.mjs) 是契约自带的**结构样本**（每个详情标签新增集合一行合法样本，及典型错误样本），只供校验器和类型测试；数值多为占位，文字一律为 null，不是游戏资料，不进可浏览包。它属于契约内容身份清单。
+- [samples.mjs](samples.mjs) 是契约自带的**结构样本**（每个详情标签新增集合一行合法样本，及典型错误样本），只供校验器和类型测试；数值多为占位，文字一律为 null，不是游戏资料，不进可浏览包。它**不**属于契约内容身份清单（身份清单见「R3 修订」的「契约身份」）。
 
 ## 道具详情标签集合（2026-12-05 增补，兼容追加）
 
@@ -92,3 +92,45 @@ wiki-data#5、#6、#7、#10 导出时发现的契约缺口，一次修订。按 
 | 宠物乐园加成、礼包事件、商城隐藏行 | 按 `id` 点查，按 1024 行分页（`giftInfoEvents` 原表 25,863 行，其余很小） |
 
 [samples.mjs](samples.mjs) 增加 R2 的合法样本（`enchantableCount: null`、新来源与用途条目、新集合各一行）、变体（正整数次数、说明类型缺失两种、Buff 文本有无）和错误样本（次数 0、说明类型缺失、自造 `how`／`use`、自造命名空间等）。
+
+## R3 修订（2026-12-06，journal#29、#32）
+
+wiki-data#4（specialUpgrades）与 wiki-data#9（任务栏）发现的剩余缺口，一次修订。既有集合的**形状**有变（`itemGrowthLinks.specialUpgrades` 每条增加三个必填字段，`itemQuestLinks.links` 增加必填 `rank`，`openBoxContents` 增加 `boxCount` 与 `results[].group`，`itemExchangeResults.count` 改为可空），按旧形状生成的这几个集合的分片不再通过校验，须由资料仓库重锁契约后重导。本契约尚未部署（见开头），与 R2 同样**不升格式版本**，入口仍是 `reading-rules-v1`，身份以内容哈希为准。
+
+### 契约身份（哈希的文件清单）
+
+`contractSha256 = SHA256(各文件行 "<文件原始字节 SHA256>  <文件名>
+" 按文件名 ASCII 排序后拼接)`，文件固定 13 个：`README.md`、`build.mjs`、`economy.mjs`、`enchant.mjs`、`growth.mjs`、`read.d.mts`、`read.mjs`、`schema.json`、`shape.mjs`、`systems.mjs`、`types.d.ts`、`validate.mjs`、`world.mjs`。**不含 `samples.mjs`**：它只是结构样本，应用运行时（vite 构建、浏览器读取）与测试夹具都按这 13 个文件算身份，`scripts/verify-reading-version.mjs` 此前多算了 `samples.mjs`，R3 已改正并由 `tests/reading-contract.test.mjs` 守住三处清单一致。生产者的清单若含 `samples.mjs`，算出的哈希与应用不同，清单校验会拒绝资料包。
+
+### #29 特效升级 `itemGrowthLinks.specialUpgrades`
+
+| 项 | 核验结论（SQLite 11.2.1.1，只读） |
+|---|---|
+| 5 张表 | `UPGRADE`、`ITEM_UPGRADE2`、`EFFCETITEMUPGRADE`、`EFFECTITEMUPGRADE`、`EFFECTTITEMUPGRAD`；列完全相同。`EFFECTITEMUPGRADE` 1305 行，其余四张各 500 行（其中 116 行全 0、`_ID=0` 是占位，真实行 384）；除占位外键（`_ID`，`_MaterialID`）唯一 |
+| 版本列 | 各表 `_game_version` 全是 11.2.1.1，没有按版本选表的依据 |
+| 引用关系 | `source_tables` 里五张表各是独立的 LDT 文件，没有表间引用或「使用哪张」的字段；不做游戏客户端逆向 |
+| 表间差异 | `UPGRADE` 与 `ITEM_UPGRADE2` 逐行相同；`EFFCETITEMUPGRADE` 与 `EFFECTTITEMUPGRAD` 文件字节完全相同（同一 sha256）；它们与 `UPGRADE` 只差 `_ThirdChance`（49 行）和少数 `_First/_SecondChance`（8 行）。`EFFECTITEMUPGRADE` 比 `UPGRADE` 多 921 个键，`_ThirdChance` 以 10 为主（另有 60、100） |
+| 结论 | **没有选表依据**：「11.2.1.1 实际使用哪张表」未证。不挑最大值、不相加、不合并相同的表 |
+
+| 字段 | 内容 |
+|---|---|
+| `material` | `_MaterialID` 的道具引用（经本包公开道具字典，`resolved`／`missing`／`excluded`）。命名用 `material` 而不是 `materialId`：它是受类型约束的道具引用，被公开过滤的材料不暴露 ID |
+| `sourceTable` | 上述五张表之一；每张表的行各自成条，同一（成品，材料）可有最多五条，`probabilityRaw` 各是自己表的 `_ThirdChance` 原值 |
+| `applicableTable` | 恒为 `unknown`。枚举就是已证边界，证明后才能加表名并升级契约 |
+| `result`、`probabilityRaw` | 不变：`_ThirdProperID` 与 `_ThirdChance` 原值（0 就是 0，不是「没有这条」，也不是不可能） |
+
+前端显示：按来源表分成多张小表，每张标「来源表 X（适用表未证）」，概率只给配置原值。`_First/_Second/_Fourth*` 列不属于特效升级的读法，不导出。
+
+### #32 第三轮缺口
+
+| 项 | 裁决 | 契约改动 | 资料仓库要做的事 |
+|---|---|---|---|
+| 持有要求 | `holdRequirement` 角色**早已在枚举里**（与 `consume` 分开，不并入四组），本轮不新增角色。quests-v1 把 Type 3「所需道具」（`holdItem`）归 `goal`，与其 `consume` 配对表示「持有并交付」；reading-rules 的 `goal` 与它一致，Type 3 继续归 `goal`。`holdRequirement` 只给读法已证的持有要求（R2 对条件 2/1 的语义目前未证，故 11.2.1.1 可以没有行）。quests-v1 不改 | 无（样本补一条带数量的 `holdRequirement`） | 保持现状；条件 2/1 读法证明后再导 |
+| 兑换数量 | `ITEM_INTERCHANGE` 只有（`_Item_ExchangeID`，`_Item_TargetID`）两列、99 行，**没有数量来源**，占位 1 作废 | `itemExchangeResults.count` 改为 `null` 或正整数；`0`、省略都拒绝。11.2.1.1 全部写 `null`＝未证 | 99 行 `count` 全写 `null`；前端显示「数量未证」，不写 × 1 |
+| 开包同行成组 | `GAMBLE_REWARD` 一行最多五件加 `_Ely`；同行是一组 | `results[].group`：正整数，来源行序从 1 起；同行多件与行内 Ely 同组。组与组之间是全得还是抽一**未证**（机率全表为 0） | 同行多件各占一项但同组号；去重只能在整组相同（各件与 Ely 都相同）时进行，不能再按单件去重 |
+| 箱子自身消耗数量 | 来源存在：`GAMBLE` 消耗槽里与行 ID 相同的那个槽的 `_Consumption_ITEMCount`（可在 1-1 或 1-2 槽） | `openBoxContents.boxCount`：正整数或 `null`（没有 `GAMBLE` 行）。`keys` 仍只收钥匙，不含箱子自己 | 导出 `boxCount` |
+| 奖励档次序 | `QUEST._Rank{n}_ID1` 的 n 即档次序 | `itemQuestLinks.links[].rank`：1～3 或 `null`；只有 `reward` 带，其余角色 `null`。与 quests-v1 `itemLinks` 的 `rank` 同义；`rewardTierId` 仍是 `questRewardTiers` 行号 | R4 `itemEdges` 已有 `rank`，直接写入 |
+| 大集合字节分页 | 与 `itemUses` 相同算法：每页取尽可能多的连续行直到再加一行就超过 1 MiB 或满 1024 行；至少一行 | `validate.mjs` 的 `byteBoundedCollections` 增加 `petPotentials`、`petFormationLinks`、`beautyStyles`；清单校验对它们改为「单页 ≤ 1 MiB 或只有一行」，页不必满 1024 行 | 三个集合导出时按字节分页 |
+| 契约身份清单 | 见上节：13 个文件，不含 `samples.mjs` | `scripts/verify-reading-version.mjs` 改正 | 生产者清单若含 `samples.mjs`，要去掉 |
+
+[samples.mjs](samples.mjs) 增加 R3 的合法样本（三张表各一条特效升级、`rank`、`group`、`boxCount`、`count: null`）、变体（只有一张表有的条目、四种角色的 `rank` 为 `null`、`boxCount: null`）和错误样本（表名自造、`applicableTable` 挑表、缺材料、`rank` 越界或缺失、缺组号、`boxCount` 为 0、兑换数量为 0 或缺失）。
