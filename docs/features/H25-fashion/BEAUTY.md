@@ -78,7 +78,7 @@
 | 3 | 性别读法 | 资料仓写进读法规则后才导出 |
 | 4 | 73 件公开外形道具不在美容店表里 | 不收录。36 件哪里都没被引用；37 件只出现在 `PUPPETAVATA`、`PUPPETFASHION`、`PROLOGUE_AVATAR`、`GIFT_INFO`。道具详情仍可由链接进入 |
 | 5 | 24 款引用道具全部不公开 | 不收录 |
-| 6 | 图标 | 资料已有 `icon` 引用，图片流水线未接；先用「图标未接入」占位 |
+| 6 | 图标 | 资料已有 `icon {resourceId, index}` 引用，按 [icons-v1](../../../contracts/icons-v1/README.md) 的帧键查 `frames`：`ok` 显示 32×32 无损 WebP，`missing` 显示固定缺图原因；`resourceId` 为 `null` 按「没有资源编号」处理。图标包未接入（包不可读或测试子集未覆盖）时仍用「图标未接入」占位，不按款式名猜图 |
 
 ## 验收
 

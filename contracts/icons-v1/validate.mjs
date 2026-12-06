@@ -1,0 +1,167 @@
+// 两侧共用校验：生产者验证导出文件，消费者验证读取结果。结构由 model.mjs 的描述符解释，业务规则写在本文件。
+import { collections, collectionNames, Manifest, Pointer, formatVersion, pageSize, FRAME_REASONS } from './model.mjs';
+
+export { formatVersion, pageSize, collections, collectionNames };
+const own = (o, k) => Object.hasOwn(o, k);
+const fail = message => { throw new Error(`icons-v1: ${message}`); };
+const need = (condition, message) => { if (!condition) fail(message); };
+const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// ---- 描述符解释 -------------------------------------------------------------------------------------------
+const compiled = new WeakMap();
+function predicate(s) {
+  if (compiled.has(s)) return compiled.get(s);
+  let test;
+  if (s.enum) { const values = new Set(s.enum); test = v => values.has(v); }
+  else if (s.anyOf) { const branches = s.anyOf.map(predicate); test = v => branches.some(fn => fn(v)); }
+  else if (s.type === 'integer') test = v => Number.isSafeInteger(v) && v >= s.minimum && v <= s.maximum;
+  else if (s.type === 'string') {
+    const re = s.pattern ? new RegExp(s.pattern, 'u') : null;
+    test = v => typeof v === 'string' && (s.minLength === undefined || [...v].length >= s.minLength) && (!re || re.test(v));
+  } else if (s.type === 'null') test = v => v === null;
+  else if (s.type === 'array') {
+    const element = predicate(s.items);
+    test = v => Array.isArray(v) && v.length >= (s.minItems ?? 0) && v.length <= (s.maxItems ?? Infinity) && v.every(element);
+  } else if (s.type === 'object') {
+    const fields = Object.entries(s.properties).map(([k, sub]) => [k, predicate(sub)]);
+    test = v => isObject(v) && Object.keys(v).length === fields.length && fields.every(([k, check]) => own(v, k) && check(v[k]));
+  } else fail('unsupported schema node');
+  compiled.set(s, test);
+  return test;
+}
+
+// 报告第一个不符合的字段路径；联合类型按 state 标签选分支。
+function explain(s, v, at) {
+  if (s.anyOf) {
+    if (isObject(v)) {
+      const objects = s.anyOf.filter(branch => branch.type === 'object');
+      const chosen = objects.find(branch => branch.properties.state?.enum?.includes(v.state)) ?? objects[0];
+      if (chosen) return explain(chosen, v, at);
+    }
+    return at;
+  }
+  if (s.properties && isObject(v)) {
+    for (const k of Object.keys(v)) if (!own(s.properties, k)) return `${at}.${k} (undeclared)`;
+    for (const [k, sub] of Object.entries(s.properties)) if (!own(v, k) || !predicate(sub)(v[k])) return explain(sub, v[k], `${at}.${k}`);
+  }
+  if (s.items && Array.isArray(v)) {
+    const i = v.findIndex(x => !predicate(s.items)(x));
+    if (i >= 0) return explain(s.items, v[i], `${at}[${i}]`);
+  }
+  return at;
+}
+const shape = (schema, value, at) => { if (!predicate(schema)(value)) fail(`invalid field: ${explain(schema, value, at)}`); };
+
+// ---- 键与顺序 ----------------------------------------------------------------------------------------------
+const num = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// 各集合按业务键严格递增：frames 按 (resourceId, index)，images 按像素哈希，itemIcons 按道具编号。
+export const keyOf = {
+  frames: row => ({ resourceId: row.resourceId, index: row.index }),
+  images: row => row.pixelSha256,
+  itemIcons: row => row.id,
+};
+export const compareKeys = {
+  frames: (a, b) => num(a.resourceId, b.resourceId) || num(a.index, b.index),
+  images: num,
+  itemIcons: num,
+};
+export const frameKey = (resourceId, index) => `${resourceId}:${index}`;
+export const imageName = pixelSha256 => `${pixelSha256}.webp`;
+const ascending = (name, rows) => rows.every((row, i) => i === 0 || compareKeys[name](keyOf[name](rows[i - 1]), keyOf[name](row)) < 0);
+
+// ---- 清单与指针 -------------------------------------------------------------------------------------------
+// dataVersion＝SHA256(UTF8(versionInput(manifest)))，由生产者计算、消费者复核。
+export function versionInput(m) {
+  const parts = c => [c.count, c.parts.map(p => [p.path, p.count, JSON.stringify(p.first), JSON.stringify(p.last), p.bytes, p.sha256])];
+  return JSON.stringify([formatVersion, m.gameVersion, m.kind, m.scope, m.databaseSha256, m.archiveSha256, m.contractSha256,
+    m.contractCommit, m.producerSha256, m.producerCommit, collectionNames.map(name => parts(m.collections[name])), m.stats]);
+}
+
+export function assertManifest(m) {
+  shape(Manifest, m, '$manifest');
+  if (m.kind === 'versioned-export') need(m.contractCommit && m.producerCommit, 'unfrozen versioned export');
+  for (const name of collectionNames) {
+    const { count, parts } = m.collections[name];
+    let total = 0;
+    parts.forEach((p, j) => {
+      need(p.path === `${name}/${j}.json`, `invalid shard path: ${name}/${j}`);
+      need(compareKeys[name](p.first, p.last) <= 0, `shard ${name}/${j}: first after last`);
+      need(j === 0 || compareKeys[name](parts[j - 1].last, p.first) < 0, `shard ${name}/${j}: overlaps the previous shard`);
+      need(p.count <= pageSize && (j === parts.length - 1 || p.count === pageSize), `invalid shard size: ${name}/${j}`);
+      total += p.count;
+    });
+    need(total === count, `coverage differs: ${name}`);
+  }
+  const { stats, collections: c } = m;
+  need(stats.items.total === c.itemIcons.count && stats.frames.total === c.frames.count && stats.images.count === c.images.count, 'stats differ from collection counts');
+  need(stats.items.frame + stats.items.noResource + stats.items.notConfigured === stats.items.total, 'item stats do not add up');
+  need(stats.frames.ok + FRAME_REASONS.reduce((sum, reason) => sum + stats.frames.missing[reason], 0) === stats.frames.total, 'frame stats do not add up');
+  need(stats.images.count <= stats.frames.ok && (stats.frames.ok === 0) === (stats.images.count === 0), 'image count inconsistent with ok frames');
+  return m;
+}
+
+export function assertPointer(p) {
+  shape(Pointer, p, '$pointer');
+  need(p.manifest.path === `versions/${p.dataVersion}/manifest.json`, 'manifest path/version mismatch');
+  return p;
+}
+
+// ---- 行与分片 -----------------------------------------------------------------------------------------------
+export function assertRow(name, row) {
+  need(own(collections, name), `unknown collection: ${name}`);
+  shape(collections[name], row, `$${name}`);
+  return row;
+}
+
+export function assertChunk(name, doc, descriptor) {
+  need(own(collections, name), `unknown collection: ${name}`);
+  need(isObject(doc) && doc.formatVersion === formatVersion && doc.collection === name && Array.isArray(doc.rows)
+    && Object.keys(doc).length === 3 && doc.rows.length >= 1 && doc.rows.length <= pageSize, `invalid shard envelope: ${name}`);
+  doc.rows.forEach(row => assertRow(name, row));
+  need(ascending(name, doc.rows), `${name}: rows must be strictly ascending by key`);
+  if (descriptor) {
+    need(doc.rows.length === descriptor.count, `${name}: row count differs from manifest`);
+    need(same(keyOf[name](doc.rows[0]), descriptor.first) && same(keyOf[name](doc.rows.at(-1)), descriptor.last), `${name}: first/last key differs from manifest`);
+  }
+  return doc;
+}
+
+// 分母由行复算：清单 stats 必须与它逐项一致。
+export function computeStats(rows) {
+  const missing = Object.fromEntries(FRAME_REASONS.map(reason => [reason, 0]));
+  let ok = 0;
+  for (const { frame } of rows.frames) { if (frame.state === 'ok') ok++; else missing[frame.reason]++; }
+  const items = { total: rows.itemIcons.length, frame: 0, noResource: 0, notConfigured: 0 };
+  for (const { icon } of rows.itemIcons) { if (icon.state === 'frame') items.frame++; else items[icon.reason]++; }
+  return { items, frames: { total: rows.frames.length, ok, missing }, images: { count: rows.images.length, bytes: rows.images.reduce((sum, image) => sum + image.bytes, 0) } };
+}
+
+// 整包一致性：生产者出口与测试对完整行集合调用；子集包同样须闭合。
+export function assertPackage(rows, manifest) {
+  for (const name of collectionNames) {
+    need(Array.isArray(rows[name]), `missing collection: ${name}`);
+    rows[name].forEach(row => assertRow(name, row));
+    need(ascending(name, rows[name]), `${name}: rows must be strictly ascending by key`);
+  }
+  // 帧 → 图片：ok 帧必须指向包内图片；每张图片至少被一个 ok 帧使用（不留孤儿文件）。
+  const images = new Set(rows.images.map(image => image.pixelSha256));
+  const used = new Set();
+  for (const { resourceId, index, frame } of rows.frames) {
+    if (frame.state !== 'ok') continue;
+    const pixelSha256 = frame.file.slice(0, 64);
+    need(images.has(pixelSha256), `frames/${frameKey(resourceId, index)}: image ${frame.file} absent from images`);
+    used.add(pixelSha256);
+  }
+  for (const pixelSha256 of images) need(used.has(pixelSha256), `images/${pixelSha256}: not used by any ok frame`);
+  // 道具 → 帧：frame 引用必须有帧行（缺的帧不能靠“没有行”表达）。
+  const frames = new Set(rows.frames.map(row => frameKey(row.resourceId, row.index)));
+  for (const { id, icon } of rows.itemIcons) {
+    if (icon.state === 'frame') need(frames.has(frameKey(icon.resourceId, icon.index)), `itemIcons/${id}: frame ${frameKey(icon.resourceId, icon.index)} absent from frames`);
+  }
+  if (manifest) {
+    need(same(manifest.stats, computeStats(rows)), 'manifest stats differ from rows');
+    for (const name of collectionNames) need(manifest.collections[name].count === rows[name].length, `manifest count differs: ${name}`);
+  }
+  return rows;
+}

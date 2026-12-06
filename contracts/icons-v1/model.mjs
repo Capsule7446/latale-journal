@@ -1,0 +1,56 @@
+import { I, pos, nonneg, between, NonEmpty, Hash, Commit, enm, opt, list, obj, tag, union, define } from './shape.mjs';
+
+export const formatVersion = 'icons-v1';
+export const gameVersion = '11.2.1.1';
+export const pageSize = 2048;
+export const frameSize = 32;
+export const maxItemId = 4294967295;
+// 图片字节放在数据根的 files/<像素哈希>.webp（内容寻址、跨版本共用）；各集合分片放在版本目录的 <集合名>/<序号>.json。
+export const imageDirectory = 'files';
+
+// 缺图原因（固定枚举；各原因的判定依据由 wiki-data#31 报告定稿，契约只固定词表）。
+// 帧层六种都可能出现；道具层只有 noResource／notConfigured（没有资源编号，组不出帧键）。
+export const FRAME_REASONS = ['noResource', 'notConfigured', 'noAtlas', 'badIndex', 'blank', 'undecodable'];
+export const ITEM_REASONS = ['noResource', 'notConfigured'];
+
+// 帧键 = resourceId:index，与 reading-rules-v1 的 icon { resourceId, index } 同形同义（index 不做范围假设，非法格号由 badIndex 记录）。
+export const FrameKey = define('FrameKey', obj({ resourceId: I, index: I }));
+export const ImageFile = { type: 'string', pattern: '^[a-f0-9]{64}\.webp$' };
+
+// 帧：ok 带无损 WebP 文件名（文件名＝解码后 RGBA 像素 SHA-256 + .webp），固定 32×32；missing 带原因，不补造、不借图。
+export const Frame = define('Frame', union(
+  tag('ok', { file: ImageFile, width: enm(frameSize), height: enm(frameSize) }),
+  tag('missing', { reason: enm(...FRAME_REASONS) }),
+));
+// 道具的图标引用：frame 指向 frames 中的帧键；missing 表示该道具行没有可组成帧键的引用。
+export const ItemIcon = define('ItemIcon', union(
+  tag('frame', { resourceId: I, index: I }),
+  tag('missing', { reason: enm(...ITEM_REASONS) }),
+));
+
+export const collections = {
+  frames: obj({ resourceId: I, index: I, frame: Frame }),
+  images: obj({ pixelSha256: Hash, bytes: pos, sha256: Hash }), // bytes／sha256 是 WebP 文件字节的长度与哈希；文件名用像素哈希
+  itemIcons: obj({ id: between(1, maxItemId), icon: ItemIcon }),
+};
+export const collectionNames = Object.keys(collections).sort();
+
+// ---- 清单与指针 ----------------------------------------------------------------------------------------------
+const part = key => obj({ path: NonEmpty, bytes: pos, sha256: Hash, count: pos, first: key, last: key });
+const coll = key => obj({ count: nonneg, parts: list(part(key)) });
+const counts = obj(Object.fromEntries(FRAME_REASONS.map(reason => [reason, nonneg])));
+// 分母：可由集合行完整复算（assertPackage 核对）；报告里的成功数与各原因计数以此为准。
+export const Stats = define('Stats', obj({
+  items: obj({ total: nonneg, frame: nonneg, noResource: nonneg, notConfigured: nonneg }),
+  frames: obj({ total: nonneg, ok: nonneg, missing: counts }),
+  images: obj({ count: nonneg, bytes: nonneg }),
+}));
+export const Manifest = define('Manifest', obj({
+  formatVersion: enm(formatVersion), dataVersion: Hash, gameVersion: enm(gameVersion),
+  kind: enm('workspace-candidate', 'versioned-export'),
+  scope: enm('full-public', 'producer-test-subset'),
+  databaseSha256: Hash, archiveSha256: Hash, contractSha256: Hash, contractCommit: opt(Commit), producerSha256: Hash, producerCommit: opt(Commit),
+  collections: obj({ frames: coll(FrameKey), images: coll(Hash), itemIcons: coll(between(1, maxItemId)) }),
+  stats: Stats,
+}));
+export const Pointer = define('Pointer', obj({ formatVersion: enm(formatVersion), dataVersion: Hash, manifest: obj({ path: NonEmpty, bytes: pos, sha256: Hash }) }));
