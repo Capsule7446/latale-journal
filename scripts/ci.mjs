@@ -10,6 +10,7 @@ for (const args of [
   ["scripts/check-items-contract.mjs"],
   ["contracts/reading-rules-v1/build.mjs", "--check"],
   ["contracts/icons-v1/build.mjs", "--check"],
+  ["scripts/check-icons-contract.mjs"],
   ["scripts/check.mjs"],
   ["--test", "scripts/policy.test.mjs", ...tests],
   ["node_modules/typescript/bin/tsc", "--noEmit"],
