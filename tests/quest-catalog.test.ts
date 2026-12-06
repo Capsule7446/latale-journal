@@ -9,6 +9,7 @@ import {
   isWikiNamed,
   labelSourceText,
   needsSearchAux,
+  openingCategory,
   questsOf,
   searchCategory,
 } from "../src/quests/quest-catalog.ts";
@@ -209,4 +210,15 @@ test("switching category or query returns to page one; sizes are 10 / 20 / 40", 
   assert.equal(pageState(new URLSearchParams("qsize=7"), 100, "q", [10, 20, 40]).size, 10);
   assert.equal(pageState(new URLSearchParams("qpage=99"), 25, "q", [10, 20, 40]).page, 3);
   assert.equal(pageState(new URLSearchParams(), 25, "q", [10, 20, 40]).page, 1);
+});
+
+test("道具跳到任务：打开所属大类中表序最前的一个，与任务自带的大类顺序无关", () => {
+  const key = (categoryIds: number[]) => openingCategory(categories, { categories: categoryIds })?.key;
+  assert.equal(key([2]), "side");
+  assert.equal(key([18, 2]), "side");
+  assert.equal(key([2, 18]), "side");
+  assert.equal(key([18, 14, 1]), "main");
+  // 子集里 18 个大类都在表里；任务的大类在表里一个也找不到时没有可打开的大类，不改开别的
+  assert.equal(key([99]), undefined);
+  assert.equal(key([]), undefined);
 });

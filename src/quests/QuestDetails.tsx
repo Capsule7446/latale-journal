@@ -3,7 +3,9 @@ import type { MouseEvent, ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
 import type { QuestIndexRow } from "../../contracts/quests-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
+import { markOrigin, originOf } from "../navigation";
 import type { Update } from "../navigation";
+import { viewPatch } from "../beauty";
 import { CategoryName } from "./CategoryName";
 import { isDirectory } from "./quest-catalog";
 import type { Category } from "./quest-catalog";
@@ -165,17 +167,57 @@ export function PointLink({
 type Links = {
   /** Link target of a quest piece: where it opens and with which category. */
   quest(id: number): { categoryKey: string } | null;
+  /** Whether the items package has this item, i.e. whether its detail can be opened. */
+  item(id: number): boolean;
   update: Update;
+  params: URLSearchParams;
 };
+
+/**
+ * 任务 → 道具详情（latale-journal#6）。Leaves the quests area: the quest page's own keys are cleared and
+ * the browser history entry stays as it was, so Back returns to this quest, its scroll position and tab state.
+ */
+function ItemOpen({
+  id,
+  links,
+  children,
+}: {
+  id: number;
+  links: Links;
+  children: ReactNode;
+}) {
+  return (
+    <a
+      className="quest-item-link"
+      href={`?item=${id}`}
+      data-item-open={id}
+      onClick={(event) => {
+        if (!plainClick(event)) return;
+        event.preventDefault();
+        links.update(viewPatch(links.params, { item: String(id) }), true);
+        markOrigin("quest");
+        window.scrollTo(0, 0);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
 
 function PieceView({ piece, links }: { piece: Piece; links: Links }) {
   if (piece.kind === "text") return <span className="game-text">{piece.text}</span>;
   if (piece.kind === "item")
-    // Item links belong to the item↔quest jump task (latale-journal#6), not this page.
+    // A link only when both packages know the item; a missing target stays plain text.
     return (
       <span className="quest-item" data-item-id={piece.id}>
         {piece.name !== null ? (
-          <span className="game-name">{piece.name}</span>
+          links.item(piece.id) ? (
+            <ItemOpen id={piece.id} links={links}>
+              <span className="game-name">{piece.name}</span>
+            </ItemOpen>
+          ) : (
+            <span className="game-name">{piece.name}</span>
+          )
         ) : (
           <span className="muted">道具 #{piece.id}（资料里没有该道具）</span>
         )}
@@ -228,15 +270,19 @@ function SectionView({ section, links }: { section: Section; links: Links }) {
   );
 }
 
-/** 「返回列表」: back when this entry came straight from a list, else open the category list. */
+/**
+ * 「返回列表」: back when this entry came straight from a list, else open the category list.
+ * An entry opened from an item (道具 → 任务) goes back to that item and its tab instead.
+ */
 function BackToList({ category, update }: { category: Category | undefined; update: Update }) {
+  const fromItem = originOf() === "item";
   return (
     <button
       type="button"
       className="button quest-back"
       id="quest-back"
       onClick={() => {
-        if (history.state?.journal?.fromList) history.back();
+        if (fromItem || history.state?.journal?.fromList) history.back();
         else {
           update({ ...CLEAR_DETAIL, ...(category ? { qcat: category.key } : {}) }, true);
           window.scrollTo(0, 0);
@@ -244,7 +290,7 @@ function BackToList({ category, update }: { category: Category | undefined; upda
       }}
     >
       <ArrowLeft aria-hidden="true" />
-      返回{category ? `「${category.label}」` : ""}列表
+      {fromItem ? "返回道具" : `返回${category ? `「${category.label}」` : ""}列表`}
     </button>
   );
 }
@@ -300,11 +346,13 @@ export function QuestDetails({
   params,
   update,
   categories,
+  hasItem,
 }: {
   id: number;
   params: URLSearchParams;
   update: Update;
   categories: Category[];
+  hasItem?: (id: number) => boolean;
 }) {
   const state = useQuestsQuery(`quest-detail:${id}`, async (source) => {
     const quest = await source.find("quests", id);
@@ -340,6 +388,8 @@ export function QuestDetails({
   const links: Links = useMemo(
     () => ({
       update,
+      params,
+      item: (target) => hasItem?.(target) ?? false,
       quest: (target) => {
         const row = indexById.get(target);
         if (!row) return null;
@@ -350,7 +400,7 @@ export function QuestDetails({
         return open ? { categoryKey: open.key } : null;
       },
     }),
-    [indexById, category, categories, update],
+    [indexById, category, categories, update, params, hasItem],
   );
 
   useDetailTitle(quest?.name, String(id));
@@ -491,8 +541,17 @@ export function QuestDetails({
           <h3 id="quest-section-rewards">分档奖励</h3>
           <p className="quest-footnote muted">各档独立保存，不相加。</p>
           {tiers.map((tier) => (
-            <details className="quest-tier" key={tier.rank} data-rank={tier.rank} open>
-              <summary>第 {tier.rank} 档</summary>
+            <details
+              className="quest-tier"
+              key={tier.rank}
+              data-rank={tier.rank}
+              data-reward-id={tier.rewardId}
+              open
+            >
+              <summary>
+                第 {tier.rank} 档
+                <small className="muted"> · 奖励行 #{tier.rewardId}</small>
+              </summary>
               {tier.state === "missing" ? (
                 <p className="muted">
                   这一档的奖励行在资料里缺失（奖励编号 {tier.rewardId}），不显示任何内容。
@@ -625,11 +684,13 @@ export function PointDetails({
   params,
   update,
   categories,
+  hasItem,
 }: {
   id: number;
   params: URLSearchParams;
   update: Update;
   categories: Category[];
+  hasItem?: (id: number) => boolean;
 }) {
   const state = useQuestsQuery("point-missions", async (source) => ({
     missions: await source.all("pointMissions"),
@@ -643,7 +704,10 @@ export function PointDetails({
   }, [ready?.items]);
   const own = mission ? categories.find((row) => row.id === mission.category) : undefined;
   useDetailTitle(mission?.name, `p${id}`);
-  const links: Links = useMemo(() => ({ update, quest: () => null }), [update]);
+  const links: Links = useMemo(
+    () => ({ update, params, quest: () => null, item: (target) => hasItem?.(target) ?? false }),
+    [update, params, hasItem],
+  );
 
   if (state.status === "unconnected") return <Empty title="资料未接入" />;
   if (state.status === "error")

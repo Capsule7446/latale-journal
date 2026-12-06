@@ -142,9 +142,12 @@ function SearchBox({
 export function QuestsPage({
   params,
   update,
+  hasItem,
 }: {
   params: URLSearchParams;
   update: Update;
+  /** Whether the items package has this item (undefined until it is loaded): decides item links. */
+  hasItem?: (id: number) => boolean;
 }) {
   useEffect(() => {
     const previous = document.title;
@@ -373,6 +376,7 @@ export function QuestsPage({
                 params={params}
                 update={update}
                 categories={categories}
+                hasItem={hasItem}
               />
             ) : (
               <PointDetails
@@ -380,6 +384,7 @@ export function QuestsPage({
                 params={params}
                 update={update}
                 categories={categories}
+                hasItem={hasItem}
               />
             )
           ) : (

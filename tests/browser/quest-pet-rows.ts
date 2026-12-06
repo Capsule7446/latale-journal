@@ -26,7 +26,7 @@ const PLAIN = [8000003, 9020200, 9776001, 84905009, 751601];
 
 type Rows = { [K in keyof RuleRows]?: RuleRows[K][] };
 
-const quest = (id: number, name: string | null): RuleRows["quests"] => ({
+export const quest = (id: number, name: string | null): RuleRows["quests"] => ({
   id,
   name,
   completeNpcId: null,
