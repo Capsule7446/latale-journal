@@ -1,0 +1,253 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  SETTINGS_STORAGE_KEY,
+  bonusKey,
+  createSettingsStore,
+  elyToRmb,
+  emptySettings,
+  hundredths,
+  isPriced,
+  listBonuses,
+  parsePriceInput,
+  priceTable,
+  readSettings,
+  sanitizeSettings,
+  searchPriceCandidates,
+  setPrice,
+  setRate,
+  toggleBonus,
+  totalBonus,
+  type BonusRow,
+} from "./settings.ts";
+import { compileModel, createSeries, effectiveChance, runRounds } from "./engine.ts";
+import { summarizeSeries } from "./stats.ts";
+import { createRng } from "./rng.ts";
+
+/** 内存里的 localStorage：两个“标签”各自 createSettingsStore，共用同一个对象就等于同一台浏览器。 */
+function memoryStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
+    data,
+  };
+}
+
+const row = (over: Partial<BonusRow> & Pick<BonusRow, "id" | "source">): BonusRow => ({
+  appliesTo: "both",
+  addedPercent: "5",
+  evidence: "verified",
+  statedText: null,
+  exclusion: { state: "none", text: null },
+  ...over,
+});
+// 与契约样例同形：称号 720 +5%（锻造镶嵌通用）、效果 13005701 +1%（只锻造）、道具 +2.5%（只镶嵌，原文互斥）、未证项。
+const title720 = row({ id: 1, source: { kind: "title", sourceId: 720 } });
+const effectForge = row({
+  id: 2,
+  source: { kind: "effect", sourceId: 13005701 },
+  appliesTo: "forge",
+  addedPercent: "1",
+  exclusion: { state: "unknown", text: null },
+});
+const itemEnchant = row({
+  id: 3,
+  source: { kind: "item", item: { id: 170171328, state: "resolved" } },
+  appliesTo: "enchant",
+  addedPercent: "2.5",
+  statedText: "<原文占位>",
+  exclusion: { state: "stated", text: "<互斥原文占位>" },
+});
+const unverified = row({
+  id: 4,
+  source: { kind: "effect", sourceId: 13005702 },
+  addedPercent: "2",
+  evidence: "unverified",
+});
+const rows = [title720, effectForge, itemEnchant, unverified];
+
+test("加成列表：未证来源不出现，按场景过滤，觉醒为空", () => {
+  assert.deepEqual(listBonuses(rows, "forge").map(bonusKey), ["title:720", "effect:13005701"]);
+  assert.deepEqual(listBonuses(rows, "enchant").map(bonusKey), ["title:720", "item:170171328"]);
+  assert.deepEqual(listBonuses(rows, "awakening"), []);
+  assert.ok(!listBonuses(rows, "forge").some((r) => r.evidence !== "verified"));
+});
+
+test("加成：十进制按百分之一整数累加，无浮点误差", () => {
+  assert.equal(hundredths("2.5"), 250);
+  assert.equal(hundredths("0.07"), 7);
+  assert.equal(hundredths("5"), 500);
+  assert.equal(hundredths("1.234"), null);
+  assert.equal(hundredths("-1"), null);
+  const many = Array.from({ length: 3 }, (_, i) =>
+    row({ id: 10 + i, source: { kind: "effect", sourceId: 900 + i }, addedPercent: "0.1" }),
+  );
+  const total = totalBonus(many, "forge", many.map(bonusKey));
+  assert.equal(total.percentagePoints, 0.3);
+  assert.equal(total.fraction, 0.003);
+});
+
+test("加成合计：只算当前场景里存在的勾选项，其余记入 ignored", () => {
+  const total = totalBonus(rows, "forge", ["title:720", "effect:13005701", "item:170171328", "effect:13005702", "gone:1"]);
+  assert.equal(total.percentagePoints, 6);
+  assert.deepEqual(total.applied, ["title:720", "effect:13005701"]);
+  assert.deepEqual(total.ignored, ["item:170171328", "effect:13005702", "gone:1"]);
+  assert.equal(totalBonus(rows, "forge", []).fraction, 0);
+});
+
+test("互斥：同时勾选且原文写有互斥才提示，不自行裁决", () => {
+  const both = totalBonus(rows, "enchant", ["title:720", "item:170171328"]);
+  assert.equal(both.percentagePoints, 7.5);
+  assert.deepEqual(both.exclusionNotes, [{ key: "item:170171328", text: "<互斥原文占位>" }]);
+  const alone = totalBonus(rows, "enchant", ["item:170171328"]);
+  assert.deepEqual(alone.exclusionNotes, []);
+});
+
+test("加成超过 100% 由引擎按 100% 算", () => {
+  const big = row({ id: 20, source: { kind: "title", sourceId: 1 }, addedPercent: "60" });
+  const big2 = row({ id: 21, source: { kind: "title", sourceId: 2 }, addedPercent: "60" });
+  const total = totalBonus([big, big2], "forge", [bonusKey(big), bonusKey(big2)]);
+  assert.equal(total.fraction, 1.2);
+  assert.equal(effectiveChance(0.5, total.fraction), 1);
+});
+
+test("勾选切换：重复勾选不重复，取消移除", () => {
+  let s = toggleBonus(emptySettings(), "title:720", true);
+  s = toggleBonus(s, "title:720", true);
+  assert.deepEqual(s.bonuses, ["title:720"]);
+  s = toggleBonus(s, "title:720", false);
+  assert.deepEqual(s.bonuses, []);
+});
+
+test("单价输入：空白清除，0 是已填，负数和文字无效", () => {
+  assert.deepEqual(parsePriceInput("  "), { kind: "clear" });
+  assert.deepEqual(parsePriceInput("0"), { kind: "value", value: 0 });
+  assert.deepEqual(parsePriceInput("1,500"), { kind: "value", value: 1500 });
+  assert.deepEqual(parsePriceInput("2.5"), { kind: "value", value: 2.5 });
+  for (const bad of ["-1", "abc", "1e3", "Infinity", "1.", ".5"]) {
+    assert.deepEqual(parsePriceInput(bad), { kind: "invalid" }, bad);
+  }
+});
+
+test("单价：未填不是 0；填 0 与未填不同；清除回到未定价", () => {
+  let s = emptySettings();
+  assert.equal(isPriced(s, "160100501"), false);
+  s = setPrice(s, "160100501", 0);
+  assert.equal(isPriced(s, "160100501"), true);
+  assert.deepEqual(priceTable(s), { "160100501": 0 });
+  s = setPrice(s, "160100501", null);
+  assert.equal(isPriced(s, "160100501"), false);
+  assert.deepEqual(priceTable(s), {});
+});
+
+test("人民币：比例是 1 元兑多少 Ely；未填或无效不折算", () => {
+  assert.equal(elyToRmb(5000, 1000), 5);
+  assert.equal(elyToRmb(5000, null), null);
+  assert.equal(elyToRmb(5000, 0), null);
+  assert.equal(elyToRmb(Number.NaN, 1000), null);
+});
+
+test("未定价材料不进总值：交给 summarizeSeries 后 valueComplete 为 false", () => {
+  const model = compileModel({
+    stages: [{ chance: 1, materials: { "1001": 2, "1002": 1 }, ely: 100, onFail: { kind: "stay" } }],
+    limit: 10,
+  });
+  const series = createSeries(model, 4);
+  runRounds(model, createRng(1), series, 4);
+  const settings = setPrice(emptySettings(), "1001", 10);
+  const partial = summarizeSeries(model, series, { prices: priceTable(settings) });
+  assert.equal(partial.valueComplete, false);
+  assert.deepEqual(partial.unpriced, ["1002"]);
+  const full = summarizeSeries(model, series, { prices: priceTable(setPrice(settings, "1002", 5)) });
+  assert.equal(full.valueComplete, true);
+  assert.equal(full.value!.mean, 100 + 2 * 10 + 1 * 5);
+});
+
+test("本机存储：写入后另一份 store 能恢复，清空后全部回到未定价", () => {
+  const storage = memoryStorage();
+  const a = createSettingsStore(storage);
+  a.update((s) => setPrice(toggleBonus(setRate(s, 1000), "title:720", true), "160100501", 300));
+  assert.ok(a.persisted());
+  const restored = createSettingsStore(storage).getSnapshot();
+  assert.deepEqual(restored, {
+    version: 1,
+    bonuses: ["title:720"],
+    prices: { "160100501": 300 },
+    elyPerRmb: 1000,
+  });
+  a.reset();
+  assert.equal(storage.data.has(SETTINGS_STORAGE_KEY), false);
+  assert.deepEqual(createSettingsStore(storage).getSnapshot(), emptySettings());
+  assert.deepEqual(a.getSnapshot().prices, {});
+});
+
+test("共用：一个标签填的单价，同一份 store 的另一个订阅者立刻看到；另一浏览器标签靠 reload", () => {
+  const storage = memoryStorage();
+  const forge = createSettingsStore(storage);
+  let socketSeen = 0;
+  const unsubscribe = forge.subscribe(() => (socketSeen += 1));
+  forge.update((s) => setPrice(s, "1001", 50));
+  assert.equal(socketSeen, 1);
+  assert.equal(isPriced(forge.getSnapshot(), "1001"), true);
+  // 另一个浏览器标签：独立 store，写入后需 reload 才看到。
+  const otherTab = createSettingsStore(storage);
+  otherTab.update((s) => setPrice(s, "1002", 7));
+  assert.equal(isPriced(forge.getSnapshot(), "1002"), false);
+  forge.reload();
+  assert.deepEqual(forge.getSnapshot().prices, { "1001": 50, "1002": 7 });
+  unsubscribe();
+  forge.update((s) => setPrice(s, "1003", 1));
+  assert.equal(socketSeen, 2, "取消订阅后不再通知（reload 那次算一次）");
+});
+
+test("损坏或旧版本的本机数据不抛错，回到空设置；坏字段单独丢弃", () => {
+  const read = (text: string) => readSettings(memoryStorage({ [SETTINGS_STORAGE_KEY]: text }));
+  assert.deepEqual(read("{不是 JSON"), emptySettings());
+  assert.deepEqual(read(JSON.stringify({ version: 2, prices: { "1": 5 } })), emptySettings());
+  assert.deepEqual(read("null"), emptySettings());
+  const mixed = sanitizeSettings({
+    version: 1,
+    bonuses: ["title:720", 5, "title:720"],
+    prices: { "1": 5, "2": -1, "3": "9", "4": null, "5": Number.NaN, "": 3 },
+    elyPerRmb: 0,
+  });
+  assert.deepEqual(mixed, { version: 1, bonuses: ["title:720"], prices: { "1": 5 }, elyPerRmb: null });
+});
+
+test("存储不可用：照常在内存里工作，persisted 为 false", () => {
+  const broken = {
+    getItem: () => {
+      throw new Error("denied");
+    },
+    setItem: () => {
+      throw new Error("quota");
+    },
+    removeItem: () => {
+      throw new Error("denied");
+    },
+  };
+  const store = createSettingsStore(broken);
+  assert.deepEqual(store.getSnapshot(), emptySettings());
+  store.update((s) => setPrice(s, "1", 2));
+  assert.equal(store.persisted(), false);
+  assert.deepEqual(store.getSnapshot().prices, { "1": 2 });
+  assert.equal(createSettingsStore(null).persisted(), true);
+});
+
+test("搜道具填单价：ID 完全一致优先，其次前缀、名称；空查询不列全库", () => {
+  const items = [
+    { id: "160100501", name: "元素陶瓷结晶" },
+    { id: "1601005", name: "陶瓷" },
+    { id: "1224101", name: "龙剑士之盔" },
+    { id: "5", name: "Ｅｌｙ陶瓷粉" },
+  ];
+  assert.deepEqual(searchPriceCandidates(items, ""), []);
+  assert.deepEqual(searchPriceCandidates(items, "  "), []);
+  assert.deepEqual(searchPriceCandidates(items, "1601005").map((i) => i.id), ["1601005", "160100501"]);
+  assert.deepEqual(searchPriceCandidates(items, "陶瓷").map((i) => i.id), ["1601005", "160100501", "5"]);
+  assert.deepEqual(searchPriceCandidates(items, "ely").map((i) => i.id), ["5"], "全角与大小写归一");
+  assert.equal(searchPriceCandidates(items, "陶瓷", 2).length, 2);
+  assert.deepEqual(searchPriceCandidates(items, "不存在"), []);
+});

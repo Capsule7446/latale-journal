@@ -1,0 +1,319 @@
+import { levelFields } from "./display-model.ts";
+import type { CategoryNode } from "./display-model.ts";
+import type { Item } from "./item-data.ts";
+import { categoryKey } from "./item-data.ts";
+
+export const normalize = (text: string) =>
+  text.trim().normalize("NFKC").toLocaleLowerCase("en");
+export const values = (params: URLSearchParams, key: string) =>
+  (params.get(key) || "").split(",").filter(Boolean);
+
+/** Bags that can hold searchable items. The housing bag never enters search or the tree. */
+export const bagLabels: Record<string, string> = {
+  equipment: "装备栏",
+  consumables: "消耗品栏",
+  other: "其他栏",
+  quests: "任务栏",
+  pets: "宠物栏",
+};
+/** Trade, storage and auction. Destroy and auction category are intentionally absent. */
+export const stateFilters = [
+  ["trade", "交易"],
+  ["storage", "存仓"],
+  ["auction", "拍卖"],
+] as const;
+export type StateKey = (typeof stateFilters)[number][0];
+/** URL value of a state filter: `1` = 可以, `0` = 不可以, absent = 不限. */
+export const stateValues = { "1": "yes", "0": "no" } as const;
+
+const requirementOf = {
+  lv: "level",
+  li: "transcend1",
+  lii: "transcend2",
+} as const;
+type Range = { min: number | null; max: number | null };
+
+function rangeIssue(
+  params: URLSearchParams,
+  key: (typeof levelFields)[number][0],
+  label: string,
+): { error: string | null; range: Range | null } {
+  const min = params.get(`${key}min`) || "",
+    max = params.get(`${key}max`) || "";
+  const pattern = key === "lii" ? /^\d+(?:\.\d{1,2})?$/ : /^\d+$/;
+  if (
+    [min, max].some(
+      (value) =>
+        value !== "" &&
+        (!pattern.test(value) || !Number.isFinite(Number(value))),
+    )
+  )
+    return {
+      error: `${label}请输入非负${key === "lii" ? "数，最多两位小数" : "整数"}。`,
+      range: null,
+    };
+  if (min && max && Number(min) > Number(max))
+    return {
+      error: `${label}最低值不能大于最高值，请修正原条件。`,
+      range: null,
+    };
+  return {
+    error: null,
+    range:
+      min || max
+        ? { min: min ? Number(min) : null, max: max ? Number(max) : null }
+        : null,
+  };
+}
+
+/** First invalid level field, or null. The user's text is never rewritten or swapped. */
+export function rangeError(params: URLSearchParams): string | null {
+  for (const [key, , label] of levelFields) {
+    const { error } = rangeIssue(params, key, label);
+    if (error) return error;
+  }
+  return null;
+}
+
+/** Placement keys of one item, bag first: `bag`, `bag/type`, `bag/type/second`. */
+const placementCache = new WeakMap<Item, string[]>();
+export function placementKeys(item: Item): string[] {
+  let keys = placementCache.get(item);
+  if (keys) return keys;
+  const { placement } = item;
+  keys = [];
+  if (placement.status === "success" && placement.bag && placement.typeKey) {
+    const type = categoryKey([placement.bag, placement.typeKey]);
+    keys.push(placement.bag, type);
+    const second = placement.second.nodes[0];
+    if (placement.second.status === "success" && second)
+      keys.push(categoryKey([placement.bag, placement.typeKey, second.key]));
+  }
+  placementCache.set(item, keys);
+  return keys;
+}
+
+const searchable = (item: Item) => item.search.scope === "included";
+const naturalOrder = (a: string, b: string) =>
+  a.localeCompare(b, "en", { numeric: true });
+
+/** Category keys that exist in a release; stale keys from old links are ignored. */
+const knownCache = new WeakMap<Item[], Set<string>>();
+function knownCategoryKeys(items: Item[]) {
+  let known = knownCache.get(items);
+  if (!known) {
+    known = new Set();
+    for (const item of items)
+      if (searchable(item))
+        for (const key of placementKeys(item)) known.add(key);
+    knownCache.set(items, known);
+  }
+  return known;
+}
+
+/** Selected category keys that exist in this release, in URL order. */
+export function activeCategories(items: Item[], params: URLSearchParams) {
+  const known = knownCategoryKeys(items);
+  return values(params, "cats").filter((key) => known.has(key));
+}
+
+/** Class members across the release, one entry per key, in key order. */
+export function classOptions(items: Item[]) {
+  const options = new Map<string, string>();
+  for (const item of items)
+    for (const member of item.requirements.classes.members)
+      if (!options.has(member.key)) options.set(member.key, member.label);
+  return [...options]
+    .sort(([a], [b]) => naturalOrder(a, b))
+    .map(([key, label]) => ({ key, label }));
+}
+
+/** A requirement filter: required items must pass `test`; `none` items pass unless exact. */
+const requirementHit = (
+  status: "required" | "none" | "unknown",
+  test: () => boolean,
+  exact: boolean,
+) => (status === "required" ? test() : status === "none" && !exact);
+
+export function filterItems(items: Item[], params: URLSearchParams): Item[] {
+  const query = normalize(params.get("q") || "");
+  const numeric = /^\d+$/.test(query);
+  const selected = new Set(activeCategories(items, params));
+  const exactMatch = params.get("exact") === "1";
+  const job =
+    params.get("job") &&
+    classOptions(items).some((o) => o.key === params.get("job"))
+      ? params.get("job")
+      : null;
+  const ranges = levelFields.flatMap(([key, , label]) => {
+    const { range } = rangeIssue(params, key, label);
+    return range ? [{ field: requirementOf[key], range }] : [];
+  });
+  const states = stateFilters.flatMap(([key]) => {
+    const wanted = stateValues[params.get(key) as keyof typeof stateValues];
+    return wanted ? [{ key, wanted }] : [];
+  });
+  const initialOnly = params.get("initial") === "1";
+  const exact: Item[] = [],
+    rest: Item[] = [];
+  for (const item of items) {
+    // Items outside search keep their detail page but never appear in results.
+    if (item.search.scope === "excluded") continue;
+    if (selected.size && !placementKeys(item).some((key) => selected.has(key)))
+      continue;
+    if (
+      job &&
+      !requirementHit(
+        item.requirements.classes.status,
+        () => item.requirements.classes.members.some((m) => m.key === job),
+        exactMatch,
+      )
+    )
+      continue;
+    if (
+      !ranges.every(({ field, range }) => {
+        const requirement = item.requirements[field];
+        return requirementHit(
+          requirement.status,
+          () =>
+            requirement.value !== null &&
+            (range.min === null || requirement.value >= range.min) &&
+            (range.max === null || requirement.value <= range.max),
+          exactMatch,
+        );
+      })
+    )
+      continue;
+    if (!states.every(({ key, wanted }) => item.states[key] === wanted))
+      continue;
+    // Only the equipment bag has an initial form; other bags are searched as usual.
+    if (
+      initialOnly &&
+      item.placement.bag === "equipment" &&
+      item.initialForm.value !== true
+    )
+      continue;
+    if (query) {
+      if (numeric) {
+        if (item.id !== query) continue;
+      } else {
+        const texts = [item.name];
+        if (params.get("desc") === "1" && item.description.status === "success")
+          texts.push(item.description.value);
+        if (!texts.some((text) => normalize(text).includes(query))) continue;
+      }
+    }
+    (query && normalize(item.name) === query ? exact : rest).push(item);
+  }
+  // The validated release is already sorted by numeric ID. Keep that order within each rank.
+  return exact.concat(rest);
+}
+
+/** Bag > item type > second layer, built only from items that enter search. */
+export function categoryTree(items: Item[]): CategoryNode[] {
+  const roots = Object.entries(bagLabels).map(([key, label]) => ({
+    key,
+    label,
+    children: [] as CategoryNode[],
+  }));
+  for (const item of items) {
+    if (!searchable(item)) continue;
+    const { placement } = item;
+    if (placement.status !== "success" || !placement.bag || !placement.typeKey)
+      continue;
+    const root = roots.find((node) => node.key === placement.bag);
+    if (!root) continue;
+    const typeId = categoryKey([placement.bag, placement.typeKey]);
+    let type = root.children.find((node) => node.key === typeId);
+    if (!type) {
+      type = {
+        key: typeId,
+        label: placement.typeLabel ?? placement.typeKey,
+        children: [],
+      };
+      root.children.push(type);
+    }
+    const second = placement.second.nodes[0];
+    if (placement.second.status === "success" && second) {
+      const secondId = categoryKey([
+        placement.bag,
+        placement.typeKey,
+        second.key,
+      ]);
+      if (!type.children.some((node) => node.key === secondId))
+        type.children.push({
+          key: secondId,
+          label: second.label,
+          children: [],
+        });
+    }
+  }
+  const order = (nodes: CategoryNode[]) => {
+    nodes.sort((a, b) => naturalOrder(a.key, b.key));
+    nodes.forEach((node) => order(node.children));
+  };
+  roots.forEach((root) => order(root.children));
+  return roots.filter((root) => root.children.length);
+}
+
+const isWithin = (key: string, ancestor: string) =>
+  key === ancestor || key.startsWith(`${ancestor}/`);
+
+/** `on`: the node or an ancestor is selected; `partial`: only descendants are. */
+export function categoryState(selected: string[], key: string) {
+  if (selected.some((value) => isWithin(key, value))) return "on";
+  return selected.some((value) => value.startsWith(`${key}/`))
+    ? "partial"
+    : "off";
+}
+
+/**
+ * Ticking a node equals ticking everything below it; unticking a node under a ticked
+ * ancestor keeps its siblings ticked. Selections stay as the shortest list of keys.
+ */
+export function toggleCategory(
+  tree: CategoryNode[],
+  selected: string[],
+  key: string,
+): string[] {
+  if (categoryState(selected, key) !== "on")
+    return [...selected.filter((value) => !value.startsWith(`${key}/`)), key];
+  const ancestor = selected.find((value) => isWithin(key, value))!;
+  const next = selected.filter((value) => value !== ancestor);
+  const find = (nodes: CategoryNode[]): CategoryNode | undefined => {
+    for (const node of nodes) {
+      if (node.key === ancestor) return node;
+      if (isWithin(ancestor, node.key)) return find(node.children);
+    }
+  };
+  // Walk from the selected ancestor down to the node, keeping every sibling branch.
+  let node = find(tree);
+  while (node && node.key !== key) {
+    const child: CategoryNode | undefined = node.children.find((candidate) =>
+      isWithin(key, candidate.key),
+    );
+    next.push(
+      ...node.children
+        .filter((sibling) => sibling !== child)
+        .map((sibling) => sibling.key),
+    );
+    node = child;
+  }
+  return next;
+}
+
+export function pageState(
+  params: URLSearchParams,
+  total: number,
+  prefix = "",
+  sizes = [10, 20, 40],
+) {
+  const requestedSize = Number(params.get(`${prefix}size`));
+  const size = sizes.includes(requestedSize) ? requestedSize : sizes[0];
+  const pages = Math.max(1, Math.ceil(total / size));
+  const requestedPage = Number(params.get(`${prefix}page`));
+  const page = Number.isInteger(requestedPage)
+    ? Math.max(1, Math.min(requestedPage, pages))
+    : 1;
+  return { size, page, pages, start: (page - 1) * size };
+}
