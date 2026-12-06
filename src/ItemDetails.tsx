@@ -14,6 +14,7 @@ import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import { categoryLabel } from "./item-data";
 import type { Item } from "./item-data";
 import type { ItemView, Reference, Relation } from "./display-model";
+import { originOf } from "./navigation";
 import type { Update } from "./navigation";
 import { ItemShow } from "./item-show/ItemShow";
 import { PreviewLink } from "./ItemPreview";
@@ -666,7 +667,11 @@ export function ItemDetails(props: ItemDetailsProps) {
       <div className="detail-toolbar">
         <button className="button back-button" onClick={back}>
           <ArrowLeft />
-          {history.state?.journal?.fromItem ? "返回上一页" : "返回列表"}
+          {originOf() === "quest"
+            ? "返回任务"
+            : history.state?.journal?.fromItem
+              ? "返回上一页"
+              : "返回列表"}
         </button>
         <span className="detail-toolbar-actions">
           <CopyLink params={params} />

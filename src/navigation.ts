@@ -5,6 +5,21 @@ export type Patch = Record<string, string | null>;
 export type Update = (patch: Patch, push?: boolean) => void;
 type Position = { scroll: number; focus?: string; depth: number };
 
+/**
+ * Remembers on the current history entry which page opened it across the item/quest boundary
+ * (道具 ↔ 任务, latale-journal#6), so the destination can word its back button and use the
+ * browser's own back (which restores the origin's tab, page and scroll) instead of pushing.
+ */
+export type Origin = "item" | "quest";
+export const originOf = (): Origin | undefined => history.state?.journal?.origin;
+export function markOrigin(origin: Origin) {
+  history.replaceState(
+    { ...history.state, journal: { ...history.state?.journal, origin } },
+    "",
+    location.href,
+  );
+}
+
 export function useNavigation() {
   const [search, setSearch] = useState(location.search);
   const restore = useRef<Position | null>(null);

@@ -18,7 +18,14 @@ export function currentCategory(
   return categories.find((row) => row.key === key) ?? categories[0];
 }
 
-export const isWikiNamed = (category: Category) =>
+/**
+ * The category a quest opens in when it is reached from outside the quests area (an item's
+ * 关联任务): the first one in table order among those it belongs to. `categories` is in table order.
+ */
+export const openingCategory = (categories: Category[], quest: { categories: number[] }) =>
+  categories.find((row) => quest.categories.includes(row.id));
+
+export const isWikiNamed =(category: Category) =>
   category.labelSource.state === "wiki-named";
 
 /** Where the tab text comes from, said in the page's own words. */

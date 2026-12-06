@@ -177,6 +177,11 @@ export function App() {
     [items],
   );
   const selected = requestedId ? byId.get(requestedId) : undefined;
+  // 任务详情里的道具链接：道具资料读到并含该道具才生成，读不到时只留文字。
+  const hasItem = useMemo(
+    () => (data.release ? (id: number) => byId.has(String(id)) : undefined),
+    [data.release, byId],
+  );
   const [expanded] = useDetailExpanded();
   const catalog = useMemo(
     () => ({ byId, manifest: data.release?.manifest }),
@@ -312,7 +317,7 @@ export function App() {
             </div>
           </aside>
           {area === "quests" ? (
-            <QuestsPage params={params} update={update} />
+            <QuestsPage params={params} update={update} hasItem={hasItem} />
           ) : area === "beauty" ? (
             <BeautyPage
               items={items}
