@@ -28,7 +28,9 @@ const assets = [archive, 'release-manifest.json'];
 const sums = assets.map(name => `${createHash('sha256').update(fs.readFileSync(path.join(directory, name))).digest('hex')}  ${name}`).join('\n');
 fs.writeFileSync(path.join(directory, 'SHA256SUMS.txt'), `${sums}\n`);
 assets.push('SHA256SUMS.txt');
-const notes = `工程基线版本：包含开发约定、分支规范、CI 与 Release 自动化源码。\n\n本版本不是可运行的 Wiki 应用或完整资料解析程序，不包含游戏资源、SQLite 或 Cloudflare 部署。\n\n提交：${sha}\n\n附件包含源码包、版本清单和 SHA-256 校验文件。\n`;
+const notesFile = path.join('docs', 'releases', `${plan.version}.md`);
+if (!fs.existsSync(notesFile)) throw new Error(`缺少发布说明 ${notesFile}；发布前按版本补写。`);
+const notes = `${fs.readFileSync(notesFile, 'utf8').trim()}\n\n提交：${sha}\n\n附件包含源码包、版本清单和 SHA-256 校验文件。\n`;
 const notesPath = path.join(directory, 'release-notes.md');
 fs.writeFileSync(notesPath, notes);
 if (process.env.RELEASE_PUBLISH === 'true') {
