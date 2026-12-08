@@ -248,7 +248,8 @@ test('R3 任务栏三项：奖励档次序、开包分组与箱子数量、兑�
 test('R3 契约身份清单：verify 脚本、vite、测试夹具三处一致且都不含 samples.mjs', async () => {
   const { readFileSync } = await import('node:fs');
   const list = text => [...text.match(/\[[^\]]*"README\.md"[^\]]*\]|\[[^\]]*'README\.md'[^\]]*\]/s)[0].matchAll(/["']([\w.]+)["']/g)].map(m => m[1]).sort();
-  const sources = ['scripts/verify-reading-version.mjs', 'vite.config.ts', 'tests/fixtures/reading-rules-v1/package.ts', 'tests/fixtures/reading-rules-v1/slice.mjs'];
+  const sources = ['scripts/verify-reading-version.mjs', 'vite.config.ts', 'tests/fixtures/reading-rules-v1/package.ts', 'tests/fixtures/reading-rules-v1/slice.mjs',
+    'scripts/check-reading-contract.mjs'];
   const lists = sources.map(p => list(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')));
   for (const [i, l] of lists.entries()) assert.deepEqual(l, lists[0], `${sources[i]} 的清单与 ${sources[0]} 不同`);
   assert.ok(!lists[0].includes('samples.mjs'));

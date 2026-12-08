@@ -9,6 +9,7 @@ for (const args of [
   ["contracts/items-v1/build.mjs", "--check"],
   ["scripts/check-items-contract.mjs"],
   ["contracts/reading-rules-v1/build.mjs", "--check"],
+  ["scripts/check-reading-contract.mjs"],
   ["contracts/icons-v1/build.mjs", "--check"],
   ["scripts/check-icons-contract.mjs"],
   ["scripts/check.mjs"],
