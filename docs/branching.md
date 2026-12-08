@@ -17,8 +17,9 @@
 1. 从规定起点创建对应分支；大型功能先建 epic，再在其上分别创建 feature。
 2. 完成范围内变更并运行 `npm run ci`；提交后推送，GitHub Actions 自动运行 CI。
 3. 子 feature 汇入所属 epic；独立 feature、完成的 epic 和 hotfix 汇入目标 release。
-4. 推送 release 触发 CI 和 Release；Release 在同一提交的 CI 成功后打包并发布 `vX.Y.Z-rc.<运行号>.<重跑号>` 预发布。
-5. 候选通过验收后将 release 合入 master，再在该提交推送正式标签 `vX.Y.Z`；工作流再次运行 CI 并发布正式 GitHub Release。
+4. 在 `docs/releases/X.Y.Z.md` 写该版本的发布说明（候选与正式发布共用；缺失时打包失败）。
+5. 推送 release 触发 CI 和 Release；Release 在同一提交的 CI 成功后打包并发布 `vX.Y.Z-rc.<运行号>.<重跑号>` 预发布。
+6. 候选通过验收后将 release 合入 master，再在该提交推送正式标签 `vX.Y.Z`；工作流再次运行 CI 并发布正式 GitHub Release。
 
 正式标签必须位于远程 master 历史中，并包含同名 release 分支的提交；release 合入 master 使用保留祖先关系的合并，不做 squash/rebase，保留 release 分支供核验。标签创建后不挪动，已有版本不覆盖。常规合并不强制依赖 PR，但使用 PR 时 CI 会检查合并方向；仓库平台的强制保护规则与 CI 规则分别核对，不能把一次 CI 通过说成已启用强制保护。
 
