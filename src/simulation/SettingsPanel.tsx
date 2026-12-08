@@ -21,11 +21,13 @@ const SCENE_TAG: Record<BonusRow["appliesTo"], string> = {
   forge: "强化",
   enchant: "镶嵌",
   both: "强化与镶嵌",
+  unknown: "范围未证",
 };
 const KIND_LABEL = {
   title: "称号",
   effect: "效果",
   diplomacySupport: "外交支持",
+  fashionStage: "时尚收集",
   item: "道具",
 } as const;
 

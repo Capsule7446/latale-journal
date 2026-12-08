@@ -31,4 +31,6 @@ export const rgb = obj({ red: channel, green: channel, blue: channel });
 export const textSegments = list(obj({ text: S, bold: B, color: graded(rgb, { inferred: true, absent: ['none'] }) }));
 // 成功率加成的互斥组（J#40，wiki-data#51）：同组最多生效一个。title＝称号单选；enchantElixir＝镶嵌神药组（高级神药、镶嵌神药）；
 // enchantTonic＝镶嵌妙药组（高级妙药、镶嵌妙药）。枚举就是已核验的边界：新增组须先证明、再升级契约；状态类型 369 的同类增益是否叠加未证，不设组。
-export const bonusGroup = enm('title', 'enchantElixir', 'enchantTonic');
+// J#47（wiki-data#57）：diplomacyBalt／diplomacyMary＝外交羁绊的一组档位（Lv.1～5 共用同一 _BuffID、只差 _BuffLv），同时只生效一档；
+// 巴尔特（DIPLOMACY_SUP 100201～100205，锻造）与玛丽（500201～500205，镶嵌）各一组。组归属只是结构推定（共用 Buff），导出写 inferred，不写 ok。
+export const bonusGroup = enm('title', 'enchantElixir', 'enchantTonic', 'diplomacyBalt', 'diplomacyMary');

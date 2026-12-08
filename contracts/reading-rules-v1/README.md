@@ -247,3 +247,17 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 ### 契约身份与提交
 
 内容身份算法与文件清单同「R3 修订」（13 个文件，不含 `samples.mjs`）。本修订的内容哈希与契约提交号记录在同目录的 `LOCK.md`（它在锁定提交之后才出现，所以这里不写成链接）：它不入身份清单（记录身份本身，含它会自引用），由 `scripts/check-reading-contract.mjs`（`npm run ci` 内）复算核对。契约文件再有改动，必须重新锁定并更新五张 wiki-data 单的评论。
+
+## J#47 修订（2026-12-08，journal#47，wiki-data#57）：外交羁绊与时尚收集的成功率加成
+
+只给 `successRateBonusSources` 增加枚举值，不增删集合和字段，不升格式版本；理由同 J#40 修订（没有旧版发布物，无已部署的 PWA）。已按旧枚举生成的包仍通过校验，只是缺这些行；新行用新契约重导（wiki-data#57）。页面只补两个标签（`SettingsPanel.tsx` 的 `SCENE_TAG`、`KIND_LABEL`，类型要求穷尽）；`listBonuses` 只收 `evidence` 为 `verified` 且适用于当前场景的来源，所以新增的 `unverified`／`unknown` 行在页面上**不出现**，界面行为不变。
+
+| 字段 | 新增取值 | 含义与边界 |
+|---|---|---|
+| `source.kind` | `fashionStage` | `sourceId`＝`FASHION_STATE_REWARD` 行 ID（11.2.1.1 为 7、13，状态类型 369、值 1）。`diplomacySupport` 早已在枚举里，`sourceId`＝`DIPLOMACY_SUP` ID（巴尔特 100201～100205、玛丽 500201～500205） |
+| `appliesTo` | `unknown` | 来源没有任何适用范围原文（时尚收集阶段）。**不是 `both`，也不是某一侧**；界面不得把它算进强化或镶嵌。此时 `appliesToEvidence` 恒为 `unverified`（契约不在结构上绑定，由生产者保证） |
+| `exclusiveGroup.value` | `diplomacyBalt`、`diplomacyMary` | 外交羁绊的一组档位：Lv.1～5 共用同一 `_BuffID`、只差 `_BuffLv`，同时只生效一档。巴尔特（锻造）与玛丽（镶嵌）各一组，不设笼统的 `diplomacy`。组归属只是**结构推定**（共用 Buff），导出写 `inferred`，不写 `ok` |
+
+不变的约定：`addedPercent` 仍必须大于 0；数值读不出的来源仍不出行，不写 0。外交加成的百分点单位在客户端只有旁证（同族 1536、369 的模板为「%+d％」，1532 没有模板），所以这些行 `evidence` 写 `unverified`；`statedText` 在原文没写数字时为 `null`。时尚阶段的同类增益是否叠加未证，`exclusiveGroup` 写 `unknown`（不设组）。不同组之间是否可叠加仍只看 `enchantRateModel.bonusGroups.stackablePairs`，外交组没有列出，不代表可叠加，也不代表互斥。
+
+[samples.mjs](samples.mjs) 增加外交一档与时尚一档的合法变体，以及 `fashion`（不是 `fashionStage`）、`appliesTo: null`、笼统 `diplomacy` 组的错误样本。契约内容身份与提交见 `LOCK.md`，本修订须重新锁定。
