@@ -1,0 +1,203 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Worker } from "node:worker_threads";
+import { ENHANCE_ATTEMPT_LIMIT, type SimConfig } from "./engine.ts";
+import {
+  createSimulationController,
+  type RunRequest,
+  type WorkerRequest,
+  type WorkerResponse,
+} from "./worker.ts";
+
+const helmet: SimConfig = {
+  stages: [0.6, 0.5, 0.4, 0.35].map((chance) => ({
+    chance,
+    materials: { "1224101": 1, "迷城勇士之力": 10 },
+    ely: 1000,
+    onFail: { kind: "stay" as const },
+  })),
+  limit: ENHANCE_ATTEMPT_LIMIT,
+};
+
+/** 永远失败的重型配置：每轮要跑满上限，用来保证“跑到一半”。 */
+const endless: SimConfig = {
+  stages: [{ chance: 0, onFail: { kind: "stay" } }],
+  limit: ENHANCE_ATTEMPT_LIMIT,
+};
+
+const run = (overrides: Partial<RunRequest> = {}): RunRequest => ({
+  type: "run",
+  id: 1,
+  config: helmet,
+  rounds: 1000,
+  seed: 1224101,
+  ...overrides,
+});
+
+/** 在同一进程里驱动控制器，收集全部输出直到 `until` 返回 true。 */
+function drive(
+  until: (messages: WorkerResponse[]) => boolean,
+  script: (send: (m: WorkerRequest) => void, messages: WorkerResponse[]) => void,
+): Promise<WorkerResponse[]> {
+  return new Promise((resolve) => {
+    const messages: WorkerResponse[] = [];
+    const controller = createSimulationController((message) => {
+      messages.push(message);
+      if (until(messages)) resolve(messages);
+      else script(controller.handle, messages);
+    });
+    script(controller.handle, messages);
+  });
+}
+
+const terminal = (m: WorkerResponse) => m.type === "done" || m.type === "cancelled" || m.type === "error";
+
+test("controller: 1,000 rounds finish with progress and stats", async () => {
+  const messages = await drive(
+    (all) => all.some(terminal),
+    (send, all) => {
+      if (all.length === 0) send(run());
+    },
+  );
+  const last = messages.at(-1)!;
+  assert.equal(last.type, "done");
+  if (last.type !== "done") return;
+  assert.equal(last.seed, 1224101);
+  assert.equal(last.stats.rounds, 1000);
+  assert.equal(last.stats.status.completed, 1000);
+  const progress = messages.filter((m) => m.type === "progress");
+  assert.ok(progress.length >= 2);
+  assert.deepEqual(progress[0], { type: "progress", id: 1, done: 0, total: 1000 });
+  assert.deepEqual(progress.at(-1), { type: "progress", id: 1, done: 1000, total: 1000 });
+});
+
+test("controller: same seed gives identical stats, no seed reports the random one", async () => {
+  const stats = async (seed?: number) => {
+    const messages = await drive(
+      (all) => all.some(terminal),
+      (send, all) => {
+        if (all.length === 0) send(run({ rounds: 200, seed }));
+      },
+    );
+    const done = messages.find((m) => m.type === "done");
+    assert.ok(done && done.type === "done");
+    return done;
+  };
+  assert.deepEqual((await stats(5)).stats, (await stats(5)).stats);
+  assert.notDeepEqual((await stats(5)).stats, (await stats(6)).stats);
+  const random = await stats(undefined);
+  assert.equal(typeof random.seed, "number");
+});
+
+test("controller: cancel mid-run emits cancelled and never a result", async () => {
+  let cancelSent = false;
+  const messages = await drive(
+    (all) => all.some(terminal),
+    (send, all) => {
+      if (all.length === 0) send(run({ config: endless, rounds: 100_000 }));
+      else if (!cancelSent && all.some((m) => m.type === "progress" && m.done > 0)) {
+        cancelSent = true;
+        send({ type: "cancel", id: 1 });
+      }
+    },
+  );
+  assert.equal(messages.at(-1)!.type, "cancelled");
+  assert.ok(!messages.some((m) => m.type === "done"));
+  // 取消发生在中途：没有跑完全部轮次。
+  const lastProgress = messages.filter((m) => m.type === "progress").at(-1)!;
+  assert.ok(lastProgress.type === "progress" && lastProgress.done < 100_000);
+});
+
+test("controller: results never follow a cancel, even if it arrives late in the run", async () => {
+  // 取消紧跟在 run 之后同步发出：第一个时间片结束后必须停下。
+  const out: WorkerResponse[] = [];
+  const controller = createSimulationController((m) => out.push(m));
+  controller.handle(run({ rounds: 100, config: helmet }));
+  controller.handle({ type: "cancel", id: 1 });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.ok(!out.some((m) => m.type === "done"));
+  assert.equal(out.at(-1)!.type, "cancelled");
+});
+
+test("controller: a new run cancels the one in progress; cancel of another id is ignored", async () => {
+  const out: WorkerResponse[] = [];
+  const controller = createSimulationController((m) => out.push(m));
+  controller.handle(run({ id: 1, config: endless, rounds: 100_000 }));
+  controller.handle({ type: "cancel", id: 99 }); // 无关 id，不影响
+  controller.handle(run({ id: 2, rounds: 50 }));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(out.some((m) => m.type === "cancelled" && m.id === 1));
+  assert.ok(!out.some((m) => m.type === "done" && m.id === 1));
+  assert.ok(out.some((m) => m.type === "done" && m.id === 2));
+});
+
+test("controller: invalid config reports an error instead of throwing", async () => {
+  const messages = await drive(
+    (all) => all.some(terminal),
+    (send, all) => {
+      if (all.length === 0) send(run({ config: { stages: [], limit: 10 } }));
+    },
+  );
+  const last = messages.at(-1)!;
+  assert.equal(last.type, "error");
+});
+
+// ---- 真正的 Worker（node:worker_threads）里跑同一份控制器 ----
+
+const workerUrl = new URL("./worker.ts", import.meta.url).href;
+const bridge = `
+const { parentPort } = require("node:worker_threads");
+import(${JSON.stringify(workerUrl)}).then(({ createSimulationController }) => {
+  const controller = createSimulationController((m) => parentPort.postMessage(m));
+  parentPort.on("message", (m) => controller.handle(m));
+  parentPort.postMessage({ type: "ready" });
+});
+`;
+
+function startWorker() {
+  const worker = new Worker(bridge, { eval: true });
+  const messages: Array<WorkerResponse | { type: "ready" }> = [];
+  const waiters: Array<() => void> = [];
+  worker.on("message", (m) => {
+    messages.push(m);
+    waiters.splice(0).forEach((w) => w());
+  });
+  worker.on("error", (e) => {
+    throw e;
+  });
+  const waitFor = async (predicate: (m: (typeof messages)[number]) => boolean) => {
+    while (!messages.some(predicate)) await new Promise<void>((r) => waiters.push(r));
+  };
+  return { worker, messages, waitFor };
+}
+
+test("real Worker: 1,000 rounds complete off the main thread", async () => {
+  const { worker, messages, waitFor } = startWorker();
+  try {
+    await waitFor((m) => m.type === "ready");
+    worker.postMessage(run());
+    await waitFor((m) => m.type === "done");
+    const done = messages.find((m) => m.type === "done")!;
+    assert.ok(done.type === "done" && done.stats.rounds === 1000);
+    assert.ok(messages.some((m) => m.type === "progress" && m.done === 1000));
+  } finally {
+    await worker.terminate();
+  }
+});
+
+test("real Worker: cancelling mid-run produces no result", async () => {
+  const { worker, messages, waitFor } = startWorker();
+  try {
+    await waitFor((m) => m.type === "ready");
+    worker.postMessage(run({ config: endless, rounds: 100_000 }));
+    await waitFor((m) => m.type === "progress" && m.done > 0);
+    worker.postMessage({ type: "cancel", id: 1 });
+    await waitFor((m) => m.type === "cancelled");
+    // 再等一会儿，确认之后也没有任何结果冒出来。
+    await new Promise((r) => setTimeout(r, 200));
+    assert.ok(!messages.some((m) => m.type === "done"));
+    assert.ok(!messages.some((m) => m.type === "error"));
+  } finally {
+    await worker.terminate();
+  }
+});
