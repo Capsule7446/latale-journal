@@ -1,4 +1,4 @@
-import { I, N, S, B, Dec, item, opt, list, obj, enm } from './shape.mjs';
+import { I, N, S, B, Dec, item, opt, list, obj, enm, graded, bonusGroup } from './shape.mjs';
 
 const nullableId = opt(I), label = opt(S), maybeItem = opt(item);
 const row = fields => obj({ id: I, ...fields });
@@ -13,7 +13,10 @@ const star = { slot: I, positionId: nullableId, size: I, points: I };
 const calendar = obj({ year: I, month: I, day: I, hour: I, minute: I });
 const reward = obj({ exp: Dec, ely: Dec, points: I, items });
 // 来源：道具（经本包公开道具字典引用）｜称号 TITLE.ID｜外交支持 DIPLOMACY_SUP.ID｜效果 ID。命名空间由 kind 决定。
-const bonusSource = { anyOf: [obj({ kind: enm('item'), item }), obj({ kind: enm('title', 'diplomacySupport', 'effect'), sourceId: { ...I, minimum: 1 } })] };
+// J#40（wiki-data#51）：道具来源的 mergedEffectId＝该药水授予的同一增益的效果 ID（itemUseEffects 的 13005701／02／04／05）。药水与它的「效果」是同一个增益，
+// 导出时只留道具一行，不再另列 kind＝effect 的来源；没有合并的效果写 null（13005706 没有道具来源，仍以 kind＝effect 单列）。
+const bonusSource = { anyOf: [obj({ kind: enm('item'), item, mergedEffectId: opt({ ...I, minimum: 1 }) }),
+  obj({ kind: enm('title', 'diplomacySupport', 'effect'), sourceId: { ...I, minimum: 1 } })] };
 const positiveDec2 = { type: 'string', pattern: '^([1-9][0-9]*(\\.[0-9]{1,2})?|0\\.(0[1-9]|[1-9][0-9]?))$' };
 // 互斥关系：stated 带原文；none＝原文没有互斥描述；unknown＝未读出。三者不可混用，none 不是 unknown。
 const exclusion = { anyOf: [obj({ state: enm('stated'), text: S }), obj({ state: enm('none'), text: { type: 'null' } }), obj({ state: enm('unknown'), text: { type: 'null' } })] };
@@ -61,5 +64,12 @@ export default {
     // 加算的百分点，十进制字符串（5＝+5%），必须大于 0 且至多两位小数；是否可叠加、叠加后封顶 100% 由界面口径决定，不在此推断。
     addedPercent: positiveDec2, evidence: enm('verified', 'unverified'),
     // 原说明里写加成的那句原文；没有则 null。
-    statedText: label, exclusion }),
+    statedText: label, exclusion,
+    // J#40（wiki-data#51）：exclusiveGroup＝同组最多生效一个（界面据此防呆，同组不能同时选中）。status：ok＝原文或规则已证；
+    // inferred＝按游戏规则推定、待原文或实测（称号单选）；none＝明确没有互斥（value 为 null）；unknown＝未证（value 为 null，**不等于 none**，也不等于可叠加）。
+    // 不同组之间是否可叠加看 enchantRateModel.bonusGroups.stackablePairs，没列出的两组不代表可叠加。
+    exclusiveGroup: graded(bonusGroup, { inferred: true, absent: ['none'] }),
+    // appliesTo 的证据：verified＝适用范围如 appliesTo 所写已证；unverified＝只证了 appliesTo 所写的那一侧（如称号原文只写「镶嵌成功率」，appliesTo 为 enchant，
+    // 是否也作用于锻造未证），界面不得把另一侧当生效。
+    appliesToEvidence: enm('verified', 'unverified') }),
 };

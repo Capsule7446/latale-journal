@@ -1,4 +1,4 @@
-import { I, S, B, Dec, Dec2, item, opt, list, obj, enm, requirement } from './shape.mjs';
+import { I, S, B, Dec, Dec2, item, opt, list, obj, enm, requirement, graded, rgb, textSegments } from './shape.mjs';
 
 const row = fields => obj({ id: I, ...fields });
 const slots = fields => list(obj({ slot: I, ...fields }));
@@ -28,6 +28,10 @@ const affixLine = obj({ slot: I, group: enm('initial', 'designated'), optionIds:
   reference85: opt(obj({ value: I, basis: enm('rerollRangeOfAffix', 'candidateRangeOfWholeItem') })) });
 // 组与第几条词条的对应未证：lineOrdinal 为 null 表示未证，不是第 0 条。
 const affixPool = obj({ slot: I, groupId: I, lineOrdinal: opt(I), optionIds: list(I) });
+// 面板颜色项（panelColors）：unknown 时 value 为 null、source 为 notFound；ok／inferred 带 RGB 与出处类别。
+const colorSource = enm('clientToolTipConstant', 'clientQualitySwitch', 'clientGlobalConstant');
+const colorEntry = { anyOf: [obj({ status: enm('ok'), value: rgb, source: colorSource }), obj({ status: enm('inferred'), value: rgb, source: colorSource }),
+  obj({ status: enm('unknown'), value: { type: 'null' }, source: enm('notFound') })] };
 const sourceNamespace = enm('forgeRecipes', 'abyssRefiningRecipes', 'craftingRecipes', 'specialCraftingRecipes', 'openBoxContents', 'quests',
   'npcTradeGoods', 'npcExchangeGoods', 'magicHouseOffers', 'magicHouseLegacyOffers', 'breakdownRules', 'abyssBreakdownRules', 'beautyStyles', 'clientShopBundles',
   // R2（journal#31）：商城隐藏行、GIFT_INFO 礼包事件。
@@ -37,7 +41,10 @@ export default {
   forgeRecipes: row({ mainItem: item, mainQualityCheck: I, result: opt(item), materials: qualityMaterials, conditions,
     probability: obj({ openCode: I, minRaw: I, maxRaw: I, modifierRaw: I,
       state: enm('closed', 'invalid', 'open'), configuredRangePercent: opt(obj({ min: I, max: I })) }),
-    failure: obj({ hintCode: I, hint: opt(S), result: opt(item), extra: opt(obj({ item, count: I })) }) }),
+    // losses（J#40，wiki-data#50）：失败损失位 hintCode 按位拆成语义字段（位 1 原件、位 2 材料、位 4 晶石），value＝该位是否置位（失败时损失）。
+    // 位语义的证据等级由生产者按核验结果写 ok／inferred；读不出写 unknown，不写 false。hintCode 原值仍保留。
+    failure: obj({ hintCode: I, hint: opt(S), result: opt(item), extra: opt(obj({ item, count: I })),
+      losses: obj({ mainItem: graded(B, { inferred: true }), materials: graded(B, { inferred: true }), crystals: graded(B, { inferred: true }) }) }) }),
   abyssRefiningRecipes: row({ mainItem: item, result: opt(item), materials, feeEly: Dec,
     basePercent: I, crystalCheck: I, failureHintCode: I }),
   abyssGear: row({ quality: I, mainOptions: slots({ optionId: I }), washPoolId: opt(I),
@@ -83,10 +90,47 @@ export default {
     nameColor: opt(obj({ red: I, green: I, blue: I })),
     typeCode: I, subtypeCode: I, kindLabel: opt(S),
     quality: opt(I), qualityLabel: opt(S),
-    requirements: obj({ classes: requirement(list(I)), level: requirement(I), transcendI: requirement(I), transcendII: requirement(Dec2) }),
+    // J#40（wiki-data#42）：rows＝游戏**按槽序**绘制的全部要求行（没有固定的「职业→等级→超越」顺序，同类重复照实保留），数组顺序即槽序；
+    // 含上面四项契约已表达的类型，也含契约未表达但面板仍会画的类型（type／code 是要求类型与要求值原值）。label 是要求原文标签：
+    // ok＝名称表有原文（value 为文字）；noText＝名称表缺（面板会画这一行但表里没有文字）；notDrawn＝该类型面板不绘制；unknown＝未读出。
+    // transcendII 是 LIMIT_EXP2 的原文（两位小数），**原样写，不去尾零**（"12.50" 不得写成 "12.5"）。
+    requirements: obj({ classes: requirement(list(I)), level: requirement(I), transcendI: requirement(I), transcendII: requirement(Dec2),
+      rows: slots({ type: I, code: I, label: graded(S, { absent: ['noText', 'notDrawn'] }) }) }),
     statuses: obj({ trade: permission, breakdown: permission, storage: permission, auction: permission }),
     auctionCategory: opt(obj({ majorId: I, majorName: opt(S), minorId: I, minorName: opt(S) })),
-    equipmentEffects: slots({ effectId: I }) }),
+    equipmentEffects: slots({ effectId: I }),
+    // —— J#40（wiki-data#42）新增的面板行。全是静态资料；个体实例值（当前强化耐久度、剩余封印次数、是否已觉醒）不在包里，也不设字段。——
+    // maxEnchantLevel＝属性强化最高等级（_OptionClass，非 0 才画）：ok＝正整数；notDrawn＝游戏不画这一行（原值 0，**不是 0 级**）；unknown＝读不出。
+    maxEnchantLevel: graded({ ...I, minimum: 1 }, { absent: ['notDrawn'] }),
+    // sealBaseCount＝可封印的基础次数（ITEM_SEAL._SealCount）；游戏显示「基础次数 − 已用次数」，已用次数是实例值，不导出。
+    // noRecord＝没有 ITEM_SEAL 行（不是 0 次）。与 itemEnchantSettings.baseSealCount 同一来源，两处都有值时必须相等。
+    sealBaseCount: graded({ ...I, minimum: 1 }, { absent: ['noRecord'] }),
+    // awakeningConfig＝静态只能给「有觉醒配置」：configured＝有 ITEM_AWAKEN* 配置行；none＝没有配置行。**不是「已觉醒」**（已觉醒是实例标志）。
+    awakeningConfig: enm('configured', 'none', 'unknown'),
+    // durability＝「强化耐久度」行。row：drawn＝面板画这一行（装备 _OptionType≠0，已证）；notDrawn＝不画；unknown＝读不出。
+    // range＝道具记录里的耐久**生成范围**（_ItemPointMin／_ItemPointMax，列对应是推定，所以 status 只有 inferred）：不是实例当前值，
+    // 也不由它推断面板有没有这一行（两者互不蕴含）。min 等于 max 为定值；noRange＝记录没有范围；min 大于 max（非法）写 unknown，不修正。
+    durability: obj({ row: enm('drawn', 'notDrawn', 'unknown'), range: graded(obj({ min: I, max: I }), { ok: false, inferred: true, absent: ['noRange'] }) }),
+    // 原说明里颜色标记解析后的文字段；说明没有任何颜色标记（11.2.1.1 全部如此）写 null，全文仍取道具说明原文。
+    descriptionSegments: opt(textSegments) }),
+  // 展示面板颜色（J#40，wiki-data#43，读法 verified-reading-rules K 节）。**全局一份**：id 恒为 1。颜色常量取自客户端提示框绘制代码（静态反编译，未运行），
+  // 不取截图像素。每项 status：ok＝常量与所画行都已证；inferred＝常量已证但「画在哪一行或什么条件」靠结构推断；unknown＝找不到客户端来源，
+  // value 为 null、source 为 notFound，**不填默认色**（面板底色与描边是皮肤图片，原说明颜色没有绘制调用）。source 是常量的出处类别，不是界面文案。
+  panelColors: row({ id: enm(1),
+    panel: obj({ background: colorEntry, border: colorEntry }),
+    // 道具名称色：道具记录 _NameColor 为 1 时取 itemDisplayPanels.nameColor；否则（nameColor 为 null）名称色跟随品质档（status＝inferred，品质 0、1、8 以上为黑）。
+    nameDefault: obj({ status: enm('inferred', 'unknown'), follows: opt(enm('quality')) }),
+    // 品质五档（客户端另有 6、7 档，11.2.1.1 数据 _RareLimit 只有 1～5，不导出）。quality 为 1～5，各一条。
+    quality: list(obj({ quality: { ...I, minimum: 1, maximum: 5 }, color: colorEntry })),
+    kind: colorEntry,
+    requirement: obj({ met: colorEntry, unmet: colorEntry }),
+    state: obj({ allowed: colorEntry, forbidden: colorEntry }),
+    rows: obj({ durability: colorEntry, enhanceMax: colorEntry, sealCount: colorEntry, awakened: colorEntry, awakenedEntries: colorEntry,
+      attributes: colorEntry, equipmentEffects: colorEntry, description: colorEntry,
+      randomOption: obj({ normal: colorEntry, special: colorEntry }) }),
+    // 套装面板：name 随道具名称色（不是常量）；header＝「全套装属性」标题；tier／effect 的 active／inactive 是选中／未选中色，激活条件只读到形式（inferred）。
+    set: obj({ name: obj({ status: enm('ok'), follows: enm('itemNameColor') }), header: colorEntry,
+      tierActive: colorEntry, tierInactive: colorEntry, effectActive: colorEntry, effectInactive: colorEntry }) }),
   // id 为 SETITEM（itemEconomyDetails.setId）；成员按套装顺序，保留来源槽位。
   equipmentSetMembers: row({ members: slots({ item }) }),
   // 普通候选词条与 85% 参考值（wiki-data#3）。奈落专属走 abyssGear.mainOptions，随机候选走 abyssGear.washPoolId → abyssWashPools。

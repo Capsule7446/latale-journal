@@ -43,6 +43,8 @@ const op = (id: number, patch: Partial<Operation>): Operation => ({
   failureText: null,
   resultOptionId: null,
   resultState: "none",
+  probability: { basis: "unverified", modifierRaw: 0, shape: "fixed" },
+  durabilityCost: { status: "unknown", value: null },
   ...patch,
 });
 const option = (id: number, group: number, level: number, patch: Partial<Option> = {}): Option => ({

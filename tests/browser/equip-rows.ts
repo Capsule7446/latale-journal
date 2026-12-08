@@ -56,6 +56,11 @@ const recipe = (
     hint: id === 9001 ? realForge.failure.hint : null,
     result: failureResult === null ? null : ref(failureResult),
     extra: null,
+    losses: {
+      mainItem: { status: "unknown", value: null },
+      materials: { status: "unknown", value: null },
+      crystals: { status: "unknown", value: null },
+    },
   },
 });
 const link = (
@@ -133,6 +138,8 @@ export const equipRows: Rows = {
       description: null,
       buffName: null,
       buffDescription: null,
+      descriptionSegments: null,
+      buffDescriptionSegments: null,
       buffId: null,
       directAttribute: null,
       configuredProbabilityRaw: 5000,
@@ -147,6 +154,8 @@ export const equipRows: Rows = {
       description: null,
       buffName: null,
       buffDescription: null,
+      descriptionSegments: null,
+      buffDescriptionSegments: null,
       buffId: null,
       directAttribute: null,
       configuredProbabilityRaw: 10000,
@@ -237,6 +246,8 @@ export const equipRows: Rows = {
       failureText: null,
       resultOptionId: 5000,
       resultState: "resolved",
+      probability: { basis: "unverified", modifierRaw: 0, shape: "durabilityBand" },
+      durabilityCost: { status: "unknown", value: null },
     },
     {
       id: 782,
@@ -255,6 +266,8 @@ export const equipRows: Rows = {
       failureText: null,
       resultOptionId: 5001,
       resultState: "resolved",
+      probability: { basis: "unverified", modifierRaw: 0, shape: "fixed" },
+      durabilityCost: { status: "unknown", value: null },
     },
     {
       // Same option type but no series row: never listed on type alone.
@@ -271,6 +284,8 @@ export const equipRows: Rows = {
       failureText: null,
       resultOptionId: null,
       resultState: "none",
+      probability: { basis: "unverified", modifierRaw: 0, shape: "fixed" },
+      durabilityCost: { status: "unknown", value: null },
     },
   ],
   enchantOptions: [
@@ -305,6 +320,8 @@ export const equipRows: Rows = {
       evidence: "verified",
       statedText: null,
       exclusion: { state: "none", text: null },
+      exclusiveGroup: { status: "unknown", value: null },
+      appliesToEvidence: "verified",
     },
   ],
   puzzleResetCandidates: [

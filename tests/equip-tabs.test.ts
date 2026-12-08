@@ -142,6 +142,8 @@ const operation = (id: number, optionType: number): Operation => ({
   failureText: null,
   resultOptionId: null,
   resultState: "none",
+  probability: { basis: "unverified", modifierRaw: 0, shape: "durabilityBand" },
+  durabilityCost: { status: "unknown", value: null },
 });
 
 test("镶嵌规则只取已证系列且类型与本件一致的操作", () => {

@@ -48,7 +48,9 @@ const detailTabCollections = [...simulationCollections,'abyssWashPools', 'battle
   'itemGrowthLinks', 'itemQuestLinks', 'itemSources', 'itemUseEffects', 'itemUses', 'openBoxContents', 'petCodexEntries', 'petCodexLinks',
   'petFormationLinks', 'petPotentials', 'puppetFashionPacks', 'seedStages', 'spiritGrowthForms', 'spiritRebirthSources',
   // R2（journal#30、#31）
-  'affixCandidateSets', 'clientShopHiddenBundles', 'giftInfoEvents', 'petCollectionBonuses'];
+  'affixCandidateSets', 'clientShopHiddenBundles', 'giftInfoEvents', 'petCollectionBonuses',
+  // J#40（wiki-data#43、#46、#50）：面板颜色与成功率显示模型是全局单行（id 恒为 1）。
+  'panelColors', 'enchantRateModel', 'enhanceCrystals', 'itemShieldFlags'];
 const chunk = (collection, rows) => ({ formatVersion, collection, rows });
 
 test('每个详情标签新增集合都有契约样本，样本集合名都在清单内', () => {
@@ -119,7 +121,7 @@ test('模拟字段：加值缺失、为 0、为 null、为数字都被拒绝，�
   const { addedPercent, ...missing } = row;
   bad(missing); bad({ ...row, addedPercent: null }); bad({ ...row, addedPercent: '0' }); bad({ ...row, addedPercent: 5 }); bad({ ...row, addedPercent: '-1' });
   assert.deepEqual(Object.keys(collections.enchantOperations.properties), ['id', 'label', 'type', 'action', 'prerequisite', 'changeGroupCode',
-    'materials', 'ely', 'probabilityRange', 'failureCode', 'failureText', 'resultOptionId', 'resultState']);
+    'materials', 'ely', 'probabilityRange', 'failureCode', 'failureText', 'resultOptionId', 'resultState', 'probability', 'durabilityCost']);
   assert.deepEqual(Object.keys(collections.itemEnchantSettings.properties), ['id', 'enchantableCount', 'baseSealCount']);
 });
 test('模拟字段：道具来源经引用检查遍历，称号来源没有道具引用', () => {

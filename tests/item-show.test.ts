@@ -95,7 +95,7 @@ test("要求：有要求写值，没有要求不出现，未知单独写未知",
   const none = { state: "none", value: null } as const;
   const unknown = { state: "unknown", value: null } as const;
   assert.deepEqual(
-    requirementLines({ classes: none, level: unknown, transcendI: none, transcendII: none }),
+    requirementLines({ classes: none, level: unknown, transcendI: none, transcendII: none, rows: [] }),
     [{ key: "level", label: "等级", state: "unknown" }],
   );
 });

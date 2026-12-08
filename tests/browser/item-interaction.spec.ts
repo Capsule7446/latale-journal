@@ -40,7 +40,7 @@ const rulesAt = (percent: number): RulesPackage =>
           state: "open",
           configuredRangePercent: { min: percent, max: percent },
         },
-        failure: { hintCode: 6, hint: null, result: null, extra: null },
+        failure: { hintCode: 6, hint: null, result: null, extra: null, losses: { mainItem: { status: "unknown", value: null }, materials: { status: "unknown", value: null }, crystals: { status: "unknown", value: null } } },
       },
     ],
     itemGrowthLinks: [

@@ -31,6 +31,8 @@ const effect = (
   description: null,
   buffName: null,
   buffDescription: null,
+  descriptionSegments: null,
+  buffDescriptionSegments: null,
   buffId: id === 7001 ? 31 : null,
   directAttribute: null,
   configuredProbabilityRaw,
@@ -72,6 +74,8 @@ const operation = (id: number, optionType: number): RuleRows["enchantOperations"
   failureText: null,
   resultOptionId: 5001,
   resultState: "resolved",
+  probability: { basis: "unverified", modifierRaw: 0, shape: "fixed" },
+  durabilityCost: { status: "unknown", value: null },
 });
 
 type Rows = { [K in keyof RuleRows]?: RuleRows[K][] };

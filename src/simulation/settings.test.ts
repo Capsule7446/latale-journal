@@ -41,6 +41,8 @@ const row = (over: Partial<BonusRow> & Pick<BonusRow, "id" | "source">): BonusRo
   evidence: "verified",
   statedText: null,
   exclusion: { state: "none", text: null },
+  exclusiveGroup: { status: "unknown", value: null },
+  appliesToEvidence: "verified",
   ...over,
 });
 // 与契约样例同形：称号 720 +5%（锻造镶嵌通用）、效果 13005701 +1%（只锻造）、道具 +2.5%（只镶嵌，原文互斥）、未证项。
@@ -54,7 +56,7 @@ const effectForge = row({
 });
 const itemEnchant = row({
   id: 3,
-  source: { kind: "item", item: { id: 170171328, state: "resolved" } },
+  source: { kind: "item", item: { id: 170171328, state: "resolved" }, mergedEffectId: null },
   appliesTo: "enchant",
   addedPercent: "2.5",
   statedText: "<原文占位>",

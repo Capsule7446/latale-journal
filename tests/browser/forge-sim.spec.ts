@@ -212,7 +212,7 @@ test.describe("强化标签：目标阶路线与随机模拟（结构测试行�
             state: "open",
             configuredRangePercent: { min: 30, max: 60 },
           },
-          failure: { hintCode: 6, hint: null, result: null, extra: null },
+          failure: { hintCode: 6, hint: null, result: null, extra: null, losses: { mainItem: { status: "unknown", value: null }, materials: { status: "unknown", value: null }, crystals: { status: "unknown", value: null } } },
         },
       ],
       itemGrowthLinks: [
@@ -232,6 +232,8 @@ test.describe("强化标签：目标阶路线与随机模拟（结构测试行�
           evidence: "verified",
           statedText: null,
           exclusion: { state: "none", text: null },
+          exclusiveGroup: { status: "unknown", value: null },
+          appliesToEvidence: "verified",
         },
       ],
     });
@@ -269,7 +271,7 @@ test.describe("强化标签：目标阶路线与随机模拟（结构测试行�
             state: "open",
             configuredRangePercent: { min: 60, max: 60 },
           },
-          failure: { hintCode: 6, hint: null, result: null, extra: null },
+          failure: { hintCode: 6, hint: null, result: null, extra: null, losses: { mainItem: { status: "unknown", value: null }, materials: { status: "unknown", value: null }, crystals: { status: "unknown", value: null } } },
         },
         {
           id: 9402,
@@ -286,7 +288,7 @@ test.describe("强化标签：目标阶路线与随机模拟（结构测试行�
             state: "invalid",
             configuredRangePercent: null,
           },
-          failure: { hintCode: 6, hint: null, result: null, extra: null },
+          failure: { hintCode: 6, hint: null, result: null, extra: null, losses: { mainItem: { status: "unknown", value: null }, materials: { status: "unknown", value: null }, crystals: { status: "unknown", value: null } } },
         },
       ],
       itemGrowthLinks: [

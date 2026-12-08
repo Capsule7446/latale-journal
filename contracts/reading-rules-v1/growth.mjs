@@ -1,4 +1,4 @@
-import { I, N, S, B, Dec, item, opt, list, obj, enm } from './shape.mjs';
+import { I, N, S, B, Dec, item, opt, list, obj, enm, textSegments } from './shape.mjs';
 
 const row = fields => obj({ id: I, ...fields });
 const text = opt(S), slotIds = list(obj({ slot: I, id: I }));
@@ -89,7 +89,10 @@ export default {
   spiritRebirthSources: row({ sources: list(obj({ slot: I, configurationId: I })) }),
 
   // buffName／buffDescription＝EFFECT._Buff_Name／_Buff_Description 原文（Buff 自己的名称与说明），可为 null；与效果本身的 name／description 分开，不互相补。
-  growthEffects: row({ name: text, description: text, buffName: text, buffDescription: text, buffId: opt(I),directAttribute: opt(obj({ code: I, unit, value: I })),
+  // J#40（wiki-data#43）：descriptionSegments／buffDescriptionSegments＝说明文字里颜色标记解析后的文字段（见 shape.mjs textSegments）；
+  // 文字没有任何颜色标记写 null（11.2.1.1 的 EFFECT 说明全部如此），全文仍取 description／buffDescription。
+  growthEffects: row({ name: text, description: text, buffName: text, buffDescription: text,
+    descriptionSegments: opt(textSegments), buffDescriptionSegments: opt(textSegments), buffId: opt(I),directAttribute: opt(obj({ code: I, unit, value: I })),
     configuredProbabilityRaw: I, durationTenthsOfSecond: opt(I), saveCheck: opt(I),
     conditions: list(obj({ slot: I, kind: I, code: I, firstValue: S, secondValue: S, firstPerLevel: S, secondPerLevel: S })),
     configuredAttack: opt(obj({ baseCoefficient: I, perRankCoefficient: I, configuredPercent: N })) }),

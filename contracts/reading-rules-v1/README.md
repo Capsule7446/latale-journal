@@ -144,3 +144,106 @@ wiki-data#4（specialUpgrades）与 wiki-data#9（任务栏）发现的剩余缺
 校验器（`world.mjs`）只要求 `group` 为正整数、`boxCount` 为正整数或 `null`；连续、升序与去重属于资料仓库的生产规则，契约不新增校验，也未改 schema。
 
 [samples.mjs](samples.mjs) 增加 R3 的合法样本（三张表各一条特效升级、`rank`、`group`、`boxCount`、`count: null`）、变体（只有一张表有的条目、四种角色的 `rank` 为 `null`、`boxCount: null`）和错误样本（表名自造、`applicableTable` 挑表、缺材料、`rank` 越界或缺失、缺组号、`boxCount` 为 0、兑换数量为 0 或缺失）。
+
+## J#40 修订（2026-12-08，journal#40）
+
+wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一次锁定、wiki-data 一次重导。读法依据：资料仓库 `verified-reading-rules.md` 的 J、K、L 节与 #50、#51 正文。页面（`src/`）本修订不改；界面是模板，只放标签和数值，证据等级与「未证」写在这里，不进界面。
+
+### 兼容性判断
+
+**不升格式版本，入口仍是 `reading-rules-v1`，身份以内容哈希为准**（与 J#14、R2、R3 同一做法）。按 [数据契约协作](../../docs/data-contract.md) 第 4 条逐项核对：
+
+| 项 | 结论 |
+|---|---|
+| 新增集合 | 4 个：`panelColors`、`enchantRateModel`、`enhanceCrystals`、`itemShieldFlags`。清单必须列全部集合，所以 R3 形状的清单与分片读不进新契约，反之亦然 |
+| 既有集合形状 | 5 个集合增加必填字段（`itemDisplayPanels`、`enchantOperations`、`forgeRecipes`、`growthEffects`、`successRateBonusSources`），封闭结构不接收未声明字段，**严格说不是「兼容追加」**：旧消费者读不了新包，旧分片也过不了新校验 |
+| 为什么仍不升版本 | 没有旧版发布物需要继续读：应用 `applicationReady: false`，没有部署（Cloudflare 尚未建立，见本仓 README 与 wiki-data `docs/release.md`），不存在装着旧契约的 PWA；资料侧的 R3 包只在本机，随本次重锁整体重导。升版本的前提是「先让支持新格式的前端上线、旧 PWA 保留旧入口」，这里没有可保留的旧入口，升版本只会多一套无人使用的并行格式 |
+| 前提被推翻时 | 若有 R3 形状的包已经对用户发布，本修订必须改为 `reading-rules-v2`，不能按本节落地 |
+| 校验器 | 只给描述符工具增加 `graded`、`rgb`、`textSegments`、`bonusGroup` 四个构件（`shape.mjs`），`validate.mjs` 不变 |
+
+### 通用约定：`status`
+
+新字段里「带证据等级的值」统一为 `{ status, value }`（`shape.mjs` 的 `graded`）：
+
+| `status` | 含义 | `value` |
+|---|---|---|
+| `ok` | 已证 | 必带值 |
+| `inferred` | 推定：常量或读法已读到，但行归属、条件或列对应靠结构推断。**不得冒充 `ok`** | 必带值 |
+| 各字段自列的缺席状态（`notDrawn`、`noRecord`、`noRange`、`noText`、`none`） | 游戏不画这一行、没有配置行、记录没有范围、名称表缺文字、明确没有；**不是 0** | `null` |
+| `unknown` | 未证或读不出：**不写 0、不写默认值** | `null` |
+
+仍处于「只可能是推定」的字段（耐久生成范围、耐久消耗、晶石等级上限）枚举里没有 `ok`：证明后才能加（升级契约），与 `enchantOperationSeries.series` 同一做法。
+
+### #42 展示面板缺的行（`itemDisplayPanels`）
+
+| 字段路径 | 内容 | 边界 |
+|---|---|---|
+| `requirements.rows[]` | 游戏**按槽序**绘制的全部要求行：`slot`、`type`、`code`、`label`。数组顺序即槽序；含契约四项之外的类型，同类重复照实保留 | `label.status`：`ok`（名称表有原文，`value` 为文字）｜`noText`（名称表缺，面板会画但表里没文字）｜`notDrawn`（该类型面板不绘制）｜`unknown`。四项（`classes`／`level`／`transcendI`／`transcendII`）仍保留 |
+| `requirements.transcendII` | 不改形状，`Dec2` 本就允许尾零 | **导出必须原样写 `LIMIT_EXP2` 原文，不去尾零**（`"12.50"` 不得写成 `"12.5"`；当前导出公开 343／1,148 件与游戏文本不同） |
+| `maxEnchantLevel` | 属性强化最高等级（`_OptionClass`） | `ok`＝正整数；`notDrawn`＝原值 0，游戏不画这行，**不是 0 级**；`unknown` |
+| `sealBaseCount` | 可封印的基础次数（`ITEM_SEAL._SealCount`） | `ok`＝正整数；`noRecord`＝没有 `ITEM_SEAL` 行，**不是 0 次**；`unknown`。游戏显示「基础 − 已用」，已用次数是实例值，不导出。与 `itemEnchantSettings.baseSealCount` 同一来源，两处都有值时必须相等 |
+| `awakeningConfig` | `configured`（有 `ITEM_AWAKEN*` 配置行）｜`none`（没有配置行）｜`unknown` | **静态资料不能给「已觉醒」**（实例标志），字段名故意叫 `awakeningConfig` |
+| `durability.row` | 面板是否画「强化耐久度」行：`drawn`（装备 `_OptionType≠0`）｜`notDrawn`｜`unknown` | 已证 |
+| `durability.range` | 道具记录的耐久**生成范围**（`_ItemPointMin`／`_ItemPointMax`）：`{ min, max }` | 列对应是推定，所以只有 `inferred`；`noRange`＝记录没有范围；`min` 等于 `max` 为定值；`min` 大于 `max`（`160290301`）写 `unknown`，不修正。**不是实例当前值**（84905009 范围 200～250，游戏显示的 222 是实例值，不导出）；范围与 `row` 互不蕴含 |
+| `descriptionSegments` | 原说明里颜色标记解析后的文字段，见 #43 | 说明没有任何颜色标记（11.2.1.1 全部如此）写 `null` |
+
+### #43 面板颜色（`panelColors`，新集合，全局一份，`id` 恒为 1）
+
+颜色常量取自客户端提示框绘制代码（静态反编译，未运行、未注入），不取截图像素。每个颜色项是 `{ status, value, source }`：`value` 为 `{ red, green, blue }`（0～255 整数）；`source` 是出处类别，`clientToolTipConstant`（提示框构造函数里的 float32 槽）｜`clientQualitySwitch`（品质 switch）｜`clientGlobalConstant`（`.data` 全局 float4）；`unknown` 时 `value` 为 `null`、`source` 为 `notFound`，**不填默认色**。
+
+| 字段路径 | 内容 | 预期状态（wiki-data K 节） |
+|---|---|---|
+| `panel.background`、`panel.border` | 面板底色、描边 | `unknown`（皮肤是 PNG，不取像素冒充） |
+| `nameDefault` | 无 `_NameColor` 时名称色：`{ status: 'inferred', follows: 'quality' }`（跟随 `quality[]` 的品质档色；品质 0、1、8 以上为黑）｜`{ status: 'unknown', follows: null }` | `inferred`。`_NameColor` 为 1 时取 `itemDisplayPanels.nameColor`（已有，`null` 即 `_NameColor≠1`） |
+| `quality[]` | 品质 1～5 各一条：`{ quality, color }` | `ok`：普通 0,0,0；优秀 44,143,53；精良 26,155,209；史诗 222,146,27；传说 255,0,0。客户端另有 6、7 档，11.2.1.1 数据没有，不导出 |
+| `kind` | 「类型 - 种类」行 | `ok` 0,0,0 |
+| `requirement.met`／`unmet` | 要求达成／未达成 | `ok` 180,43,69／255,0,0 |
+| `state.allowed`／`forbidden` | 四状态的允许／禁止 | `ok` 255,130,130／184,184,184 |
+| `rows.durability`、`enhanceMax`、`sealCount` | 强化耐久度、属性强化最高等级、可封印次数 | `ok` 0,0,0 |
+| `rows.awakened` | 已觉醒行 | `ok` 180,30,0 |
+| `rows.awakenedEntries`、`attributes`、`equipmentEffects` | 觉醒词条、属性、装备特效 | `inferred`（常量已证，行归属靠结构推断） |
+| `rows.randomOption.normal`／`special` | 随机词条（`special` 的业务含义未证，备查） | `inferred` 40,62,135／154,66,176 |
+| `rows.description` | 原说明 | `unknown`（提示框函数里没有绘制调用） |
+| `set.name` | 套装名：`{ status: 'ok', follows: 'itemNameColor' }`（随道具名称色，不是常量） | `ok` |
+| `set.header`、`tierActive`、`tierInactive`、`effectActive`、`effectInactive` | 套装面板标题与各档选中／未选中色；激活条件只读到形式 | `header` 为 `ok` 154,65,176；其余 `inferred` |
+
+字体与字号不是颜色，且未证，**不进契约**（wiki-data K 节 `font`）。封印剩余时间等只在个体实例上出现的颜色不收。
+
+**文字颜色段**：`textSegments`（`shape.mjs`）＝`[{ text, bold, color }]`，`color` 是 `{ status, value }`：`ok`＝`[C][r,g,b]` 写法；`inferred`＝`<#&#ARGB…#/#>` 写法（通道顺序推定）；`none`＝该段没有颜色标记（`value` 为 `null`）。用在三处：`itemDisplayPanels.descriptionSegments`（原说明）、`growthEffects.descriptionSegments`、`growthEffects.buffDescriptionSegments`（特效说明）。文字没有任何标记写 `null`，全文仍取普通文字字段；11.2.1.1 里道具说明与 `EFFECT` 文字命中 0 行，所以现在全部是 `null`，不会丢颜色。
+
+### #46 镶嵌成功率语义
+
+| 字段路径 | 内容 | 边界 |
+|---|---|---|
+| `enchantOperations[].probability` | `{ basis, modifierRaw, shape }`。`basis`＝`clientDisplayFormula`（`probabilityRange` 的 `min`／`max` 与 `modifierRaw` 按客户端显示公式读）｜`unverified`；`modifierRaw`＝`_Probability_Modifier` 原值（可为负）；`shape`＝`fixed`（`min` 等于 `max`）｜`durabilityBand`（`min` 小于 `max`） | `probabilityRange` 保留，名称仍是「配置区间」，**不是随机区间，也不是「只用 max」**。`min` 大于 `max` 是非法行，生产者阻断，不写 `invalid`。区间行需要个体输入「当前强化耐久度」，界面不做下限／中点／上限三选一，也不默认 95 |
+| `enchantOperations[].durabilityCost` | 每次操作消耗的强化耐久度（`_Consumption_OP_Min`／`Max` 原值）：`{ min, max }`（用户在 #46 补充的建议） | 读法是推定：只有 `inferred`／`unknown`。降级行为负且 `min` 大于 `max`（−1、−5），不排序、不取绝对值。失败时是否同样扣、耐久到 0 以后怎样未证 |
+| `enchantRateModel` | 全局一份，`id` 恒为 1：`model`＝`client-display-v1`、`status`＝`ok`（已证的是客户端界面显示公式）、**`server`＝`unproven`（必带出）**、`durabilityInput`（`source`＝`itemInstance`、`panelLabelStringId`＝`1030001`、`staticRangeStatus`）、`stages`（阶段枚举 `clampWithBonusInside`→`addBonusAfter`→`addStones`→`cap`，不放表达式字符串）、`cap`＝100、`bonusRouting`＝`unproven` | 公式：`raw ＝ 耐久度 − modifier ＋ b`；`base ＝ raw 小于 min 取 min，否则 min(raw, max ＋ b)`；`shown ＝ min(100, base ＋ 另一路加成 ＋ 晶石加成)`。服务端掷骰是否等于显示值**未证**，界面须标「按客户端界面显示公式推算」。称号／药水／外交支持各走 `b`（0x29 号）还是另一路（0xf 号）**未证**，不得把 `successRateBonusSources` 映射到某一路 |
+
+### #50 强化晶石与屏蔽标志
+
+| 字段路径 | 内容 | 边界 |
+|---|---|---|
+| `enhanceCrystals`（新集合，`id`＝晶石道具 ID） | `UPGRADE_JEW`：`sortRaw`（`_Upgrade_sort` 原值）、`sort`（1 `enchant`｜2 `forge`｜3 `refine`｜4 `spiritTransfer`，其他含 0 写 `unverified`）、`enchantBonusRaw`（`_Upgrade_proba1`）、`forgeBonusRaw`（`_Upgrade_proba2`）、`levelLimit`（`_Level_SET`） | 加成是原值（0 就是 0）；单位为百分点是旁证。`levelLimit` 的读法「主件角色等级要求不超过它」是推定，只有 `inferred`／`unknown` |
+| `itemShieldFlags`（新集合，`id`＝主件道具 ID） | `DANGER_UP`：`flagRaw`（`_DangerFlag` 原值）、`blocks.enchantStones`（位 1）、`blocks.enchantSharedBonus`（位 2）、`blocks.forgeStones`（位 4）、`blocks.forgeSharedBonus`（位 8）。每个 `blocks.*` 是 `{ status, value }`，`value` 为布尔：`true`＝该位置位（屏蔽） | 各位语义的证据等级由生产者按核验结果写 `ok`／`inferred`（L 节记录位 1、2 的含义当时未证）；读不出写 `unknown`，不写 `false`。出现 1／2／4／8 以外的位，生产者报错，不猜读法 |
+| `enchantRateModel.crystals` | `maxPerWindow`（每次最多几颗）、`stacking`（`additive`）、`consumedOnSuccess`（成功是否消耗晶石）、`shieldAbsence`（`noShield`：不在 `itemShieldFlags` 里的道具视为无屏蔽，`DANGER_UP` 是完整配置表；不是 0，也不是未接入） | 都是 `{ status, value }`；成功是否消耗晶石是推定，标 `inferred`，读不出 `unknown`，不写成已证 |
+| `forgeRecipes[].failure.losses` | 失败损失位 `hintCode` 按位拆成 `mainItem`（位 1 原件）、`materials`（位 2 材料）、`crystals`（位 4 晶石），各是 `{ status, value }`，`value` 为布尔 | `hintCode` 原值仍保留；位语义证据等级同上，读不出 `unknown`，不写 `false`。`enchantOperations.failureCode` 的位语义本修订不拆（L 节只记录其含原件破坏位，未证全部位） |
+
+### #51 加成互斥组
+
+| 字段路径 | 内容 | 边界 |
+|---|---|---|
+| `successRateBonusSources[].exclusiveGroup` | 同组最多生效一个，界面据此防呆。`{ status, value }`，`value` 为组：`title`（称号单选）｜`enchantElixir`（镶嵌神药组：高级神药、镶嵌神药）｜`enchantTonic`（镶嵌妙药组：高级妙药、镶嵌妙药） | `ok`＝原文或规则已证（两个药水组，原文「无法与镶嵌神药／妙药一起使用」）；`inferred`＝按游戏规则推定、待原文或实测（称号单选）；`none`＝明确没有互斥；`unknown`＝未证，**不等于 `none`，也不等于可叠加**。状态类型 369 的同类增益是否叠加未证，不设组 |
+| `enchantRateModel.bonusGroups.stackablePairs[]` | `{ a, b, status }`：有原文或实测依据、可叠加的两组（神药组与妙药组，原文「可以和现有的拼图镶嵌妙药增益重复使用」，`ok`） | **没有列出的两组之间不代表可叠加，也不代表互斥** |
+| `successRateBonusSources[].source.mergedEffectId`（`kind` 为 `item`） | 该药水授予的同一增益的效果 ID（`itemUseEffects` 的 13005701／02／04／05），或 `null` | 药水与它的效果是同一个增益，导出只留道具一行，不再另列 `kind` 为 `effect` 的来源；13005706 没有道具来源，仍以 `effect` 单列 |
+| `successRateBonusSources[].appliesToEvidence` | `verified`｜`unverified` | `unverified`＝只证了 `appliesTo` 所写的一侧：称号原文只写「镶嵌成功率」的 7 个（横行霸岛、俱乐部会长、点石成金、幸运之术×2、俱乐部助理、俱乐部会员）`appliesTo` 为 `enchant`，是否也作用于锻造**未证**，界面不得当锻造生效 |
+
+### 给 wiki-data 的导出清单
+
+1. 清单增加 4 个集合；5 个集合补必填字段；`validate.mjs` 的分页规则不变（4 个新集合都很小，按 1024 行分页即可）。
+2. 每个值写已核验的状态：K 节的 31 项预期状态见上表；#50 各位与 #51 称号单选的状态以各自单的核验结果为准，没有证据的写 `unknown`。
+3. 用候选导出验证；正式包由 #46 之后合并的一张单统一重导，包身份必须包含 #42 的新增行。
+4. `samples.mjs` 的 `validSamples`、`validVariants` 给出每个新字段的合法形状，`invalidSamples` 是必须被拒绝的写法；夹具（`tests/fixtures/reading-rules-v1/`）里的新字段是占位：未读出一律 `unknown`、文字段为 `null`、`requirements.rows` 为空，待重导后用 slice 脚本整体替换。
+
+### 契约身份与提交
+
+内容身份算法与文件清单同「R3 修订」（13 个文件，不含 `samples.mjs`）。本修订的内容哈希与契约提交号记录在 [LOCK.md](LOCK.md)：它不入身份清单（记录身份本身，含它会自引用），由 `scripts/check-reading-contract.mjs`（`npm run ci` 内）复算核对。契约文件再有改动，必须重新锁定并更新五张 wiki-data 单的评论。

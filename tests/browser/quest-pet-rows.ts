@@ -66,6 +66,8 @@ const effect = (id: number, name: string | null, description: string | null): Ru
   description,
   buffName: null,
   buffDescription: null,
+  descriptionSegments: null,
+  buffDescriptionSegments: null,
   buffId: null,
   directAttribute: null,
   configuredProbabilityRaw: 10000,
