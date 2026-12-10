@@ -3,8 +3,8 @@
 供 `latale-wiki-data` 锁版本（wiki-data#42、#43、#46、#50、#51、#57 的统一重导；J#50 起另有 wiki-data#61～#65）。身份算法与文件清单见 [README](README.md)「R3 修订」的「契约身份」：13 个文件，不含 `samples.mjs`，也不含本文件（记录身份本身，含它会自引用）。
 
 - 格式入口：`reading-rules-v1`
-- 契约内容身份：`3f4914a7a88264a99268e7cbb7a7cd12e72e8314c73490ebc6ff586113653ed2`
-- 契约提交：`b38a1bec39aa0aae58bb5a91adc27b2199862d0b`
+- 契约内容身份：`8c898be90ac4e95291c159146aa1dff3b4f967f49e9bc1cf3de97f09a39cd827`
+- 契约提交：`212767b611befde44db3281b7797ea14bdd46d90`
 
 ## 使用方式
 
@@ -14,4 +14,4 @@
 
 ## 状态
 
-本锁对应 journal#72（J#72 修订，见 README「J#50～J#53 修订」的 J#72 一节：强化配方条件，角色等级与超越等级），在 J#53 锁（提交 `780701b`、身份 `a04ee71a…ea6`）之上给 `forgeRecipes` 增加必填 `requirements`；同一提交还更正了 README「J#51」一节的计数（同时引用 999999 与别的组的是 6 行、共 67 行）。提交来自分支 `feature/static-items/j72-rules-contract`；合并用快进，提交号不会变。若合入 `epic/static-items` 时改成 squash 或变基，或契约文件再有任何改动，须重新锁定，并更新 wiki-data#65 的评论。
+本锁对应 journal#87（README 计数与样本说明修正：冷却组无组计数 612、第二冷却槽 `_CoolTimeApplyID2` 的 1 件非零、180190104 样本的 1／365 要求行、要求槽 `_Value2` 空串按 0 读），在 J#72 锁（提交 `b38a1be`、身份 `3f4914a7…ed2`）之上**只改说明文字与描述符注释，schema 与类型不变**，内容身份因此变化。提交来自分支 `feature/static-items/j87-contract-notes`；合并用快进，提交号不会变。若合入 `epic/static-items` 时改成 squash 或变基，或契约文件再有任何改动，须重新锁定。wiki-data 的重锁另派。
