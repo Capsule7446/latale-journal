@@ -1484,3 +1484,19 @@
 - 工单已开：契约 [latale-journal#49](https://github.com/Capsule7446/latale-journal/issues/49)，导出 [latale-wiki-data#60](https://github.com/Capsule7446/latale-wiki-data/issues/60)（被 #49 卡着）。
   - 字段：`positions: {x, y}[]`，一处摆放一条，空数组页面写「—」。
 - 一个 NPC 摆在几处时，原型怎么列还没画（提交方有 4 条任务遇到）。
+
+## 三十五、定稿与工单（2026-12-10）
+
+用户定稿。设计稿提交在 `feature/static-items/design-prototype`。
+
+- 实现 epic：[latale-journal#68](https://github.com/Capsule7446/latale-journal/issues/68)，子单有：
+  - 前端 #54～#67。
+  - 契约 #49～#53。
+  - 资料 [latale-wiki-data#60～#66](https://github.com/Capsule7446/latale-wiki-data/issues)。
+  - 「展示」面板沿用 #41～#43，已按第二十、二十一节补评论。
+- 写单时定的裁决记在 #68 正文：
+  - 深色保留，缺值写「—」。
+  - 未证的加成不计入。
+  - 主线搜索规则不变；多档奖励写「第 N 档」；`_IsULV` 证实前不写「超越」。
+  - 装扮副本的方式、概率写「—」。
+  - 羁绊用 `?area=bond`，参数写「—」。
