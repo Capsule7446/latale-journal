@@ -421,3 +421,20 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 读法（wiki-data#65，`inferred`）：条件 1／365＝角色等级，要求 `Value1`＞0 且 `Value2`＝0；`Value1`＝0 是歧义（11.2.1.1 共 202 条），写 `unknown`。条件 1／578＝超越等级：`Value1`＜10000 为超越Ⅰ（整数），≥10000 为超越Ⅱ，取 `LIMIT_EXP2[Value1]._SLv_String` 原文。没有该轴的槽写 `none`。其他条件槽（如 4／1）不读，只在 `conditions` 保留。
 
 样例：配方 27671（主件 84905009）→ 角色等级 300、超越Ⅱ `"0.01"`；配方 30027（主件 51000644）→ 角色等级 295、超越 `none`。`samples.mjs` 另有超越Ⅰ（`"125"`）加角色等级 `unknown`、超越 `unknown` 两行；`invalidSamples` 覆盖缺 `requirements`、角色等级 0、`ok` 状态、`none` 带值、超越缺阶段、值写成数字、超越Ⅰ带小数、`unknown` 带阶段。测试：`tests/forge-requirements-contract.test.mjs`。页面不改（强化试算和配方块由前端 #58 实现）。
+
+### J#97 `panelStrings` 补信息行三个标签（journal#97 第 1 步，wiki-data 导出为第 2 步）
+
+`panelStrings` 增加必填 `info`，不升格式版本（reading-rules-v1 未发布，理由见上）。`panelStrings` 是既有集合，旧分片过不了新校验，须重导。只改契约；界面里写死的 `INFO_LABELS` 不在本步改，等资料仓库导出后另做。
+
+| 字段 | `GLOBAL_STRING` | 11.2.1.1 原文 | 读不到 |
+|---|---|---|---|
+| `info.durability` | 1030001 | `强化耐久度：%d` | `null`，界面写「—」 |
+| `info.enhanceMax` | 1030002 | `属性强化最高等级：%d` | 同上 |
+| `info.sealCount` | 13004005 | `可封印次数: %d次` | 同上 |
+
+- 三条都是**模板**，含 `%d`，由界面代入数值（强化耐久度、属性强化最高等级、可封印次数）；占位符原样保留，不在导出时代入。
+- **标点照原文，不统一**：`sealCount` 的冒号是半角冒号加空格（`可封印次数: %d次`），另两条是全角冒号。工单里写的「可封印次数：N次」是转述，不是原文。
+- **没有导出的相近串**：`16020001`「强化耐久度: %d ~ %d」是耐久范围写法，而范围本身只有推定（`durability.range`），不导出；`13004002`「可封印次数：」只是前缀；`13004006`「剩余封印次数（适用于%d次~%d次区间）」是另一处界面。
+- 面板**实际使用**哪一条客户端没有代码证据，这是候选对应；以 wiki-data 的核验为准（核验不了就写 `null`，不猜）。计数（成功、缺失、歧义、未知）由 wiki-data 写。
+
+样本：`validSamples.panelStrings` 的 `info`（`sealCount` 示意读不到写 `null`）；`invalidSamples` 覆盖缺 `info`、缺一项、写成数字。测试：`tests/panel-requirements-contract.test.mjs`。真实夹具 `display-rows.json` 的 `panelStrings` 行补了三项 `null` 占位，重导后由 slice 脚本整体替换。页面不改。
