@@ -159,7 +159,7 @@ test.describe("道具 → 任务", () => {
       const quest = questById.get(link.questId)!;
       await expect(questTitle(page)).toHaveText(quest.name);
       // 同一档、同一件、同一数量
-      const tier = page.locator(`details.quest-tier[data-reward-id="${link.rewardTierId}"]`);
+      const tier = page.locator(`.quest-tier[data-reward-id="${link.rewardTierId}"]`);
       await expect(tier).toHaveCount(1);
       await expect(tier.locator(`.quest-item[data-item-id="${SOUL}"]`)).toContainText(
         `×${link.count}`,
@@ -182,7 +182,7 @@ test.describe("道具 → 任务", () => {
     await openItem(page, SOUL);
     await tabRowOf(page, SUPPLY_QUEST).locator("a[data-quest-open]").click();
     await expect(page).toHaveURL(new RegExp(`qcat=side&quest=${SUPPLY_QUEST}`));
-    await expect(page.locator(".quest-category-chip")).toHaveText([/支线/, /普通/]);
+    await expect(page.locator(".quest-detail-header .quest-tag")).toHaveText([/支线/, /普通/]);
 
     await page.goBack();
     await tabRowOf(page, MAIN_QUEST).locator("a[data-quest-open]").click();
@@ -312,22 +312,24 @@ test.describe("任务 → 道具", () => {
     await expect(questTitle(page)).toHaveText(questById.get(ROLE_QUEST)!.name);
   });
 
-  test("返回恢复原滚动位置（手机窄屏，链接在页面下方）", async ({ page }) => {
+  test("返回恢复原滚动位置（手机窄屏整页，链接在卡片下方）", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 560 });
     await mount(page, { rules: roleRules(), quests: pack });
     await openQuest(page);
+    // 详情卡自己滚动（下面的列表被锁住）
+    const card = page.locator(".quest-dialog");
     const link = itemLink(page, ROLE_ITEMS.consume).last();
     await expect(link).toBeVisible();
     await link.scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollBy(0, 80));
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(150);
-    const before = await page.evaluate(() => window.scrollY);
+    await card.evaluate((el) => el.scrollBy(0, 80));
+    await expect.poll(() => card.evaluate((el) => el.scrollTop)).toBeGreaterThan(150);
+    const before = await card.evaluate((el) => el.scrollTop);
     await link.click();
     await expect(page.locator("#detail-title")).toHaveText(itemName(ROLE_ITEMS.consume));
     await page.goBack();
     await expect(questTitle(page)).toBeVisible();
     await expect
-      .poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 })
+      .poll(() => page.locator(".quest-dialog").evaluate((el) => el.scrollTop), { timeout: 5000 })
       .toBeGreaterThan(before - 60);
   });
 

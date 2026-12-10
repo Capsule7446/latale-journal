@@ -106,9 +106,24 @@ export function expectedOperations(plan: SocketPlan, bonus = 0): number {
 /** 一次点击允许的预计总操作次数上限，超过就让玩家减少轮数。 */
 export const SOCKET_TOTAL_BUDGET = 20_000_000;
 
+/** 单次模拟的操作日志：每个走到的阶一行（该阶操作了几次、结果如何）。 */
+export interface SocketLogLine {
+  fromLevel: number;
+  level: number;
+  attempts: number;
+  /** success＝升到 `level`；destroyed＝这一阶失败、装备损坏；limit＝达到操作上限停在这一阶。 */
+  outcome: "success" | "destroyed" | "limit";
+}
+
 export interface SocketResult {
   seed: Seed;
+  /** 实际跑完的轮数（被停止时少于请求的轮数）。 */
   rounds: number;
+  /** 被「停止」打断：`rounds` 是已跑的轮数，`requested` 是原本要跑的轮数。 */
+  stopped?: boolean;
+  requested?: number;
+  /** 只有单次模拟（1 轮）才有操作日志。 */
+  log?: readonly SocketLogLine[];
   stats: SeriesStats;
   /** 每轮结束时的等级（装备损坏的轮次为损坏前所在等级）。 */
   finalLevel: Summary;
@@ -139,9 +154,38 @@ export function runSocket(options: {
   const model = compileModel(buildSimConfig(plan, bonus));
   const seed = options.seed ?? randomSeed();
   const series = createSeries(model, rounds);
-  runRounds(model, createRng(seed), series, rounds);
+  // 临时数组装的是最后一轮每阶的操作次数；只跑 1 轮时就是这一轮的操作日志。
+  const scratch = new Float64Array(model.stageCount);
+  runRounds(model, createRng(seed), series, rounds, scratch);
   const stats = summarizeSeries(model, series, { prices: options.prices });
-  return { seed, rounds, stats, ...socketExtras(plan, seed, series) };
+  return {
+    seed,
+    rounds,
+    ...(rounds === 1 ? { log: operationLog(plan, scratch, series.successes[0]!, series.status[0]!) } : {}),
+    stats,
+    ...socketExtras(plan, seed, series),
+  };
+}
+
+/** 一轮的操作日志：按阶列出走到的阶；`climbed` 是这一轮成功升了几级，`status` 0 完成／1 损坏／2 达到上限。 */
+function operationLog(
+  plan: SocketPlan,
+  stageAttempts: Float64Array,
+  climbed: number,
+  status: number,
+): SocketLogLine[] {
+  const lines: SocketLogLine[] = [];
+  plan.stages.forEach((stage, index) => {
+    const attempts = stageAttempts[index]!;
+    if (attempts === 0) return;
+    lines.push({
+      fromLevel: stage.fromLevel,
+      level: stage.level,
+      attempts,
+      outcome: index < climbed ? "success" : status === 1 ? "destroyed" : "limit",
+    });
+  });
+  return lines;
 }
 
 /**

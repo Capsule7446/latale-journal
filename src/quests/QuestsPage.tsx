@@ -7,6 +7,7 @@ import type { Update } from "../navigation";
 import { CategoryName } from "./CategoryName";
 import {
   DETAIL_KEYS,
+  DetailModal,
   PointDetails,
   QuestDetails,
   QuestLink,
@@ -367,10 +368,13 @@ export function QuestsPage({
         )}
       </div>
       {detailMode && (
-        <section className="quests-panel quest-detail-panel" aria-label="任务详情">
-          <div className="page-heading">
-            <h1>任务</h1>
-          </div>
+        <DetailModal
+          category={
+            categories?.find((row) => row.key === params.get("qcat")) ?? category ?? undefined
+          }
+          update={update}
+          scrollKey={`${questId ?? ""}:${pointId ?? ""}`}
+        >
           {base.status === "ready" && categories ? (
             questId !== null ? (
               <QuestDetails
@@ -392,10 +396,8 @@ export function QuestsPage({
           ) : (
             body
           )}
-        </section>
+        </DetailModal>
       )}
-      {!detailMode && (
-      <>
       <section className="search-area" aria-label="任务搜索">
         <div className="page-heading">
           <h1>任务</h1>
@@ -441,8 +443,6 @@ export function QuestsPage({
         )}
         {body}
       </section>
-      </>
-      )}
     </main>
   );
 }
