@@ -663,8 +663,7 @@ test("the filter panel works from the keyboard alone", async ({ page }) => {
   await mountFixture(page, fixture);
   await page.goto("/?area=items");
   const toggle = page.getByRole("button", { name: "分类与条件", exact: true });
-  // 资料没读完时「分类与条件」是禁用的：对禁用按钮 focus() 不报错、回车也不起作用，面板就不会出现
-  // （偶发失败的原因：全量运行里资料读得慢，测试抢在读完之前按了回车）。先等它可用再操作。
+  // 版本载入前按钮是禁用的，回车不会生效；等可用再按。
   await expect(toggle).toBeEnabled();
   await toggle.focus();
   await page.keyboard.press("Enter");

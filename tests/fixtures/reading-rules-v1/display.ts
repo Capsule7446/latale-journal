@@ -20,6 +20,8 @@ export const display: {
       | "equipmentStatFormats"
       | "growthEffects"
       | "classes"
+      | "panelColors"
+      | "panelStrings"
     >
   >;
 } = JSON.parse(

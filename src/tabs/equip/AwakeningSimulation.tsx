@@ -1,5 +1,4 @@
-import { useId, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import {
   AWAKENING_ATTEMPT_LIMIT,
@@ -20,34 +19,32 @@ import { SimHistory } from "../../simulation/History.tsx";
 import { sharedHistoryStore } from "../../simulation/history-store.ts";
 import { SummaryTable } from "../../simulation/MultiResult.tsx";
 import type { SummaryRow } from "../../simulation/MultiResult.tsx";
+import { PriceInput } from "../../simulation/PriceInput.tsx";
 import { settingsSignature } from "../../simulation/record.ts";
 import { useRestoredResult } from "../../simulation/result-cache.ts";
 import { createRng, randomSeed } from "../../simulation/rng.ts";
 import type { Seed } from "../../simulation/rng.ts";
 import { SettingsPanel } from "../../simulation/SettingsPanel.tsx";
 import { SimRunBar } from "../../simulation/SimRunBar.tsx";
-import { elyToRmb, isPriced, priceTable, useSimSettings, type PriceCandidate } from "../../simulation/settings.ts";
+import { elyToRmb, isPriced, priceTable, useSimSettings } from "../../simulation/settings.ts";
 import { summarize } from "../../simulation/stats.ts";
 import type { Summary } from "../../simulation/stats.ts";
 import { DEFAULT_ROUNDS, useMultiRun } from "../../simulation/use-multi-run.ts";
 import { fillRange, fillTemplate, formatCount } from "../shared/format";
-import { Gate, ItemRefView, useRuleRowsByIds, useTabEnv } from "../shared/rule-data";
+import { MaterialRow } from "../shared/RecipeBlock";
+import { Gate, useRuleRowsByIds, useTabEnv } from "../shared/rule-data";
+import { SubBack } from "./sub-pages";
 
 type Stage = RuleRows["equipmentAwakeningStages"];
 type Pool = RuleRows["equipmentAwakeningPools"];
 type Candidate = Pool["candidates"][number];
-
-/** 每一处模拟结果都带这句，不说成服内概率。 */
-export const ESTIMATE_TAG = "推算，非官方";
-
-const CANNOT = "不能模拟";
 
 type Prepared =
   | { ok: true; model: AwakeningModel; pool: Pool }
   | { ok: false; reason: string };
 
 function prepare(stage: Stage, pool: Pool | undefined): Prepared {
-  if (!pool) return { ok: false, reason: `候选池 #${stage.poolId} 在资料中没有记录` };
+  if (!pool) return { ok: false, reason: "—" };
   const candidates: PoolCandidate[] = pool.candidates.map((c) => ({
     id: c.id,
     weight: c.weight,
@@ -68,17 +65,9 @@ const parseInteger = (text: string): number | null => {
 
 const money = (value: number) => value.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
 
-function Estimate({ children }: { children?: ReactNode }) {
-  return (
-    <span className="sim-chip estimate-tag" data-estimate-tag>
-      〔{children ?? ESTIMATE_TAG}〕
-    </span>
-  );
-}
-
 /**
- * 觉醒洗练模拟（J#11）：选阶段、目标词条、目标数值，按推算模型反复洗练直到命中。
- * 材料与 Ely 按所选阶段计（两阶段共用同一个池时也各算各的）。
+ * 觉醒洗练试算子页（评审第八节；J#59）：阶段由觉醒标签里的「洗练试算」带进来（`awaken-stage`），
+ * 页内没有选阶段；只剩 1 指定词条、2 计算次数、3 结果。按配置推算的模型，不是服内概率。
  */
 export function AwakeningSimulation({
   stages,
@@ -88,79 +77,41 @@ export function AwakeningSimulation({
   stages: readonly Stage[];
   nameOf: (candidate: Candidate) => string;
 }) {
-  const { manifest } = useTabEnv();
+  const { manifest, params } = useTabEnv();
   const poolIds = useMemo(() => [...new Set(stages.map((s) => s.poolId))], [stages]);
   const pools = useRuleRowsByIds("equipmentAwakeningPools", poolIds, manifest);
+  const stage = stages.find((s) => s.id === readInteger(params, AWAKEN_PARAMS.stage)) ?? stages[0];
   return (
-    <section
-      className="awakening-sim"
-      aria-labelledby="awakening-sim-title"
-      data-awakening-sim
-    >
-      <h4 id="awakening-sim-title">
-        觉醒洗练模拟 <Estimate />
-      </h4>
+    <section className="sub-page awakening-sim" data-testid="awakening-sim-page" data-awakening-sim>
+      <div className="sub-head">
+        <SubBack />
+        <h3>洗练试算</h3>
+        {stage && <span className="sub-title">第 {stage.step} 阶段</span>}
+      </div>
       <Gate result={pools} what="觉醒候选池">
-        {(rows) => <Simulator stages={stages} pools={rows} nameOf={nameOf} />}
+        {(rows) => <Simulator stage={stage} pools={rows} nameOf={nameOf} />}
       </Gate>
     </section>
   );
 }
 
 function Simulator({
-  stages,
+  stage,
   pools,
   nameOf,
 }: {
-  stages: readonly Stage[];
+  stage: Stage | undefined;
   pools: Map<number, Pool>;
   nameOf: (candidate: Candidate) => string;
 }) {
-  const { params, update } = useTabEnv();
-  const stageId = readInteger(params, AWAKEN_PARAMS.stage);
-  const stage = stages.find((s) => s.id === stageId) ?? stages[0];
-  const prepared = useMemo(
-    () => (stage ? prepare(stage, pools.get(stage.poolId)) : null),
-    [stage, pools],
-  );
-  const stageSelectId = useId();
-
-  if (!stage || !prepared) return <p className="muted">本件没有觉醒阶段，{CANNOT}。</p>;
-  return (
-    <>
-      <p className="muted sim-note">
-        按配置推算的模型：逐条依次判定，第 N 条成功率取该阶段条数门槛的第 N 个值，一条失败后面全失败；
-        候选按权重不放回抽取，同属性不重复；数值在区间内等概率取整数。资料没有证实这套规则，
-        结果不是服内概率，也不给整轮概率或平均费用。
-      </p>
-      <div className="sim-field">
-        <label htmlFor={stageSelectId}>阶段</label>
-        <select
-          id={stageSelectId}
-          value={stage.id}
-          onChange={(event) =>
-            update({
-              [AWAKEN_PARAMS.stage]: event.target.value,
-              [AWAKEN_PARAMS.attribute]: null,
-              [AWAKEN_PARAMS.value]: null,
-            })
-          }
-        >
-          {stages.map((s) => (
-            <option key={s.id} value={s.id}>
-              第 {s.step} 阶段 · #{s.id}
-            </option>
-          ))}
-        </select>
-      </div>
-      {prepared.ok ? (
-        <Form key={stage.id} stage={stage} model={prepared.model} pool={prepared.pool} nameOf={nameOf} />
-      ) : (
-        <p className="sim-cannot" role="status" data-cannot-simulate>
-          {CANNOT}：{prepared.reason}。
-        </p>
-      )}
-    </>
+  const prepared = useMemo(() => (stage ? prepare(stage, pools.get(stage.poolId)) : null), [stage, pools]);
+  if (!stage || !prepared) return <p className="muted">—</p>;
+  return prepared.ok ? (
+    <Form key={stage.id} stage={stage} model={prepared.model} pool={prepared.pool} nameOf={nameOf} />
+  ) : (
+    <p className="sim-cannot" role="status" data-cannot-simulate>
+      {prepared.reason}
+    </p>
   );
 }
 
@@ -178,7 +129,10 @@ type Outcome =
   | (Common & { kind: "single"; run: AwakeningRun })
   | (Common & {
       kind: "multi";
+      /** 实际跑完的轮数（被停止时少于 `requested`）。 */
       rounds: number;
+      requested: number;
+      stopped: boolean;
       attempts: Summary;
       /** 达到单次上限仍未命中的轮数（这些轮按上限次数计入）。 */
       limited: number;
@@ -196,7 +150,6 @@ function Form({
   pool: Pool;
   nameOf: (candidate: Candidate) => string;
 }) {
-  const { manifest } = useTabEnv();
   const targets = useMemo(() => targetAttributes(model), [model]);
   const candidateById = useMemo(() => new Map(pool.candidates.map((c) => [c.id, c])), [pool]);
   const named = useMemo(
@@ -210,29 +163,15 @@ function Form({
   const [result, setResult] = useRestoredResult<Outcome>(`${item.id}:awakening`);
   const [rounds, setRounds] = useState<number>(DEFAULT_ROUNDS);
   const multi = useMultiRun();
-  const { settings } = useSimSettings();
+  const { settings, store } = useSimSettings();
   const attributeId = useId();
   const valueId = useId();
   const hintId = useId();
+  // 单价当场填、不保存：进入试算（或换道具）时从空白开始。
+  useEffect(() => store.clearPrices(), [item.id, store]);
 
   const value = parseInteger(draft);
-  const problem =
-    value === null
-      ? "请填整数"
-      : value > current.max
-        ? `超过可抽上限 ${current.max}，不会出现`
-        : null;
-
-  const materialIds = useMemo(
-    () => [...new Set(stage.materials.flatMap((m) => (m.item.id === null ? [] : [m.item.id])))],
-    [stage],
-  );
-  const itemNames = useRuleRowsByIds("publicItems", materialIds, manifest);
-  const priceCandidates: PriceCandidate[] = materialIds.map((id) => ({
-    id: String(id),
-    name:
-      (itemNames.status === "ready" ? itemNames.value.get(id)?.name : null) ?? `道具 ${id}`,
-  }));
+  const problem = value === null ? "请填整数" : value > current.max ? `超过可抽上限 ${current.max}` : null;
 
   const sig = JSON.stringify([stage.id, current.attribute, value]);
   const settingsSig = settingsSignature(settings);
@@ -245,7 +184,7 @@ function Form({
       target: `${current.name} ≥ ${value}`,
       bonus: "无加成",
       plan: `第 ${stage.step} 阶段 · #${stage.id}`,
-      summary: `${summary}（${ESTIMATE_TAG}）`,
+      summary,
     });
   };
   const start = () => {
@@ -290,6 +229,7 @@ function Form({
       priceTable(settings),
     );
     const attempts = summarize(done.attempts);
+    const ran = done.attempts.length;
     setResult({
       kind: "multi",
       sig,
@@ -297,15 +237,17 @@ function Form({
       seed: done.seed,
       target: { name: current.name, value },
       stage,
-      rounds: count,
+      rounds: ran,
+      requested: count,
+      stopped: done.stopped === true,
       attempts,
       limited: done.limited,
       distribution,
     });
     record(
       "multi",
-      count,
-      `洗练次数 中位数 ${formatCount(attempts.median)} · 90% 分位 ${formatCount(attempts.p90)} · 最多 ${formatCount(attempts.max)}` +
+      ran,
+      `洗练次数 平均 ${money(attempts.mean)} · 中位数 ${formatCount(attempts.median)} · 90% 分位 ${formatCount(attempts.p90)} · 最多 ${formatCount(attempts.max)}` +
         (distribution.ok
           ? ` · 花费（${distribution.data.basis === "value" ? "折算总值" : "Ely，未含未定价材料"}）中位数 ${money(distribution.data.summary.median)}`
           : ""),
@@ -314,71 +256,103 @@ function Form({
 
   return (
     <>
-      <div className="sim-field">
-        <label htmlFor={attributeId}>目标词条</label>
-        <select
-          id={attributeId}
-          value={current.attribute}
-          onChange={(event) =>
-            update({ [AWAKEN_PARAMS.attribute]: event.target.value, [AWAKEN_PARAMS.value]: null })
-          }
-        >
-          {named.map((t) => (
-            <option key={t.attribute} value={t.attribute}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="sim-field">
-        <label htmlFor={valueId}>目标数值（至少）</label>
-        <input
-          id={valueId}
-          inputMode="numeric"
-          autoComplete="off"
-          value={draft}
-          aria-invalid={problem !== null}
-          aria-describedby={hintId}
-          onChange={(event) => update({ [AWAKEN_PARAMS.value]: event.target.value })}
+      <section className="sim-section" aria-labelledby={`${attributeId}-h`}>
+        <h4 id={`${attributeId}-h`}>指定词条</h4>
+        <div className="sim-field">
+          <label htmlFor={attributeId}>目标词条</label>
+          <select
+            id={attributeId}
+            value={current.attribute}
+            onChange={(event) =>
+              update({ [AWAKEN_PARAMS.attribute]: event.target.value, [AWAKEN_PARAMS.value]: null })
+            }
+          >
+            {named.map((t) => (
+              <option key={t.attribute} value={t.attribute}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="sim-field">
+          <label htmlFor={valueId}>最低数值</label>
+          <input
+            id={valueId}
+            inputMode="numeric"
+            autoComplete="off"
+            value={draft}
+            aria-invalid={problem !== null}
+            aria-describedby={hintId}
+            onChange={(event) => update({ [AWAKEN_PARAMS.value]: event.target.value })}
+          />
+          <span id={hintId} className="muted">
+            {problem ??
+              fillRange(candidateById.get(current.first.id)?.rangeTemplate ?? null, current.min, current.max)}
+          </span>
+        </div>
+      </section>
+
+      <section className="sim-section" aria-label="材料">
+        <table className="rule-table sim-material-table" data-testid="sim-material-table">
+          <thead>
+            <tr>
+              <th scope="col">材料</th>
+              <th scope="col">单价</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stage.materials.map((material) => (
+              <tr key={material.slot} data-material={material.item.id ?? ""}>
+                <th scope="row">
+                  <ul className="material-rows">
+                    <MaterialRow item={material.item} count={material.count} />
+                  </ul>
+                </th>
+                <td>
+                  {material.item.id === null ? (
+                    "—"
+                  ) : (
+                    <PriceInput id={String(material.item.id)} label={`材料 ${material.item.id}`} />
+                  )}
+                </td>
+              </tr>
+            ))}
+            <tr data-testid="sim-ely-row">
+              <th scope="row">每次 Ely</th>
+              <td>{formatCount(stage.ely)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section className="sim-section" aria-label="计算次数">
+        <SimRunBar
+          canRun={problem === null}
+          blocked={problem ?? undefined}
+          rounds={rounds}
+          onRounds={setRounds}
+          run={multi.state}
+          onSingle={start}
+          onMulti={() => void startMany()}
+          onCancel={multi.cancel}
+          onStop={multi.stop}
+          multiLabel="开始计算"
         />
-        <span id={hintId} className="muted">
-          {problem ??
-            `可抽范围 ${fillRange(
-              candidateById.get(current.first.id)?.rangeTemplate ?? null,
-              current.min,
-              current.max,
-            )}`}
-        </span>
-      </div>
-      <p className="muted">
-        每次洗练花费所选阶段的材料与 {formatCount(stage.ely)} Ely；抽到目标词条且数值不低于目标即停，
-        最多 {formatCount(AWAKENING_ATTEMPT_LIMIT)} 次。
-      </p>
-      <SimRunBar
-        canRun={problem === null}
-        blocked={problem ?? undefined}
-        rounds={rounds}
-        onRounds={setRounds}
-        run={multi.state}
-        onSingle={start}
-        onMulti={() => void startMany()}
-        onCancel={multi.cancel}
-        note={`模拟结果都是${ESTIMATE_TAG}。多次：每一轮洗练到命中（或到上限）为止，只给最少、中位数、90% 分位、最多，不给平均费用。`}
-      />
+      </section>
+
       {result?.sig === sig && result.settingsSig !== settingsSig && (
         <p className="muted" role="status" data-testid="sim-stale">
-          材料单价在这次结果之后改过：下面仍是按当时设置算的结果，重新模拟才会更新。
+          —
         </p>
       )}
       {result?.sig === sig && result.kind === "single" && (
         <Result state={result} nameOf={nameOf} candidateById={candidateById} />
       )}
-      {result?.sig === sig && result.kind === "multi" && <MultiOutcome state={result} />}
+      {result?.sig === sig && result.kind === "multi" && multi.state.status !== "running" && (
+        <MultiOutcome state={result} />
+      )}
+      <SettingsPanel scene="awakening" bonusSources={[]} />
       <SimHistory itemId={String(item.id)} />
-      <details className="sim-settings-fold">
-        <summary>材料单价与人民币比例</summary>
-        <SettingsPanel scene="awakening" bonusSources={[]} materials={priceCandidates} />
-      </details>
     </>
   );
 }
@@ -406,30 +380,47 @@ const scale = (summary: Summary, factor: number): Summary => ({
 
 function MultiOutcome({ state }: { state: Extract<Outcome, { kind: "multi" }> }) {
   const { settings } = useSimSettings();
-  const { stage, attempts, rounds, limited, target } = state;
+  const { stage, attempts, rounds, requested, stopped, limited, target } = state;
   const rows: SummaryRow[] = [
     { key: "attempts", label: "洗练次数", summary: attempts },
     { key: "ely", label: "Ely", summary: scale(attempts, stage.ely) },
     ...stage.materials.map((m) => ({
       key: `material-${m.slot}`,
-      label: <ItemRefView item={m.item} count={null} />,
+      label: (
+        <ul className="material-rows">
+          <MaterialRow item={m.item} />
+        </ul>
+      ),
       summary: scale(attempts, m.count),
     })),
   ];
+  // 平均一轮的折合人民币：每次洗练的 Ely 与材料按单价折算，乘平均洗练次数；有材料没填单价或没填比例写「—」。
+  const perAttempt = costOf(stage, 1, settings).total;
+  const rmb = perAttempt === null ? null : elyToRmb(perAttempt * attempts.mean, settings.elyPerRmb);
   return (
     <div className="sim-result" data-awakening-multi data-rounds={rounds}>
-      <h5>
-        多次模拟结果 <Estimate />
-      </h5>
       <p data-testid="sim-status-counts">
-        共 {formatCount(rounds)} 轮，每轮洗练到出现目标（{target.name} ≥ {target.value}）为止。第 {stage.step} 阶段 · #
-        {stage.id}，种子 {String(state.seed)}。
+        第 {stage.step} 阶段 · {target.name} ·{" "}
+        {stopped ? `已跑 ${formatCount(rounds)} / ${formatCount(requested)} 轮 · 已停止` : `${formatCount(rounds)} 轮`}
+      </p>
+      <p className="muted" data-testid="sim-seed">
+        种子 {String(state.seed)}
       </p>
       {limited > 0 && (
         <p className="sim-warning" role="status">
           有 {formatCount(limited)} 轮达到 {formatCount(AWAKENING_ATTEMPT_LIMIT)} 次上限仍未命中，这些轮按上限次数计入。
         </p>
       )}
+      <dl className="fact-list" data-testid="sim-average">
+        <div>
+          <dt>平均</dt>
+          <dd data-testid="sim-average-attempts">{money(attempts.mean)} 次</dd>
+        </div>
+        <div>
+          <dt>折合人民币</dt>
+          <dd data-testid="sim-rmb">{rmb === null ? "—" : `¥${rmb.toFixed(2)}`}</dd>
+        </div>
+      </dl>
       <SummaryTable rows={rows} />
       <Distribution result={state.distribution} elyPerRmb={settings.elyPerRmb} />
     </div>
@@ -448,86 +439,52 @@ function Result({
   const { run, seed, target, stage } = state;
   const { settings } = useSimSettings();
   const attempts = run.attempts;
-  const ely = stage.ely * attempts;
-
-  let materialsValue = 0;
-  let unpriced = false;
-  for (const material of stage.materials) {
-    const key = material.item.id === null ? null : String(material.item.id);
-    if (key === null || !isPriced(settings, key)) unpriced = true;
-    else materialsValue += settings.prices[key]! * material.count * attempts;
-  }
-  const total = unpriced ? null : ely + materialsValue;
-  const rmb = total === null ? null : elyToRmb(total, settings.elyPerRmb);
+  const cost = costOf(stage, attempts, settings);
+  const rmb = cost.total === null ? null : elyToRmb(cost.total, settings.elyPerRmb);
 
   return (
     <div className="sim-result" role="status" aria-live="polite" data-awakening-result>
-      <h5>
-        模拟结果 <Estimate />
-      </h5>
       <p data-result-status={run.status}>
         {run.status === "hit"
-          ? `第 ${formatCount(attempts)} 次洗练出现目标：${target.name} ≥ ${target.value}。`
-          : `洗练 ${formatCount(attempts)} 次仍未出现目标（达到单次上限，已停止）。`}
+          ? `第 ${formatCount(attempts)} 次洗练出现目标：${target.name} ≥ ${target.value}`
+          : `洗练 ${formatCount(attempts)} 次仍未出现目标（达到单次上限，已停止）`}
       </p>
       <dl className="fact-list">
         <div>
           <dt>阶段</dt>
-          <dd>
-            第 {stage.step} 阶段 · #{stage.id}
-          </dd>
+          <dd>第 {stage.step} 阶段</dd>
         </div>
         <div>
           <dt>洗练次数</dt>
           <dd data-result-attempts>{formatCount(attempts)}</dd>
         </div>
         <div>
-          <dt>材料用量</dt>
-          <dd>
-            {stage.materials.length === 0 ? (
-              <span className="muted">无另投材料</span>
-            ) : (
-              <ul className="material-list">
-                {stage.materials.map((m) => (
-                  <li key={m.slot}>
-                    <ItemRefView item={m.item} count={m.count * attempts} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </dd>
-        </div>
-        <div>
           <dt>Ely</dt>
-          <dd data-result-ely>{formatCount(ely)}</dd>
+          <dd data-result-ely>{formatCount(cost.ely)}</dd>
         </div>
         <div>
-          <dt>按单价折算总值</dt>
-          <dd data-result-total>
-            {total === null ? (
-              <span className="muted">未定价（有材料没填单价，不按 0 计）</span>
-            ) : (
-              <>
-                {money(total)} Ely
-                {settings.elyPerRmb === null ? (
-                  <span className="muted">（未填比例，不折人民币）</span>
-                ) : (
-                  rmb !== null && <span> ≈ {money(rmb)} 元</span>
-                )}
-              </>
-            )}
-          </dd>
+          <dt>折算总值</dt>
+          <dd data-result-total>{cost.total === null ? "—" : `${money(cost.total)} Ely`}</dd>
         </div>
         <div>
-          <dt>随机种子</dt>
-          <dd>{seed}（同一种子重现同一结果）</dd>
+          <dt>折合人民币</dt>
+          <dd data-testid="sim-rmb">{rmb === null ? "—" : `¥${rmb.toFixed(2)}`}</dd>
+        </div>
+        <div>
+          <dt>种子</dt>
+          <dd data-testid="sim-seed">{String(seed)}</dd>
         </div>
       </dl>
-      <h5>
-        {run.status === "hit" ? "命中的这一次" : "最后一次"}洗练 <Estimate />
-      </h5>
+      {stage.materials.length > 0 && (
+        <ul className="material-rows" data-testid="sim-materials">
+          {stage.materials.map((m) => (
+            <MaterialRow key={m.slot} item={m.item} count={m.count * attempts} />
+          ))}
+        </ul>
+      )}
+      <h5>{run.status === "hit" ? "命中的这一次" : "最后一次"}</h5>
       {run.last.length === 0 ? (
-        <p className="muted">这一次没有抽出任何词条。</p>
+        <p className="muted">—</p>
       ) : (
         <ol className="awakening-draw">
           {run.last.map((entry) => {

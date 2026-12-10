@@ -243,6 +243,8 @@ test.describe("道具详情整体交互（桌面）", () => {
     await expect(preview(page)).toBeVisible();
     await expect(preview(page)).toHaveAttribute("data-mode", "hover");
     await expect(preview(page)).toContainText("王者的奥丁勋章");
+    // 浮窗里的面板与详情里同宽 204（journal#41）。
+    await expect(preview(page).locator(".item-panel")).toHaveCSS("width", "204px");
     // 移开后收起
     await page.mouse.move(2, 2);
     await expect(preview(page)).toBeHidden();
