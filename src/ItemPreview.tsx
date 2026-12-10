@@ -10,7 +10,7 @@ export const HOVER_DELAY = 300;
 export const HIDE_DELAY = 200;
 export const LONG_PRESS_DELAY = 500;
 const MOVE_TOLERANCE = 10;
-const PANEL_WIDTH = 420;
+const PANEL_WIDTH = 440; // 两块 204 的面板并排 + 间距 + 浮窗内边距与描边
 const GAP = 6;
 
 type Mode = "hover" | "touch";

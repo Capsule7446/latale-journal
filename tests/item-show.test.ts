@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  colorCss,
   formatStat,
+  itemNameColorCss,
   nameColorCss,
+  qualityColorCss,
+  stateColorCss,
   qualityText,
   requirementLines,
   setLine,
@@ -138,7 +142,42 @@ test("名称颜色、[类型 - 种类]、品质", () => {
   assert.equal(typeKindLabel("战斗物品", "雨伞"), "[战斗物品 - 雨伞]");
   assert.equal(typeKindLabel("消耗", null), "[消耗]");
   assert.equal(typeKindLabel(null, null), null);
-  assert.equal(qualityText({ quality: null, qualityLabel: null }), null);
-  assert.equal(qualityText({ quality: 5, qualityLabel: "品质：传说" }), "品质：传说");
-  assert.match(qualityText({ quality: 5, qualityLabel: null })!, /名称未读出/);
+  // The whole row is the client string of the tier (panelStrings), not qualityLabel.
+  const strings = displayRow("panelStrings", 1)!;
+  assert.equal(qualityText({ quality: 5 }, strings), "品质：传说");
+  assert.equal(qualityText({ quality: 1 }, strings), "品质：普通");
+  // 读不出 → 「—」，不是不显示，也不是 0；字串没接入同样写「—」。
+  assert.equal(qualityText({ quality: null }, strings), "—");
+  assert.equal(qualityText({ quality: 9 }, strings), "—");
+  assert.equal(qualityText({ quality: 5 }, undefined), "—");
+});
+
+test("面板颜色全部取 panelColors：品质、要求、四状态、套装；unknown 不画颜色", () => {
+  const colors = displayRow("panelColors", 1)!;
+  assert.equal(qualityColorCss(colors, 5), "rgb(255, 0, 0)");
+  assert.equal(qualityColorCss(colors, 4), "rgb(222, 146, 27)");
+  assert.equal(qualityColorCss(colors, 1), "rgb(0, 0, 0)");
+  assert.equal(qualityColorCss(colors, 8), undefined); // 6 档以上没有导出
+  assert.equal(qualityColorCss(colors, null), undefined);
+  assert.equal(qualityColorCss(undefined, 5), undefined);
+  assert.equal(colorCss(colors.requirement.met), "rgb(180, 43, 69)");
+  assert.equal(stateColorCss(colors, "allowed"), colorCss(colors.state.allowed));
+  assert.equal(stateColorCss(colors, "unknown"), undefined);
+  assert.equal(colorCss(colors.set.header), "rgb(154, 65, 176)");
+  // 面板底色、描边在客户端里是 PNG 皮肤：unknown，页面用占位值，不从资料取。
+  assert.equal(colors.panel.background.status, "unknown");
+  assert.equal(colorCss(colors.panel.border), undefined);
+});
+
+test("名称色：资料有色用资料色；没有就跟品质色；两者都没有就不画颜色", () => {
+  const colors = displayRow("panelColors", 1)!;
+  assert.equal(
+    itemNameColorCss({ nameColor: { red: 158, green: 126, blue: 138 }, quality: 5 }, colors),
+    "rgb(158, 126, 138)",
+  );
+  assert.equal(itemNameColorCss({ nameColor: null, quality: 4 }, colors), "rgb(222, 146, 27)");
+  assert.equal(itemNameColorCss({ nameColor: null, quality: 9 }, colors), undefined);
+  assert.equal(itemNameColorCss({ nameColor: null, quality: 4 }, undefined), undefined);
+  const unknownDefault = { ...colors, nameDefault: { status: "unknown", follows: null } } as typeof colors;
+  assert.equal(itemNameColorCss({ nameColor: null, quality: 4 }, unknownDefault), undefined);
 });

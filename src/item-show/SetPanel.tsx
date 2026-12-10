@@ -1,7 +1,7 @@
 import type { Manifest } from "../../contracts/items-v1/types.d.ts";
 import { useRuleRow } from "../use-reading-rules";
 import { EffectLine, Gate, StatLine } from "./parts";
-import { setLine, tierPieces } from "./format";
+import { colorCss, setLine, tierPieces } from "./format";
 import type { SetEntry } from "./format";
 
 /** One tier entry: an attribute (client template) or an effect (client text). */
@@ -39,6 +39,8 @@ export function SetPanel({
   manifest: Manifest | undefined;
 }) {
   const rule = useRuleRow("equipmentSetRules", setId, manifest);
+  const colorRow = useRuleRow("panelColors", 1, manifest);
+  const headerColor = colorCss(colorRow.status === "ready" ? colorRow.value.set.header : undefined);
   return (
     <aside className="game-panel set-panel" aria-label="套装面板" data-set-id={setId}>
       <Gate result={rule} what="套装规则">
@@ -59,7 +61,9 @@ export function SetPanel({
             )}
             {row.full.length > 0 && (
               <section className="show-set-full" data-full-count={row.fullCount}>
-                <h4 className="show-set-full-title">全套装属性</h4>
+                <h4 className="show-set-full-title" style={{ color: headerColor }}>
+                  全套装属性
+                </h4>
                 <ul className="show-lines">
                   {row.full.map((entry) => (
                     <Entry key={entry.slot} entry={entry} manifest={manifest} />

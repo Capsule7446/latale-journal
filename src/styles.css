@@ -742,7 +742,9 @@ legend {
   position: fixed;
   z-index: 40;
   box-sizing: border-box;
-  width: min(420px, calc(100vw - 16px));
+  /* 面板固定 204 宽（journal#41）：浮窗只比面板宽出内边距；套装面板并排时两块加起来也放得下。 */
+  width: max-content;
+  max-width: min(440px, calc(100vw - 16px));
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -2061,7 +2063,14 @@ legend {
 }
 
 /* ---- 详情「展示」标签：游戏道具面板（src/item-show） ----
-   面板照游戏的深色提示框画，名称颜色取自资料，不随站点深浅主题变化。 */
+   面板照游戏提示框画（2026-12-10 定稿，journal#41）：宽 204 居中（手机也是 204）、描边 2 px、圆角 3、
+   内边距 上 10／左右 5／下 6、字 12 px、行高 15 px，空行也是 15 px。
+   颜色取自资料 panelColors（品质、要求、四状态、套装），由 ItemShow／SetPanel 写在元素上；
+   资料没给的颜色不写，文字保持面板正文色。
+   【占位】下面三项在客户端里没查到（panelColors.panel.* 为 unknown：皮肤是 PNG；字体字号未证），
+   先用原型值，查到后替换，不是游戏事实：
+     底色 #fff、描边色 #315597、字体宋体系。
+   面板不随站点深浅主题变化：深色主题下仍是白底。 */
 .item-show {
   display: flex;
   flex-direction: column;
@@ -2076,68 +2085,58 @@ legend {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
+  justify-content: center;
   gap: 14px;
 }
 .game-panel {
-  --panel-text: #ececf1;
-  --panel-muted: #9d9da8;
-  --panel-requirement: #ff6b6b;
-  --panel-set: #c58cff;
-  flex: 1 1 280px;
-  min-width: 0;
-  max-width: 420px;
-  padding: 14px 16px;
-  border: 1px solid #3a3a46;
-  border-radius: 8px;
-  background: #1b1b24;
+  --panel-text: #000; /* 占位：原说明、属性、特效的 panelColors.rows.* 为黑或 unknown */
+  --panel-muted: #5f6368; /* 界面自己的说明（资料未接入、说明缺失），不是游戏文字 */
+  box-sizing: border-box;
+  flex: none;
+  width: 204px;
+  padding: 10px 5px 6px;
+  border: 2px solid #315597; /* 占位 */
+  border-radius: 3px;
+  background: #fff; /* 占位 */
   color: var(--panel-text);
+  font-family: SimSun, NSimSun, "宋体", serif; /* 占位 */
   font-size: 12px;
-  line-height: 1.8;
+  line-height: 15px;
+  overflow-wrap: anywhere;
 }
-.game-panel.set-panel {
-  flex-basis: 260px;
+/* 名称、[类型 - 种类]、品质三行居中紧挨着；其后每一段前空一行。 */
+.game-panel > * {
+  margin: 0;
 }
-.game-panel > * + * {
-  margin-top: 6px;
+.game-panel > :not(.game-name, .show-type, .show-quality) {
+  margin-top: 15px;
 }
 .game-panel h3.game-name {
-  margin: 0;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
+  text-align: center;
   color: var(--panel-text);
 }
+.game-panel .show-type,
+.game-panel .show-quality {
+  text-align: center;
+}
 .game-panel ul {
-  margin: 0;
   padding: 0;
   list-style: none;
 }
 .game-panel .muted,
-.game-panel .show-note,
-.game-panel .original-text {
+.game-panel .show-note {
   color: var(--panel-muted);
 }
-.game-panel .show-note {
-  font-size: 11px;
-}
 .game-panel .show-error {
-  color: #ff9baa;
+  color: #b42b45;
 }
 .game-panel .button {
   margin-left: 6px;
   min-height: 24px;
   padding: 0 8px;
   font-size: 11px;
-}
-.show-type,
-.show-quality {
-  margin: 0;
-  color: var(--panel-muted);
-}
-.show-requirements {
-  color: var(--panel-requirement);
-}
-.show-requirements [data-state="unknown"] {
-  color: var(--panel-muted);
 }
 .show-lines > li {
   padding: 0;
@@ -2147,51 +2146,29 @@ legend {
   display: block;
   white-space: pre-line;
 }
-.show-effect-description {
-  color: var(--panel-muted);
-}
 .show-states {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 12px;
-  margin: 8px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid #343440;
-  color: var(--panel-muted);
-  font-size: 11px;
+  gap: 0 8px;
 }
-.show-description {
-  margin: 0;
-  font-size: 12px;
+.game-panel .original-text {
+  line-height: 15px;
 }
 .set-panel .show-set-tiers {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-.show-set-pieces {
-  display: block;
-  color: var(--panel-muted);
-}
-.show-set-full {
-  margin-top: 10px;
+  gap: 0;
 }
 .show-set-full-title {
-  margin: 0 0 2px;
+  margin: 0;
   font-size: 12px;
-  color: var(--panel-set);
+  font-weight: 400;
 }
 .show-below {
   max-width: 760px;
 }
 .show-below > p {
   margin: 0;
-}
-@media (max-width: 640px) {
-  .game-panel {
-    max-width: none;
-    flex-basis: 100%;
-  }
 }
 
 /* 装扮（J#64、J#65）：美容页与其余装扮类别共用。尺寸取自评审记录第二十七、二十八、三十、三十二节；
