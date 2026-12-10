@@ -315,7 +315,7 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 
 1. 清单增加 3 个集合（`fashionRenewalItems`、`weaponSkinGroups`、`dungeonPassRewards`）；6 个装扮集合各补公共字段；`npcs` 补 `locations`；按字节分页的集合清单不变（新集合都很小）。
 2. 验收样例逐值对上 `samples.mjs`：薄樱 11504（`styleDraw` 1／2084，款数 404，时尚值 70）、名片背景 1 号（`draw` 2／726，池 92 款，时尚值 50）、黑月公主 100090（时尚值 19、焕新值 200）、蝙蝠 50001（页签 1、品质 0、时尚值 5、焕新值 100）、武器皮肤 102040（时尚值 51、焕新值 500）。样本里的 `listOrder`、图标、副本与 NPC 编号是占位。
-3. 夹具 `tests/fixtures/reading-rules-v1/beauty-rows.json` 里的新字段是占位（`fashionScore` 取 `shiningHairDisplayScore`，其余 `null`／`false`），待重导后用 `slice-beauty.mjs` 整体替换。
+3. 夹具 `tests/fixtures/reading-rules-v1/beauty-rows.json` 已按 2026-12-07 的真实导出重切（journal#96，`slice-beauty.mjs`），`fashionScore` 等新字段是真实值，不再是占位。
 4. 前端 `BeautyPage` 里现有的「推算、非公告」说明文字由装扮页前端单去掉，本契约单不改页面。
 
 ### J#51 羁绊支援效果与 999999 组（journal#51，wiki-data#62）
