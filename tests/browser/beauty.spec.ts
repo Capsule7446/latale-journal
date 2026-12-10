@@ -62,9 +62,12 @@ test.describe("美容美发", () => {
   test("入口、三个分页数量与资料包一致，查询 API 不可达也不请求", async ({ page }) => {
     const transport = await mount(page, rules);
     await page.goto("/");
-    await page.locator("#side-nav-beauty").click();
+    await expect(page.locator("#home-card-beauty")).toContainText(`${num(styles.length)} 款`);
+    await page.locator("#home-card-beauty").click();
     await expect(page).toHaveURL(/\?area=beauty$/);
-    await expect(page.locator("#side-nav-beauty")).toHaveAttribute("aria-current", "page");
+    await page.locator("#shell-nav-all").click();
+    await expect(page.locator("#shell-menu-beauty")).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "美容美发", level: 1 })).toBeVisible();
     await expect(page.getByRole("tab", { name: /^发型\s*1,191$/ })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab", { name: /^表情\s*401$/ })).toBeVisible();
@@ -184,7 +187,7 @@ test.describe("美容美发", () => {
     await link.click();
     await expect(page).toHaveURL(/\/\?item=130117001$/);
     await expect(page.locator("#detail-title")).toHaveText("银色燕尾头_橙红色");
-    await expect(page.locator("#side-nav-items")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#shell-nav-items")).toHaveAttribute("aria-current", "page");
     await page.goBack();
     await expect(page).toHaveURL(/area=beauty/);
     await expect(page.locator("#detail-title")).toHaveText("燕尾头发型");

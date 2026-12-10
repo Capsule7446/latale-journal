@@ -212,8 +212,8 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     const url = page.url();
     // The side nav sits above the fold; focus and click it without scrolling, as a keyboard
     // user would, so the saved position is the one this test scrolled to.
-    await page.locator("#side-nav-items").evaluate((link) => (link as HTMLElement).focus({ preventScroll: true }));
-    await page.locator("#side-nav-items").dispatchEvent("click");
+    await page.locator("#shell-nav-items").evaluate((link) => (link as HTMLElement).focus({ preventScroll: true }));
+    await page.locator("#shell-nav-items").dispatchEvent("click");
     await expect(page).not.toHaveURL(/area=quests/);
     await expect(page.getByRole("heading", { name: "道具图鉴" })).toBeVisible();
     await page.goBack();
@@ -223,7 +223,7 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await expect(page.getByText("第 2 /")).toBeVisible();
     expect(await rowIds(page)).toEqual(ids);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 40);
-    await expect(page.locator("#side-nav-items")).toBeFocused();
+    await expect(page.locator("#shell-nav-items")).toBeFocused();
     await page.goForward();
     await expect(page).not.toHaveURL(/area=quests/);
   });

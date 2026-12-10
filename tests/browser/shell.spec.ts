@@ -1,0 +1,342 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { DATA_PREFIX, readFixture } from "../fixture-package";
+import { RULES_PREFIX } from "../fixtures/reading-rules-v1/package";
+import { beauty, buildBeautyPackage } from "../fixtures/reading-rules-v1/beauty";
+import { QUESTS_PREFIX, buildQuestsPackage, slice } from "../fixtures/quests-v1/package";
+import { configureRoot, mountFixture } from "./data-fixture";
+
+const fixture = readFixture();
+const coverage = fixture.manifest.coverage;
+const count = (value: number) => value.toLocaleString("zh-CN");
+const anchor = fixture.document.items.find((item) => item.id === "84905009")!;
+
+/** 道具资料包；`all` 时再接任务包和规则包（美容条数）。 */
+async function mount(page: Page, all = false) {
+  const state = await mountFixture(page, fixture);
+  if (!all) return state;
+  const quests = buildQuestsPackage();
+  const rules = buildBeautyPackage(fixture.manifest.databaseSha256);
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback();
+    const response = await route.fetch();
+    const html = (await response.text())
+      .replace(
+        /<meta\b[^>]*name="items-data-root"[^>]*>/,
+        `<meta name="items-data-root" content="${DATA_PREFIX}">`,
+      )
+      .replace(
+        /<meta\b[^>]*name="rules-data-root"[^>]*>/,
+        `<meta name="rules-data-root" content="${RULES_PREFIX}">`,
+      )
+      .replace(
+        /<meta\b[^>]*name="quests-data-root"[^>]*>/,
+        `<meta name="quests-data-root" content="${QUESTS_PREFIX}">`,
+      );
+    await route.fulfill({ response, body: html });
+  });
+  for (const [prefix, files] of [
+    [RULES_PREFIX, rules.files],
+    [QUESTS_PREFIX, quests.files],
+  ] as const) {
+    await page.route(`**${prefix}**`, async (route) => {
+      const bytes = files.get(new URL(route.request().url()).pathname);
+      await route.fulfill(
+        bytes
+          ? { status: 200, contentType: "application/json; charset=utf-8", body: bytes }
+          : { status: 404, body: "Missing static file" },
+      );
+    });
+  }
+  return state;
+}
+
+const menu = (page: Page) => page.getByRole("region", { name: "全部功能" });
+const trigger = (page: Page) => page.locator("#shell-nav-all");
+
+let errors: string[];
+test.beforeEach(({ page }) => {
+  errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+});
+test.afterEach(() => expect(errors).toEqual([]));
+
+test.describe("首页", () => {
+  test("状态行、卡片条数与资料包清单一致；未上线的功能没有入口，没有侧栏和预览条", async ({ page }) => {
+    const transport = await mount(page, true);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "彩虹岛手札", level: 1 })).toBeVisible();
+    await expect(page.locator("#data-status")).toHaveText(
+      `已接入 ${count(coverage.count)} / ${count(coverage.fullPublicCount)} 条 · ${fixture.manifest.gameVersion}`,
+    );
+    await expect(page.locator("#home-card-items")).toContainText(`${count(coverage.count)} 条`);
+    await expect(page.locator("#home-card-quests")).toContainText(
+      `${count(slice.collections.questIndex.length + slice.collections.pointMissions.length)} 条`,
+    );
+    await expect(page.locator("#home-card-beauty")).toContainText(
+      `${count(beauty.collections.beautyStyles.length)} 款`,
+    );
+    // 羁绊和装扮另外六类还没上线：没有入口，没有空分组。
+    for (const name of ["羁绊", "伤害数字", "个人名片", "坐骑", "动作美化", "武器皮肤", "脚底特效"])
+      await expect(page.getByRole("link", { name })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "成长" })).toHaveCount(0);
+    await expect(page.locator(".side-nav,.preview-toolbar")).toHaveCount(0);
+    await expect(page.getByText("页面预览")).toHaveCount(0);
+    expect(transport.apiCalls).toEqual([]);
+  });
+
+  test("没接资料的写「—」，不写 0，也不写「资料未接入」", async ({ page }) => {
+    await configureRoot(page);
+    await page.goto("/");
+    await expect(page.locator("#data-status")).toHaveText("—");
+    for (const id of ["items", "quests", "beauty"])
+      await expect(page.locator(`#home-card-${id} .feature-count`)).toHaveText("—");
+    await expect(page.getByText("资料未接入")).toHaveCount(0);
+  });
+
+  test("点卡片进功能；后退回首页并回到那张卡", async ({ page }) => {
+    await mount(page, true);
+    await page.goto("/");
+    await page.locator("#home-card-quests").click();
+    await expect(page).toHaveURL(/\/\?area=quests$/);
+    await expect(page.getByRole("navigation", { name: "任务大类" })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { name: "彩虹岛手札", level: 1 })).toBeVisible();
+    await expect(page.locator("#home-card-quests")).toBeFocused();
+    await page.locator("#home-card-items").click();
+    await expect(page).toHaveURL(/\/\?area=items$/);
+    await expect(page.locator("#shell-nav-items")).toHaveAttribute("aria-current", "page");
+  });
+
+  test("点版本号打开设置", async ({ page }) => {
+    await mount(page);
+    await page.goto("/");
+    await page.locator("#data-status").getByRole("button", { name: fixture.manifest.gameVersion }).click();
+    await expect(page.getByRole("dialog", { name: "设置" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("左右装饰图同大小、底边对齐、左右对称，不压状态行", async ({ page }) => {
+    await mount(page);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      const [left, right, status, frame] = await Promise.all(
+        [".deco-left", ".deco-right", "#data-status", ".app-frame"].map(async (selector) =>
+          (await page.locator(selector).boundingBox())!,
+        ),
+      );
+      expect(left.width).toBeCloseTo(right.width, 0);
+      expect(left.height).toBeCloseTo(right.height, 0);
+      expect(left.y + left.height).toBeCloseTo(right.y + right.height, 0);
+      expect(left.x - frame.x).toBeCloseTo(frame.x + frame.width - (right.x + right.width), 0);
+      for (const deco of [left, right])
+        expect(deco.x + deco.width <= status.x || deco.x >= status.x + status.width).toBe(true);
+      if (width === 390) {
+        expect(await page.locator(".deco-left").boundingBox()).toMatchObject({ width: 72 });
+      }
+    }
+  });
+});
+
+test.describe("路由", () => {
+  test("旧的 ?item= 链接打开道具详情；后退回到原处", async ({ page }) => {
+    await mount(page);
+    await page.goto(`/?area=items&q=${anchor.id}`);
+    await page.locator(`[data-item-id="${anchor.id}"]`).click();
+    await expect(page.locator("#detail-title")).toHaveText(anchor.name);
+    await page.goBack();
+    await expect(page.locator("#detail-title")).toHaveCount(0);
+    await page.goto(`/?item=${anchor.id}`);
+    await expect(page.locator("#detail-title")).toHaveText(anchor.name);
+    await expect(page.locator("#shell-nav-items")).toHaveAttribute("aria-current", "page");
+    await page.goto(`/?q=${anchor.id}`);
+    await expect(page.locator(".item-result")).toHaveCount(1);
+  });
+
+  test("没上线的 area 回首页；品牌回首页", async ({ page }) => {
+    await mount(page);
+    await page.goto("/?area=bond");
+    await expect(page.getByRole("heading", { name: "彩虹岛手札", level: 1 })).toBeVisible();
+    await page.goto("/?area=items");
+    await page.locator("#shell-brand").click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { name: "彩虹岛手札", level: 1 })).toBeVisible();
+  });
+});
+
+test.describe("桌面顶栏与全部功能", () => {
+  test("四种状态：无、道具图鉴、全部功能、全部功能展开", async ({ page }) => {
+    await mount(page, true);
+    await page.goto("/");
+    await expect(page.locator("#shell-nav-items")).not.toHaveAttribute("aria-current", "page");
+    await expect(trigger(page)).not.toHaveAttribute("data-current", /.*/);
+    await expect(trigger(page)).toHaveAttribute("aria-expanded", "false");
+    await page.goto("/?area=items");
+    await expect(page.locator("#shell-nav-items")).toHaveAttribute("aria-current", "page");
+    await page.goto("/?area=quests");
+    await expect(trigger(page)).toHaveAttribute("data-current", "true");
+    await trigger(page).click();
+    await expect(trigger(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(trigger(page)).toHaveAttribute("data-open", "true");
+    await expect(menu(page)).toBeVisible();
+    // 顶栏不放主题切换。
+    await expect(page.locator(".site-header").getByRole("button", { name: /主题|深色|浅色/ })).toHaveCount(0);
+  });
+
+  test("分资料、装扮两组（成长没有上线功能不画）；所在功能打勾；条数按清单", async ({ page }) => {
+    await mount(page, true);
+    await page.goto("/?area=beauty");
+    await trigger(page).click();
+    await expect(menu(page).getByRole("heading", { level: 3 })).toHaveText(["资料", "装扮"]);
+    await expect(menu(page).locator("#shell-menu-items")).toContainText(`${count(coverage.count)} 条`);
+    await expect(menu(page).locator("#shell-menu-beauty")).toHaveAttribute("aria-current", "page");
+    await expect(menu(page).locator("#shell-menu-beauty .feature-check")).toHaveCount(1);
+    await expect(menu(page).locator(".feature-check")).toHaveCount(1);
+    // 装扮只写类别名，不带条数副行。
+    await expect(menu(page).locator("#shell-menu-beauty .feature-count")).toHaveCount(0);
+    await menu(page).locator("#shell-menu-quests").click();
+    await expect(page).toHaveURL(/\/\?area=quests$/);
+    await expect(menu(page)).toHaveCount(0);
+  });
+
+  test("只用键盘：Enter 打开，Esc 关闭，焦点回到按钮", async ({ page }) => {
+    await mount(page);
+    await page.goto("/?area=items");
+    await trigger(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(menu(page).locator("#shell-menu-items")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toHaveCount(0);
+    await expect(trigger(page)).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press("Space");
+    await expect(menu(page)).toHaveCount(0);
+    await expect(trigger(page)).toBeFocused();
+  });
+
+  test("点遮罩、再点按钮都能关；关闭后焦点回到按钮；遮罩不盖顶栏", async ({ page }) => {
+    await mount(page);
+    await page.goto("/?area=items");
+    await trigger(page).click();
+    const header = (await page.locator(".site-header").boundingBox())!;
+    const mask = (await page.locator(".shell-mask").boundingBox())!;
+    expect(mask.y).toBeCloseTo(header.y + header.height, 0);
+    await page.mouse.click(40, header.y + header.height + 500);
+    await expect(menu(page)).toHaveCount(0);
+    await expect(trigger(page)).toBeFocused();
+    await trigger(page).click();
+    await expect(menu(page)).toBeVisible();
+    await trigger(page).click();
+    await expect(menu(page)).toHaveCount(0);
+    await expect(trigger(page)).toBeFocused();
+  });
+
+  test("可点区域不小于 44px", async ({ page }) => {
+    await mount(page, true);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      await page.locator(width === 1280 ? "#shell-nav-all" : "#shell-tab-all").click();
+      const small = await page
+        .locator(".site-header, .bottom-bar, .home-page, .site-footer")
+        .locator("a, button")
+        .evaluateAll((nodes) =>
+          nodes
+            .map((node) => ({ node, box: node.getBoundingClientRect() }))
+            .filter(({ box }) => box.width > 0 && (box.height < 44 || box.width < 44))
+            .map(({ node, box }) => `${node.id || node.textContent} ${box.width}x${box.height}`),
+        );
+      expect(small, `${width}px`).toEqual([]);
+    }
+  });
+});
+
+test.describe("手机 390 宽", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("底栏三项固定在屏幕底部，当前项底色 #ebf3fc；顶栏没有桌面导航", async ({ page }) => {
+    await mount(page);
+    await page.goto("/");
+    const bar = page.getByRole("navigation", { name: "底栏" });
+    await expect(bar.getByRole("link").or(bar.getByRole("button"))).toHaveText(["首页", "道具图鉴", "全部功能"]);
+    await expect(page.locator("#shell-tab-home")).toHaveCSS("background-color", "rgb(235, 243, 252)");
+    await expect(page.locator("#shell-tab-items")).not.toHaveCSS("background-color", "rgb(235, 243, 252)");
+    await expect(page.locator(".top-nav")).toBeHidden();
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    const box = (await bar.boundingBox())!;
+    expect(box.y + box.height).toBeCloseTo(844, 0);
+    await page.locator("#shell-tab-items").click();
+    await expect(page).toHaveURL(/\?area=items$/);
+    await expect(page.locator("#shell-tab-items")).toHaveCSS("background-color", "rgb(235, 243, 252)");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+  test("全部功能是底部弹层，底栏仍固定；按 Esc 关闭、焦点回到底栏按钮", async ({ page }) => {
+    await mount(page, true);
+    await page.goto("/");
+    await page.locator("#shell-tab-all").click();
+    await expect(menu(page)).toBeVisible();
+    const sheet = (await menu(page).boundingBox())!;
+    const bar = (await page.getByRole("navigation", { name: "底栏" }).boundingBox())!;
+    expect(sheet.y + sheet.height).toBeCloseTo(bar.y, 0);
+    expect(bar.y + bar.height).toBeCloseTo(844, 0);
+    await expect(page.locator("#shell-tab-all")).toHaveAttribute("data-current", "true");
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toHaveCount(0);
+    await expect(page.locator("#shell-tab-all")).toBeFocused();
+    await page.locator("#shell-tab-all").click();
+    await menu(page).getByRole("button", { name: "关闭全部功能" }).click();
+    await expect(menu(page)).toHaveCount(0);
+    await page.locator("#shell-tab-all").click();
+    await page.locator("#shell-tab-all").click();
+    await expect(menu(page)).toHaveCount(0);
+    await page.locator("#shell-tab-all").click();
+    await menu(page).locator("#shell-menu-quests").click();
+    await expect(page).toHaveURL(/\?area=quests$/);
+    await expect(page.locator("#shell-tab-all")).toHaveAttribute("data-current", "true");
+  });
+
+  test("页脚在页面底部；顶栏有设置", async ({ page }) => {
+    await mount(page);
+    await page.goto("/");
+    await expect(page.locator(".site-footer")).toBeVisible();
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "设置" })).toBeVisible();
+  });
+});
+
+// 验收截图：SHELL_SHOTS=<目录> npx playwright test tests/browser/shell.spec.ts -g 截图
+test.describe("截图", () => {
+  test.skip(!process.env.SHELL_SHOTS, "只在需要截图时运行");
+  const shot = (page: Page, name: string) =>
+    page.screenshot({ path: `${process.env.SHELL_SHOTS}/${name}.png`, fullPage: true });
+  for (const [label, viewport] of [
+    ["desktop-1280", { width: 1280, height: 900 }],
+    ["mobile-390", { width: 390, height: 844 }],
+  ] as const) {
+    test(label, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await mount(page, true);
+      await page.goto("/");
+      await expect(page.locator("#home-card-beauty")).toContainText("款");
+      await shot(page, `${label}-home`);
+      await page.locator(viewport.width > 700 ? "#shell-nav-all" : "#shell-tab-all").click();
+      await expect(menu(page)).toBeVisible();
+      await page.screenshot({ path: `${process.env.SHELL_SHOTS}/${label}-home-menu.png` });
+      await page.keyboard.press("Escape");
+      await page.locator("#home-card-items").click();
+      await expect(page.locator(".item-result").first()).toBeVisible();
+      await page.screenshot({ path: `${process.env.SHELL_SHOTS}/${label}-items.png` });
+      await page.goto("/?area=quests");
+      await page.locator(viewport.width > 700 ? "#shell-nav-all" : "#shell-tab-all").click();
+      await expect(menu(page)).toBeVisible();
+      await page.screenshot({ path: `${process.env.SHELL_SHOTS}/${label}-quests-menu.png` });
+    });
+  }
+});

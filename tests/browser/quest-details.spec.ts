@@ -464,9 +464,10 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await mount(page, pack);
     const quest = quests.find((candidate) => candidate.chainId !== null && candidate.categories.includes(category("normal").id))!;
     await openQuest(page, quest.id, "&qchain=1&qg=0&qsel=0:1");
-    await page.locator("#side-nav-items").click();
+    await page.locator("#shell-nav-items").click();
     await expect(page.getByRole("heading", { name: "道具图鉴" })).toBeVisible();
-    for (const key of ["area", "quest", "qpoint", "qchain", "qcat", "qg", "qsel"]) expect(params(page).has(key), key).toBe(false);
+    expect(params(page).get("area")).toBe("items");
+    for (const key of ["quest", "qpoint", "qchain", "qcat", "qg", "qsel"]) expect(params(page).has(key), key).toBe(false);
     await page.goBack();
     await expect(detail(page)).toHaveAttribute("data-quest-id", String(quest.id));
   });

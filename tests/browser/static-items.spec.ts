@@ -130,7 +130,7 @@ test("request failures can retry; invalid updates keep the last verified release
 }) => {
   const transport = await mountFixture(page, fixture);
   transport.failCurrent = true;
-  await page.goto("/");
+  await page.goto("/?area=items");
   await expect(page.locator("#data-status")).toHaveText("资料加载失败");
   await expect(page.locator(".results-panel").getByRole("alert")).toContainText(
     "HTTP 503",
@@ -213,7 +213,7 @@ test("desktop and 320px show producer text and preserve navigation and display s
       page.getByRole("textbox", { name: "搜索道具名称或精确编号" }),
     ).toHaveValue(anchor.id);
   }
-  await page.getByRole("button", { name: "显示设置" }).click();
+  await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "深色", exact: true }).click();
   await page.getByRole("button", { name: "紧凑", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -230,7 +230,7 @@ test("IME composition completes before applying an actual producer name query", 
   page,
 }) => {
   await mountFixture(page, fixture);
-  await page.goto("/");
+  await page.goto("/?area=items");
   await expect(page.locator(".results-heading")).toHaveText(
     `资料结果 ${listedCount}`,
   );
@@ -253,7 +253,7 @@ test("one unchanged application switches whole producer releases after successfu
 }) => {
   const second = readFixture("items-v1-b");
   const transport = await mountFixture(page, fixture);
-  await page.goto("/");
+  await page.goto("/?area=items");
   await expect(page.locator("main")).toHaveAttribute(
     "data-data-version",
     fixture.current.dataVersion,
@@ -412,7 +412,7 @@ test("class, level, exact match and states filter all bags; unknown stays only f
 
 test("initial form only narrows the equipment bag", async ({ page }) => {
   await mountFixture(page, fixture);
-  await page.goto("/");
+  await page.goto("/?area=items");
   await page.getByRole("checkbox", { name: "只查初始形态" }).check();
   await expect
     .poll(() => new URL(page.url()).searchParams.get("initial"))

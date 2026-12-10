@@ -1,0 +1,43 @@
+import type { ItemsRelease } from "../load-items";
+import { useRuleQuery } from "../use-reading-rules";
+import { useQuestsQuery } from "../quests/use-quests";
+import type { FeatureId } from "./features.ts";
+
+export type FeatureCounts = Partial<Record<FeatureId, number>>;
+
+const collectionCount = (
+  collections: { name: string; count: number }[],
+  name: string,
+) => collections.find((entry) => entry.name === name)?.count;
+
+/**
+ * 首页卡片和「全部功能」里每项的条数，只读各资料包清单里的计数，与资料包一致。
+ * 没接资料、还在读取、读取失败都不出现在结果里，界面写「—」，不写 0。
+ * `enabled` 为 false（不在首页、菜单也没打开）时不去读任务和规则资料包。
+ * 新功能上线后在这里加一项：键用 `features.ts` 里的 id。
+ */
+export function useFeatureCounts(
+  items: ItemsRelease | undefined,
+  enabled: boolean,
+): FeatureCounts {
+  const quests = useQuestsQuery(
+    "shell\ncount",
+    async (source) => (await source.reader()).manifest.collections,
+    enabled,
+  );
+  const beauty = useRuleQuery(
+    enabled ? items?.manifest : undefined,
+    "shell\ncount\nbeauty",
+    async (source) =>
+      collectionCount((await source.reader()).manifest.collections, "beautyStyles"),
+  );
+  const counts: FeatureCounts = {};
+  if (items) counts.items = items.manifest.coverage.count;
+  if (quests.status === "ready") {
+    const index = collectionCount(quests.value, "questIndex");
+    const points = collectionCount(quests.value, "pointMissions");
+    if (index !== undefined && points !== undefined) counts.quests = index + points;
+  }
+  if (beauty.status === "ready") counts.beauty = beauty.value;
+  return counts;
+}
