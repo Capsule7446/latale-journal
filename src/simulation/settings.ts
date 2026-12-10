@@ -1,13 +1,16 @@
 /**
- * 模拟共用设置：成功率加成勾选、材料单价、人民币比例。
+ * 模拟共用设置：成功率加成勾选、外交等级、时尚值、人民币比例；材料单价只在本次页面里。
  *
  * 强化、镶嵌、觉醒三种模拟共用同一份，存在本机浏览器（localStorage）。
  * 约定：
  * - 单价按“材料键”存，键就是道具 ID 字符串；没填的材料没有键，界面显示“未定价”，绝不当 0。
- *   填 `0` 是玩家明确写的“0 Ely”，与没填不同。
+ *   填 `0` 是玩家明确写的“0 Ely”，与没填不同。**单价只放内存，不写本机、不导出**
+ *   （2026-12-09 定：先不缓存道具价格；试算里当场填）。
  * - 人民币比例＝**1 元人民币兑多少 Ely**（`elyPerRmb`）；没填则不折算人民币。
  * - 加成只列资料包里 `evidence: "verified"` 的来源；是否叠加不在此推断，合计按勾选项相加，
  *   超过 100% 的部分由引擎截到 100%。
+ * - 外交（巴尔特、玛丽）只存等级 1～5，默认 1；各级加成资料未证，不参与合计。
+ * - 时尚值是玩家自填的数；资料没有已证的加成，不参与合计。
  * - 保底石、人品爆发资料未证，不在这里存任何状态。
  */
 
@@ -19,23 +22,44 @@ export type BonusRow = RuleRows["successRateBonusSources"];
 export type SimScene = "forge" | "enchant" | "awakening";
 
 export const SETTINGS_STORAGE_KEY = "journal-sim-settings-v1";
-export const SETTINGS_VERSION = 1;
+/** 本机存储里的数据版本。1 版多存了材料单价，读到时丢掉单价、其余照收。 */
+export const SETTINGS_VERSION = 2;
+
+export type DiplomacyLevel = 1 | 2 | 3 | 4 | 5;
+export const DIPLOMACY_LEVELS: readonly DiplomacyLevel[] = [1, 2, 3, 4, 5];
 
 export interface SimSettings {
   version: typeof SETTINGS_VERSION;
   /** 已勾选的加成来源键（见 `bonusKey`）。 */
   bonuses: string[];
-  /** 材料键（道具 ID）→ 单价（Ely，≥ 0）。没有键＝未定价。 */
-  prices: Record<string, number>;
+  /** 外交等级：巴尔特管强化（锻造），玛丽管镶嵌。 */
+  diplomacy: { balt: DiplomacyLevel; mary: DiplomacyLevel };
+  /** 时尚值；null＝没填。 */
+  fashionValue: number | null;
   /** 1 元人民币兑多少 Ely；null＝没填。 */
   elyPerRmb: number | null;
+  /** 材料键（道具 ID）→ 单价（Ely，≥ 0）。没有键＝未定价。只在本次页面里，不写入本机。 */
+  prices: Record<string, number>;
 }
+
+/** 写进本机、也是导出文件里的部分：不含材料单价。 */
+export type StoredSettings = Omit<SimSettings, "prices">;
 
 export const emptySettings = (): SimSettings => ({
   version: SETTINGS_VERSION,
   bonuses: [],
-  prices: {},
+  diplomacy: { balt: 1, mary: 1 },
+  fashionValue: null,
   elyPerRmb: null,
+  prices: {},
+});
+
+export const storedPart = (settings: SimSettings): StoredSettings => ({
+  version: SETTINGS_VERSION,
+  bonuses: settings.bonuses,
+  diplomacy: settings.diplomacy,
+  fashionValue: settings.fashionValue,
+  elyPerRmb: settings.elyPerRmb,
 });
 
 /* ───────── 校验与存取 ───────── */
@@ -47,28 +71,44 @@ const validPrice = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 const validRate = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0;
+const validFashion = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+export const isDiplomacyLevel = (value: unknown): value is DiplomacyLevel =>
+  typeof value === "number" && (DIPLOMACY_LEVELS as readonly number[]).includes(value);
 
 /**
  * 把存储里读到的任意值整理成合法设置：坏字段丢弃、其余保留；版本不符或不是对象则回到空设置。
- * 不抛错——损坏的本机数据不应让页面打不开。
+ * 不抛错——损坏的本机数据不应让页面打不开。材料单价一律不读（`prices` 恒为空）。
  */
 export function sanitizeSettings(raw: unknown): SimSettings {
-  if (!isPlainObject(raw) || raw.version !== SETTINGS_VERSION) return emptySettings();
+  if (!isPlainObject(raw) || (raw.version !== SETTINGS_VERSION && raw.version !== 1)) return emptySettings();
   const bonuses = Array.isArray(raw.bonuses)
     ? [...new Set(raw.bonuses.filter((key): key is string => typeof key === "string"))]
     : [];
-  const prices: Record<string, number> = {};
-  if (isPlainObject(raw.prices)) {
-    for (const [key, value] of Object.entries(raw.prices)) {
-      if (key && validPrice(value)) prices[key] = value;
-    }
-  }
+  const diplomacy = isPlainObject(raw.diplomacy) ? raw.diplomacy : {};
   return {
     version: SETTINGS_VERSION,
     bonuses,
-    prices,
+    diplomacy: {
+      balt: isDiplomacyLevel(diplomacy.balt) ? diplomacy.balt : 1,
+      mary: isDiplomacyLevel(diplomacy.mary) ? diplomacy.mary : 1,
+    },
+    fashionValue: validFashion(raw.fashionValue) ? raw.fashionValue : null,
     elyPerRmb: validRate(raw.elyPerRmb) ? raw.elyPerRmb : null,
+    prices: {},
   };
+}
+
+/** 内存里的整理：同 `sanitizeSettings`，但保留玩家这次填的有效单价。 */
+function normalize(settings: SimSettings): SimSettings {
+  const clean = sanitizeSettings({ ...settings, version: SETTINGS_VERSION });
+  const prices: Record<string, number> = {};
+  if (isPlainObject(settings.prices)) {
+    for (const [key, value] of Object.entries(settings.prices)) {
+      if (key && validPrice(value)) prices[key] = value;
+    }
+  }
+  return { ...clean, prices };
 }
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -83,11 +123,11 @@ export function readSettings(storage: StorageLike | null): SimSettings {
   }
 }
 
-/** 写入本机；存储不可用或已满时返回 false，调用方继续用内存里的值。 */
+/** 写入本机（不含材料单价）；存储不可用或已满时返回 false，调用方继续用内存里的值。 */
 export function writeSettings(storage: StorageLike | null, settings: SimSettings): boolean {
   if (!storage) return false;
   try {
-    storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(storedPart(settings)));
     return true;
   } catch {
     return false;
@@ -100,11 +140,11 @@ export interface SettingsStore {
   getSnapshot(): SimSettings;
   subscribe(listener: () => void): () => void;
   update(change: (current: SimSettings) => SimSettings): void;
-  /** 清空本机设置（单价回到“未定价”）。 */
+  /** 清空本机设置（回到默认；材料单价也回到“未定价”）。 */
   reset(): void;
   /** 最近一次写入是否成功；存储不可用时为 false，界面据此提示“仅本次有效”。 */
   persisted(): boolean;
-  /** 重新从存储读取（另一个浏览器标签改了设置时调用）。 */
+  /** 重新从存储读取（另一个浏览器标签改了设置时调用）；本次填的单价保留。 */
   reload(): void;
 }
 
@@ -124,7 +164,7 @@ export function createSettingsStore(storage: StorageLike | null): SettingsStore 
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    update: (change) => commit(sanitizeSettings(change(current))),
+    update: (change) => commit(normalize(change(current))),
     reset() {
       try {
         storage?.removeItem(SETTINGS_STORAGE_KEY);
@@ -137,7 +177,7 @@ export function createSettingsStore(storage: StorageLike | null): SettingsStore 
     },
     persisted: () => persisted,
     reload() {
-      current = readSettings(storage);
+      current = { ...readSettings(storage), prices: current.prices };
       emit();
     },
   };
@@ -193,6 +233,14 @@ export function setPrice(settings: SimSettings, material: string, value: number 
 
 export function setRate(settings: SimSettings, elyPerRmb: number | null): SimSettings {
   return { ...settings, elyPerRmb };
+}
+
+export function setDiplomacy(settings: SimSettings, who: "balt" | "mary", level: DiplomacyLevel): SimSettings {
+  return { ...settings, diplomacy: { ...settings.diplomacy, [who]: level } };
+}
+
+export function setFashionValue(settings: SimSettings, value: number | null): SimSettings {
+  return { ...settings, fashionValue: value };
 }
 
 /** 交给 `summarizeSeries({ prices })` 的单价表：只含玩家填过的材料。 */
@@ -281,6 +329,15 @@ export function totalBonus(rows: readonly BonusRow[], scene: SimScene, selected:
 export function toggleBonus(settings: SimSettings, key: string, on: boolean): SimSettings {
   const rest = settings.bonuses.filter((existing) => existing !== key);
   return { ...settings, bonuses: on ? [...rest, key] : rest };
+}
+
+/**
+ * 单选组：选 `key` 并取消同组的其他项；`key` 为 null 表示这一组都不用。
+ * `group` 是同组全部来源键，组外的勾选不动。
+ */
+export function chooseBonus(settings: SimSettings, group: readonly string[], key: string | null): SimSettings {
+  const rest = settings.bonuses.filter((existing) => !group.includes(existing));
+  return { ...settings, bonuses: key === null ? rest : [...rest, key] };
 }
 
 /* ───────── 按名称或 ID 搜道具填单价 ───────── */

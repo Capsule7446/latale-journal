@@ -18,6 +18,8 @@ import { iconsNoticeText } from "../icons/icon-text";
 import { useIconsNotice } from "../icons/use-icons";
 import { ShellContext } from "./shell-context";
 import { Settings } from "./Settings";
+import type { SettingsTab } from "./Settings";
+import { useApplyAppearance } from "./local-config.ts";
 import { useFeatureCounts } from "./use-feature-counts";
 import type { FeatureCounts } from "./use-feature-counts";
 
@@ -45,7 +47,11 @@ export function Shell({
 }) {
   const area = resolveArea(params);
   const [menuOpen, setMenuOpen] = useState(false);
-  const settings = useRef<HTMLDialogElement>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("local");
+  // 打开设置前焦点在哪个控件上（顶栏「设置」、版本号……），关闭后还给它。
+  const settingsOpener = useRef<HTMLElement | null>(null);
+  useApplyAppearance();
   const desktopTrigger = useRef<HTMLButtonElement>(null);
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -112,15 +118,25 @@ export function Shell({
     };
   }, [menuOpen, closeMenu]);
 
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    const opener = settingsOpener.current;
+    settingsOpener.current = null;
+    // 等对话框收起、页面恢复可聚焦后再还焦点。
+    if (opener) setTimeout(() => opener.isConnected && opener.focus(), 0);
+  }, []);
+
   const api = useMemo(
     () => ({
       area,
       counts,
       gameVersion: items?.manifest.gameVersion,
-      // `section` 留给 #55：设置改版后据此滚到「资料版本」。
-      openSettings: (_section?: "data-version") => {
+      openSettings: (section?: "data-version") => {
         setMenuOpen(false);
-        settings.current?.showModal();
+        if (!settingsOpener.current && document.activeElement instanceof HTMLElement)
+          settingsOpener.current = document.activeElement;
+        setSettingsTab(section ?? "local");
+        setSettingsOpen(true);
       },
     }),
     [area, counts, items?.manifest.gameVersion],
@@ -225,7 +241,13 @@ export function Shell({
             <span>全部功能</span>
           </Button>
         </nav>
-        <Settings dialog={settings} />
+        <Settings
+          open={settingsOpen}
+          tab={settingsTab}
+          onTabChange={setSettingsTab}
+          onClose={closeSettings}
+          release={items}
+        />
       </ShellContext.Provider>
     </RouterProvider>
   );

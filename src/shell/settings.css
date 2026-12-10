@@ -1,0 +1,425 @@
+/* 设置：桌面右侧抽屉、手机底部弹层（评审记录第十二、十四节）。
+   在 shell.css 之后载入。尺寸按评审记录：手机顶部留 44、圆角 22；遮罩 #20232a61、模糊 4。 */
+.settings-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  background: #20232a61;
+  backdrop-filter: blur(4px);
+}
+.settings-modal {
+  display: flex;
+  width: min(480px, 100%);
+  height: 100%;
+  background: var(--background);
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 40px #14181e24;
+  outline: none;
+}
+.settings-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  outline: none;
+}
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 0 20px 0 24px;
+  flex: none;
+}
+.settings-head h2 {
+  font-size: 18px;
+}
+.settings-tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.settings-tab-list {
+  display: flex;
+  flex: none;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+.settings-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  cursor: pointer;
+  outline: none;
+}
+.settings-tab[data-selected] {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+.settings-tab[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.settings-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 24px 32px;
+  outline: none;
+}
+.set-section {
+  padding: 16px 0 8px;
+}
+.set-section h3 {
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.set-row-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+.set-row-control {
+  flex: none;
+}
+.set-row-value {
+  min-width: 56px;
+  text-align: right;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+/* 证据未证的行：整行置灰，值写「—」，不计入合计。 */
+.set-row[data-unproven],
+.set-row[data-unproven] .set-row-value {
+  color: var(--muted-foreground);
+}
+
+/* 分段按钮（主题、密度） */
+.set-segmented {
+  display: flex;
+  gap: 8px;
+}
+.set-segmented > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.set-segmented [data-selected] {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--accent);
+}
+.set-segmented [data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* 单选组（称号、妙药、神药） */
+.set-choice {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+.set-choice-label {
+  padding: 4px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.set-radio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.set-radio::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--input);
+  border-radius: 50%;
+  background: var(--background);
+}
+.set-radio[data-selected]::before {
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: inset 0 0 0 3px var(--background);
+}
+.set-radio[data-focus-visible]::before {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.set-radio-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.set-radio-value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.set-tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+/* 外交等级 */
+.set-levels {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 0;
+}
+.set-level-list {
+  display: flex;
+  gap: 6px;
+}
+.set-level {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.set-level[data-selected] {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--accent);
+}
+.set-level[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* 开关与输入 */
+.set-switch {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.set-switch-track {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--secondary);
+}
+.set-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--background);
+  box-shadow: 0 1px 2px #0003;
+}
+.set-switch[data-selected] .set-switch-track {
+  background: var(--primary);
+}
+.set-switch[data-selected] .set-switch-track::after {
+  left: 20px;
+}
+.set-switch[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.set-field {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.set-input {
+  flex: none;
+  width: 120px;
+  min-height: 44px;
+  padding: 0 10px;
+  text-align: right;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  background: var(--background);
+}
+.set-input[data-disabled] {
+  background: var(--muted);
+  opacity: 0.6;
+}
+.set-input[data-invalid] {
+  border-color: var(--error);
+}
+
+/* 导出、导入、清空 */
+.set-actions {
+  padding: 24px 0 0;
+}
+.set-action-row {
+  display: flex;
+  gap: 8px;
+}
+.set-clear {
+  margin-left: auto;
+  color: var(--error);
+}
+.set-error {
+  margin-top: 12px;
+  color: var(--error);
+  font-size: 13px;
+}
+
+/* 资料版本 */
+.set-current {
+  margin: 0;
+}
+.set-current > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+.set-current dt,
+.set-current dd {
+  margin: 0;
+  font-size: 14px;
+}
+.set-current dd {
+  font-variant-numeric: tabular-nums;
+}
+.set-packages {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.set-packages th,
+.set-packages td {
+  padding: 10px 6px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.set-packages thead th {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.set-packages tbody th,
+.set-packages tfoot th,
+.set-packages tfoot tr {
+  font-weight: 600;
+}
+.set-hash {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* 手机：底部弹层（顶部留 44，圆角 22） */
+@media (max-width: 767px) {
+  .settings-overlay {
+    align-items: flex-end;
+  }
+  .settings-modal {
+    width: 100%;
+    height: calc(100dvh - 44px);
+    border-left: 0;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -12px 40px #14181e2e;
+    overflow: hidden;
+  }
+  .settings-head {
+    min-height: 56px;
+    padding: 0 12px 0 16px;
+  }
+  .settings-tab-list {
+    padding: 0 16px;
+  }
+  .settings-panel {
+    padding: 8px 16px max(32px, env(safe-area-inset-bottom));
+  }
+  .set-row {
+    flex-wrap: wrap;
+  }
+  .set-segmented {
+    flex-wrap: wrap;
+  }
+  /* 资料包：每个包一张卡，名称、哈希在上，大小、格式版本、文件数在下 */
+  .set-packages,
+  .set-packages tbody,
+  .set-packages tfoot {
+    display: block;
+  }
+  .set-packages thead {
+    display: none;
+  }
+  .set-packages tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .set-packages th,
+  .set-packages td {
+    padding: 0;
+    border: 0;
+  }
+  .set-packages tbody th {
+    grid-column: 1 / 3;
+  }
+  .set-packages tfoot th {
+    grid-column: 1;
+  }
+  .set-packages td.set-hash {
+    grid-column: 3;
+    text-align: right;
+  }
+  .set-packages td[data-label]:not(.set-hash)::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .set-packages td:empty {
+    display: none;
+  }
+}
