@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
+import { CooldownGroup } from "../consume/CooldownGroup";
 import {
+  formatCooldown,
   formatDuration,
   formatEffectDuration,
   formatValidity,
@@ -72,7 +74,7 @@ export function UseEffects({ row }: { row: Row }) {
   const cancels = row.effects.length - listed.length;
   const facts: [string, ReactNode][] = [];
   if (row.cooldownTenthsOfSecond !== null)
-    facts.push(["冷却时间", formatDuration(row.cooldownTenthsOfSecond)]);
+    facts.push(["冷却时间", formatCooldown(row.cooldownTenthsOfSecond)]);
   if (row.validityHours !== null) facts.push(["有效期", formatValidity(row.validityHours)]);
   return (
     <>
@@ -96,10 +98,7 @@ export function UseEffects({ row }: { row: Row }) {
         </Section>
       )}
       {listed.length > 0 && (
-        <Section
-          title="效果"
-          note="概率是效果槽的配置率原值，不推算最终命中率。"
-        >
+        <Section title="效果">
           <table className="rule-table use-effects">
             <thead>
               <tr>
@@ -122,11 +121,16 @@ export function UseEffects({ row }: { row: Row }) {
           <Unproven>推断</Unproven>
         </p>
       )}
+      <CooldownGroup
+        selfId={row.id}
+        applyGroupId={row.cooldownApplyGroupId}
+        selfCooldown={row.cooldownTenthsOfSecond}
+      />
     </>
   );
 }
 
-/** 使用效果：冷却时间｜有效期｜授予技能（原名＋等级）｜效果槽（装备特效仍画在展示）。 */
+/** 使用效果：冷却时间｜有效期｜授予技能（原名＋等级）｜效果槽｜同组道具（装备特效仍画在展示）。 */
 export function UseEffectTab() {
   const id = useItemId();
   const result = useRelated("itemUseEffects", id);
