@@ -3,7 +3,7 @@ import { formatCount, formatPercentRange } from "../shared/format";
 import { MaterialList } from "../shared/parts";
 import { ItemRefView, Unproven } from "../shared/rule-data";
 import { useRuleQuery } from "../../use-reading-rules";
-import { walkChain, walkRoute } from "./growth-chain";
+import { CHAIN_LIMIT, walkChain, walkRoute } from "./growth-chain";
 import type { RoutePlan } from "../../display-model.ts";
 import type { Chain } from "./growth-chain";
 import type { Manifest } from "../../../contracts/items-v1/types.d.ts";
@@ -78,6 +78,53 @@ export function useForgeRoute(
         },
         picks,
       ),
+  );
+}
+
+/**
+ * 本件之前的阶（强化各级详情要列整条路线，J#58）：从 `itemSources` 的「强化／升阶」来源倒着找，
+ * 每一步只在能唯一确定上一件时继续（来源的主件不止一个就停，不替玩家挑）。返回按路线顺序排列，
+ * 最后一项是紧挨着本件的那一阶。链接仍只来自配方，不看名称。
+ */
+export function useForgeBackStages(itemId: number, items: Manifest | undefined) {
+  return useRuleQuery<ForgeCandidate[][]>(
+    items,
+    `back\nforge\n${itemId}`,
+    async (source) => {
+      const stages: ForgeCandidate[][] = [];
+      const visited = new Set<number>([itemId]);
+      let id = itemId;
+      for (let step = 0; step < CHAIN_LIMIT; step += 1) {
+        const sources = await source.find("itemSources", id);
+        const entries = (sources?.entries ?? []).filter(
+          (entry) =>
+            (entry.how === "strengthen" || entry.how === "advance") && entry.source === "forgeRecipes",
+        );
+        if (entries.length === 0) break;
+        const recipes = await Promise.all(entries.map((entry) => source.find("forgeRecipes", entry.sourceId)));
+        const found = entries.flatMap((entry, index) =>
+          recipes[index] ? [{ entry, recipe: recipes[index]! }] : [],
+        );
+        const mains = [...new Set(found.flatMap(({ recipe }) => resolvedId(recipe.mainItem) ?? []))];
+        if (mains.length !== 1 || visited.has(mains[0]!)) break;
+        const main = mains[0]!;
+        visited.add(main);
+        const links = await source.find("itemGrowthLinks", main);
+        stages.unshift(
+          found.map(({ entry, recipe }) => ({
+            route: links?.routes.find((route) => route.recipeId === recipe.id) ?? {
+              slot: entry.slot,
+              recipeId: recipe.id,
+              kind: entry.how as Route["kind"],
+              partChange: "unknown" as const,
+            },
+            recipe,
+          })),
+        );
+        id = main;
+      }
+      return stages;
+    },
   );
 }
 

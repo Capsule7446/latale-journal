@@ -191,6 +191,7 @@ test("本机存储：写入后另一份 store 能恢复（不含单价），清�
     elyPerRmb: 1000,
     prices: {},
   });
+  assert.equal(String(storage.data.get(SETTINGS_STORAGE_KEY)).includes("160100501"), false);
   a.reset();
   assert.equal(storage.data.has(SETTINGS_STORAGE_KEY), false);
   assert.deepEqual(createSettingsStore(storage).getSnapshot(), emptySettings());
@@ -218,7 +219,18 @@ test("旧的 1 版本机数据：保留加成和比例，丢掉单价", () => {
   assert.deepEqual(old, { ...emptySettings(), bonuses: ["title:720"], elyPerRmb: 800 });
 });
 
-test("共用：一个标签填的单价，同一份 store 的另一个订阅者立刻看到；另一浏览器标签靠 reload", () => {
+test("旧版本存下的单价也不读；clearPrices 只清单价，加成和比例不动", () => {
+  const old = memoryStorage({
+    [SETTINGS_STORAGE_KEY]: JSON.stringify({ version: 1, bonuses: ["title:720"], prices: { "1": 5 }, elyPerRmb: 800 }),
+  });
+  const store = createSettingsStore(old);
+  assert.deepEqual(store.getSnapshot().prices, {});
+  store.update((s) => setPrice(s, "2", 9));
+  store.clearPrices();
+  assert.deepEqual(store.getSnapshot(), { ...emptySettings(), bonuses: ["title:720"], elyPerRmb: 800 });
+});
+
+test("共用：一个标签填的单价，同一份 store 的另一个订阅者立刻看到；另一浏览器标签靠 reload 同步加成", () => {
   const storage = memoryStorage();
   const forge = createSettingsStore(storage);
   let socketSeen = 0;
@@ -226,9 +238,9 @@ test("共用：一个标签填的单价，同一份 store 的另一个订阅者�
   forge.update((s) => setPrice(s, "1001", 50));
   assert.equal(socketSeen, 1);
   assert.equal(isPriced(forge.getSnapshot(), "1001"), true);
-  // 另一个浏览器标签：独立 store，写入后需 reload 才看到。
+  // 另一个浏览器标签：独立 store，写入后需 reload 才看到；它的单价不进存储，本标签当场填的单价留着。
   const otherTab = createSettingsStore(storage);
-  otherTab.update((s) => setPrice(s, "1002", 7));
+  otherTab.update((s) => setPrice(toggleBonus(s, "title:720", true), "1002", 7));
   assert.equal(isPriced(forge.getSnapshot(), "1002"), false);
   forge.reload();
   assert.deepEqual(forge.getSnapshot().prices, { "1001": 50 }, "单价不跨标签，本页填的保留");

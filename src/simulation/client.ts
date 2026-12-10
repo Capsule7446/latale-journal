@@ -5,14 +5,18 @@
  * 协议与计算在 `worker.ts`，这里只管开关和转发，不含任何模拟规则。
  */
 
+import type { SeriesStats } from "./stats.ts";
 import type { AwakeningRunRequest, RunRequest, WorkerResponse } from "./worker.ts";
 
-export type Progress = (done: number, total: number) => void;
+export type Progress = (done: number, total: number, partial?: SeriesStats) => void;
 
 export interface RunHandle<T> {
-  /** 跑完得到结果；被取消得到 `null`；出错则 reject。 */
+  /** 跑完或被停止得到结果；被取消得到 `null`；出错则 reject。 */
   result: Promise<T | null>;
+  /** 取消：立刻停下，不留结果。 */
   cancel(): void;
+  /** 停止：保留已跑的轮次，当作结果（`stopped` 为真）。 */
+  stop(): void;
 }
 
 type EngineDone = Extract<WorkerResponse, { type: "done" }>;
@@ -53,13 +57,13 @@ function launch<T extends WorkerResponse>(
     worker = factory();
   } catch (error) {
     fail(error instanceof Error ? error : new Error(String(error)));
-    return { result, cancel() {} };
+    return { result, cancel() {}, stop() {} };
   }
   const id = 1;
   worker.onmessage = (event) => {
     const message = event.data;
     if (message.id !== id) return;
-    if (message.type === "progress") onProgress?.(message.done, message.total);
+    if (message.type === "progress") onProgress?.(message.done, message.total, message.partial);
     else if (message.type === doneType) {
       finish();
       settle(message as T);
@@ -82,6 +86,10 @@ function launch<T extends WorkerResponse>(
       if (!worker) return;
       finish();
       settle(null);
+    },
+    stop() {
+      // 让 Worker 把已跑的轮次当结果发回；它收不到（已结束）就什么也不做。
+      worker?.postMessage({ type: "stop", id });
     },
   };
 }

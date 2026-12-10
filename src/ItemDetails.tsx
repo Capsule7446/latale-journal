@@ -682,7 +682,7 @@ export function ItemDetails(props: ItemDetailsProps) {
         tabs={detail.shown}
         active={active}
         onChange={(key) =>
-          update({ [TAB_PARAM]: key === "display" ? null : key })
+          update({ [TAB_PARAM]: key === "display" ? null : key, sub: null })
         }
       />
       <div
