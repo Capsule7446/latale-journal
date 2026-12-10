@@ -8,7 +8,6 @@ import { CategoryName } from "./CategoryName";
 import {
   DETAIL_KEYS,
   DetailModal,
-  PointDetails,
   QuestDetails,
   QuestLink,
   positiveId,
@@ -24,7 +23,6 @@ import type { Category } from "./quest-catalog";
 import { useQuestsQuery } from "./use-quests";
 import { searchDirectory } from "./directory-model";
 import {
-  ActiveChests,
   DIRECTORY_KEYS,
   PointMissionList,
   QuestDirectory,
@@ -160,8 +158,7 @@ export function QuestsPage({
   const categories = base.status === "ready" ? base.value.categories : undefined;
   const category = categories && currentCategory(categories, params.get("qcat"));
   const questId = positiveId(params.get("quest"));
-  const pointId = questId === null ? positiveId(params.get("qpoint")) : null;
-  const detailMode = questId !== null || pointId !== null;
+  const detailMode = questId !== null;
   const directory = !!category && isDirectory(category);
   const pointList = !!category && isPointList(category);
   // Quest categories (everything except the three point-mission ones) read the search index.
@@ -256,14 +253,7 @@ export function QuestsPage({
     );
   else if (!category) body = <Empty title="此资料包没有任务大类" />;
   else if (pointList)
-    body = (
-      <PointMissionList
-        category={category}
-        query={query}
-        params={params}
-        update={update}
-      />
-    );
+    body = <PointMissionList category={category} query={query} />;
   else if (index.status === "error")
     body = (
       <Empty title="任务资料加载失败" error action={<Retry onClick={index.retry} />}>
@@ -285,17 +275,14 @@ export function QuestsPage({
   else if (!found || (directory && catalogs.status !== "ready")) body = <Loading />;
   else if (directory)
     body = (
-      <>
-        <QuestDirectory
-          category={category}
-          catalog={catalog}
-          quests={questsById}
-          search={directoryView}
-          params={params}
-          update={update}
-        />
-        {category.key === "activity" && !query && <ActiveChests />}
-      </>
+      <QuestDirectory
+        category={category}
+        catalog={catalog}
+        quests={questsById}
+        search={directoryView}
+        params={params}
+        update={update}
+      />
     );
   else
     body = (
@@ -373,26 +360,16 @@ export function QuestsPage({
             categories?.find((row) => row.key === params.get("qcat")) ?? category ?? undefined
           }
           update={update}
-          scrollKey={`${questId ?? ""}:${pointId ?? ""}`}
+          scrollKey={`${questId ?? ""}`}
         >
           {base.status === "ready" && categories ? (
-            questId !== null ? (
-              <QuestDetails
-                id={questId}
-                params={params}
-                update={update}
-                categories={categories}
-                hasItem={hasItem}
-              />
-            ) : (
-              <PointDetails
-                id={pointId!}
-                params={params}
-                update={update}
-                categories={categories}
-                hasItem={hasItem}
-              />
-            )
+            <QuestDetails
+              id={questId!}
+              params={params}
+              update={update}
+              categories={categories}
+              hasItem={hasItem}
+            />
           ) : (
             body
           )}
