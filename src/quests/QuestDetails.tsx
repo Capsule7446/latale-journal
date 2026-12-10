@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { MouseEvent, ReactNode, RefObject } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, PackageOpen } from "lucide-react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
+import { useCardScroll } from "../card-scroll";
 import { GameIcon } from "../icons/GameIcon";
 import type { QuestIndexRow } from "../../contracts/quests-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
@@ -247,57 +248,6 @@ function SectionView({ section, links }: { section: Section; links: Links }) {
 function leaveDetail(category: Category | undefined, update: Update) {
   if (originOf() === "item" || history.state?.journal?.fromList) history.back();
   else update({ ...CLEAR_DETAIL, ...(category ? { qcat: category.key } : {}) }, true);
-}
-
-/**
- * The card is the scroller (the page underneath is locked), so its scroll position lives with the
- * history entry: a new quest starts at the top, and coming back to an entry (浏览器后退，或从道具
- * 返回) scrolls the card to where the reader was, once the content is tall enough to get there.
- */
-function useCardScroll(card: RefObject<HTMLElement | null>, key: string) {
-  useEffect(() => {
-    const el = card.current;
-    if (!el) return;
-    const saved: number = history.state?.journal?.cardScroll ?? 0;
-    el.scrollTop = 0;
-    let settled = saved <= 0;
-    let frame = 0;
-    let frames = 0;
-    const settle = () => {
-      settled = true;
-    };
-    const restore = () => {
-      if (settled) return;
-      if (el.scrollHeight - el.clientHeight >= saved - 1) {
-        el.scrollTop = saved;
-        settled = true;
-      } else if (++frames < 180) frame = requestAnimationFrame(restore);
-    };
-    // The reader taking over the scroll ends the restore.
-    for (const type of ["wheel", "touchstart", "keydown"] as const)
-      el.addEventListener(type, settle, { once: true, passive: true });
-    restore();
-    let queued = 0;
-    const save = () => {
-      if (!settled || queued) return;
-      queued = requestAnimationFrame(() => {
-        queued = 0;
-        history.replaceState(
-          { ...history.state, journal: { ...history.state?.journal, cardScroll: el.scrollTop } },
-          "",
-          location.href,
-        );
-      });
-    };
-    el.addEventListener("scroll", save, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      cancelAnimationFrame(queued);
-      el.removeEventListener("scroll", save);
-      for (const type of ["wheel", "touchstart", "keydown"] as const)
-        el.removeEventListener(type, settle);
-    };
-  }, [card, key]);
 }
 
 /**

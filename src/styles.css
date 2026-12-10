@@ -685,20 +685,35 @@ legend {
   white-space: nowrap;
   line-height: 1.6;
 }
+/* 详情卡顶栏（#57）：桌面右上角「复制链接」「关闭」；手机是 44 高的顶栏，左「‹ 返回」。 */
 .detail-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  margin-bottom: 18px;
+  min-height: 56px;
+  margin: -24px -28px 4px;
+  padding: 0 20px 0 28px;
+  background: var(--background);
 }
 .detail-toolbar .back-button {
-  margin: -7px 0 0 -9px;
+  display: none;
+  margin: 0 0 0 -8px;
+  padding: 0 8px 0 4px;
+  min-height: 44px;
+  font-size: 15px;
+}
+/* 从任务来的详情：桌面也留「返回任务」，回到那个任务。 */
+.detail-toolbar .back-button[data-origin="quest"] {
+  display: inline-flex;
 }
 .detail-toolbar-actions {
+  margin-left: auto;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 .detail-toolbar-actions .button {
@@ -711,23 +726,14 @@ legend {
   width: 14px;
   height: 14px;
 }
-/* 详情展开：桌面把列表（与筛选）收起，详情占满整宽。容器宽度 < 1024px 时本来就是全宽，不显示按钮。 */
-@container (min-width:1024px) {
-  .detail-expanded .workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .detail-expanded .results-panel,
-  .detail-expanded .search-area {
-    display: none;
-  }
-  .detail-expanded .detail-inner {
-    max-width: none;
-  }
+.detail-toolbar-actions .close-button {
+  min-width: 44px;
+  justify-content: center;
+  padding: 0;
 }
-@container (max-width:1023px) {
-  .detail-toolbar-actions .expand-button {
-    display: none;
-  }
+.detail-toolbar-actions .close-button svg {
+  width: 18px;
+  height: 18px;
 }
 /* 道具名预览：悬停（桌面）或长按（手机）弹出的「展示」面板。 */
 .item-preview-link {
@@ -4670,46 +4676,6 @@ section.quest-tier {
   min-width: 48px;
 }
 
-/* 详情仍在右栏（#57 改成弹出卡／手机整页）：详情打开时列表收窄到左栏。 */
-.items-page .detail-panel {
-  min-width: 0;
-  background: var(--background);
-}
-@container (min-width:1024px) {
-  .items-page.has-detail .items-workspace {
-    display: grid;
-    grid-template-columns: clamp(320px, 36%, 480px) minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
-    padding-inline: 24px;
-  }
-  .items-page.has-detail .item-grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 12px;
-  }
-  .items-page.has-detail .items-search {
-    flex-basis: 480px;
-  }
-  .items-page.detail-expanded .items-head,
-  .items-page.detail-expanded .items-results {
-    display: none;
-  }
-  .items-page.detail-expanded .items-workspace {
-    display: block;
-    padding-inline: 0;
-  }
-}
-@container (max-width:1023px) {
-  .items-page.has-detail .items-head,
-  .items-page.has-detail .items-results {
-    display: none;
-  }
-  .items-page.has-detail .items-workspace {
-    padding: 0;
-    border-top: 0;
-  }
-}
-
 /* 手机 */
 @media (max-width: 767px) {
   .items-head {
@@ -4800,5 +4766,143 @@ section.quest-tier {
   }
   .fp-footer {
     gap: 0 20px;
+  }
+}
+
+/* ---- 道具详情弹出卡／手机整页，道具格悬停与浮窗（J#57） ----
+   尺寸取自评审记录第十、十四、二十一节：卡宽 960，遮罩 #20232a61 模糊 4；手机整页顶栏高 44。 */
+:root {
+  --cell-edge-hover: #858a92;
+  --cell-shadow-hover: 0 10px 28px #1b222e29;
+}
+:root.dark {
+  --cell-edge-hover: #8a8f98;
+  --cell-shadow-hover: 0 10px 28px #0009;
+}
+.item-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  background: #20232a61;
+  backdrop-filter: blur(4px);
+}
+.item-modal {
+  display: flex;
+  width: min(960px, 100%);
+  max-height: 100%;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
+  box-shadow: 0 16px 48px #14181e33;
+  outline: none;
+  overflow: hidden;
+}
+.item-dialog {
+  width: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.item-dialog .detail-inner {
+  max-width: none;
+  margin: 0;
+}
+
+/* 悬停只在能悬停的设备上生效；上移 2px，开了「减弱动效」就不动。 */
+@media (hover: hover) {
+  .item-cell {
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease,
+      background-color 0.15s ease;
+  }
+  .item-cell:hover {
+    background: var(--cell-edge-hover);
+    box-shadow: var(--cell-shadow-hover);
+    transform: translateY(-2px);
+  }
+  .item-cell.selected:hover {
+    background: var(--primary);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .item-cell {
+    transition: none;
+  }
+  .item-cell:hover {
+    transform: none;
+  }
+}
+.cell-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  width: 204px;
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 24px #1b222e40);
+}
+.cell-preview .show-form-switch,
+.cell-preview .show-below {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .item-modal-overlay {
+    padding: 0;
+    background: var(--background);
+    backdrop-filter: none;
+  }
+  .item-modal {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .item-dialog .detail-inner {
+    padding: 0 16px 32px;
+  }
+  .item-dialog .detail-toolbar {
+    height: 44px;
+    min-height: 44px;
+    margin: 0 -16px 16px;
+    padding: 0 16px;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-toolbar .back-button {
+    display: inline-flex;
+  }
+  .detail-toolbar-actions .close-button {
+    display: none;
+  }
+  .item-dialog .detail-heading {
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .item-dialog .detail-heading > .item-icon {
+    width: 52px;
+    height: 52px;
+  }
+  .item-dialog .detail-heading > .item-icon img {
+    width: 42px;
+    height: 42px;
+  }
+  .item-dialog .detail-heading > .item-icon img.pixel-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .item-dialog .detail-heading > .item-icon.has-image {
+    width: 52px;
+    height: 52px;
   }
 }
