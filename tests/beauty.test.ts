@@ -1,20 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  activations,
   beautyQuery,
-  colorCountText,
-  colorRows,
+  canSort,
+  cardLabel,
+  dyeRows,
   filterStyles,
-  formatPercent,
   genderMatches,
   genderText,
+  hasDyeTab,
   levelOptions,
+  levelText,
+  listedStyles,
   refView,
   styleChance,
+  ticketRows,
   viewPatch,
 } from "../src/beauty.ts";
 import type { BeautyQuery } from "../src/beauty.ts";
+import { compareShare, formatShare } from "../src/fashion/chance.ts";
 import { beauty, beautyRow } from "./fixtures/reading-rules-v1/beauty.ts";
 
 // Real producer rows: the whole 11.2.1.1 beautyStyles collection (see slice-beauty.mjs).
@@ -23,17 +27,24 @@ const query = (patch: Partial<BeautyQuery> = {}): BeautyQuery => ({
   part: "hair",
   q: "",
   levels: [],
-  color: "",
   gender: "",
+  sort: "",
   ...patch,
 });
 const noName = () => null;
 
-test("三个分页的款式数与资料包一致：1191／401／19", () => {
+test("三个子类的款数与资料包一致：发型 1191／脸型 401／肤色 19", () => {
   assert.equal(styles.length, 1611);
   assert.equal(filterStyles(styles, query({ part: "hair" })).length, 1191);
   assert.equal(filterStyles(styles, query({ part: "face" })).length, 401);
   assert.equal(filterStyles(styles, query({ part: "skin" })).length, 19);
+});
+
+test("默认款（isDefault）不列，也不计数", () => {
+  const withDefault = structuredClone(styles);
+  withDefault[0]!.isDefault = true;
+  assert.equal(listedStyles(withDefault).length, 1610);
+  assert.ok(!filterStyles(withDefault, query({ part: "hair" })).some((style) => style.id === withDefault[0]!.id));
 });
 
 test("发型选「男」：只有码 1 和码 0；选「女」：只有码 2 和码 0", () => {
@@ -49,7 +60,7 @@ test("发型选「男」：只有码 1 和码 0；选「女」：只有码 2 和
   );
 });
 
-test("皮肤选「男」或「女」都显示全部 19 款（皮肤全是码 0＝不限）", () => {
+test("肤色不分性别：选「男」或「女」都显示全部 19 款", () => {
   for (const gender of ["1", "2"] as const)
     assert.equal(filterStyles(styles, query({ part: "skin", gender })).length, 19);
   assert.ok(genderMatches(0, "1") && genderMatches(0, "2"));
@@ -75,7 +86,7 @@ test("搜「挑染」能找到颜色名含「挑染」的款式；名称按 NFKC
   );
 });
 
-test("等级多选取并集，只列本分页实有的等级，按 _CategoryDetail 排", () => {
+test("品质多选取并集，只列本子类实有的品质，按 _CategoryDetail 排", () => {
   assert.deepEqual(
     levelOptions(styles, "hair").map((level) => level.label),
     ["专家", "特殊", "闪耀"],
@@ -83,6 +94,10 @@ test("等级多选取并集，只列本分页实有的等级，按 _CategoryDeta
   assert.deepEqual(
     levelOptions(styles, "face").map((level) => level.label),
     ["普通", "专家", "特殊"],
+  );
+  assert.deepEqual(
+    levelOptions(styles, "skin").map((level) => level.label),
+    ["普通", "专家"],
   );
   const shining = filterStyles(styles, query({ levels: ["3"] }));
   assert.equal(shining.length, 934);
@@ -96,15 +111,7 @@ test("等级多选取并集，只列本分页实有的等级，按 _CategoryDeta
   );
 });
 
-test("颜色筛选：多色＝至少有一个非零颜色槽，单色＝没有", () => {
-  const multi = filterStyles(styles, query({ color: "multi" }));
-  const single = filterStyles(styles, query({ color: "single" }));
-  assert.equal(multi.length + single.length, 1191);
-  assert.ok(multi.every((style) => style.colors.length > 0));
-  assert.ok(single.every((style) => colorCountText(style) === "单色"));
-});
-
-test("排序：等级 → 性别 → 款式编号", () => {
+test("默认顺序：品质 → 性别 → 游戏列表顺序（没有的排后）→ 款式编号", () => {
   const rows = filterStyles(styles, query());
   for (let at = 1; at < rows.length; at++) {
     const [a, b] = [rows[at - 1]!, rows[at]!];
@@ -114,75 +121,112 @@ test("排序：等级 → 性别 → 款式编号", () => {
           (a.gender < b.gender || (a.gender === b.gender && a.id < b.id))),
     );
   }
+  const ordered = structuredClone(styles);
+  const [x, y] = ordered.filter((style) => style.position === 3 && style.category === 1 && style.gender === 1);
+  x!.listOrder = 9;
+  y!.listOrder = 1;
+  const list = filterStyles(ordered, query({ levels: ["1"], gender: "1" }));
+  assert.ok(list.findIndex((s) => s.id === y!.id) < list.findIndex((s) => s.id === x!.id), "有游戏顺序的按它排");
 });
 
-test("百分比由整数相除：月歌 2/2084＝0.10%，橙色 50/122＝41.0%", () => {
-  assert.equal(formatPercent(2, 2084, 2), "0.10%");
-  assert.equal(formatPercent(50, 122, 1), "41.0%");
-  assert.equal(formatPercent(1, 3, 1), "33.3%");
-  assert.equal(formatPercent(1, 8, 1), "12.5%");
-  assert.equal(formatPercent(0, 122, 1), "0.0%");
-  assert.equal(formatPercent(122, 122, 1), "100.0%");
+test("排序只在品质只选闪耀时出现；概率升序、降序，没有概率的排最后", () => {
+  assert.ok(canSort(["3"]));
+  assert.ok(!canSort([]) && !canSort(["1"]) && !canSort(["1", "3"]));
+  assert.equal(beautyQuery(new URLSearchParams("sort=asc")).sort, "", "没选闪耀时忽略排序");
+  assert.equal(beautyQuery(new URLSearchParams("lv=3&sort=asc")).sort, "asc");
+  const asc = filterStyles(styles, query({ levels: ["3"], sort: "asc" }));
+  const desc = filterStyles(styles, query({ levels: ["3"], sort: "desc" }));
+  assert.equal(asc.length, 934);
+  assert.deepEqual(desc.map((s) => s.id).sort(), asc.map((s) => s.id).sort());
+  const shares = (rows: typeof asc) =>
+    rows.map((row) => styleChance(row)).map((c) => (c.state === "weighted" ? c.share : undefined));
+  const ascShares = shares(asc).filter((s) => s);
+  for (let at = 1; at < ascShares.length; at++)
+    assert.ok(compareShare(ascShares[at - 1]!, ascShares[at]!) <= 0, "升序");
+  const descShares = shares(desc).filter((s) => s);
+  for (let at = 1; at < descShares.length; at++)
+    assert.ok(compareShare(descShares[at - 1]!, descShares[at]!) >= 0, "降序");
 });
 
-test("月歌 11585：随机 2/2084（404 款）、7 色、橙色 50/122、时尚分 70、两张券未证", () => {
-  const style = beautyRow(11585);
-  assert.deepEqual(styleChance(style), {
-    state: "weighted",
-    percent: "0.10%",
-    fraction: "2/2084",
-    note: "同组 404 款",
-  });
-  const rows = colorRows(style);
-  assert.equal(rows.length, 7);
-  const orange = rows.find((row) => row.label === "橙色")!;
-  assert.deepEqual(orange.chance, {
-    state: "weighted",
-    percent: "41.0%",
-    fraction: "50/122",
-  });
-  assert.equal(style.shiningHairDisplayScore, 70);
+test("概率保留两位有效数字，10% 以上取整数（整数相除）", () => {
+  assert.equal(formatShare(1, 2084), "0.048%");
+  assert.equal(formatShare(2, 2084), "0.096%");
+  assert.equal(formatShare(1, 4100), "0.024%");
+  assert.equal(formatShare(2, 726), "0.28%");
+  assert.equal(formatShare(1, 143), "0.70%");
+  assert.equal(formatShare(2, 143), "1.4%");
+  assert.equal(formatShare(20, 143), "14%");
+  assert.equal(formatShare(30, 143), "21%");
+  assert.equal(formatShare(50, 143), "35%");
+  assert.equal(formatShare(1, 3), "33%");
+  assert.equal(formatShare(1, 8), "13%");
+  assert.equal(formatShare(996, 10000), "10%", "进位到整十时不留小数");
+  assert.equal(formatShare(1, 1), "100%");
+  assert.equal(formatShare(0, 143), "0%");
+  assert.ok(compareShare({ numerator: 1, denominator: 3 }, { numerator: 2, denominator: 5 }) < 0);
+});
+
+test("薄樱 11504：卡片「闪耀 · 0.048%」、时尚值 70、染色 7 色按换色概率升序", () => {
+  const style = beautyRow(11504);
+  assert.equal(cardLabel(style), "闪耀 · 0.048%");
+  assert.equal(style.fashionScore, 70);
   assert.equal(genderText(style), "男");
-  for (const entry of activations(style)) {
-    assert.equal(entry.kind, "unverified");
-    assert.equal(entry.tickets.length, 2);
-  }
+  assert.ok(hasDyeTab(style));
+  assert.deepEqual(
+    dyeRows(style).map((row) => `${row.label} ${row.chance?.text}`),
+    ["渐变色 0.70%", "挑染色 1.4%", "粉色 14%", "绿色 14%", "灰色 14%", "蓝色 21%", "粉白色 35%"],
+  );
 });
 
-test("炯炯有神的眼 31101：8 色，前 7 种无公开道具，且不含任何测试名", () => {
+test("获取方式：永久激活、暂时激活各一行一张券；暂时激活行带款式概率；染色券一行不带概率", () => {
+  const style = beautyRow(11504);
+  const rows = ticketRows(style);
+  assert.deepEqual(
+    rows.map((row) => row.method),
+    [...style.pItems.map(() => "永久激活"), ...style.dItems.map(() => "暂时激活"), "染色"],
+  );
+  for (const row of rows) {
+    if (row.method === "暂时激活") assert.equal(row.chance?.text, "0.048%");
+    else assert.equal(row.chance, undefined);
+  }
+  assert.equal(rows.at(-1)!.count, null);
+  assert.deepEqual(rows.at(-1)!.item, style.randomColorItem);
+  const plain = styles.find((s) => s.styleDraw.state === "noWeight" && !s.randomColorItem)!;
+  assert.ok(ticketRows(plain).every((row) => row.chance === undefined && row.method !== "染色"));
+});
+
+test("炯炯有神的眼 31101：8 色，前 7 种无公开道具，且不含任何测试名；没有换色概率", () => {
   const style = beautyRow(31101);
-  const rows = colorRows(style);
-  assert.equal(rows.length, 8);
-  const views = rows.map((row) => refView(row.ref, noName));
+  assert.equal(style.colors.length, 8);
+  const views = style.colors.map((color) => refView(color.item, noName));
   assert.deepEqual(
     views.slice(0, 7).map((view) => view.kind),
     Array(7).fill("hidden"),
   );
   assert.equal(views[7]!.kind, "item");
+  const rows = dyeRows(style);
   assert.equal(rows[0]!.label, "颜色 1", "没有颜色名写「颜色 N」");
+  assert.ok(rows.every((row) => row.chance === undefined), "没有颜色权重不写概率");
   assert.deepEqual(styleChance(style), { state: "noWeight" });
-  assert.ok(rows.every((row) => row.chance?.state === "noWeight"));
   assert.ok(!JSON.stringify(style).includes("头发测试"));
   assert.ok(!JSON.stringify(beauty.collections.beautyStyles).includes("头发测试"));
 });
 
-test("性别：码 0 写「不限」，标签缺失写「性别未知」，不按款式名猜", () => {
+test("品质、性别缺失写「—」，不按款式名猜", () => {
   assert.equal(genderText({ gender: 0, genderLabel: null }), "不限");
   assert.equal(genderText({ gender: 1, genderLabel: "男" }), "男");
-  assert.equal(genderText({ gender: 2, genderLabel: null }), "性别未知");
-  assert.equal(genderText({ gender: 3, genderLabel: null }), "性别未知");
+  assert.equal(genderText({ gender: 2, genderLabel: null }), "—");
+  assert.equal(genderText({ gender: 3, genderLabel: null }), "—");
+  assert.equal(levelText({ categoryName: null }), "—");
   assert.ok(styles.filter((style) => style.position === 5).every((s) => genderText(s) === "不限"));
 });
 
-test("单色款只列它那一件道具；非闪耀款没有随机概率，不是 0%", () => {
-  const single = styles.find((style) => style.colors.length === 0)!;
-  const rows = colorRows(single);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0]!.label, "单色");
-  assert.equal(rows[0]!.ref, single.mainItem);
+test("非闪耀款没有抽取概率，卡片只写品质，不是 0%", () => {
   const plain = styles.find((style) => style.styleDraw.state === "noWeight")!;
   assert.deepEqual(styleChance(plain), { state: "noWeight" });
-  assert.equal(plain.shiningHairDisplayScore, null);
+  assert.equal(cardLabel(plain), levelText(plain));
+  const single = styles.find((style) => style.colors.length === 0)!;
+  assert.ok(!hasDyeTab(single), "单色款没有染色标签");
 });
 
 test("道具引用：公开的取同版道具名，缺失只给编号，不公开不给编号", () => {
@@ -197,12 +241,12 @@ test("道具引用：公开的取同版道具名，缺失只给编号，不公�
   assert.deepEqual(refView(null, () => "名"), { kind: "unset" });
 });
 
-test("地址参数：默认发型；皮肤忽略等级与颜色；非法取值回到默认", () => {
+test("地址参数：默认发型；肤色忽略性别；非法取值回到默认", () => {
   assert.equal(beautyQuery(new URLSearchParams("area=beauty")).part, "hair");
-  const skin = beautyQuery(new URLSearchParams("part=skin&lv=1,2&color=multi&gender=2"));
-  assert.deepEqual(skin, { part: "skin", q: "", levels: [], color: "", gender: "2" });
+  const skin = beautyQuery(new URLSearchParams("part=skin&lv=1,2&gender=2"));
+  assert.deepEqual(skin, { part: "skin", q: "", levels: ["1", "2"], gender: "", sort: "" });
   const bad = beautyQuery(new URLSearchParams("part=x&color=y&gender=0&lv=3"));
-  assert.deepEqual(bad, { part: "hair", q: "", levels: ["3"], color: "", gender: "" });
+  assert.deepEqual(bad, { part: "hair", q: "", levels: ["3"], gender: "", sort: "" });
 });
 
 test("切换页面清掉另一页的全部参数", () => {
