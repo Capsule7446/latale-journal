@@ -36,6 +36,18 @@ export const categoryStates: Record<State, string> = {
 };
 export const categoryKey = (keys: string[]) =>
   keys.map(encodeURIComponent).join("/");
+/**
+ * 分类路径：从道具类型起，按游戏给的部位、种类往下写，有几层写几层；不写背包，没有名称的层
+ * 不写（评审记录第三十节 S14）。道具类型和第二层都没有名称时用放置信息里的类型名，仍没有写「—」。
+ */
+export function categoryPath(item: Item) {
+  const labels = item.category.segments
+    .slice(1)
+    .flatMap((part) => (part.label ? [part.label] : []))
+    .filter((label, index, all) => label !== all[index - 1]);
+  if (labels.length) return labels.join(" / ");
+  return item.placement.typeLabel ?? "—";
+}
 export function categoryLabel(item: Item) {
   return item.category.segments
     .map((part, index) =>

@@ -4,13 +4,15 @@
  * 协议（主线程 ⇄ Worker）：
  *   → { type: "run", id, config, rounds, seed?, prices?, buckets? }
  *   → { type: "cancel", id }
- *   ← { type: "progress", id, done, total }
- *   ← { type: "done", id, seed, stats }        // 只在全部跑完时发
+ *   → { type: "stop", id }
+ *   ← { type: "progress", id, done, total, partial? }   // partial：已跑轮次的统计（隔一小段时间带一次）
+ *   ← { type: "done", id, seed, stats, stopped? }        // 跑完，或被「停止」打断（stopped，stats 只含已跑的轮次）
  *   ← { type: "cancelled", id }                // 取消后只发这一条，不发任何结果
  *   ← { type: "error", id, message }
  *
  * 取消：Worker 在每个时间片之间让出线程处理消息；收到取消后丢弃已跑的轮次，
  * 不发 `done`。新的 `run` 会先取消正在跑的那次。
+ * 停止（2026-12-10 起）：保留已跑的轮次，把它们当作结果发回；一轮也没跑完则同取消。
  *
  * 控制器 `createSimulationController` 与运行环境无关，测试里直接注入 `post`。
  * 只有真的运行在 Worker 里时才挂 `onmessage`，所以在主线程 / Node 里导入本文件没有副作用。
@@ -63,25 +65,49 @@ export interface CancelRequest {
   id: number;
 }
 
-export type WorkerRequest = RunRequest | AwakeningRunRequest | CancelRequest;
+/** 停止：保留已跑的轮次，当作结果发回（一轮也没跑完则同取消）。 */
+export interface StopRequest {
+  type: "stop";
+  id: number;
+}
+
+export type WorkerRequest = RunRequest | AwakeningRunRequest | CancelRequest | StopRequest;
 
 export type WorkerResponse =
-  | { type: "progress"; id: number; done: number; total: number }
-  | { type: "done"; id: number; seed: Seed; stats: SeriesStats; socket?: SocketExtras }
+  | {
+      type: "progress";
+      id: number;
+      done: number;
+      total: number;
+      /** 已跑轮次的统计（隔一小段时间带一次），界面据此每跑完一批就更新。 */
+      partial?: SeriesStats;
+    }
+  | {
+      type: "done";
+      id: number;
+      seed: Seed;
+      stats: SeriesStats;
+      socket?: SocketExtras;
+      /** 被「停止」打断：`stats.rounds` 是已跑的轮数，少于请求的轮数。 */
+      stopped?: boolean;
+    }
   | {
       type: "done-awakening";
       id: number;
       seed: Seed;
-      /** 每轮洗练次数。 */
+      /** 每轮洗练次数（停止时只含已跑的轮次）。 */
       attempts: Float64Array;
       /** 达到单次上限仍未命中的轮数。 */
       limited: number;
+      stopped?: boolean;
     }
   | { type: "cancelled"; id: number }
   | { type: "error"; id: number; message: string };
 
 /** 每个时间片的目标时长（毫秒）。 */
 const SLICE_MS = 16;
+/** 带「已跑轮次统计」的进度消息之间的最短间隔（毫秒）。 */
+const PARTIAL_MS = 100;
 
 /** 让出线程，让已排队的消息（取消）先被处理。 */
 function yieldToMessages(): Promise<void> {
@@ -96,12 +122,12 @@ export function createSimulationController(
   post: (message: WorkerResponse) => void,
   now: () => number = () => performance.now(),
 ): SimulationController {
-  /** 正在跑的那次的 id 与取消标记。 */
-  let active: { id: number; cancelled: boolean } | null = null;
+  /** 正在跑的那次的 id、取消标记与停止标记。 */
+  let active: { id: number; cancelled: boolean; stopped: boolean } | null = null;
 
   async function run(request: RunRequest): Promise<void> {
     if (active) active.cancelled = true;
-    const token = { id: request.id, cancelled: false };
+    const token = { id: request.id, cancelled: false, stopped: false };
     active = token;
     try {
       const model = compileModel(request.config);
@@ -109,6 +135,7 @@ export function createSimulationController(
       const rng = createRng(seed);
       const series = createSeries(model, request.rounds);
       const scratch = new Float64Array(model.stageCount);
+      let lastPartial = now();
 
       post({ type: "progress", id: request.id, done: 0, total: series.rounds });
       while (series.filled < series.rounds) {
@@ -117,20 +144,44 @@ export function createSimulationController(
           runRounds(model, rng, series, 1, scratch);
         } while (series.filled < series.rounds && now() < sliceEnd);
 
-        post({ type: "progress", id: request.id, done: series.filled, total: series.rounds });
+        // 每跑完一批就带一份已跑轮次的统计，界面据此更新；统计要排序，所以隔 PARTIAL_MS 才算一次。
+        const sendPartial = series.filled < series.rounds && now() - lastPartial >= PARTIAL_MS;
+        if (sendPartial) lastPartial = now();
+        post({
+          type: "progress",
+          id: request.id,
+          done: series.filled,
+          total: series.rounds,
+          ...(sendPartial
+            ? { partial: summarizeSeries(model, series, { prices: request.prices, buckets: request.buckets }) }
+            : {}),
+        });
         await yieldToMessages();
         if (token.cancelled) {
           post({ type: "cancelled", id: request.id });
           return;
         }
+        if (token.stopped) break;
       }
 
+      if (series.filled === 0) {
+        post({ type: "cancelled", id: request.id });
+        return;
+      }
       const stats = summarizeSeries(model, series, {
         prices: request.prices,
         buckets: request.buckets,
       });
+      const stopped = series.filled < series.rounds;
       const socket = request.socket ? socketExtras(request.socket, seed, series) : undefined;
-      post(socket ? { type: "done", id: request.id, seed, stats, socket } : { type: "done", id: request.id, seed, stats });
+      post({
+        type: "done",
+        id: request.id,
+        seed,
+        stats,
+        ...(socket ? { socket } : {}),
+        ...(stopped ? { stopped } : {}),
+      });
     } catch (error) {
       if (!token.cancelled) {
         post({
@@ -146,7 +197,7 @@ export function createSimulationController(
 
   async function runAwakening(request: AwakeningRunRequest): Promise<void> {
     if (active) active.cancelled = true;
-    const token = { id: request.id, cancelled: false };
+    const token = { id: request.id, cancelled: false, stopped: false };
     active = token;
     try {
       if (!Number.isInteger(request.rounds) || request.rounds < 1 || request.rounds > MAX_ROUNDS) {
@@ -176,8 +227,21 @@ export function createSimulationController(
           post({ type: "cancelled", id: request.id });
           return;
         }
+        if (token.stopped) break;
       }
-      post({ type: "done-awakening", id: request.id, seed, attempts, limited });
+      if (finished === 0) {
+        post({ type: "cancelled", id: request.id });
+        return;
+      }
+      const stopped = finished < request.rounds;
+      post({
+        type: "done-awakening",
+        id: request.id,
+        seed,
+        attempts: stopped ? attempts.slice(0, finished) : attempts,
+        limited,
+        ...(stopped ? { stopped } : {}),
+      });
     } catch (error) {
       if (!token.cancelled) {
         post({
@@ -199,6 +263,8 @@ export function createSimulationController(
         void runAwakening(message);
       } else if (message.type === "cancel" && active && active.id === message.id) {
         active.cancelled = true;
+      } else if (message.type === "stop" && active && active.id === message.id) {
+        active.stopped = true;
       }
     },
   };

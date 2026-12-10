@@ -148,7 +148,7 @@ test.describe("首页", () => {
 test.describe("路由", () => {
   test("旧的 ?item= 链接打开道具详情；后退回到原处", async ({ page }) => {
     await mount(page);
-    await page.goto(`/?area=items&q=${anchor.id}`);
+    await page.goto(`/?area=items&q=${encodeURIComponent(anchor.name)}`);
     await page.locator(`[data-item-id="${anchor.id}"]`).click();
     await expect(page.locator("#detail-title")).toHaveText(anchor.name);
     await page.goBack();
@@ -156,8 +156,8 @@ test.describe("路由", () => {
     await page.goto(`/?item=${anchor.id}`);
     await expect(page.locator("#detail-title")).toHaveText(anchor.name);
     await expect(page.locator("#shell-nav-items")).toHaveAttribute("aria-current", "page");
-    await page.goto(`/?q=${anchor.id}`);
-    await expect(page.locator(".item-result")).toHaveCount(1);
+    await page.goto(`/?q=${encodeURIComponent(anchor.name)}`);
+    await expect(page.locator(`[data-item-id="${anchor.id}"]`)).toHaveCount(1);
   });
 
   test("没上线的 area 回首页；品牌回首页", async ({ page }) => {
@@ -338,7 +338,7 @@ test.describe("截图", () => {
       await page.screenshot({ path: `${process.env.SHELL_SHOTS}/${label}-home-menu.png` });
       await page.keyboard.press("Escape");
       await page.locator("#home-card-items").click();
-      await expect(page.locator(".item-result").first()).toBeVisible();
+      await expect(page.locator(".item-cell").first()).toBeVisible();
       await page.screenshot({ path: `${process.env.SHELL_SHOTS}/${label}-items.png` });
       await page.goto("/?area=quests");
       await page.locator(viewport.width > 700 ? "#shell-nav-all" : "#shell-tab-all").click();

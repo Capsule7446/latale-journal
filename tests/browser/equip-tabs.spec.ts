@@ -297,38 +297,63 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(page.getByRole("button", { name: /模拟/ })).toHaveCount(0);
   });
 
-  test("强化：按主件→成品列出 4 阶，60/50/40/35%，失败后得到回前一阶", async ({ page }) => {
+  test("强化：每条强化配方一张配方块，标题是目标道具；主件与材料分行，空项写「—」；下面有各级详情与试算入口", async ({ page }) => {
     await mount(page, rules);
-    // 第 1 阶有强化 9001 与升阶 9005 两个方案，由玩家选；模拟另见 forge-sim.spec.ts
-    await page.goto(`/?item=${BATTLE}&tab=strengthen&forge-plan=9001`);
-    await expect(page.locator("#detail-title")).toBeVisible();
-    await expect(page.getByTestId("forge-stage-count")).toHaveText("共 4 阶");
-    await expect(page.locator(".growth-stage")).toHaveCount(4);
-    const probabilities = await page
-      .locator('[data-probability="open"]')
-      .allTextContents();
-    expect(probabilities).toEqual(["60%", "100%", "50%", "40%", "35%"]);
-    // 第 2 阶失败后得到本件（回前一阶）
-    await expect(page.locator('[data-stage="2"] .failure-list')).toContainText("吴刚猛男斧头");
-    // 第 1 阶：原提示照列；另投材料同 ID 一件与材料十个分行，不合并
-    const materials = page.locator('[data-stage="1"] tr[data-recipe="9001"] .material-list li');
-    await expect(materials).toHaveCount(2);
-    await expect(page.getByTestId("forge-chain-end")).toContainText("路线到此为止");
-    await expect(panel(page)).toContainText("未导出");
+    await open(page, BATTLE, "strengthen");
+    // 本件的强化配方只有 9001（9005 是升阶，在升阶标签）
+    const card = page.locator(".recipe-card");
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute("data-recipe", "9001");
+    await expect(card.locator(".recipe-title")).not.toBeEmpty();
+    await expect(card.locator("[data-probability]")).toHaveText("60%");
+    // 主件一件与材料十个分行，不合并
+    await expect(card.locator(".recipe-main .material-row")).toHaveCount(1);
+    await expect(card.locator(".recipe-materials .material-row")).toHaveCount(2);
+    await expect(card.locator(".recipe-materials")).toContainText("× 10");
+    // 角色等级、超越等级：资料未接入前写「—」，不写说明文字
+    await expect(card.getByTestId("recipe-character-level")).toHaveText("—");
+    await expect(card.getByTestId("recipe-transcend-level")).toHaveText("—");
+    // 没有配失败结果的配方不出「失败后」一行
+    await expect(card.locator(".recipe-failure")).toHaveCount(0);
+    await expect(panel(page)).not.toContainText("资料未接入");
+    await expect(page.getByTestId("entry-stages")).toBeVisible();
+    await expect(page.getByTestId("entry-sim")).toBeVisible();
+    // 各级详情、试算是子页，不再在主页里
+    await expect(page.locator(".sim-stage-table")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /模拟/ })).toHaveCount(0);
   });
 
-  test("升阶：升级成、部位改变标疑似配置错误，特效升级只给配置原值", async ({ page }) => {
+  test("强化 → 试算：入口写进网址，先替玩家选好强化方案；返回回到主页", async ({ page }) => {
+    await mount(page, rules);
+    await open(page, BATTLE, "strengthen");
+    await page.getByTestId("entry-sim").click();
+    await expect(page).toHaveURL(/sub=sim/);
+    await expect(page).toHaveURL(/forge-plan=9001/);
+    await expect(page.getByTestId("forge-sim-page")).toBeVisible();
+    await expect(page.locator('.sim-option[data-recipe="9001"] input[type="radio"]')).toBeChecked();
+    await page.getByTestId("sub-back").click();
+    await expect(page.locator(".recipe-card")).toHaveCount(1);
+    expect(new URL(page.url()).searchParams.get("sub")).toBeNull();
+  });
+
+  test("升阶：配方块只列升阶配方，没有各级详情，特效升级只给配置原值", async ({ page }) => {
     await mount(page, rules);
     await open(page, BATTLE, "advance");
-    const row = page.locator('tr[data-recipe="9005"]');
-    await expect(row).toContainText("疑似配置错误：部位改变");
-    await expect(row.locator("a").first()).toHaveAttribute("href", /item=40101905/);
-    // 两张来源表分开列出，各自一张表并标「适用表未证」；概率只给配置原值，不合并、不取大、不相加。
+    const card = page.locator('.recipe-card[data-recipe="9005"]');
+    await expect(card).toHaveAttribute("data-kind", "advance");
+    await expect(card.locator("[data-probability]")).toHaveText("100%");
+    await expect(card.getByTestId("recipe-transcend-level")).toHaveText("—");
+    await expect(page.locator('.recipe-card[data-recipe="9001"]')).toHaveCount(0);
+    await expect(card.locator("a").first()).toHaveAttribute("href", /item=/);
+    await expect(page.getByTestId("entry-stages")).toHaveCount(0); // 升阶没有各级详情
+    await page.getByTestId("entry-sim").click();
+    await expect(page).toHaveURL(/forge-plan=9005/);
+    await expect(page.locator('.sim-option[data-recipe="9005"] input[type="radio"]')).toBeChecked();
+    await page.getByTestId("sub-back").click();
+    // 两张来源表分开列出，各自一张表；概率只给配置原值，不合并、不取大、不相加。
     const tables = page.locator(".special-upgrades");
     await expect(tables).toHaveCount(2);
     await expect(tables.nth(0)).toHaveAttribute("data-source-table", "UPGRADE");
-    await expect(tables.nth(0).locator("caption")).toContainText("适用表未证");
     await expect(tables.nth(0).locator(".special-upgrade-probability")).toHaveText("5000");
     await expect(tables.nth(1)).toHaveAttribute("data-source-table", "EFFECTITEMUPGRADE");
     await expect(tables.nth(1).locator(".special-upgrade-probability")).toHaveText("10000");

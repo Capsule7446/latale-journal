@@ -56,12 +56,24 @@ export function useNavigation() {
   useEffect(() => {
     if (!restore.current) return;
     const position = restore.current;
-    const frame = requestAnimationFrame(() => {
+    // 列表用 useDeferredValue 渲染：返回时先画旧搜索词的列表，新列表在稍后的低优先级渲染里才出现。
+    // 只试一帧的话，慢机器或整套测试里目标格还没画出来，焦点就丢了（static-items 的「返回列表」
+    // 偶发失败即此因）。所以滚动先还原，焦点最多等约半秒，目标一出现就聚焦并再还原一次滚动。
+    let frame = 0;
+    let tries = 0;
+    const attempt = () => {
       window.scrollTo(0, position.scroll);
-      if (position.focus)
-        document.getElementById(position.focus)?.focus({ preventScroll: true });
+      const target = position.focus
+        ? document.getElementById(position.focus)
+        : null;
+      if (position.focus && !target && tries++ < 30) {
+        frame = requestAnimationFrame(attempt);
+        return;
+      }
+      target?.focus({ preventScroll: true });
       restore.current = null;
-    });
+    };
+    frame = requestAnimationFrame(attempt);
     return () => cancelAnimationFrame(frame);
   }, [search]);
   const update: Update = (patch, push = false) => {
