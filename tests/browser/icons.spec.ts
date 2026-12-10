@@ -63,20 +63,21 @@ async function mount(page: Page, pack: IconsFixture | null, fail?: (path: string
 const row = (page: Page, id: string) => page.locator(`#item-link-${id}`);
 const heading = (page: Page) => page.locator(".detail-heading .item-icon");
 
-test("verified icons render at native 32×32, pixelated, in rows and in the detail header", async ({ page }) => {
+test("verified icons are 32×32 files drawn pixelated at an integer scale, in grid cells and in the detail header", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
   await mount(page, icons());
-  await page.goto(`/?q=${OK_RED}`);
+  await page.goto(`/?q=${encodeURIComponent("中秋月儿圆上衣")}`);
   const image = row(page, OK_RED).locator("img.pixel-icon");
   await expect(image).toBeVisible();
   await expect
     .poll(() => image.evaluate((node: HTMLImageElement) => [node.naturalWidth, node.naturalHeight]))
     .toEqual([32, 32]);
   await expect(image).toHaveCSS("image-rendering", "pixelated");
-  await expect(image).toHaveCSS("width", "32px");
-  await expect(image).toHaveCSS("height", "32px");
+  // 道具格里是 2 倍（64×64）：整数倍，仍然是最近邻、不糊。
+  await expect(image).toHaveCSS("width", "64px");
+  await expect(image).toHaveCSS("height", "64px");
   // the name next to it is untouched text
   await expect(row(page, OK_RED)).toContainText("中秋月儿圆上衣");
 
@@ -122,7 +123,7 @@ test("an icons data root that is not configured keeps 图标资料未接入 ever
 
 test("a failed icons read is an error, never 'no icon', and the text still shows", async ({ page }) => {
   await mount(page, icons(), (path) => path.includes("/frames/"));
-  await page.goto(`/?q=${OK_RED}`);
+  await page.goto(`/?q=${encodeURIComponent("中秋月儿圆上衣")}`);
   await expect(row(page, OK_RED)).toContainText("中秋月儿圆上衣");
   await expect(row(page, OK_RED).locator(".item-icon")).toHaveAttribute("data-icon-status", "error");
   await expect(row(page, OK_RED).locator(".item-icon")).toHaveAttribute("title", /^图标读取失败/);

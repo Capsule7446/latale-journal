@@ -5,16 +5,15 @@ import { configureRoot } from "./data-fixture";
 test.beforeEach(async ({ page }) => configureRoot(page));
 
 async function unconnected(page: Page) {
-  await expect(page.locator("#data-status")).toHaveText("资料未接入");
-  await expect(page.locator(".results-panel").getByRole("status")).toHaveText(
-    "资料未接入",
-  );
-  await expect(page.locator(".results-heading")).toHaveText("资料结果 -");
+  await expect(page.locator("#data-status")).toHaveText("—");
+  await expect(page.locator(".items-results").getByRole("status")).toHaveText("—");
+  await expect(page.locator(".items-count")).toHaveText("共 — 条");
+  await expect(page.getByText("资料未接入", { exact: true })).toHaveCount(0);
   await expect(
-    page.locator(".item-result,.route-toggle,#detail-title"),
+    page.locator(".item-cell,.route-toggle,#detail-title"),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("textbox", { name: "搜索道具名称或精确编号" }),
+    page.getByRole("textbox", { name: "搜索道具名称", exact: true }),
   ).toBeDisabled();
   await expect(page.getByLabel("预览状态")).toHaveCount(0);
 }
@@ -46,7 +45,7 @@ test("unconnected page ignores former demo URLs and never requests game data", a
     await page.goto(`/${query}`);
     await unconnected(page);
     await expect(
-      page.getByRole("textbox", { name: "搜索道具名称或精确编号" }),
+      page.getByRole("textbox", { name: "搜索道具名称", exact: true }),
     ).toHaveValue("");
   }
   expect(dataRequests).toEqual([]);
@@ -83,9 +82,7 @@ test("desktop and mobile preserve layout and working display settings without ga
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    if (width === 1440)
-      await expect(page.locator(".detail-panel")).toBeVisible();
-    else await expect(page.locator(".detail-panel")).toBeHidden();
+    await expect(page.locator(".detail-panel")).toHaveCount(0);
     await page.screenshot({
       path: test.info().outputPath(`unconnected-${width}.png`),
       fullPage: true,
