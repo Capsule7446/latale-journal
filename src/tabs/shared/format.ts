@@ -33,14 +33,30 @@ export function formatPercentRange(min: number, max: number): string {
 
 const trimSeconds = (value: number) => Number(value.toFixed(2));
 
-/** 原值 ÷10 = 秒，最多两位小数；满 60 秒写分（120.5 秒 → 2 分 0.5 秒）。 */
+/**
+ * 原值 ÷10 = 秒，最多两位小数，自动进位：不满 60 秒写「N 秒」；整分写「N 分钟」，否则「N 分 M 秒」；
+ * 满一小时写「N 小时」「N 小时 M 分」（有零头再接「S 秒」）。
+ */
 export function formatDuration(tenthsOfSecond: number): string {
   const seconds = trimSeconds(tenthsOfSecond / 10);
   if (seconds < 60) return `${seconds} 秒`;
-  const minutes = Math.floor(seconds / 60);
-  const rest = trimSeconds(seconds - minutes * 60);
-  return rest === 0 ? `${minutes} 分` : `${minutes} 分 ${rest} 秒`;
+  if (seconds < 3600) {
+    const minutes = Math.floor(seconds / 60);
+    const rest = trimSeconds(seconds - minutes * 60);
+    return rest === 0 ? `${minutes} 分钟` : `${minutes} 分 ${rest} 秒`;
+  }
+  const hours = Math.floor(seconds / 3600);
+  const afterHours = trimSeconds(seconds - hours * 3600);
+  const minutes = Math.floor(afterHours / 60);
+  const rest = trimSeconds(afterHours - minutes * 60);
+  return [`${hours} 小时`, minutes > 0 ? `${minutes} 分` : "", rest > 0 ? `${rest} 秒` : ""]
+    .filter(Boolean)
+    .join(" ");
 }
+
+/** 冷却时间：0 或没有写「—」，其余同 {@link formatDuration}。 */
+export const formatCooldown = (tenthsOfSecond: number | null) =>
+  tenthsOfSecond === null || tenthsOfSecond <= 0 ? "—" : formatDuration(tenthsOfSecond);
 
 /** Effect duration: raw 1 means "takes effect instantly" and is written as — (PANELS 一). */
 export const formatEffectDuration = (tenthsOfSecond: number) =>
