@@ -131,6 +131,52 @@ export function searchDirectory(catalog: CatalogsRow, hits: ReadonlySet<number>)
   return { groups, rows: groups.reduce((sum, group) => sum + group.count, 0) };
 }
 
+/**
+ * The folded cards of one top-level group: its leaves that hold members, in package order. A
+ * leaf without members is not drawn (no data → the block is left out, never an empty card).
+ */
+export const cardsOf = (catalog: CatalogsRow, groupIndex: number): LeafRef[] =>
+  leavesOf(catalog).filter((leaf) => leaf.groupIndex === groupIndex && leaf.members.length > 0);
+
+/** How many cards are open when the URL says nothing (`qopen` absent). */
+export const DEFAULT_OPEN_CARDS = 2;
+/** `qopen` value that means "every card folded" (an empty value would drop the key). */
+export const NONE_OPEN = "-";
+
+/**
+ * Which cards are open: `qopen` (comma separated leaf paths, `-` for none) or, without it, the
+ * first two. The card that holds the selected position (`qsel`) is always open so Back and the
+ * detail's 返回 land on a row that is on screen.
+ */
+export function openCards(
+  qopen: string | null,
+  cards: readonly LeafRef[],
+  selectedPath: string | null,
+): Set<string> {
+  const valid = new Set(cards.map((card) => card.path));
+  const open = new Set(
+    qopen === null
+      ? cards.slice(0, DEFAULT_OPEN_CARDS).map((card) => card.path)
+      : qopen.split(",").filter((path) => valid.has(path)),
+  );
+  if (selectedPath !== null && valid.has(selectedPath)) open.add(selectedPath);
+  return open;
+}
+
+/** The `qopen` value after one card is opened or folded, in card order. */
+export function toggleCard(
+  open: ReadonlySet<string>,
+  cards: readonly LeafRef[],
+  path: string,
+  expanded: boolean,
+): string {
+  const next = new Set(open);
+  if (expanded) next.add(path);
+  else next.delete(path);
+  const list = cards.filter((card) => next.has(card.path)).map((card) => card.path);
+  return list.length ? list.join(",") : NONE_OPEN;
+}
+
 /** The group and leaf a browse position (`qg`, `qs`) names; anything out of range opens the first. */
 export function browsePosition(
   catalog: CatalogsRow,
@@ -187,7 +233,7 @@ export function nodeName(node: GroupNode, position: number): NodeName {
         ? {
             text: `等级 ${node.levelBand.minLv}–${node.levelBand.maxLv}`,
             wikiNamed: false,
-            detail: `IsULV 原值 ${node.levelBand.isUlvRaw}`,
+            detail: null,
           }
         : { text: "未命名", wikiNamed: false, detail: null };
     case "class":

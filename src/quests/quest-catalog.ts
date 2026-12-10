@@ -28,12 +28,6 @@ export const openingCategory = (categories: Category[], quest: { categories: num
 export const isWikiNamed =(category: Category) =>
   category.labelSource.state === "wiki-named";
 
-/** Where the tab text comes from, said in the page's own words. */
-export const labelSourceText = (category: Category) =>
-  category.labelSource.state === "game-text"
-    ? `游戏原文（字符串 ${category.labelSource.stringId}）`
-    : "Wiki 定名";
-
 /** Flat lists of quests, sorted and paged like the item list. */
 export const isPagedList = (category: Category) => category.browse === "pagedList";
 /** Directory-type categories: browse by the package's `catalogs` order; a search is not paged. */

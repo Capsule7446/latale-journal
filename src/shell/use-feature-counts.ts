@@ -31,6 +31,21 @@ export function useFeatureCounts(
     async (source) =>
       collectionCount((await source.reader()).manifest.collections, "beautyStyles"),
   );
+  // 支援者人数＝diplomacySupports 里不同 personType 的个数（清单里的 252 是等级行数，不是人数）。
+  const bond = useRuleQuery(
+    enabled ? items?.manifest : undefined,
+    "shell\ncount\nbond",
+    async (source) => {
+      const collection = (await source.reader()).manifest.collections.find(
+        (entry) => entry.name === "diplomacySupports",
+      );
+      if (!collection?.parts.length) return undefined;
+      const pages = await Promise.all(
+        collection.parts.map((_, ordinal) => source.page("diplomacySupports", ordinal)),
+      );
+      return new Set(pages.flat().map((row) => row.personType)).size;
+    },
+  );
   const counts: FeatureCounts = {};
   if (items) counts.items = items.manifest.coverage.count;
   if (quests.status === "ready") {
@@ -39,5 +54,6 @@ export function useFeatureCounts(
     if (index !== undefined && points !== undefined) counts.quests = index + points;
   }
   if (beauty.status === "ready") counts.beauty = beauty.value;
+  if (bond.status === "ready") counts.bond = bond.value;
   return counts;
 }

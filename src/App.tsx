@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo } from "react";
 import { ChevronRight, PackageOpen } from "lucide-react";
 import { BeautyPage } from "./BeautyPage";
+import { BondPage } from "./bond/BondPage";
 import { Empty, Loading, Pager, Retry } from "./components";
 import { Filters } from "./Filters";
 import { HomePage } from "./HomePage";
@@ -91,6 +92,13 @@ export function App() {
         <HomePage items={data} />
       ) : area === "quests" ? (
         <QuestsPage params={params} update={update} hasItem={hasItem} />
+      ) : area === "bond" ? (
+        <BondPage
+          manifest={data.release?.manifest}
+          params={params}
+          update={update}
+          itemsUnavailable={unavailable}
+        />
       ) : area === "beauty" ? (
         <BeautyPage
           items={items}

@@ -54,7 +54,9 @@ const detailTabCollections = [...simulationCollections,'abyssWashPools', 'battle
   // J#50（装扮七类）：按券焕新值、武器类型、副本翻牌获取。
   'fashionRenewalItems', 'weaponSkinGroups', 'dungeonPassRewards',
   // J#52：冷却组成员。
-  'cooldownGroups'];
+  'cooldownGroups',
+  // J#53：展示面板固定字串（全局一份）。
+  'panelStrings'];
 const chunk = (collection, rows) => ({ formatVersion, collection, rows });
 
 test('每个详情标签新增集合都有契约样本，样本集合名都在清单内', () => {

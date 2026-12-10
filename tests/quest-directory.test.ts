@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   activityLine,
+  NONE_OPEN,
   browsePosition,
+  cardsOf,
   chestLines,
   itemRefText,
   kindWord,
@@ -10,12 +12,14 @@ import {
   membersTotal,
   neighbours,
   nodeName,
+  openCards,
   parseStopKey,
   pointGoalText,
   searchDirectory,
   searchPointMissions,
   stopKey,
   stopsOf,
+  toggleCard,
 } from "../src/quests/directory-model.ts";
 import { isDirectory, isPointList, questsOf, searchCategory } from "../src/quests/quest-catalog.ts";
 import { slice } from "./fixtures/quests-v1/package.ts";
@@ -172,6 +176,33 @@ test("browse position: anything out of range or malformed opens the first group 
   assert.deepEqual(browsePosition(catalogOf("partner"), "3", "2"), { groupIndex: 0, childIndex: null });
 });
 
+test("folded cards: the group's leaves that hold members; the first two are open until the URL says otherwise", () => {
+  const main = catalogOf("main");
+  const cards = cardsOf(main, 0);
+  assert.deepEqual(
+    cards.map((card) => card.path),
+    leavesOf(main).filter((leaf) => leaf.groupIndex === 0 && leaf.members.length > 0).map((leaf) => leaf.path),
+  );
+  assert.ok(cards.length > 2);
+  // no qopen: the first two cards
+  assert.deepEqual([...openCards(null, cards, null)], ["0.0", "0.1"]);
+  // qopen lists leaf paths; unknown paths (another chapter's, garbage) are ignored
+  assert.deepEqual([...openCards("0.2,1.0,zz", cards, null)], ["0.2"]);
+  // "-" is every card folded, not a missing value
+  assert.deepEqual([...openCards(NONE_OPEN, cards, null)], []);
+  // the card of the selected position is always open
+  assert.deepEqual([...openCards(NONE_OPEN, cards, "0.3")].sort(), ["0.3"]);
+  assert.deepEqual([...openCards(null, cards, "0.4")].sort(), ["0.0", "0.1", "0.4"]);
+  // opening and folding write the value back in card order
+  const open = openCards(null, cards, null);
+  assert.equal(toggleCard(open, cards, "0.4", true), "0.0,0.1,0.4");
+  assert.equal(toggleCard(open, cards, "0.0", false), "0.1");
+  assert.equal(toggleCard(new Set(["0.1"]), cards, "0.1", false), NONE_OPEN);
+  // a group without sub-groups has no cards: its rows are listed directly
+  assert.equal(cardsOf(catalogOf("partner"), 0).length, 1);
+  assert.equal(leavesOf(catalogOf("partner"))[0].childIndex, null);
+});
+
 test("group labels: game text as is, 章缺失 on its own, unnamed ones by what the package carries", () => {
   const side = catalogOf("side");
   const missing = side.groups.find((group) => group.label.state === "chapter_row_missing")!;
@@ -188,7 +219,8 @@ test("group labels: game text as is, 章缺失 on its own, unnamed ones by what 
   assert.deepEqual(nodeName(band, 1), {
     text: `等级 ${band.levelBand!.minLv}–${band.levelBand!.maxLv}`,
     wikiNamed: false,
-    detail: `IsULV 原值 ${band.levelBand!.isUlvRaw}`,
+    // the raw IsULV flag is evidence, not界面 text: it stays out of the label
+    detail: null,
   });
   // legend classes and awakening routes: class ids, never an invented class name
   const legend = catalogOf("legend1").groups[0];

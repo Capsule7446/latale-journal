@@ -21,6 +21,7 @@ test("?area= 指向已上线功能就进该功能", () => {
   assert.equal(area("area=items"), "items");
   assert.equal(area("area=quests&qcat=main"), "quests");
   assert.equal(area("area=beauty&part=hair"), "beauty");
+  assert.equal(area("area=bond&bregion=5"), "bond");
 });
 
 test("只带道具参数的旧链接仍进图鉴", () => {
@@ -29,7 +30,7 @@ test("只带道具参数的旧链接仍进图鉴", () => {
 });
 
 test("没上线或不认识的 area 回首页，不进图鉴", () => {
-  assert.equal(area("area=bond"), "home");
+  assert.equal(area("area=damage"), "home");
   assert.equal(area("area=nonsense"), "home");
   assert.equal(area("area="), "home");
 });
@@ -39,7 +40,8 @@ test("全部功能：只列已上线功能，没有功能的分组不画", () =>
   const listed = groups.flatMap((group) => group.features.map((feature) => feature.id));
   assert.deepEqual(listed, onlineFeatures().map((feature) => feature.id));
   assert.ok(groups.every((group) => group.features.length > 0));
-  assert.ok(!listed.includes("bond"), "羁绊单上线前不出入口");
+  assert.ok(listed.includes("bond"), "羁绊已上线，在「成长」组");
+  assert.ok(!listed.includes("damage"), "装扮单上线前不出入口");
 });
 
 test("功能 id 唯一，且就是 ?area= 的值", () => {
@@ -55,6 +57,7 @@ test("顶栏上「全部功能」是当前项：除首页和道具图鉴外的�
   assert.equal(inAllFeatures("items"), false);
   assert.equal(inAllFeatures("quests"), true);
   assert.equal(inAllFeatures("beauty"), true);
+  assert.equal(inAllFeatures("bond"), true);
 });
 
 test("条数：没有资料写「—」，0 是真实的 0", () => {
