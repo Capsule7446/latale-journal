@@ -205,14 +205,14 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await expect(page.locator("a.quest-category-chip", { hasText: "活跃" })).toBeVisible();
   });
 
-  test("顶部列出所属全部大类，Wiki 定名的带标记；点大类回到该大类列表", async ({ page }) => {
+  test("顶部列出所属全部大类，不带 Wiki 标记；点大类回到该大类列表", async ({ page }) => {
     await mount(page, pack);
     const quest = quests.find((candidate) => candidate.categories.includes(category("normal").id))!;
     await openQuest(page, quest.id, "&qcat=normal");
     const chips = detail(page).locator("a.quest-category-chip");
     await expect(chips).toHaveCount(quest.categories.length);
     await expect(chips.first()).toContainText("普通");
-    await expect(chips.first()).toContainText("Wiki 定名");
+    await expect(chips.first()).not.toContainText("Wiki");
     await chips.first().click();
     await expect(page.getByRole("heading", { name: /普通/, level: 2 })).toBeVisible();
     await expect(page).toHaveURL(/qcat=normal/);
@@ -391,15 +391,14 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await expect(page.locator(".quest-neighbor-previous a")).toContainText(name(stops[first - 1].questId));
   });
 
-  test("从目录进详情：选中成员 →「查看任务详情」→ 上一项 → 返回仍在目录的原位置", async ({ page }) => {
+  test("从目录进详情：点任务行直接开详情 → 上一项／下一项 → 返回仍在目录的原位置", async ({ page }) => {
     await mount(page, pack);
     const stops = stopsOf(catalogs.find((row) => row.id === category("main").id)!);
     await page.goto("/?area=quests&qcat=main");
     const target = stops[3];
-    await page.locator(`[data-stop="${target.key}"]`).click();
-    await expect(page).toHaveURL(/qsel=/);
     const directoryUrl = page.url();
-    await page.locator("#quest-open-detail").click();
+    await page.locator(`[id="quest-stop-${target.key}"]`).click();
+    await expect(page).toHaveURL(/qsel=/);
     await expect(detail(page)).toHaveAttribute("data-quest-id", String(target.questId));
     await expect(page.locator(".quest-neighbor-previous a")).toContainText(name(stops[2].questId));
     await page.locator(".quest-neighbor-next a").click();
@@ -409,7 +408,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     // the in-page button goes back to the directory the reader came from
     await page.getByRole("button", { name: "返回「主线」列表" }).click();
     await expect(page).toHaveURL(directoryUrl);
-    await expect(page.locator(`[data-stop="${target.key}"]`)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(`[id="quest-stop-${target.key}"]`)).toBeFocused();
   });
 
   test("点数任务列表里点名称进详情，返回回到列表", async ({ page }) => {
@@ -475,7 +474,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
   test("资料损坏、未接入：详情不显示成空页", async ({ page }) => {
     await mount(page, null);
     await page.goto("/?area=quests&quest=101100");
-    await expect(page.getByText("资料未接入").first()).toBeVisible();
+    await expect(page.locator("#data-status")).toHaveText("—");
     await expect(detail(page)).toHaveCount(0);
     const broken = buildQuestsPackage();
     const shardPath = `${broken.base}quests/0.json`;
