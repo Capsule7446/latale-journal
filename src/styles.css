@@ -3437,6 +3437,213 @@ section.quest-tier {
   }
 }
 
+/* ───────── J#59 镶嵌、觉醒词条、试算子页、分解、材料（评审第六、七、八节） ───────── */
+.sub-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.sub-head .sim-mode {
+  margin-left: auto;
+}
+/* 右上角「非洗练／洗练」：分段切换，当前项蓝字蓝框，置灰项透明度 0.38。 */
+.sim-mode {
+  display: inline-flex;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.sim-mode-option {
+  min-height: 44px;
+  min-width: 64px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sim-mode-option[data-selected] {
+  background: var(--accent);
+  color: var(--primary);
+}
+.sim-mode-option[data-disabled] {
+  opacity: 0.38;
+  cursor: default;
+}
+.sim-mode-option[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+/* 镶嵌：属性行（名称｜增量条｜满级累计｜成功率），整行是进试算的链接。 */
+.enchant-counts {
+  margin-bottom: 16px;
+}
+.enchant-head,
+.enchant-row-link {
+  display: grid;
+  grid-template-columns: minmax(96px, 1.2fr) minmax(120px, 2fr) minmax(96px, 1.2fr) 96px;
+  column-gap: 16px;
+  align-items: center;
+}
+.enchant-head {
+  padding: 0 16px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.enchant-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.sub-link.enchant-row-link {
+  display: grid;
+  justify-content: stretch;
+  min-height: 52px;
+  padding: 4px 16px;
+  border-radius: 8px;
+  border-color: var(--border);
+  text-align: left;
+  font-weight: 400;
+  color: var(--foreground);
+}
+.enchant-name {
+  font-weight: 600;
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
+.enchant-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  min-width: 24px;
+}
+.enchant-bar i {
+  flex-basis: 0;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.enchant-total,
+.enchant-rate {
+  font-variant-numeric: tabular-nums;
+}
+.sim-log {
+  margin-top: 8px;
+}
+.sim-log summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.sim-log ol {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
+}
+.sim-section {
+  display: grid;
+  gap: 8px;
+}
+.sim-section > h4 {
+  margin: 0;
+  font-size: 15px;
+}
+/* 觉醒词条：阶段下划线标签、材料／Ely／条数门槛各占一行、白底描边胶囊。 */
+.stage-tablist {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+.stage-tab {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 2px;
+  border-bottom: 2px solid transparent;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+}
+.stage-tab[data-hovered] {
+  color: var(--primary);
+}
+.stage-tab[data-selected] {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+  font-weight: 600;
+}
+.stage-tab[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.awakening-facts {
+  margin: 0;
+}
+.awakening-facts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+.awakening-facts dt {
+  color: var(--muted-foreground);
+}
+.awakening-facts dd {
+  margin: 0;
+  text-align: right;
+}
+.awakening-entry {
+  display: flex;
+  justify-content: flex-end;
+  margin: 12px 0 16px;
+}
+.sub-link.sub-link-capsule {
+  background: var(--background);
+  border-color: var(--input);
+  color: var(--primary);
+}
+.used-flow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 719px) {
+  /* 手机：每行名称在上，增量条、满级累计、成功率在下一行三等分；表头隐藏。 */
+  .enchant-head {
+    display: none;
+  }
+  .sub-link.enchant-row-link {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 4px;
+    padding: 8px 12px;
+  }
+  .enchant-name {
+    grid-column: 1 / -1;
+  }
+  .awakening-facts > div {
+    align-items: flex-start;
+    padding: 4px 0;
+  }
+  .sub-head .sim-mode {
+    margin-left: 0;
+  }
+  .sub-head {
+    flex-wrap: wrap;
+  }
+}
+
 /* ---- 羁绊（latale-journal#66）：列表与入口。尺寸取自 docs/design/journal-bond-design.md 第 2、3 节 ---- */
 .bond-page {
   --chip-line: #7e838a;
