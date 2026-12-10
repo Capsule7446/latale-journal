@@ -346,3 +346,32 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 外交档位行（`successRateBonusSources` 的 `diplomacySupport`）的 `evidence` 仍是 `unverified`，是否改为 `verified` 由 wiki-data#62 核验决定，不在本契约单内。
 
 样本：`samples.mjs` 的 `validVariants` 有玛丽 500205（1 组 999999 加 1 个增益）、拉达特 600205（2 组加 1 个提示）、无效果行、`noItem`／`unknown`／`items` 三种组；`invalidSamples` 有缺 `kind`、`kind` 自造、参数写成百分比、多余百分比字段、缺 `evidence`／`effects`／`meaning`。页面不改（支援效果屏由羁绊前端单实现）。
+
+### J#52 使用效果冷却组与同组成员（journal#52，wiki-data#63）
+
+只改 `itemUseEffects` 并新增 `cooldownGroups`，不升格式版本，理由见上。`itemUseEffects` 增加必填字段，旧分片过不了新校验，须重导。来源：`ITEM._ItemCoolTimeID`、`_CoolTimeApplyID1`、`_CoolTime1`；评审记录第十九节。
+
+**`itemUseEffects`** 新增（紧跟 `cooldownTenthsOfSecond`）：
+
+| 字段 | 取值 | 缺值表示 |
+|---|---|---|
+| `cooldownGroupId` | `_ItemCoolTimeID`：本件所在的冷却组，正整数 | 原表 0＝没有组，写 `null` |
+| `cooldownApplyGroupId` | `_CoolTimeApplyID1`：使用本件后锁住的组，正整数 | 原表 0＝没有，写 `null` |
+
+- 这里的 `null` 是「读到了没有组」，不是未读出：`itemUseEffects` 行只在读到道具行时才出。所以不会把「没读到」写成 0，也不会把 0 当组编号（校验拒绝 0）。
+- 同组＝一件的 `cooldownApplyGroupId` 等于另一件的 `cooldownGroupId`。用了本件，`cooldownGroups[cooldownApplyGroupId].members` 里的道具都进入冷却。**界面取的是本件的 `cooldownApplyGroupId`**，不是 `cooldownGroupId`。
+- 两种情况界面按「没有同组道具」处理（评审记录第十九节，评审时再定）：586 件消耗品有冷却时间但两个组都是 `null`；8 件只有 `cooldownApplyGroupId`、自己不在任何组（例：原味棒棒糖使用后锁 13003；13003 仍照常有 `cooldownGroups` 行，成员由 `cooldownGroupId`＝13003 的道具组成）。
+- 第二冷却槽 `_CoolTime2`／`_CoolTimeApplyID2` 在 11.2.1.1 道具表里全空，不导出。冷却单位 0.1 秒，不换算。
+
+**`cooldownGroups`**（新集合，`id`＝冷却组编号）：
+
+| 字段 | 取值 | 缺值表示 |
+|---|---|---|
+| `members[].item` | 道具引用（本包公开道具字典） | — |
+| `members[].cooldownTenthsOfSecond` | 成员自己的 `_CoolTime1`，0.1 秒 | 没有或为 0 写 `null`，界面写「—」，不写 0 |
+
+- `members`＝`_ItemCoolTimeID`＝本组编号的全部道具，按道具编号升序。搜索（道具名称）、分页（每页 10 条）和「冷却时间小于本件」筛选都在前端对 `members` 做，不扫全表；「共 N 件」＝`members.length`。
+- 组可能很大（组 10012 有 630 件）；单行过大时按本包的分片规则拆分，不在契约里限制成员数。
+- 只给被某个道具作为 `cooldownGroupId` 引用的组出行；只被 `cooldownApplyGroupId` 引用、没有成员的组不出行，界面见查不到行按「没有同组道具」处理。
+
+样例（评审记录第十九节）：170195401 普通恢复药水，`cooldownTenthsOfSecond` 100（10 秒）、组 10001、锁组 10001，同组 125 件，其中冷却时间小于本件的 33 件。`samples.mjs` 的 `validSamples.cooldownGroups` 只放 3 件示意；`validVariants` 有普通药水、有冷却无组、只锁别的组三种 `itemUseEffects`；`invalidSamples` 覆盖组编号 0、字符串、省略字段，成员缺冷却时间或写成裸数字。页面不改。
