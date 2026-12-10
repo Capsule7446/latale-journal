@@ -38,8 +38,16 @@ export default {
   monsterCollectionSets: row({ name: label, requiredCount: I, visibleCount: I, memberIds: list(I), bonuses: list(obj({ slot: I, type: I, targetId: I, value: I })) }),
   diplomacyAreas: row({ name: label, supports: list(obj({ slot: I, personType: I, firstSupportId: I })) }),
   diplomacySupports: row({ personType: I, name: label, level: I, nextSupportId: nullableId, upgradePoints: I, supportCost: I, supportCount: I, rewardId: nullableId }),
-  diplomacyRewards: row({ groups: refs }),
-  diplomacyRewardGroups: row({ totalWeight: I, itemShares: list(obj({ item, weight: I, withinGroupPercent: opt(N) })), entries: list(row({ item: maybeItem, minCount: I, maxCount: I, weight: I, withinGroupPercent: opt(N) })) }),
+  // J#51（wiki-data#62）：effects＝DIPLOMACY_REWARD._Reward_EffectID1～4（slot 1～4，空槽不出）。kind：buff＝增益（如「羁绊·玛丽Lv.N」）｜
+  // rewardHint＝奖励提示（如「奖励提示：拉达特」，不是增益）。区分依据 11.2.1.1 里未证，所以每条带 evidence，不由界面猜。
+  // 效果行只写原值：name＝EFFECT._Name；parameterRaw＝_EffectParameter1 原值（**不换算成百分比**，单位未证）；durationTenthsOfSecond＝_ApplyTime（0.1 秒）。
+  // evidence＝kind 与参数单位的证据：unverified 时界面不显示参数（epic 裁决 7：写「—」）；verified 才表示两者都已核验。
+  diplomacyRewards: row({ groups: refs, effects: list(obj({ slot: I, effectId: I, kind: enm('buff', 'rewardHint'), name: label,
+    parameterRaw: I, durationTenthsOfSecond: opt(I), evidence: enm('verified', 'unverified') })) }),
+  // J#51：meaning＝奖励组的含义。items＝有道具奖励（entries／itemShares 照旧）；noItem＝没有道具奖励（组 999999 的表示法：评审记录第十七节「物品组 999999
+  // 表示没有道具奖励」，原表它有一行 20200401 × 1、权重 100，只是占位，**不导出成道具**）；unknown＝含义未核验。noItem 与 unknown 的 entries、itemShares
+  // 必须为空数组，totalWeight 写 0（结构上不拦，由生产者保证，样本与测试守住）；界面见 noItem 不画道具行，见 unknown 写「—」，都不能显示原表占位行。
+  diplomacyRewardGroups: row({ meaning: enm('items', 'noItem', 'unknown'), totalWeight: I, itemShares: list(obj({ item, weight: I, withinGroupPercent: opt(N) })), entries: list(row({ item: maybeItem, minCount: I, maxCount: I, weight: I, withinGroupPercent: opt(N) })) }),
   diplomacyGifts: row({ basePoints: I, specialty: opt(obj({ personType: I, extraPoints: I, matchedPoints: I })) }),
   diplomacyLevels: row({ level: I, name: label, battlePoints: I, socialPoints: I }),
   diplomacyDonations: row({ item: maybeItem, battlePoints: I, socialPoints: I }),

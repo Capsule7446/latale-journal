@@ -1,5 +1,5 @@
 // 两侧共用校验：生产者验证导出文件，消费者验证读取结果。结构由 model.mjs 的描述符解释，业务规则写在本文件。
-import { collections, collectionNames, Manifest, Pointer, formatVersion, pageSize, CATEGORY_TABLE, CATALOG_LAYOUT, ACTIVITY_CATEGORY, ROLE_ORDER, BOXES } from './model.mjs';
+import { collections, collectionNames, Manifest, Pointer, formatVersion, pageSize, CATEGORY_TABLE, CATALOG_LAYOUT, ACTIVITY_CATEGORY, ROLE_ORDER, BOXES, ULV_SCALE } from './model.mjs';
 
 export { formatVersion, pageSize, collections, collectionNames };
 const own = (o, k) => Object.hasOwn(o, k);
@@ -8,6 +8,12 @@ const need = (condition, message) => { if (!condition) fail(message); };
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const ascending = values => values.every((v, i) => i === 0 || values[i - 1] < v);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// 等级段：下限不超过上限；scale 由 isUlvRaw 决定（0→level，1→transcend，其余读不出→unknown／null），不能自相矛盾。
+function checkBand(band, at) {
+  need(band.minLv <= band.maxLv, `${at}: levelBand minLv must not exceed maxLv`);
+  const value = own(ULV_SCALE, band.isUlvRaw) ? ULV_SCALE[band.isUlvRaw] : null;
+  need(same(band.scale, value === null ? { status: 'unknown', value: null } : { status: 'inferred', value }), `${at}: levelBand.scale must follow isUlvRaw (0 level, 1 transcend, else unknown)`);
+}
 
 // ---- 描述符解释 -------------------------------------------------------------------------------------------
 const compiled = new WeakMap();
@@ -142,6 +148,7 @@ function checkCatalog(row) {
     need(g.kind === kind, `${at}: expected kind ${kind}`);
     need(g.label.state !== 'chapter_row_missing' || kind === 'chapter', `${at}: chapter_row_missing only on chapters`);
     need((g.levelBand !== null) === (kind === 'levelBand'), `${at}: levelBand only on levelBand groups`);
+    if (g.levelBand !== null) checkBand(g.levelBand, at);
     need(!(kind === 'activityKind') || g.label.state === 'text' && g.label.source === 'wiki-named', `${at}: activity kinds are Wiki-named`);
     need(ascending(g.classIds), `${at}: classIds ascending`);
     need(ascending(g.unresolvedQuestIds), `${at}: unresolvedQuestIds ascending`);
@@ -209,7 +216,8 @@ const rowChecks = {
   },
   quests: checkQuest,
   activeChests(row) {
-    need(row.boxes.every((b, i) => b.threshold === BOXES[i]) && row.levelBand.minLv <= row.levelBand.maxLv, `activeChests/${row.id}: boxes must be 50/100/150/200`);
+    need(row.boxes.every((b, i) => b.threshold === BOXES[i]), `activeChests/${row.id}: boxes must be 50/100/150/200`);
+    checkBand(row.levelBand, `activeChests/${row.id}`);
     for (const b of row.boxes) need(ascending(b.items.map(x => x.slot)), `activeChests/${row.id}: item slots ascending`);
   },
 };
