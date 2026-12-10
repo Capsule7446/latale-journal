@@ -35,7 +35,7 @@ test("unconnected page ignores former demo URLs and never requests game data", a
   });
   await page.route("**/demo/**", (route) => route.abort());
   for (const query of [
-    "",
+    "?area=items",
     "?item=91000005&tab=uses",
     "?state=ready",
     "?state=loading",
@@ -76,7 +76,7 @@ test("desktop and mobile preserve layout and working display settings without ga
 }) => {
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/?area=items");
     await unconnected(page);
     expect(
       await page.evaluate(
@@ -91,11 +91,11 @@ test("desktop and mobile preserve layout and working display settings without ga
       fullPage: true,
     });
   }
-  await page.getByRole("button", { name: "显示设置" }).click();
+  await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "深色", exact: true }).click();
   await page.getByRole("button", { name: "紧凑", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "显示设置" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "设置", exact: true })).toBeFocused();
   await expect(page.locator("html")).toHaveClass("dark compact");
   await page.reload();
   await unconnected(page);

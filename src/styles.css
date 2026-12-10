@@ -181,130 +181,6 @@ legend {
 .skip-link:focus {
   top: 10px;
 }
-.preview-toolbar {
-  max-width: 1600px;
-  margin: auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 4px 20px;
-  font-size: 11px;
-  color: var(--muted-foreground);
-}
-.preview-toolbar > span,
-.preview-toolbar > label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-}
-.preview-toolbar strong {
-  font-weight: 500;
-  color: var(--primary);
-  background: var(--accent);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 3px 7px;
-}
-.preview-toolbar svg {
-  width: 15px;
-}
-.preview-toolbar select {
-  font-size: 11px;
-  min-height: 44px;
-  background: transparent;
-  border-color: transparent;
-  padding: 4px;
-}
-.app-frame {
-  width: calc(100% - 32px);
-  max-width: 1600px;
-  margin: auto;
-  min-height: calc(100dvh - 52px);
-  background: var(--background);
-  border-inline: 1px solid var(--border);
-}
-.site-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 66px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--border);
-}
-.brand {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  gap: 10px;
-  color: var(--foreground);
-}
-.brand svg {
-  width: 24px;
-  height: 24px;
-  color: #8062ce;
-}
-.brand strong {
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: 0.2px;
-}
-.brand > span {
-  border-left: 1px solid var(--border);
-  padding-left: 14px;
-  margin-left: 5px;
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-.settings-trigger {
-  border: 0;
-  color: var(--muted-foreground);
-}
-.site-layout {
-  display: grid;
-  grid-template-columns: 164px minmax(0, 1fr);
-  min-height: calc(100dvh - 118px);
-}
-.side-nav {
-  display: flex;
-  flex-direction: column;
-  background: var(--muted);
-  border-right: 1px solid var(--border);
-  padding: 25px 12px;
-}
-.side-caption {
-  padding: 0 12px 14px;
-  color: var(--muted-foreground);
-  font-size: 11px;
-}
-.side-nav > a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  border-radius: 6px;
-  padding: 10px 12px;
-  background: var(--secondary);
-  color: var(--foreground);
-  font-size: 13px;
-}
-.side-nav > a svg {
-  color: var(--primary);
-}
-.side-foot {
-  margin-top: auto;
-  padding: 30px 12px 0;
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-.side-foot span {
-  display: block;
-  font-size: 10px;
-  margin-top: 7px;
-}
 .site-content {
   min-width: 0;
   container-type: inline-size;
@@ -1474,77 +1350,7 @@ legend {
     padding-left: 2px;
   }
 }
-@media (max-width: 1279px) and (min-width: 768px) {
-  .site-layout {
-    grid-template-columns: 72px minmax(0, 1fr);
-  }
-  .side-nav {
-    padding: 24px 8px;
-  }
-  .side-nav > a {
-    flex-direction: column;
-    padding: 10px 0;
-    font-size: 10px;
-    gap: 6px;
-  }
-  .side-caption,
-  .side-foot {
-    display: none;
-  }
-}
 @media (max-width: 767px) {
-  .app-frame {
-    width: 100%;
-    border: 0;
-  }
-  .site-layout {
-    display: block;
-  }
-  .side-nav {
-    flex-direction: row;
-    gap: 8px;
-    padding: 8px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .side-caption,
-  .side-foot {
-    display: none;
-  }
-  .side-nav > a {
-    flex: 1;
-    justify-content: center;
-  }
-  .site-header {
-    min-height: 60px;
-    padding: 6px 16px;
-  }
-  .brand strong {
-    font-size: 16px;
-  }
-  .brand > span {
-    display: none;
-  }
-  .settings-trigger {
-    padding-inline: 8px;
-  }
-  .settings-trigger > span {
-    display: none;
-  }
-  .preview-toolbar {
-    padding: 4px 16px;
-    gap: 8px;
-    font-size: 10px;
-  }
-  .preview-toolbar > span {
-    gap: 6px;
-  }
-  .preview-toolbar > span > svg {
-    display: none;
-  }
-  .preview-toolbar > label {
-    gap: 2px;
-  }
   .settings-dialog {
     margin: auto 0 0;
     width: 100%;
@@ -1552,9 +1358,6 @@ legend {
     border-bottom: 0;
     border-radius: 16px 16px 0 0;
     padding-bottom: max(24px, env(safe-area-inset-bottom));
-  }
-  .site-layout {
-    min-height: calc(100dvh - 112px);
   }
 }
 .skip-link {
@@ -1572,12 +1375,6 @@ legend {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-.side-nav > a:not([aria-current="page"]) {
-  background: transparent;
-}
-.side-nav > a:not([aria-current="page"]):hover {
-  background: var(--secondary);
 }
 .quests-page .search-area {
   padding: 24px 28px 8px;
