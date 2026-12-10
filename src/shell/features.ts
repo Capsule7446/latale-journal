@@ -37,12 +37,12 @@ export const FEATURE_GROUPS: readonly { id: FeatureGroupId; label: string }[] = 
   { id: "outfit", label: "装扮" },
 ];
 
-/** 装扮七类按评审记录第二十七节排序；「美容美发」是现有页面，装扮单上线时改名「美容」。 */
+/** 装扮七类按评审记录第二十七节排序；J#64 起「美容美发」改名「美容」。 */
 export const FEATURES: readonly Feature[] = [
   { id: "items", label: "道具图鉴", group: "data", unit: "条", online: true },
   { id: "quests", label: "任务", group: "data", unit: "条", online: true },
   { id: "bond", label: "羁绊", group: "growth", unit: "位支援者", online: false },
-  { id: "beauty", label: "美容美发", group: "outfit", unit: "款", online: true },
+  { id: "beauty", label: "美容", group: "outfit", unit: "款", online: true },
   { id: "damage", label: "伤害数字", group: "outfit", unit: "款", online: false },
   { id: "card", label: "个人名片", group: "outfit", unit: "款", online: false },
   { id: "mount", label: "坐骑", group: "outfit", unit: "款", online: false },

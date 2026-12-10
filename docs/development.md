@@ -34,7 +34,7 @@
 2026-12-10 起（epic latale-journal#68，设计依据见 [评审记录](design/journal-design-review.md)）。
 
 1. **组件策略**：外观手写 CSS，交互用 React Aria Components，长列表用 `@tanstack/react-virtual`，不用带样式的组件库，见 [ADR 0003](adr/0003-headless-interaction-primitives.md)。
-2. **页面与网址**：首页是 `/`；各功能是 `/?area=<功能 id>`（道具图鉴 `items`、任务 `quests`、美容美发 `beauty`）。没有 `area` 但带了别的参数的旧链接（`?item=`、`?q=`…）仍进道具图鉴；`area` 是未上线或不认识的值回首页。解析在 `src/shell/features.ts` 的 `resolveArea`，`src/App.tsx` 按结果分发页面。
+2. **页面与网址**：首页是 `/`；各功能是 `/?area=<功能 id>`（道具图鉴 `items`、任务 `quests`、美容 `beauty`）。没有 `area` 但带了别的参数的旧链接（`?item=`、`?q=`…）仍进道具图鉴；`area` 是未上线或不认识的值回首页。解析在 `src/shell/features.ts` 的 `resolveArea`，`src/App.tsx` 按结果分发页面。
 3. **功能注册表**：`src/shell/features.ts` 的 `FEATURES` 同时生成桌面「全部功能」下拉、手机底部弹层和首页卡片。新功能上线只做三件事：把它的 `online` 改成 `true`；在 `src/shell/use-feature-counts.ts` 补条数来源（读资料包清单里的计数，没资料就不返回，界面写「—」）；在 `App.tsx` 接上页面。没上线的功能不出入口，整组都没上线则分组不画。`id` 就是网址里的 `area`，上线后不改。
 4. **外壳**：`src/shell/Shell.tsx`（顶栏、全部功能、手机底栏、页脚、设置入口）包住页面；页面自己输出 `<main id="main-content">`。样式在 `src/shell/shell.css`（在 `styles.css` 之后载入），页面样式仍在 `styles.css`。各页面不再自带顶栏、侧栏。
 5. **设置入口**：顶栏「设置」和首页、页脚的版本号都经 `useShell().openSettings()` 打开；设置内容在 `src/shell/Settings.tsx`。

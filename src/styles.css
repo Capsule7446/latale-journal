@@ -2215,117 +2215,421 @@ legend {
   }
 }
 
-/* 美容美发（J#13）：沿用结果列表、详情与筛选的既有样式，只补本页独有的几块。 */
-.beauty-tabs {
-  margin: -6px 0 12px;
-  border-bottom: 0;
-}
-.beauty-tabs button small {
+/* 装扮（J#64、J#65）：美容页与其余装扮类别共用。尺寸取自评审记录第二十七、二十八、三十、三十二节；
+   外观手写，交互由 React Aria Components 提供，状态用 data-* 选择。 */
+.beauty-icon {
   color: var(--muted-foreground);
-  font-size: 11px;
 }
-.beauty-filters {
+.fashion-page {
+  --fashion-dark: #191c21;
+}
+.fashion-page .search-area {
+  padding: 24px 28px 20px;
+}
+.fashion-page .page-heading {
+  margin-bottom: 14px;
+}
+/* 装扮导航：当前页深底白字，手机横向滑动。 */
+.fashion-nav {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  margin-bottom: 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.fashion-nav::-webkit-scrollbar {
+  display: none;
+}
+.fashion-nav-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 13px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.fashion-nav-link:hover {
+  background: var(--accent);
+  color: var(--primary);
+}
+.fashion-nav-link[aria-current="page"] {
+  background: var(--fashion-dark);
+  color: #fff;
+}
+:root.dark .fashion-nav-link[aria-current="page"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.fashion-nav-link:focus-visible,
+.fashion-chip:focus-visible,
+.fashion-card:focus-visible,
+.fashion-tab:focus-visible,
+.fashion-item-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.fashion-filters {
   border: 0;
   padding: 0;
   margin: 0;
   min-width: 0;
 }
-.beauty-controls {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  margin-top: 10px;
+.fashion-filters .search-box {
+  max-width: 665px;
 }
-.beauty-controls .select-label {
-  min-height: 44px;
-  gap: 8px;
-}
-.beauty-controls .select-label select {
-  max-width: none;
-}
-.beauty-levels {
+.fashion-controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0 16px;
-  border: 0;
-  padding: 0;
-  margin: 0;
+  gap: 4px 28px;
+  margin-top: 10px;
+}
+.fashion-field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.fashion-field-label {
   font-size: 12px;
-}
-.beauty-levels legend {
-  float: left;
-  margin-right: 8px;
-  padding: 0;
-  line-height: 44px;
-}
-.beauty-icon {
   color: var(--muted-foreground);
 }
-.beauty-facts {
+.fashion-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fashion-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  background: var(--background);
+  font-size: 12px;
+  cursor: pointer;
+}
+.fashion-chip:hover {
+  background: var(--muted);
+}
+.fashion-chip[data-selected] {
+  border-color: var(--primary);
+  background: var(--accent);
+  color: var(--primary);
+}
+.fashion-chip[data-disabled] {
+  opacity: 0.38;
+}
+.fashion-results {
+  padding: 16px 28px 0;
+  border-right: 0;
+}
+.fashion-results .results-heading {
+  padding: 0 0 12px;
+  min-height: 44px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px 24px;
+}
+.fashion-results .results-heading h2 span {
+  margin: 0 2px;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.fashion-sort {
+  margin-left: auto;
+}
+/* 装扮格：图｜名称｜品质 · 概率。 */
+.fashion-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px 18px;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.7;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 12px;
 }
-.beauty-facts dt {
-  color: var(--muted-foreground);
-  font-size: 11px;
+.fashion-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 140px;
+  padding: 14px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  text-align: center;
+  cursor: pointer;
 }
-.beauty-facts dd {
-  margin: 0;
+.fashion-card:hover {
+  background: var(--muted);
+}
+.fashion-card[data-selected] {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+.fashion-card-icon {
+  display: grid;
+  place-items: center;
+  height: 52px;
+}
+.fashion-card-name {
+  max-width: 100%;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
-.beauty-rows {
-  list-style: none;
-  margin: 0 0 10px;
-  padding: 0;
-  border-top: 1px solid var(--border);
+.fashion-card-caption {
+  font-size: 11px;
+  color: var(--muted-foreground);
 }
-.beauty-rows li {
+.fashion-results .pager {
+  margin-top: 16px;
+}
+/* 弹窗：桌面居中 640 宽卡，手机底部弹层。 */
+.fashion-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
   display: grid;
-  grid-template-columns: minmax(80px, 140px) minmax(0, 1fr) minmax(0, auto);
-  gap: 4px 14px;
-  align-items: baseline;
-  padding: 8px 2px;
-  border-bottom: 1px solid var(--border);
+  place-items: center;
+  padding: 16px;
+  background: #14181e66;
+  backdrop-filter: blur(4px);
 }
-.beauty-row-name {
-  font-weight: 500;
+.fashion-modal {
+  width: min(640px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 16px 48px #0003;
 }
-.beauty-activation + .beauty-activation {
-  margin-top: 14px;
+.fashion-dialog {
+  outline: 0;
 }
-.beauty-activation ul {
-  margin: 0;
-  padding-left: 18px;
+.fashion-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 20px 14px;
 }
-.beauty-activation p {
-  margin: 2px 0 0;
-}
-.beauty-dye {
-  margin: 0;
-}
-.beauty-item-link {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-@media (max-width: 767px) {
-  .beauty-rows li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .beauty-controls .select-label {
-    flex: 1 1 140px;
-  }
-}
-.detail-heading > .beauty-icon {
+.fashion-dialog-icon {
   flex: none;
+}
+.fashion-dialog-icon .item-icon {
   width: 64px;
   height: 64px;
+}
+.fashion-dialog-title {
+  flex: 1;
+  min-width: 0;
+}
+.fashion-kicker {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.fashion-dialog-title h2 {
+  margin: 2px 0 6px;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.fashion-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fashion-tags li {
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--secondary);
+  font-size: 11px;
+}
+.fashion-close {
+  flex: none;
+  margin: -8px -8px 0 0;
+}
+.fashion-tab-list {
+  display: flex;
+  gap: 20px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.fashion-tab {
+  flex: none;
+  min-height: 44px;
+  padding: 10px 2px;
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fashion-tab:hover {
+  color: var(--primary);
+}
+.fashion-tab[data-selected] {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+.fashion-tab-panel {
+  padding: 18px 20px 24px;
+  font-size: 12px;
+  line-height: 1.8;
+  outline: 0;
+}
+.fashion-tab-panel:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+/* 展示：游戏悬停框的版式。 */
+.fashion-show {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.fashion-show > div {
+  display: flex;
+  gap: 8px;
+}
+.fashion-show dt::after {
+  content: "：";
+}
+.fashion-show dd {
+  margin: 0;
+  font-weight: 600;
+}
+.fashion-show .fashion-show-name dd {
+  font-size: 15px;
+}
+.fashion-section {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.fashion-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.fashion-table th {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+.fashion-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.fashion-col-method {
+  width: 64px;
+}
+.fashion-col-count {
+  width: 40px;
+}
+.fashion-col-chance {
+  width: 64px;
+}
+.fashion-col-renewal {
+  width: 56px;
+}
+.fashion-dye .fashion-col-chance {
+  width: 96px;
+  text-align: right;
+}
+.fashion-method-inline,
+.fashion-count-inline {
+  display: none;
+}
+.fashion-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border-radius: 3px;
+  background: var(--secondary);
+  border: 1px solid var(--input);
+}
+.fashion-item-link {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.fashion-item-link:hover {
+  text-decoration: underline;
+}
+@media (max-width: 767px) {
+  .fashion-page .search-area {
+    padding: 16px 16px 12px;
+  }
+  .fashion-results {
+    padding: 12px 16px 0;
+  }
+  .fashion-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .fashion-card {
+    min-height: 128px;
+  }
+  .fashion-field {
+    width: 100%;
+  }
+  .fashion-sort {
+    margin-left: 0;
+  }
+  .fashion-overlay {
+    align-items: end;
+    padding: 0;
+  }
+  .fashion-modal {
+    width: 100%;
+    max-height: 88dvh;
+    border-radius: 16px 16px 0 0;
+  }
+  /* 手机放不下五列：方式写在道具名上方，数量并进道具名，只留 道具｜概率｜焕新值。 */
+  .fashion-col-method,
+  .fashion-col-count,
+  .fashion-table th.fashion-col-method,
+  .fashion-table th.fashion-col-count {
+    display: none;
+  }
+  .fashion-method-inline {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 10px;
+  }
+  .fashion-count-inline {
+    display: inline;
+  }
+  .fashion-col-chance {
+    width: 52px;
+  }
+  .fashion-col-renewal {
+    width: 48px;
+  }
+  .fashion-table td,
+  .fashion-table th {
+    padding-inline: 4px;
+  }
 }
 
 /* —— 镶嵌模拟表单与结果（J#10）；设置面板的样式见上方 .sim-settings —— */
