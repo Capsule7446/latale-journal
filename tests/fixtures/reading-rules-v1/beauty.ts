@@ -7,9 +7,9 @@ type Rows = { [K in keyof RuleRows]?: RuleRows[K][] };
  * The full producer `beautyStyles` collection (11.2.1.1, 1,611 public styles) plus the
  * `publicItems` rows it resolves, copied by slice-beauty.mjs (never edited by hand).
  *
- * J#50 exception: the producer does not emit the four common fashion fields yet (wiki-data#61), so each row
- * carries placeholders: `fashionScore` copies `shiningHairDisplayScore`, `renewal`/`listOrder` are null,
- * `isDefault` is false. Re-run slice-beauty.mjs after the re-export to replace the whole file.
+ * The four common fashion fields are the producer's own values (J#96, re-sliced after wiki-data#61):
+ * `fashionScore` is set on every row, `renewal` is always null for beauty (counted per ticket),
+ * `listOrder` is null (reading unproven) and `isDefault` is false (beauty has no default row).
  */
 export const beauty: {
   source: { gameVersion: string; databaseSha256: string };
