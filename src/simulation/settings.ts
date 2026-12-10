@@ -73,21 +73,22 @@ export function sanitizeSettings(raw: unknown): SimSettings {
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+/** 读本机设置。材料单价不存本机（2026-12-09 定：单价当场填、不保存），旧版留下的单价也不读。 */
 export function readSettings(storage: StorageLike | null): SimSettings {
   if (!storage) return emptySettings();
   try {
     const text = storage.getItem(SETTINGS_STORAGE_KEY);
-    return text === null ? emptySettings() : sanitizeSettings(JSON.parse(text));
+    return text === null ? emptySettings() : { ...sanitizeSettings(JSON.parse(text)), prices: {} };
   } catch {
     return emptySettings();
   }
 }
 
-/** 写入本机；存储不可用或已满时返回 false，调用方继续用内存里的值。 */
+/** 写入本机（不含材料单价）；存储不可用或已满时返回 false，调用方继续用内存里的值。 */
 export function writeSettings(storage: StorageLike | null, settings: SimSettings): boolean {
   if (!storage) return false;
   try {
-    storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ...settings, prices: {} }));
     return true;
   } catch {
     return false;
@@ -104,8 +105,10 @@ export interface SettingsStore {
   reset(): void;
   /** 最近一次写入是否成功；存储不可用时为 false，界面据此提示“仅本次有效”。 */
   persisted(): boolean;
-  /** 重新从存储读取（另一个浏览器标签改了设置时调用）。 */
+  /** 重新从存储读取（另一个浏览器标签改了设置时调用）；当场填的单价留在内存里。 */
   reload(): void;
+  /** 清掉当场填的材料单价（换道具、重新进入试算时用）；加成和人民币比例不动。 */
+  clearPrices(): void;
 }
 
 export function createSettingsStore(storage: StorageLike | null): SettingsStore {
@@ -137,7 +140,12 @@ export function createSettingsStore(storage: StorageLike | null): SettingsStore 
     },
     persisted: () => persisted,
     reload() {
-      current = readSettings(storage);
+      current = { ...readSettings(storage), prices: current.prices };
+      emit();
+    },
+    clearPrices() {
+      if (Object.keys(current.prices).length === 0) return;
+      current = { ...current, prices: {} };
       emit();
     },
   };

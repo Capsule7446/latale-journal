@@ -167,25 +167,38 @@ test("未定价材料不进总值：交给 summarizeSeries 后 valueComplete 为
   assert.equal(full.value!.mean, 100 + 2 * 10 + 1 * 5);
 });
 
-test("本机存储：写入后另一份 store 能恢复，清空后全部回到未定价", () => {
+test("本机存储：加成和人民币比例写入后另一份 store 能恢复；材料单价不存（当场填，刷新清空）", () => {
   const storage = memoryStorage();
   const a = createSettingsStore(storage);
   a.update((s) => setPrice(toggleBonus(setRate(s, 1000), "title:720", true), "160100501", 300));
   assert.ok(a.persisted());
+  assert.equal(a.getSnapshot().prices["160100501"], 300, "同一页内单价在内存里");
   const restored = createSettingsStore(storage).getSnapshot();
   assert.deepEqual(restored, {
     version: 1,
     bonuses: ["title:720"],
-    prices: { "160100501": 300 },
+    prices: {},
     elyPerRmb: 1000,
   });
+  assert.equal(String(storage.data.get(SETTINGS_STORAGE_KEY)).includes("160100501"), false);
   a.reset();
   assert.equal(storage.data.has(SETTINGS_STORAGE_KEY), false);
   assert.deepEqual(createSettingsStore(storage).getSnapshot(), emptySettings());
   assert.deepEqual(a.getSnapshot().prices, {});
 });
 
-test("共用：一个标签填的单价，同一份 store 的另一个订阅者立刻看到；另一浏览器标签靠 reload", () => {
+test("旧版本存下的单价也不读；clearPrices 只清单价，加成和比例不动", () => {
+  const old = memoryStorage({
+    [SETTINGS_STORAGE_KEY]: JSON.stringify({ version: 1, bonuses: ["title:720"], prices: { "1": 5 }, elyPerRmb: 800 }),
+  });
+  const store = createSettingsStore(old);
+  assert.deepEqual(store.getSnapshot().prices, {});
+  store.update((s) => setPrice(s, "2", 9));
+  store.clearPrices();
+  assert.deepEqual(store.getSnapshot(), { version: 1, bonuses: ["title:720"], prices: {}, elyPerRmb: 800 });
+});
+
+test("共用：一个标签填的单价，同一份 store 的另一个订阅者立刻看到；另一浏览器标签靠 reload 同步加成", () => {
   const storage = memoryStorage();
   const forge = createSettingsStore(storage);
   let socketSeen = 0;
@@ -193,12 +206,13 @@ test("共用：一个标签填的单价，同一份 store 的另一个订阅者�
   forge.update((s) => setPrice(s, "1001", 50));
   assert.equal(socketSeen, 1);
   assert.equal(isPriced(forge.getSnapshot(), "1001"), true);
-  // 另一个浏览器标签：独立 store，写入后需 reload 才看到。
+  // 另一个浏览器标签：独立 store，写入后需 reload 才看到；它的单价不进存储，本标签当场填的单价留着。
   const otherTab = createSettingsStore(storage);
-  otherTab.update((s) => setPrice(s, "1002", 7));
+  otherTab.update((s) => setPrice(toggleBonus(s, "title:720", true), "1002", 7));
   assert.equal(isPriced(forge.getSnapshot(), "1002"), false);
   forge.reload();
-  assert.deepEqual(forge.getSnapshot().prices, { "1001": 50, "1002": 7 });
+  assert.deepEqual(forge.getSnapshot().prices, { "1001": 50 });
+  assert.deepEqual(forge.getSnapshot().bonuses, ["title:720"]);
   unsubscribe();
   forge.update((s) => setPrice(s, "1003", 1));
   assert.equal(socketSeen, 2, "取消订阅后不再通知（reload 那次算一次）");

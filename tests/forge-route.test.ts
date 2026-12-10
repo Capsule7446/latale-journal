@@ -107,7 +107,7 @@ test("URL：目标阶、所选方案与失败选择；坏值回到默认", () =>
     "enchant-fail", "enchant-group", "enchant-rate", "enchant-rules", "enchant-scheme",
     "enchant-start", "enchant-sval", "enchant-target", "enchant-tval",
     "forge-fail", "forge-plan", "forge-rate", "forge-target",
-    "refine-fail", "refine-plan", "refine-rate", "refine-target",
+    "refine-fail", "refine-plan", "refine-rate", "refine-target", "sub",
   ]);
 });
 

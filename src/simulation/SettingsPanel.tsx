@@ -31,8 +31,6 @@ const KIND_LABEL = {
   item: "道具",
 } as const;
 
-const NOT_CONNECTED = "资料未接入";
-
 /** 没有名称时只用固定文字加来源 ID，不编造含义。 */
 function fallbackLabel(row: BonusRow): string {
   const source = row.source;
@@ -44,6 +42,16 @@ function fallbackLabel(row: BonusRow): string {
 const percentText = (points: number) => `${Number.isInteger(points) ? points : points.toFixed(2).replace(/0+$/, "")}%`;
 const numberText = (value: number) => value.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
 
+/**
+ * 未证的加成（外交、人品爆发、补石）：证实前置灰写「—」，不计入合计（epic #68 裁决 3）。
+ * 外交只显示对应的一位：强化是巴尔特，镶嵌是玛丽。
+ */
+const UNPROVEN_BONUSES: Record<SimScene, readonly string[]> = {
+  forge: ["外交 · 巴尔特", "人品爆发", "补石"],
+  enchant: ["外交 · 玛丽", "人品爆发", "补石"],
+  awakening: [],
+};
+
 export interface SettingsPanelProps {
   /** 当前模拟：加成来源只适用于强化与镶嵌；觉醒没有已证加成。 */
   scene: SimScene;
@@ -51,8 +59,8 @@ export interface SettingsPanelProps {
   bonusSources: readonly BonusRow[];
   /** 来源名称（称号名、效果名、道具名）；没有就只写类型与 ID。 */
   bonusName?: (row: BonusRow) => string | null | undefined;
-  /** 当前模拟用到的材料：键是道具 ID，没填单价显示“未定价”。 */
-  materials: readonly PriceCandidate[];
+  /** 当前模拟用到的材料：键是道具 ID，没填单价显示“未定价”。不传则不画材料单价（单价在试算的材料表里填）。 */
+  materials?: readonly PriceCandidate[];
   /** 按名称或 ID 搜索填写单价的道具范围；不传则只能填上面的材料。 */
   searchItems?: readonly PriceCandidate[];
   /** 测试用；默认共用整页那一份本机设置。 */
@@ -77,17 +85,9 @@ export function SettingsPanel({
 
   return (
     <section className="sim-settings" aria-label="模拟共用设置">
-      <p className="muted sim-settings-note">
-        三种模拟共用，保存在此浏览器。{!active.persisted() && "（本机存储不可用，仅本次页面有效）"}
-      </p>
-
       <fieldset className="sim-settings-group">
         <legend>成功率加成</legend>
-        {bonuses.length === 0 ? (
-          <p className="muted">
-            {scene === "awakening" ? "装备觉醒" : "此模拟"}的成功率加成：{NOT_CONNECTED}
-          </p>
-        ) : (
+        {bonuses.length > 0 && (
           <>
             <ul className="bonus-list">
               {bonuses.map((row) => {
@@ -101,36 +101,30 @@ export function SettingsPanel({
                       <span className="sim-chip"> {SCENE_TAG[row.appliesTo]}</span>
                     </CheckLabel>
                     {row.statedText && <p className="muted bonus-text">{row.statedText}</p>}
-                    <p className="muted bonus-text">
-                      {exclusion.state === "stated"
-                        ? `互斥：${exclusion.text}`
-                        : exclusion.state === "none"
-                          ? "原文未写互斥"
-                          : "互斥关系：资料未读出"}
-                    </p>
+                    {exclusion.state === "stated" && <p className="muted bonus-text">互斥：{exclusion.text}</p>}
                   </li>
                 );
               })}
             </ul>
             <p className="bonus-total" aria-live="polite">
-              加成合计 +{percentText(total.percentagePoints)}；基础概率加成后超过 100% 按 100% 算。
+              加成合计 +{percentText(total.percentagePoints)}
             </p>
             {total.exclusionNotes.length > 0 && (
               <p className="sim-warning" role="status">
-                已同时勾选多项，其中写有互斥原文的项合计仍按相加算，请对照上方原文自行取舍：
                 {total.exclusionNotes.map((note) => note.text).join("；")}
               </p>
             )}
           </>
         )}
-        <div className="bonus-disabled">
-          <CheckLabel checked={false} disabled onChange={() => {}}>
-            保底石（20% / 5%）· {NOT_CONNECTED}
-          </CheckLabel>
-          <CheckLabel checked={false} disabled onChange={() => {}}>
-            人品爆发 · {NOT_CONNECTED}
-          </CheckLabel>
-        </div>
+        {UNPROVEN_BONUSES[scene].length > 0 && (
+          <div className="bonus-disabled" data-testid="bonus-unproven">
+            {UNPROVEN_BONUSES[scene].map((label) => (
+              <CheckLabel key={label} checked={false} disabled onChange={() => {}}>
+                {label} · —
+              </CheckLabel>
+            ))}
+          </div>
+        )}
       </fieldset>
 
       <fieldset className="sim-settings-group">
@@ -138,10 +132,12 @@ export function SettingsPanel({
         <RateField store={active} />
       </fieldset>
 
-      <fieldset className="sim-settings-group">
-        <legend>材料单价（Ely）</legend>
-        <PriceList store={active} materials={materials} searchItems={searchItems} />
-      </fieldset>
+      {materials && (
+        <fieldset className="sim-settings-group">
+          <legend>材料单价（Ely）</legend>
+          <PriceList store={active} materials={materials} searchItems={searchItems} />
+        </fieldset>
+      )}
 
       <div className="sim-settings-actions">
         <button type="button" className="button" onClick={() => active.reset()}>
@@ -167,7 +163,7 @@ function RateField({ store }: { store: SettingsStore }) {
         id={id}
         inputMode="decimal"
         autoComplete="off"
-        placeholder="未填写"
+        placeholder="—"
         value={draft}
         aria-invalid={invalid}
         aria-describedby={`${id}-hint`}
@@ -181,7 +177,7 @@ function RateField({ store }: { store: SettingsStore }) {
       />
       <span>Ely</span>
       <span id={`${id}-hint`} className="muted">
-        {invalid ? "请填大于 0 的数字" : stored === null ? "未填比例，结果只显示 Ely" : `1 万 Ely ≈ ${numberText(10000 / stored)} 元`}
+        {invalid ? "请填大于 0 的数字" : stored === null ? "—" : `1 万 Ely ≈ ${numberText(10000 / stored)} 元`}
       </span>
     </div>
   );
@@ -226,9 +222,7 @@ function PriceList({
 
   return (
     <>
-      {ids.length === 0 ? (
-        <p className="muted">还没有材料。可在下方按名称或 ID 搜索道具填写单价。</p>
-      ) : (
+      {ids.length > 0 && (
         <ul className="price-list">
           {ids.map((id) => (
             <PriceRow
@@ -253,7 +247,7 @@ function PriceList({
           />
           {query.trim() !== "" &&
             (results.length === 0 ? (
-              <p className="muted">没有匹配的道具。</p>
+              <p className="muted">—</p>
             ) : (
               <ul className="search-results">
                 {results.map((item) => (
@@ -273,7 +267,6 @@ function PriceList({
             ))}
         </div>
       )}
-      <p className="muted">没填的显示“未定价”，总值不会把它当 0 计；填 0 表示明确按 0 Ely 计。</p>
       <TotalHint store={store} />
     </>
   );
