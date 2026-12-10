@@ -20,6 +20,8 @@ import {
   supporterCountText,
 } from "./bond-model";
 import type { Supporter } from "./bond-model";
+import { BondDetail } from "./BondDetail";
+import { DETAIL_KEYS } from "./detail-model";
 import { useBondList, useRewardItemNames } from "./use-bond";
 
 const ALL = "all";
@@ -44,17 +46,36 @@ function StatusRow({ text }: { text: ReactNode }) {
   );
 }
 
-/** 支援者格：头像（占位）、名称、地区标签。只放这三样，没有地区的人不带标签。 */
-export function SupporterCell({ supporter }: { supporter: Supporter }) {
+/** 支援者格：头像（占位）、名称、地区标签。只放这三样，没有地区的人不带标签。点开看详情。 */
+export function SupporterCell({
+  supporter,
+  href,
+  open,
+  select,
+}: {
+  supporter: Supporter;
+  href: string;
+  open: boolean;
+  select: (personType: number) => void;
+}) {
   return (
-    <li
-      id={`bond-cell-${supporter.personType}`}
-      className="bond-cell"
-      data-person-type={supporter.personType}
-    >
-      <span className="bond-avatar" aria-hidden="true" />
-      <span className="bond-name">{supporter.name}</span>
-      {supporter.area && <span className="bond-tag">{supporter.area.name}</span>}
+    <li data-person-type={supporter.personType}>
+      <a
+        id={`bond-cell-${supporter.personType}`}
+        className="bond-cell"
+        href={href}
+        data-open={open ? "true" : undefined}
+        aria-haspopup="dialog"
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+          event.preventDefault();
+          select(supporter.personType);
+        }}
+      >
+        <span className="bond-avatar" aria-hidden="true" />
+        <span className="bond-name">{supporter.name}</span>
+        {supporter.area && <span className="bond-tag">{supporter.area.name}</span>}
+      </a>
     </li>
   );
 }
@@ -140,6 +161,45 @@ export function BondPage({
     update({ bregion: regionsParam(picked) });
   };
 
+  // 详情：`?supporter=<人物类型>`。网址里不认识的人物不开卡；点格子是新一条历史，后退即关闭。
+  const requested = params.get("supporter");
+  const opened = ready?.supporters.find((supporter) => String(supporter.personType) === requested);
+  const openId = opened?.personType;
+  const cellHref = (personType: number) => {
+    const next = new URLSearchParams(params);
+    for (const key of DETAIL_KEYS) next.delete(key);
+    next.set("supporter", String(personType));
+    return `?${next}`;
+  };
+  const openSupporter = (personType: number) => {
+    update({ supporter: String(personType), lv: null, tab: null, gq: null, gpage: null, gsize: null }, true);
+    // 记下这条历史是点格子推出来的：关闭时据此后退，而不是再堆一条。
+    history.replaceState(
+      { ...history.state, journal: { ...history.state?.journal, bondDialog: true } },
+      "",
+      location.href,
+    );
+  };
+  const closeDetail = () => {
+    const from = openId;
+    if (history.state?.journal?.bondDialog) history.back();
+    else update(Object.fromEntries(DETAIL_KEYS.map((key) => [key, null])));
+    // 关闭后焦点回到原来的格子。
+    if (from !== undefined)
+      setTimeout(() => document.getElementById(`bond-cell-${from}`)?.focus({ preventScroll: true }), 50);
+  };
+  // 后退、点外面等其他方式关掉卡时，焦点同样回到格子。
+  const wasOpen = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (wasOpen.current !== undefined && openId === undefined) {
+      const id = wasOpen.current;
+      requestAnimationFrame(() =>
+        document.getElementById(`bond-cell-${id}`)?.focus({ preventScroll: true }),
+      );
+    }
+    wasOpen.current = openId;
+  }, [openId]);
+
   const results: ReactNode = !manifest ? (
     itemsUnavailable
   ) : list.status === "loading" ? (
@@ -155,7 +215,13 @@ export function BondPage({
   ) : (
     <ul className="bond-grid" aria-label="支援者">
       {shown.map((supporter) => (
-        <SupporterCell key={supporter.personType} supporter={supporter} />
+        <SupporterCell
+          key={supporter.personType}
+          supporter={supporter}
+          href={cellHref(supporter.personType)}
+          open={supporter.personType === openId}
+          select={openSupporter}
+        />
       ))}
     </ul>
   );
@@ -238,6 +304,16 @@ export function BondPage({
         {ready && <p className="bond-count">{supporterCountText(shown.length)}</p>}
         {results}
       </section>
+      {ready && opened && (
+        <BondDetail
+          supporter={opened}
+          ready={ready}
+          manifest={manifest}
+          params={params}
+          update={update}
+          close={closeDetail}
+        />
+      )}
     </main>
   );
 }
