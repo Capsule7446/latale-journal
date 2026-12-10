@@ -145,6 +145,8 @@ export const AWAKEN_PARAMS = {
 
 /** 换道具时要清掉的参数：别的道具的方案没有意义。也是分享链接里保留的模拟参数。 */
 export const SIM_PARAMS = [
+  // 强化／升阶标签里的子页（各级详情、试算），见 tabs/equip/sub-pages.tsx。
+  "sub",
   ...(["forge", "refine"] as const).flatMap((group) => Object.values(simParamNames(group))),
   ...Object.values(ENCHANT_PARAMS),
   ...Object.values(AWAKEN_PARAMS),

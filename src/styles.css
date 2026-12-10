@@ -8,9 +8,9 @@
   --background: #fff;
   --foreground: #1d1d1f;
   --muted: #f5f5f7;
-  --muted-foreground: #6e6e73;
+  --muted-foreground: #525760;
   --primary: #0066cc;
-  --accent: #edf4fc;
+  --accent: #ebf3fc;
   --secondary: #ededf1;
   --border: #e6e6e9;
   --input: #d2d2d8;
@@ -972,7 +972,7 @@ legend {
 }
 .reference small {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted-foreground);
 }
 .reference > span {
@@ -1882,7 +1882,7 @@ legend {
 }
 .unproven {
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 12px;
   margin-left: 4px;
 }
 .quantity {
@@ -3188,6 +3188,276 @@ section.quest-tier {
 }
 .history-list .sim-chip {
   margin-left: 6px;
+}
+
+/* ───────── J#58 道具详情：强化／升阶配方块、各级详情、试算子页（评审第八、九、十五、十六节） ───────── */
+.material-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.material-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.material-row .reference a {
+  color: var(--primary);
+}
+.material-row .quantity {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.item-icon.material-icon {
+  width: 24px;
+  height: 24px;
+}
+.item-icon.material-icon img.pixel-icon {
+  width: 24px;
+  height: 24px;
+}
+.item-icon.material-icon > svg {
+  width: 16px;
+  height: 16px;
+}
+.material-rows-inline .material-row {
+  min-height: 32px;
+}
+.recipe-empty {
+  color: var(--muted-foreground);
+}
+.recipe-cards {
+  display: grid;
+  gap: 20px;
+}
+.recipe-title {
+  margin-bottom: 8px;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.recipe-block {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  background: var(--background);
+}
+.recipe-grid {
+  display: grid;
+  grid-template-columns: 72px 200px minmax(0, 1fr) 72px 72px;
+  column-gap: 32px;
+  margin: 0;
+}
+.recipe-block[data-staged="true"] .recipe-grid {
+  grid-template-columns: 170px 48px 200px minmax(0, 1fr) 48px 48px;
+  column-gap: 12px;
+}
+.recipe-cell {
+  min-width: 0;
+}
+.recipe-cell dt {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.recipe-cell dd {
+  margin: 0;
+  min-height: 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+.recipe-grid .material-row {
+  min-height: 44px;
+}
+.recipe-failure {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.recipe-marks {
+  display: flex;
+  gap: 6px;
+}
+.recipe-mark {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 20px;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+}
+.recipe-mark-current {
+  background: var(--accent);
+  color: var(--primary);
+}
+.recipe-block[data-current="true"] {
+  background: #faedf2;
+}
+:root.dark .recipe-block[data-current="true"] {
+  background: #3a2430;
+}
+.recipe-stages {
+  display: grid;
+  gap: 8px;
+}
+.recipe-stage {
+  display: grid;
+  gap: 8px;
+}
+.recipe-stage-head {
+  display: grid;
+  grid-template-columns: 170px 48px 200px minmax(0, 1fr) 48px 48px;
+  column-gap: 12px;
+  padding: 0 16px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.recipe-stage-head span {
+  min-width: 0;
+}
+.recipe-stages .recipe-block[data-staged="true"] .recipe-cell dt {
+  display: none;
+}
+/* 手机：五列放不下，按同样的顺序竖排，每项一行，标签在左（宽 56）。 */
+@media (max-width: 719px) {
+  .recipe-grid,
+  .recipe-block[data-staged="true"] .recipe-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .recipe-cell {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: start;
+  }
+  .recipe-cell dt {
+    padding-top: 6px;
+    font-size: 12px;
+  }
+  .recipe-stages .recipe-block[data-staged="true"] .recipe-cell dt {
+    display: block;
+  }
+  .recipe-stage-head {
+    display: none;
+  }
+  .recipe-failure .recipe-rate,
+  .recipe-failure .recipe-target {
+    display: none;
+  }
+  .recipe-stages .recipe-block[data-staged="true"] .recipe-cell.recipe-target {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .recipe-stages .recipe-target dd {
+    grid-column: 2;
+  }
+  .recipe-stages .recipe-marks {
+    grid-column: 2;
+  }
+}
+.sub-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.sub-link,
+.sub-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sub-back {
+  padding: 0 12px 0 6px;
+  border-color: transparent;
+}
+.sub-link:hover,
+.sub-back:hover {
+  background: var(--accent);
+}
+.sub-link[data-focus-visible],
+.sub-back[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.sub-back svg {
+  width: 18px;
+  height: 18px;
+}
+.sub-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sub-page {
+  display: grid;
+  gap: 16px;
+}
+.sim-group {
+  display: grid;
+  gap: 12px;
+}
+.sim-stage-table td,
+.sim-stage-table th {
+  vertical-align: middle;
+}
+.sim-options,
+.sim-rate {
+  display: grid;
+  gap: 4px;
+}
+.sim-option .check-label {
+  min-height: 24px;
+}
+.sim-rate input {
+  width: 6em;
+  min-height: 36px;
+}
+.price-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.price-input input {
+  width: 9em;
+  min-height: 44px;
+  padding: 0 8px;
+}
+.price-input input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.sim-material-table th[scope="row"] {
+  font-weight: inherit;
+}
+.sim-run .sim-stop {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sim-progress progress,
+  .sim-distribution *,
+  .sub-link,
+  .sub-back {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 /* ---- 羁绊（latale-journal#66）：列表与入口。尺寸取自 docs/design/journal-bond-design.md 第 2、3 节 ---- */
