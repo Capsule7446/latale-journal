@@ -55,7 +55,7 @@
 
 | `state` | 含义 | 界面 |
 |---|---|---|
-| `weighted` | 有配置权重，带 `basis: "inferred"` 与权重原值、分母 | 显示占比，必须标「推算、非公告」 |
+| `weighted` | 有配置权重，带 `basis: "inferred"` 与权重原值、分母 | 显示占比；「推算、非公告」只在本文档注明，界面不写（J#50 修订，2026-12-10 裁决） |
 | `noWeight` | 配置权重为 0（不在随机池里，如非闪耀发型） | 不显示概率；**不是 0%** |
 | `unknown` | 权重缺失，或分母读不出 | 不显示概率；与 `noWeight` 不同 |
 
@@ -63,7 +63,7 @@
 
 ### 美容概率口径
 
-与 `consumableBuffSlots.randomDraw` 同类：`basis` 恒为 `inferred`，是**配置权重占比的推算，没有游戏公告核对，不是官方公示或实测概率**，界面统一写「概率＝配置权重 ÷ 同组权重和；没有游戏公告核对」。推算依赖三个都没有游戏侧证据的假设（D5）：A 随机池按角色性别分开；B 池不排除已拥有的款，也不排除 `_EventType=2` 的款；C 随机得到发型时的颜色与染色券染出的颜色共用同一组权重。契约只输出权重原值和分母，占比由界面按整数相除计算；`consumableBuffSlots.randomDraw` 的「保留但不展示」裁决不适用于这里，美容概率会展示。
+与 `consumableBuffSlots.randomDraw` 同类：`basis` 恒为 `inferred`，是**配置权重占比的推算，没有游戏公告核对，不是官方公示或实测概率**。这条口径**只写在本文档，界面不写说明**（J#50 修订，2026-12-10 裁决：界面是模板，只放标签与数值；概率＝本款权重 ÷ 同池权重和，界面直接显示占比）。推算依赖三个都没有游戏侧证据的假设（D5）：A 随机池按角色性别分开；B 池不排除已拥有的款，也不排除 `_EventType=2` 的款；C 随机得到发型时的颜色与染色券染出的颜色共用同一组权重。契约只输出权重原值和分母，占比由界面按整数相除计算；`consumableBuffSlots.randomDraw` 的「保留但不展示」裁决不适用于这里，美容概率会展示。
 
 不公开的颜色道具：`colors[].item` 只输出 `excluded`（`id` 为 `null`），字段里没有道具名，不会出现测试名（如「头发测试」）；`colors[].name` 是款式自己的颜色名，没有时为 `null`，界面写「颜色 N」。
 
@@ -261,3 +261,59 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 不变的约定：`addedPercent` 仍必须大于 0；数值读不出的来源仍不出行，不写 0。外交加成的百分点单位在客户端只有旁证（同族 1536、369 的模板为「%+d％」，1532 没有模板），所以这些行 `evidence` 写 `unverified`；`statedText` 在原文没写数字时为 `null`。时尚阶段的同类增益是否叠加未证，`exclusiveGroup` 写 `unknown`（不设组）。不同组之间是否可叠加仍只看 `enchantRateModel.bonusGroups.stackablePairs`，外交组没有列出，不代表可叠加，也不代表互斥。
 
 [samples.mjs](samples.mjs) 增加外交一档与时尚一档的合法变体，以及 `fashion`（不是 `fashionStage`）、`appliesTo: null`、笼统 `diplomacy` 组的错误样本。契约内容身份与提交见 `LOCK.md`，本修订须重新锁定。
+
+## J#50～J#53 修订（2026-12-10，epic journal#68）：装扮、羁绊支援效果、使用效果冷却组、展示面板
+
+按手札改版定稿（评审记录第十七、十九、二十一、二十六～二十八节）补四批字段，各占一个 PR、一次锁定，wiki-data#61～#64 依次导出。**不升格式版本，入口仍是 `reading-rules-v1`，身份以内容哈希为准**，理由同 J#40：应用 `applicationReady: false`、没有部署，不存在装着旧契约的 PWA；既有集合增加必填字段，旧分片过不了新校验，须由资料仓库重锁契约后重导。页面（`src/`）不改；界面是模板，只放标签与数值，证据等级、「推算」「未证」只写在本文档，不进界面。
+
+### J#50 装扮七类（journal#50，wiki-data#61）
+
+七个装扮类别与集合的对应：
+
+| 类别 | 集合 | 来源表 |
+|---|---|---|
+| 美容 | `beautyStyles` | `BEAUTY_SHOP` |
+| 伤害数字、脚底特效 | `decorations`（`type` 区分，`_Type=2` 的归属客户端没核过，不在契约里命名） | `DECORATE` |
+| 个人名片 | `nameCardAppearances` | `NAME_BACKGROUND` |
+| 坐骑 | `mountAppearances` | `VEHICLE` |
+| 动作美化 | `motionDecorations` | `DECORATE_MOTION` |
+| 武器皮肤 | `weaponAppearances` | `WEAPON_SKIN` |
+
+**公共字段**（六个集合都有，全部必填，缺值写 `null`／`false`，**未知不写 0**）：
+
+| 字段 | 取值 | 缺值与边界 |
+|---|---|---|
+| `fashionScore` | 非负整数：时尚值＝`FASHION_BASIC_SCORE` 1 型行的 `_levelscore` 加本款 `_Quality`（`_level` 对应：美容 `_CategoryDetail`、伤害数字与脚底特效 `_SubType`、名片 `_Random_type`、坐骑 `_Vehicle_Tab`、动作美化 `_SubType`、武器皮肤 `_CategoryDetail`） | 查不到基础分写 `null`。算例：发型 11733 40＋30＝70；名片背景 1 号 40＋10＝50；武器皮肤 102040 1＋50＝51；坐骑 50001 5＋0＝5。`beautyStyles.shiningHairDisplayScore`（J#14）保留，闪耀发型上两者相等 |
+| `renewal` | 非负整数：焕新值＝`FASHION_BASIC_SCORE` 2 型行。伤害数字 200；坐骑 100／300／3000；动作美化（坐垫）100／300／1000；武器皮肤 10／15／500／500；脚底特效按表写 500（黑月站显示 200，以表为准） | **美容与名片恒为 `null`**：它们按券计，数值在新集合 `fashionRenewalItems`（结构上只接受 `null`，写 0 或数值都拒绝）。其余四类查不到也写 `null`；`null` 的两种含义由类别区分，界面都写「—」 |
+| `listOrder` | 正整数或 `null`：游戏列表里的顺序（评审记录第二十七节第 21 条：不放排序控件，按游戏列表顺序） | `null`＝生产者还没读出，界面退回按 `id`；不能是 0 |
+| `isDefault` | 布尔：该行是每组一行的基础款／基本款，装扮页不列（动作美化 `DECORATE_MOTION` 100000、武器皮肤 `_CategoryDetail=9`、伤害数字与脚底特效的基础行） | 名片的「基本」是 `randomType` 1（真实款式），**不是** `isDefault`；只标已核验的默认款，没核验的写 `false`，核验结果写进 wiki-data#61 的报告 |
+
+**各类专属字段**：
+
+| 集合 | 新字段 | 内容 |
+|---|---|---|
+| `decorations`、`weaponAppearances` | `description` | `_Description` 原文，空串写 `null`（11.2.1.1 里黑月公主 100090 为空） |
+| `mountAppearances` | `tab`、`quality` | `_Vehicle_Tab`（1／2／3，游戏页签文字用术语表的普通／稀有／闪耀，品质名是游戏原文，不取黑月站叫法）；`_Quality`（时尚值加成） |
+| `motionDecorations` | `subtype`、`motionTab` | `_SubType`（1／2／3 即普通／稀有／闪耀）；`_Motion_Tab`（11.2.1.1 全是 1＝坐下） |
+| `nameCardAppearances` | `draw` | 抽取到本款的占比，与 `beautyStyles.styleDraw` 同三态（`weighted`／`noWeight`／`unknown`）、同口径：池＝**同子类（`category`）、闪耀（`randomType` 2）、`view`＝1**，`weightRaw`＝本款 `_probility`，`groupWeightSum`＝池权重和，`groupCount`＝池款数。名片背景 1 号 2/726（池 92 款）；四个子类的权重和 726／4100／1354／452。基本款或不在池里写 `noWeight`（**不是 0%**）。`probabilityRaw` 原值保留 |
+| `weaponSkinGroups`（新集合） | `name`、`listOrder` | 武器类型 41 组：`id`＝`WEAPON_SKIN_GROUP_ICON._WeaponSkinGroupID`（`weaponAppearances.groupId` 指向它），`name`＝`_WeaponSkinGroup_String`，`listOrder`＝该表 `_RowId`（下拉顺序）。`WEAPON_SKIN_GROUP(_CN)` 的数字列是职业可用标记，不是类型名，不导出 |
+| `fashionRenewalItems`（新集合） | `sourceRowId`、`item`、`renewal`、`useWayLabel` | 按券的焕新值（`FASHION_CHANGE_SCORE`，45 行）：`id`＝券道具 ID（经公开道具字典，非公开券不出行），`renewal`＝`_ItemScore`（创意美发券 10、闪耀发型永久激活券 100……），`useWayLabel`＝`_UseWay` 原文。**没有行＝查不到这张券的焕新值**（美容用到的 72 种券里 35 种不在表里），界面写「—」，不是 0 |
+
+美容的抽取占比继续用 `styleDraw`／`colorDraw`，**不重复加字段**。重复保存的时尚值（字串 14700184）资料里没有对应字段，**不导出**，界面写「—」。
+
+**获取方式**（评审记录第二十七节第 16 条：兑换写 NPC 名＋地图＋坐标＋道具和数量；副本写副本＋方式＋概率）：
+
+- **兑换**：沿用 `itemSources`（`how: eventExchange`，`source: npcExchangeGoods`）→ 兑换行 → `npcExchangeGroups`／`npcExchangeLists` → `npcs.menus`（`kind: exchange`）。新增 **`npcs.locations`**：该 NPC 的摆放位置，来自 `MAPEVENT._EventType=1`（1,246 个 NPC、1,322 处），每条 `{ slot, eventId, location, mapName }`，`location` 沿用 `mapEvents.location` 的坐标；**`mapName` 对不上地图名表时为 `null`**（11.2.1.1 里 1,322 处只对上 812 处，例：汉克尔 stage 868 (3408, 575) 没有地图名），不写空串、不按相邻图补。同一 NPC 可有多处；没有摆放写**空数组**，不等于游戏里没有这个 NPC。
+- **副本**：新集合 **`dungeonPassRewards`**，`id`＝道具 ID，`sources[]` 每条是一个能获得它的副本。两种形状：
+  - `method: "flipCard"`：翻牌表 `INDUN_PASSREWARD` 对得上，带 `passRewardId`（`_RowId`）、`cardTypeRaw`（`_RewardN_CardType` 原值，含义未证）、`probabilityRaw`（`_RewardN_Probability` 原值，单位未证，不换算）。
+  - `method`、`passRewardId`、`cardTypeRaw`、`probabilityRaw` **四项都是 `null`**：只有 `INDUN_ITEM` 的道具与副本关系，分不出翻牌还是 Boss 掉落，也没有概率。结构上不允许只填一部分，也不允许写 0。
+  - `method` 枚举只有 `flipCard`：Boss 掉落在客户端资料里没有表，证明后才能加（升级契约）。11.2.1.1 的翻牌表 269 行里只有 15 行对得上副本，其余不导出。
+
+**界面对应**：缺值一律写「—」（epic 裁决 2）；装扮副本的方式、概率在翻牌表导出前写「—」（裁决 6）。
+
+### 给 wiki-data#61 的导出清单
+
+1. 清单增加 3 个集合（`fashionRenewalItems`、`weaponSkinGroups`、`dungeonPassRewards`）；6 个装扮集合各补公共字段；`npcs` 补 `locations`；按字节分页的集合清单不变（新集合都很小）。
+2. 验收样例逐值对上 `samples.mjs`：薄樱 11504（`styleDraw` 1／2084，款数 404，时尚值 70）、名片背景 1 号（`draw` 2／726，池 92 款，时尚值 50）、黑月公主 100090（时尚值 19、焕新值 200）、蝙蝠 50001（页签 1、品质 0、时尚值 5、焕新值 100）、武器皮肤 102040（时尚值 51、焕新值 500）。样本里的 `listOrder`、图标、副本与 NPC 编号是占位。
+3. 夹具 `tests/fixtures/reading-rules-v1/beauty-rows.json` 里的新字段是占位（`fashionScore` 取 `shiningHairDisplayScore`，其余 `null`／`false`），待重导后用 `slice-beauty.mjs` 整体替换。
+4. 前端 `BeautyPage` 里现有的「推算、非公告」说明文字由装扮页前端单去掉，本契约单不改页面。

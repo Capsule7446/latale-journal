@@ -50,7 +50,9 @@ const detailTabCollections = [...simulationCollections,'abyssWashPools', 'battle
   // R2（journal#30、#31）
   'affixCandidateSets', 'clientShopHiddenBundles', 'giftInfoEvents', 'petCollectionBonuses',
   // J#40（wiki-data#43、#46、#50）：面板颜色与成功率显示模型是全局单行（id 恒为 1）。
-  'panelColors', 'enchantRateModel', 'enhanceCrystals', 'itemShieldFlags'];
+  'panelColors', 'enchantRateModel', 'enhanceCrystals', 'itemShieldFlags',
+  // J#50（装扮七类）：按券焕新值、武器类型、副本翻牌获取。
+  'fashionRenewalItems', 'weaponSkinGroups', 'dungeonPassRewards'];
 const chunk = (collection, rows) => ({ formatVersion, collection, rows });
 
 test('每个详情标签新增集合都有契约样本，样本集合名都在清单内', () => {
