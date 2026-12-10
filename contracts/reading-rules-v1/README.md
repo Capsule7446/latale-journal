@@ -317,3 +317,32 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 2. 验收样例逐值对上 `samples.mjs`：薄樱 11504（`styleDraw` 1／2084，款数 404，时尚值 70）、名片背景 1 号（`draw` 2／726，池 92 款，时尚值 50）、黑月公主 100090（时尚值 19、焕新值 200）、蝙蝠 50001（页签 1、品质 0、时尚值 5、焕新值 100）、武器皮肤 102040（时尚值 51、焕新值 500）。样本里的 `listOrder`、图标、副本与 NPC 编号是占位。
 3. 夹具 `tests/fixtures/reading-rules-v1/beauty-rows.json` 里的新字段是占位（`fashionScore` 取 `shiningHairDisplayScore`，其余 `null`／`false`），待重导后用 `slice-beauty.mjs` 整体替换。
 4. 前端 `BeautyPage` 里现有的「推算、非公告」说明文字由装扮页前端单去掉，本契约单不改页面。
+
+### J#51 羁绊支援效果与 999999 组（journal#51，wiki-data#62）
+
+只改 `diplomacyRewards`、`diplomacyRewardGroups`（既有集合增加必填字段，旧分片过不了新校验，须重导），不升格式版本，理由见上。来源：`DIPLOMACY_REWARD._Reward_EffectID1～4` → `EFFECT`；评审记录第十七节。
+
+**`diplomacyRewards.effects[]`**（必填，没有效果写 `[]`；`slot` 为 1～4，空槽不出）：
+
+| 字段 | 取值 | 边界 |
+|---|---|---|
+| `effectId` | `EFFECT._RowId` | 玛丽 500205 → 20200450；巴尔特 100201～05 → 20200416～20；拉达特 600205 → 20201415 |
+| `kind` | `buff`（增益，如「羁绊·玛丽Lv.N」）｜`rewardHint`（奖励提示，如「奖励提示：拉达特」，**不是增益**） | 必带，缺失拒绝。11.2.1.1 里怎样区分未证（`_ApplyTime` 36000 对 1、名称前缀都只是旁证），由生产者按核验结果写，界面不猜 |
+| `name` | `EFFECT._Name` 原文或 `null` | 空串写 `null` |
+| `parameterRaw` | 整数：`_EffectParameter1` **原值** | **不换算成百分比**（也不接受 `"5%"`、小数、`parameterPercent` 之类字段）。提示效果的原值是 0，照写；旁证是「8周年活动-强化成功率增加(5%)」的参数也是 5，1536 类型模板写「镶嵌&强化」，单位仍未证 |
+| `durationTenthsOfSecond` | 整数或 `null`：`_ApplyTime`，单位 0.1 秒（36000＝60 分钟） | 不换算；读不出写 `null`，不写 0。提示效果原值是 1，照写 |
+| `evidence` | `verified`｜`unverified` | kind 与参数单位的证据。`unverified` 时界面参数写「—」（epic 裁决 7）；全部核验后才写 `verified` |
+
+**组 999999 的表示法**：`diplomacyRewardGroups` 增加必填 `meaning`：
+
+| `meaning` | 含义 | 内容 |
+|---|---|---|
+| `items` | 有道具奖励 | `entries`、`itemShares`、`totalWeight` 照旧 |
+| `noItem` | **没有道具奖励**（组 999999 的约定：评审记录第十七节「物品组 999999 表示没有道具」） | `entries`、`itemShares` 为空数组，`totalWeight` 写 0；**不导出原表占位行**（20200401 × 1、权重 100，不然巴尔特、玛丽等 61 行会显示「羁绊之石 × 1　100%」） |
+| `unknown` | 含义未核验 | 同样不带道具行，界面写「—」 |
+
+11.2.1.1 里 `DIPLOMACY_REWARD` 共 252 行，209 行带效果，61 行只引用 999999（另有 5 行同时引用 999999 与别的组，共 66 行用到它；没有任何引用 999999 的行没有效果）。**以 wiki-data#62 的核验结果为准**：核验为「没有道具」写 `noItem`，没核验写 `unknown`，不写成 `items`。`diplomacyRewards.groups` 照旧保留 `groupId: 999999`，由界面按 `meaning` 决定画不画。`noItem`／`unknown` 的「为空、为 0」结构上不拦（顶层不能放 `anyOf`），由生产者保证，样本与 `tests/diplomacy-contract.test.mjs` 守住。
+
+外交档位行（`successRateBonusSources` 的 `diplomacySupport`）的 `evidence` 仍是 `unverified`，是否改为 `verified` 由 wiki-data#62 核验决定，不在本契约单内。
+
+样本：`samples.mjs` 的 `validVariants` 有玛丽 500205（1 组 999999 加 1 个增益）、拉达特 600205（2 组加 1 个提示）、无效果行、`noItem`／`unknown`／`items` 三种组；`invalidSamples` 有缺 `kind`、`kind` 自造、参数写成百分比、多余百分比字段、缺 `evidence`／`effects`／`meaning`。页面不改（支援效果屏由羁绊前端单实现）。

@@ -42,8 +42,8 @@ export interface RuleRows {
   diplomacyDonations: { "id": number; "item": null | ItemRef; "battlePoints": number; "socialPoints": number };
   diplomacyGifts: { "id": number; "basePoints": number; "specialty": null | { "personType": number; "extraPoints": number; "matchedPoints": number } };
   diplomacyLevels: { "id": number; "level": number; "name": null | string; "battlePoints": number; "socialPoints": number };
-  diplomacyRewardGroups: { "id": number; "totalWeight": number; "itemShares": Array<{ "item": ItemRef; "weight": number; "withinGroupPercent": null | number }>; "entries": Array<{ "id": number; "item": null | ItemRef; "minCount": number; "maxCount": number; "weight": number; "withinGroupPercent": null | number }> };
-  diplomacyRewards: { "id": number; "groups": Array<{ "slot": number; "groupId": number }> };
+  diplomacyRewardGroups: { "id": number; "meaning": "items" | "noItem" | "unknown"; "totalWeight": number; "itemShares": Array<{ "item": ItemRef; "weight": number; "withinGroupPercent": null | number }>; "entries": Array<{ "id": number; "item": null | ItemRef; "minCount": number; "maxCount": number; "weight": number; "withinGroupPercent": null | number }> };
+  diplomacyRewards: { "id": number; "groups": Array<{ "slot": number; "groupId": number }>; "effects": Array<{ "slot": number; "effectId": number; "kind": "buff" | "rewardHint"; "name": null | string; "parameterRaw": number; "durationTenthsOfSecond": null | number; "evidence": "verified" | "unverified" }> };
   diplomacySupports: { "id": number; "personType": number; "name": null | string; "level": number; "nextSupportId": null | number; "upgradePoints": number; "supportCost": number; "supportCount": number; "rewardId": null | number };
   dreamlingFragments: { "id": number; "dreamlingId": number };
   dreamlingPools: { "id": number; "options": Array<{ "slot": number; "effectId": number; "statId": null | number; "min": null | number; "max": null | number }> };
