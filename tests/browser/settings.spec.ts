@@ -333,8 +333,8 @@ test.describe("设置 · 试算只显示对应的外交", () => {
     await expect(forge).toHaveText(/外交 · 巴尔特 Lv4\s*—/);
     await expect(forge).not.toContainText("玛丽");
 
-    await page.goto(`/?item=${BATTLE}&tab=enchant`);
-    await expect(page.locator("#detail-title")).toBeVisible();
+    await page.goto(`/?item=${BATTLE}&tab=enchant&sub=sim&enchant-group=100`);
+    await expect(page.getByTestId("enchant-sim-page")).toBeVisible();
     const enchant = page.getByTestId("sim-diplomacy");
     await expect(enchant).toHaveText(/外交 · 玛丽 Lv2\s*—/);
     await expect(enchant).not.toContainText("巴尔特");
