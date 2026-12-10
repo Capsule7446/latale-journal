@@ -338,7 +338,7 @@ export const equipRows: Rows = {
   itemUseEffects: [
     {
       id: BATTLE,
-      cooldownTenthsOfSecond: 1205,
+      cooldownTenthsOfSecond: 1205, cooldownGroupId: null, cooldownApplyGroupId: null,
       validityHours: 720,
       grantedSkills: [{ slot: 1, skillId: 10, level: 10 }],
       effects: [
