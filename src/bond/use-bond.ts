@@ -6,6 +6,7 @@ import {
   regionChips,
   rewardItemIdsBySupporter,
 } from "./bond-model";
+import type { RewardGroupRow, RewardRow } from "./bond-model";
 
 /**
  * 羁绊列表要读的四个集合：地区、支援者等级行、奖励行、奖励组。都很小（12／252／252／178 行），
@@ -25,6 +26,8 @@ export type BondList =
       supporters: ReturnType<typeof buildSupporters>;
       regions: ReturnType<typeof regionChips>;
       rewardItems: ReturnType<typeof rewardItemIdsBySupporter>;
+      rewardById: ReadonlyMap<number, RewardRow>;
+      groupById: ReadonlyMap<number, RewardGroupRow>;
       retry: () => void;
     };
 
@@ -49,6 +52,8 @@ export function useBondList(manifest: Manifest | undefined): BondList {
       supporters,
       regions: regionChips(areas.value),
       rewardItems: rewardItemIdsBySupporter(supporters, rewards.value, groups.value),
+      rewardById: new Map(rewards.value.map((row) => [row.id, row])),
+      groupById: new Map(groups.value.map((row) => [row.id, row])),
     };
     // 各集合读到后不再变，这里的依赖只是对象身份。
   }, [ready, areas, supports, rewards, groups]);
@@ -81,4 +86,12 @@ export function useRewardItemNames(
         : undefined,
     [enabled, result],
   );
+}
+
+/**
+ * 一个人的喜爱礼物（名称取自 publicItems）。`enabled` 为 false 时不读。礼物集合 5,487 行，一次读全；
+ * 名称用 `useRewardItemNames` 按礼物编号去查（同一个读法）。
+ */
+export function useBondGifts(manifest: Manifest | undefined, enabled: boolean) {
+  return useAllRuleRows("diplomacyGifts", enabled ? manifest : undefined);
 }
