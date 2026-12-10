@@ -22,6 +22,30 @@ const noLoss = {
   crystals: { status: "unknown", value: null },
 } as const;
 
+type Requirements = RuleRows["forgeRecipes"]["requirements"];
+const NO_REQUIREMENTS: Requirements = {
+  characterLevel: { status: "none", value: null },
+  transcend: { status: "none", stage: null, value: null },
+};
+/** 验收样例 84905009（配方 27671）：角色等级 300、超越Ⅱ "0.01"。 */
+const LEVEL_300_II: Requirements = {
+  characterLevel: { status: "inferred", value: 300 },
+  transcend: { status: "inferred", stage: "II", value: "0.01" },
+};
+/** 验收样例 51000644（配方 30027）：295、没有超越条件；超越Ⅰ 是整数文本。 */
+const LEVEL_295: Requirements = {
+  characterLevel: { status: "inferred", value: 295 },
+  transcend: { status: "none", stage: null, value: null },
+};
+const TRANSCEND_I: Requirements = {
+  characterLevel: { status: "inferred", value: 280 },
+  transcend: { status: "inferred", stage: "I", value: "3" },
+};
+const UNKNOWN_LEVELS: Requirements = {
+  characterLevel: { status: "unknown", value: null },
+  transcend: { status: "unknown", stage: null, value: null },
+};
+
 const recipe = (
   id: number,
   main: number,
@@ -29,6 +53,7 @@ const recipe = (
   percent: number,
   failureResult: number | null,
   extra: { item: ItemRef; count: number } | null = null,
+  requirements: RuleRows["forgeRecipes"]["requirements"] = NO_REQUIREMENTS,
 ): RuleRows["forgeRecipes"] => ({
   id,
   mainItem: ref(main),
@@ -54,6 +79,7 @@ const recipe = (
     extra,
     losses: noLoss,
   },
+  requirements,
 });
 const only = (id: number, recipeId: number): RuleRows["itemGrowthLinks"] => ({
   id,
@@ -76,10 +102,10 @@ test.describe("强化各级详情与配方块（结构测试行）", () => {
     fork = buildEquipPackage(databaseSha256);
     chain = buildEquipPackage(databaseSha256, {
       forgeRecipes: [
-        recipe(9701, BATTLE, A, 60, null),
-        recipe(9702, A, B, 50, BATTLE),
-        recipe(9703, B, C, 40, A, { item: ref(SPARE), count: 6 }),
-        recipe(9704, C, D, 35, B),
+        recipe(9701, BATTLE, A, 60, null, null, LEVEL_295),
+        recipe(9702, A, B, 50, BATTLE, null, LEVEL_300_II),
+        recipe(9703, B, C, 40, A, { item: ref(SPARE), count: 6 }, TRANSCEND_I),
+        recipe(9704, C, D, 35, B, null, UNKNOWN_LEVELS),
       ],
       itemGrowthLinks: [only(BATTLE, 9701), only(A, 9702), only(B, 9703), only(C, 9704)],
       // A 由上一阶强化得到：倒着走才知道本件之前有哪几阶
@@ -131,9 +157,28 @@ test.describe("强化各级详情与配方块（结构测试行）", () => {
     await expect(blocks.nth(2).locator(".recipe-failure")).toContainText("失败产物");
     await expect(blocks.nth(2).locator(".recipe-failure")).toContainText("× 6");
     await expect(blocks.nth(1).locator(".recipe-failure .recipe-empty")).toHaveText("—");
-    // 角色等级、超越等级：资料未接入前写「—」
-    await expect(blocks.nth(0).getByTestId("recipe-character-level")).toHaveText("—");
-    await expect(blocks.nth(0).getByTestId("recipe-transcend-level")).toHaveText("—");
+  });
+
+  test("角色等级、超越等级读 requirements：已推算的写数值，没有条件或读不出的写「—」；界面不写证据等级", async ({ page }) => {
+    await mountForge(page, chain);
+    await open(page, A);
+    const level = (index: number) => page.locator(".recipe-block").nth(index).getByTestId("recipe-character-level");
+    const transcend = (index: number) => page.locator(".recipe-block").nth(index).getByTestId("recipe-transcend-level");
+    // 295／没有超越条件；300／超越Ⅱ 0.01（不去尾零）；280／超越Ⅰ 3；两项都读不出
+    await expect(level(0)).toHaveText("295");
+    await expect(transcend(0)).toHaveText("—");
+    await expect(level(1)).toHaveText("300");
+    await expect(transcend(1)).toHaveText("0.01");
+    await expect(level(2)).toHaveText("280");
+    await expect(transcend(2)).toHaveText("3");
+    await expect(level(3)).toHaveText("—");
+    await expect(transcend(3)).toHaveText("—");
+    const text = (await page.getByTestId("recipe-stages").textContent()) ?? "";
+    for (const word of ["inferred", "推算", "未证", "unknown", "未定"]) expect(text).not.toContain(word);
+    // 强化主页同一块也显示
+    await page.goto(`/?item=${A}&tab=strengthen`);
+    await expect(page.getByTestId("recipe-character-level")).toHaveText("300");
+    await expect(page.getByTestId("recipe-transcend-level")).toHaveText("0.01");
   });
 
   test("路线在本件处分叉（强化与升阶）：一阶并排两块，升阶那块标「升阶」；选定方案后才继续往后列", async ({ page }) => {

@@ -122,6 +122,7 @@ test.describe("强化试算：目标阶、路线与随机模拟（结构测试�
         configuredRangePercent: { min: 1, max: 1 },
       },
       failure: { hintCode: 6, hint: null, result: null, extra: null, losses: noLoss },
+      requirements: { characterLevel: { status: "none" as const, value: null }, transcend: { status: "none" as const, stage: null, value: null } },
     });
     const only = (id: number, recipeId: number) => ({
       id,

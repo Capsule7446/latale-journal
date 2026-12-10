@@ -61,26 +61,16 @@ export function recipeRateText(probability: ForgeRecipeRow["probability"]): stri
   return min === max ? `${min}%` : `${min}～${max}%`;
 }
 
-type Requirements = {
-  characterLevel?: { status: string; value: number | null };
-  transcend?: { status: string; stage: "I" | "II" | null; value: string | null };
-};
-
 /**
- * 角色等级、超越等级。读法等契约 journal#72 与导出 wiki-data#69：资料里还没有 `requirements`
- * 时两项都写「—」，不拿 `conditions` 原值猜。
+ * 角色等级、超越等级（契约 journal#72 的 `requirements`，读法 inferred）：已推算的写数值，
+ * `none`（没有该条件）与 `unknown`（读不出）都写「—」，不拿 `conditions` 原值猜。
+ * 超越Ⅱ 的值是原文（如 "0.01"，不去尾零），Ⅰ 是整数文本；界面只写数值，阶与证据等级写进文档。
  */
 export function recipeLevels(recipe: ForgeRecipeRow): { characterLevel: string | null; transcend: string | null } {
-  const requirements = (recipe as { requirements?: Requirements }).requirements;
-  const character = requirements?.characterLevel;
-  const transcend = requirements?.transcend;
+  const { characterLevel, transcend } = recipe.requirements;
   return {
-    characterLevel:
-      character && character.status === "inferred" && character.value !== null
-        ? String(character.value)
-        : null,
-    transcend:
-      transcend && transcend.status === "inferred" && transcend.value !== null ? transcend.value : null,
+    characterLevel: characterLevel.status === "inferred" ? String(characterLevel.value) : null,
+    transcend: transcend.status === "inferred" ? transcend.value : null,
   };
 }
 
