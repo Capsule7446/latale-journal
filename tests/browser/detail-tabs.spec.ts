@@ -194,7 +194,7 @@ test("rules connected: only tabs with a record appear; the tab lives in the URL 
   await page.goto(`/?item=${battle.id}&tab=sources`);
   await expect(selected(page)).toHaveText("获取方式");
   const other = page
-    .locator(`.item-result:not([data-item-id="${battle.id}"])`)
+    .locator(`.item-cell:not([data-item-id="${battle.id}"])`)
     .first();
   const otherName = await other.locator(".game-name").textContent();
   await other.click();

@@ -5,8 +5,9 @@ import type { RunState } from "./use-multi-run.ts";
 const count = (value: number) => value.toLocaleString("zh-CN");
 
 /**
- * 强化、镶嵌、觉醒共用的运行条：「模拟一次」、轮数 + 「模拟多次」、进度、取消。
- * 多次在后台计算；取消后不出半截结果。
+ * 强化、镶嵌、觉醒共用的运行条：「模拟一次」、轮数 + 「模拟多次」、进度、停止。
+ * 多次在后台计算。传了 `onStop`：计算中按钮写「停止」，停止后保留已跑的轮次（2026-12-10）；
+ * 没传则仍是「取消」，取消后不出半截结果。
  */
 export function SimRunBar({
   canRun,
@@ -17,6 +18,8 @@ export function SimRunBar({
   onSingle,
   onMulti,
   onCancel,
+  onStop,
+  multiLabel = "模拟多次",
   note,
 }: {
   canRun: boolean;
@@ -28,6 +31,8 @@ export function SimRunBar({
   onSingle: () => void;
   onMulti: () => void;
   onCancel: () => void;
+  onStop?: () => void;
+  multiLabel?: string;
   note?: string;
 }) {
   const id = useId();
@@ -53,9 +58,15 @@ export function SimRunBar({
               </option>
             ))}
           </select>
-          <button type="button" className="button" disabled={!canRun || running} onClick={onMulti}>
-            模拟多次
-          </button>
+          {onStop && running ? (
+            <button type="button" className="button sim-stop" onClick={onStop}>
+              停止
+            </button>
+          ) : (
+            <button type="button" className="button" disabled={!canRun || running} onClick={onMulti}>
+              {multiLabel}
+            </button>
+          )}
         </span>
         {!canRun && blocked && <span className="muted">{blocked}</span>}
       </div>
@@ -71,9 +82,11 @@ export function SimRunBar({
             <span data-testid="sim-progress-text">
               已完成 {count(run.done)} / {count(run.total)} 轮（{percent}%）
             </span>
-            <button type="button" className="button" onClick={onCancel}>
-              取消
-            </button>
+            {!onStop && (
+              <button type="button" className="button" onClick={onCancel}>
+                取消
+              </button>
+            )}
           </div>
         )}
         {run.status === "cancelled" && (

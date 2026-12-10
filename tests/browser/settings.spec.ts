@@ -327,8 +327,8 @@ test.describe("设置 · 试算只显示对应的外交", () => {
     await dialog(page).getByRole("radiogroup", { name: /玛丽/ }).locator("label", { hasText: "Lv2" }).click();
     await page.keyboard.press("Escape");
 
-    await page.goto(`/?item=${BATTLE}&tab=strengthen&forge-target=1`);
-    await expect(page.locator(".growth-stage").first()).toBeVisible();
+    await page.goto(`/?item=${BATTLE}&tab=strengthen&sub=sim&forge-target=1`);
+    await expect(page.getByTestId("forge-sim-page")).toBeVisible();
     const forge = page.getByTestId("sim-diplomacy");
     await expect(forge).toHaveText(/外交 · 巴尔特 Lv4\s*—/);
     await expect(forge).not.toContainText("玛丽");

@@ -6,16 +6,19 @@ import {
   categoryState,
   categoryTree,
   classOptions,
+  filterCount,
   filterItems,
   pageState,
+  pageWindow,
   placementKeys,
   rangeError,
+  rangeErrors,
   normalize,
   toggleCategory,
 } from "../src/catalog.ts";
 import { assertDocument } from "../contracts/items-v1/validate.mjs";
 import type { Item } from "../src/item-data.ts";
-import { categoryKey } from "../src/item-data.ts";
+import { categoryKey, categoryPath } from "../src/item-data.ts";
 import { readFixture } from "./fixture-package.ts";
 
 const {
@@ -89,10 +92,11 @@ test("pagination normalizes invalid page input and handles no records", () => {
   );
 });
 
-test("real records retain exact IDs and same-name identities in stable numeric order", () => {
+test("search matches names only: an exact ID finds nothing, and same-name identities keep stable numeric order", () => {
   const anchor = items.find((item) => item.id === "84905009");
   assert.ok(anchor);
-  assert.deepEqual(filterItems(items, new URLSearchParams({ q: anchor.id })), [
+  assert.deepEqual(filterItems(items, new URLSearchParams({ q: anchor.id })), []);
+  assert.deepEqual(filterItems(items, new URLSearchParams({ q: anchor.name })), [
     anchor,
   ]);
   assert.deepEqual(
@@ -123,7 +127,7 @@ test("real records retain exact IDs and same-name identities in stable numeric o
   assert.equal(new Set(result.map((item) => item.id)).size, result.length);
 });
 
-test("description search includes only the original producer text when explicitly enabled", () => {
+test("description and other retired search scopes never match", () => {
   const candidate = items.find(
     (item) =>
       item.search.scope === "included" &&
@@ -131,10 +135,14 @@ test("description search includes only the original producer text when explicitl
       !normalize(item.name).includes(normalize(item.description.value)),
   );
   assert.ok(candidate);
-  const query = new URLSearchParams({ q: candidate.description.value });
-  assert.ok(!filterItems(items, query).includes(candidate));
-  query.set("desc", "1");
-  assert.ok(filterItems(items, query).includes(candidate));
+  for (const extra of ["", "&desc=1", "&buff=1&setname=1"])
+    assert.ok(
+      !filterItems(
+        items,
+        new URLSearchParams(`q=${encodeURIComponent(candidate.description.value)}${extra}`),
+      ).includes(candidate),
+      extra,
+    );
 });
 
 const searchable = items.filter((item) => item.search.scope === "included");
@@ -154,14 +162,15 @@ test("items outside search never appear, with or without any filter; unknown sco
     "fixtures cover housing, voucher, locator, seed",
   );
   for (const item of excluded) {
-    assert.deepEqual(run(all, `q=${item.id}`), []);
+    assert.ok(!run(all, `q=${encodeURIComponent(item.name)}`).includes(item.id));
     assert.ok(!run(all, "").includes(item.id));
   }
   assert.equal(run(items, "").length, searchable.length);
   const unknown = other.items.find((item) => item.search.scope === "unknown")!;
   assert.ok(unknown);
-  assert.deepEqual(run(other.items, `q=${unknown.id}`), [unknown.id]);
-  assert.deepEqual(run(other.items, `q=${unknown.id}&cats=${allBags}`), []);
+  const byName = `q=${encodeURIComponent(unknown.name)}`;
+  assert.ok(run(other.items, byName).includes(unknown.id));
+  assert.ok(!run(other.items, `${byName}&cats=${allBags}`).includes(unknown.id));
 });
 
 test("category tree is bag > type > second layer from searchable items only", () => {
@@ -614,4 +623,50 @@ test("class options list every member once, in key order", () => {
     new Set(fixtureClasses.map((option) => option.key)).size,
     fixtureClasses.length,
   );
+});
+
+test("page buttons: no ellipsis up to 5 pages, otherwise first, last and the current neighbours", () => {
+  assert.deepEqual(pageWindow(1, 1), [1]);
+  assert.deepEqual(pageWindow(3, 4), [1, 2, 3, 4]);
+  assert.deepEqual(pageWindow(5, 5), [1, 2, 3, 4, 5]);
+  assert.deepEqual(pageWindow(1, 6), [1, 2, null, 6]);
+  // 只隔一页时直接画出那一页，不用省略号占位。
+  assert.deepEqual(pageWindow(3, 6), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(pageWindow(4, 6), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(pageWindow(4, 8), [1, 2, 3, 4, 5, null, 8]);
+  assert.deepEqual(pageWindow(6, 6), [1, null, 5, 6]);
+  assert.deepEqual(pageWindow(50, 100), [1, null, 49, 50, 51, null, 100]);
+  for (let pages = 1; pages <= 5; pages++)
+    for (let page = 1; page <= pages; page++)
+      assert.ok(!pageWindow(page, pages).includes(null));
+});
+
+test("the condition count treats the category selection as one and ignores stale values", () => {
+  const count = (query: string) => filterCount(items, new URLSearchParams(query));
+  assert.equal(count(""), 0);
+  assert.equal(count("cats=equipment"), 1);
+  assert.equal(count("cats=equipment,consumables"), 1);
+  assert.equal(count("cats=legacy,old%2Fpath"), 0);
+  assert.equal(count("job=gone&exact=maybe&trade=maybe"), 0);
+  assert.equal(count("lvmin=300&limax=3&trade=1&storage=0&initial=1&exact=1"), 6);
+  assert.equal(count("cats=equipment&lvmin=300&job=" + encodeURIComponent(classOptions(items)[0].key)), 3);
+});
+
+test("range errors are reported per field and never rewrite the input", () => {
+  const params = new URLSearchParams("lvmin=60&lvmax=50&limin=x&liimin=1.234");
+  const errors = rangeErrors(params);
+  assert.deepEqual(Object.keys(errors).sort(), ["li", "lii", "lv"]);
+  assert.match(errors.lv!, /最低值不能大于最高值/);
+  assert.equal(params.toString(), "lvmin=60&lvmax=50&limin=x&liimin=1.234");
+  assert.deepEqual(rangeErrors(new URLSearchParams("lvmin=1&lvmax=2")), {});
+});
+
+test("the category path starts at the item type, skips unnamed layers and never writes the bag", () => {
+  const path = (id: string) => categoryPath(items.find((item) => item.id === id)!);
+  assert.equal(path("84905009"), "战斗物品 / 武器 / 雨伞");
+  assert.equal(path("751601"), "时装 / 上衣");
+  assert.equal(path("9776001"), "战斗物品 / 武器");
+  assert.equal(path("1044408"), "消耗");
+  assert.equal(path("1986300"), "怪物图鉴");
+  for (const item of items) assert.ok(!categoryPath(item).includes("装备栏"));
 });

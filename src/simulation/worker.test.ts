@@ -108,6 +108,40 @@ test("controller: cancel mid-run emits cancelled and never a result", async () =
   assert.ok(lastProgress.type === "progress" && lastProgress.done < 100_000);
 });
 
+test("controller: stop mid-run keeps the finished rounds as the result (stopped)", async () => {
+  let stopSent = false;
+  const messages = await drive(
+    (all) => all.some(terminal),
+    (send, all) => {
+      if (all.length === 0) send(run({ config: endless, rounds: 100_000 }));
+      else if (!stopSent && all.some((m) => m.type === "progress" && m.done > 0)) {
+        stopSent = true;
+        send({ type: "stop", id: 1 });
+      }
+    },
+  );
+  const last = messages.at(-1)!;
+  assert.equal(last.type, "done");
+  if (last.type !== "done") return;
+  assert.equal(last.stopped, true);
+  assert.ok(last.stats.rounds > 0 && last.stats.rounds < 100_000, `rounds ${last.stats.rounds}`);
+  // 停止发出时已跑的轮数，不会比最后一次进度少。
+  const lastProgress = messages.filter((m) => m.type === "progress").at(-1)!;
+  assert.ok(lastProgress.type === "progress" && lastProgress.done <= last.stats.rounds);
+});
+
+test("controller: progress carries stats of the rounds run so far while a long run goes on", async () => {
+  const messages = await drive(
+    (all) => all.some(terminal),
+    (send, all) => {
+      if (all.length === 0) send(run({ config: endless, rounds: 20_000 }));
+    },
+  );
+  const partials = messages.flatMap((m) => (m.type === "progress" && m.partial ? [m.partial] : []));
+  assert.ok(partials.length > 0, "跑得久时带已跑轮次的统计");
+  assert.ok(partials.every((p) => p.rounds > 0 && p.rounds < 20_000));
+});
+
 test("controller: results never follow a cancel, even if it arrives late in the run", async () => {
   // 取消紧跟在 run 之后同步发出：第一个时间片结束后必须停下。
   const out: WorkerResponse[] = [];

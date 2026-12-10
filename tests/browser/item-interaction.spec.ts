@@ -109,19 +109,18 @@ async function gateSimulationDone(page: Page) {
   });
 }
 
-const FORGE = "tab=strengthen&forge-plan=9301&forge-target=1";
+const FORGE = "tab=strengthen&sub=sim&forge-plan=9301&forge-target=1";
 const open = async (page: Page, query = FORGE) => {
   await page.goto(`/?item=${BATTLE}&${query}`);
   await expect(page.locator("#detail-title")).toBeVisible();
 };
 const params = (page: Page) => new URL(page.url()).searchParams;
 const runBar = (page: Page) => page.getByTestId("sim-run-bar");
-const multi = (page: Page) => runBar(page).getByRole("button", { name: "模拟多次" });
+const multi = (page: Page) => runBar(page).getByRole("button", { name: "开始计算" });
 const rounds = (page: Page, value: string) => runBar(page).getByLabel("轮数").selectOption(value);
 const historyCount = (page: Page) => page.getByTestId("sim-history-count");
 const priceInput = (page: Page, material: number) =>
-  page.locator(".sim-settings .price-row").filter({ hasText: String(material) }).locator("input");
-const settingsSummary = (page: Page) => page.locator(".sim-settings-details > summary").first();
+  page.locator(`.sim-material-table input[data-material="${material}"]`);
 const itemLink = (page: Page) => page.locator(`a[data-item-ref="${PREVIEWED}"]`).first();
 const preview = (page: Page) => page.locator(`[data-item-preview="${PREVIEWED}"]`);
 const overflow = (page: Page) =>
@@ -142,7 +141,7 @@ test.describe("道具详情整体交互（桌面）", () => {
     const transport = await mount(page, easy);
     await open(page);
 
-    const list = page.locator(".results-panel");
+    const list = page.locator(".items-results");
     const detail = page.locator(".detail-inner");
     await expect(list).toBeVisible();
     const narrow = (await detail.boundingBox())!.width;
@@ -172,7 +171,7 @@ test.describe("道具详情整体交互（桌面）", () => {
     expect(errors).toEqual([]);
   });
 
-  test("验收 2：1,000 轮有进度、分布图、一条历史；改单价两处一致；取消不留半截结果", async ({ page }) => {
+  test("验收 2：1,000 轮有进度、分布图、一条历史；改单价后旧结果标明与设置不符", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await gateSimulationDone(page);
@@ -182,11 +181,12 @@ test.describe("道具详情整体交互（桌面）", () => {
 
     await rounds(page, "1000");
     await multi(page).click();
-    // 进行中：有进度和取消，按钮不能重复点
+    // 进行中：有进度，按钮换成「停止」，不能重复开始
     await expect(page.getByTestId("sim-progress")).toBeVisible();
     await expect(page.getByTestId("sim-progress-text")).toContainText("1,000");
-    await expect(page.getByRole("button", { name: "取消" })).toBeVisible();
-    await expect(multi(page)).toBeDisabled();
+    await expect(page.getByRole("button", { name: "停止" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "取消" })).toHaveCount(0);
+    await expect(multi(page)).toHaveCount(0);
     await expect(page.getByTestId("sim-multi-result")).toHaveCount(0);
     await openGate(page);
 
@@ -204,25 +204,20 @@ test.describe("道具详情整体交互（桌面）", () => {
     await expect(page.locator(".history-list li").first()).toContainText("多次 1,000 轮");
     await expect(page.locator(".history-list li").first()).toContainText("+1");
 
-    // 单价是全局设置：在镶嵌标签填，回强化标签看到同一个数
-    await page.getByRole("tab", { name: "镶嵌" }).click();
-    await page.locator(".sim-settings-details summary").first().click();
+    // 单价在材料表里当场填：旧结果还在，但标明与当前设置不符，不悄悄换数
+    await expect(page.getByTestId("sim-stale")).toHaveCount(0);
     await priceInput(page, MATERIAL_A).fill("100");
-    await page.getByRole("tab", { name: "强化" }).click();
-    await settingsSummary(page).click();
-    await expect(priceInput(page, MATERIAL_A)).toHaveValue("100");
-    // 改了设置：旧结果还在，但标明与当前设置不符，不悄悄换数
     await expect(page.getByTestId("sim-multi-result")).toBeVisible();
     await expect(page.getByTestId("sim-stale")).toBeVisible();
 
-    // 历史跨标签是同一份；清空只清当前道具
+    // 历史清空只清当前道具
     await page.getByRole("button", { name: "清空历史" }).click();
     await expect(historyCount(page)).toHaveText("0 / 50");
     await expect(page.getByTestId("sim-history-empty")).toBeVisible();
     expect(errors).toEqual([]);
   });
 
-  test("验收 2：取消后显示已取消、没有结果也没有历史", async ({ page }) => {
+  test("验收 2：计算中离开试算页等同取消，完成消息迟到也不出结果、不进历史；回来可以再跑", async ({ page }) => {
     await gateSimulationDone(page);
     await mount(page, easy);
     await open(page);
@@ -230,14 +225,12 @@ test.describe("道具详情整体交互（桌面）", () => {
     await multi(page).click();
     await expect(page.getByTestId("sim-progress")).toBeVisible();
     await expect(page.getByTestId("sim-progress-text")).toContainText("10,000");
-    await page.getByRole("button", { name: "取消" }).click();
-    await expect(page.getByTestId("sim-cancelled")).toBeVisible();
-    await expect(page.getByTestId("sim-progress")).toHaveCount(0);
-    await expect(page.getByTestId("sim-multi-result")).toHaveCount(0);
-    await expect(historyCount(page)).toHaveText("0 / 50");
-    // 取消后即使完成消息迟到也不出结果；可以立刻再跑
+    await page.getByTestId("sub-back").click();
+    await expect(page.getByTestId("forge-sim-page")).toHaveCount(0);
     await openGate(page);
     await page.waitForTimeout(300);
+    await page.getByTestId("entry-sim").click();
+    await expect(page.getByTestId("forge-sim-page")).toBeVisible();
     await expect(page.getByTestId("sim-multi-result")).toHaveCount(0);
     await expect(historyCount(page)).toHaveText("0 / 50");
     await expect(multi(page)).toBeEnabled();
@@ -321,6 +314,7 @@ test.describe("道具详情整体交互（桌面）", () => {
     expect(Object.fromEntries(shared.searchParams)).toEqual({
       item: String(BATTLE),
       tab: "strengthen",
+      sub: "sim",
       "forge-plan": "9301",
       "forge-target": "1",
     });
@@ -387,6 +381,7 @@ test.describe("道具详情整体交互（320px 手机）", () => {
 
     // 回强化：长按名字出预览（触摸），抬手不跳转；点「打开详情」才去
     await page.getByRole("tab", { name: "强化" }).click();
+    await expect(page.locator(".recipe-card")).toHaveCount(1); // 换标签回到强化主页
     const link = itemLink(page);
     await link.scrollIntoViewIfNeeded();
     const box = (await link.boundingBox())!;
@@ -403,7 +398,7 @@ test.describe("道具详情整体交互（320px 手机）", () => {
     await expect(page).toHaveURL(new RegExp(`item=${PREVIEWED}`));
     await page.goBack();
     await expect(page.locator("#detail-title")).toHaveText("吴刚猛男斧头");
-    expect(params(page).get("forge-target")).toBe("1");
+    await expect(page.locator(".recipe-card")).toHaveCount(1);
 
     // 轻点（没到长按时间）直接跳转，不出预览
     const again = itemLink(page);
