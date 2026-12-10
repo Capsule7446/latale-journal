@@ -3,6 +3,8 @@ import { ChevronRight, PackageOpen } from "lucide-react";
 import { BeautyPage } from "./BeautyPage";
 import { BondPage } from "./bond/BondPage";
 import { Empty, Loading, Pager, Retry } from "./components";
+import { KIND_BY_AREA } from "./fashion/categories";
+import { FashionPage } from "./FashionPage";
 import { Filters } from "./Filters";
 import { HomePage } from "./HomePage";
 import { ItemDetails } from "./ItemDetails";
@@ -101,6 +103,17 @@ export function App() {
         />
       ) : area === "beauty" ? (
         <BeautyPage
+          items={items}
+          manifest={data.release?.manifest}
+          params={params}
+          update={update}
+          statusText={statusText}
+          itemsUnavailable={unavailable}
+        />
+      ) : area in KIND_BY_AREA ? (
+        <FashionPage
+          key={area}
+          kind={KIND_BY_AREA[area]!}
           items={items}
           manifest={data.release?.manifest}
           params={params}

@@ -43,12 +43,12 @@ export const FEATURES: readonly Feature[] = [
   { id: "quests", label: "任务", group: "data", unit: "条", online: true },
   { id: "bond", label: "羁绊", group: "growth", unit: "位支援者", online: true },
   { id: "beauty", label: "美容", group: "outfit", unit: "款", online: true },
-  { id: "damage", label: "伤害数字", group: "outfit", unit: "款", online: false },
-  { id: "card", label: "个人名片", group: "outfit", unit: "款", online: false },
-  { id: "mount", label: "坐骑", group: "outfit", unit: "款", online: false },
-  { id: "motion", label: "动作美化", group: "outfit", unit: "款", online: false },
-  { id: "weaponSkin", label: "武器皮肤", group: "outfit", unit: "款", online: false },
-  { id: "footEffect", label: "脚底特效", group: "outfit", unit: "款", online: false },
+  { id: "damage", label: "伤害数字", group: "outfit", unit: "款", online: true },
+  { id: "card", label: "个人名片", group: "outfit", unit: "款", online: true },
+  { id: "mount", label: "坐骑", group: "outfit", unit: "款", online: true },
+  { id: "motion", label: "动作美化", group: "outfit", unit: "款", online: true },
+  { id: "weaponSkin", label: "武器皮肤", group: "outfit", unit: "款", online: true },
+  { id: "footEffect", label: "脚底特效", group: "outfit", unit: "款", online: true },
 ];
 
 export const onlineFeatures = (): Feature[] => FEATURES.filter((feature) => feature.online);
