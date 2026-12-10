@@ -43,7 +43,10 @@ const rich = {
     prerequisites: [{ slot: 3, questId: 114001385, state: 'missing' }], // 目标任务不存在：保留编号，不链接
     completionLimits: [{ slot: 5, questId: 100310, state: 'resolved', limit: 3, self: true }],
   },
-  giver: { text: text('样例·领取文字'), place: text('样例·领取地点'), candidates: [{ npcId: 103, name: text('样例·NPC').value }, { npcId: 2041, name: null }] },
+  giver: { text: text('样例·领取文字'), place: text('样例·领取地点'), candidates: [
+    { npcId: 103, name: text('样例·NPC').value, positions: [{ x: 120, y: 480 }, { x: 2210, y: 365 }] }, // 多处摆放：每处一条，按 MAPEVENT 行序
+    { npcId: 2041, name: null, positions: [] }, // 有编号、没有摆放：空数组，不是 (0, 0)
+    { npcId: 194001050, name: text('样例·NPC乙').value, positions: [{ x: 640, y: 1355 }] }] }, // 一处摆放
   goals: { completeness: 'partial', unparsedSlots: [3], items: [
     { slot: 1, missionType: 3, kind: 'holdItem', item: resolved(1001), count: 1 },
     { slot: 2, missionType: 1, kind: 'kill', mobId: 810000292, mobName: '样例·怪物', count: 10 }] },
@@ -121,6 +124,9 @@ export const validVariants = [
   { collection: 'quests', why: '经验为 0 与经验为空分开', row: withQuest(q => { q.rewards.tiers[0].experience = '0'; q.rewards.tiers[0].ely = 0; }) },
   { collection: 'quests', why: '道具槽未知（编号 0 却有数量）', row: withQuest(q => { q.acquisition = [{ slot: 1, item: { state: 'unknown', id: null }, count: 1 }]; }) },
   { collection: 'quests', why: '概率原值缺省为 null（0 不展示）', row: withQuest(q => { q.rewards.tiers[0].probability = null; }) },
+  { collection: 'quests', why: '提交 NPC 已解析、一处摆放', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 194001050, name: '样例·NPC乙', positions: [{ x: 640, y: 1355 }] }; }) },
+  { collection: 'quests', why: '提交 NPC 已解析、没有摆放：空数组（页面写“—”）', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 24710002, name: null, positions: [] }; }) },
+  { collection: 'quests', why: '提交 NPC 已解析、多处摆放', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 103, name: '样例·NPC', positions: [{ x: 120, y: 480 }, { x: 2210, y: 365 }] }; }) },
 ];
 
 // 典型错误：每条都必须被 assertRow 拒绝。
@@ -144,6 +150,14 @@ export const invalidSamples = [
   { collection: 'quests', why: '地点只放原文字，不含地图名', row: withQuest(q => { q.giver.place = { state: 'present', value: '样例', mapName: '样例·地图' }; }) },
   { collection: 'quests', why: '领取候选 NPC 按编号升序、不合并', row: withQuest(q => { q.giver.candidates.reverse(); }) },
   { collection: 'quests', why: '候选 NPC 字段是 npcId／name，不是原表列', row: withQuest(q => { q.giver.candidates[0] = { npc_id: 103, name: 'x' }; }) },
+  { collection: 'quests', why: '领取候选必须带 positions（没有摆放写空数组，不省略）', row: withQuest(q => { delete q.giver.candidates[0].positions; }) },
+  { collection: 'quests', why: '领取候选摆放不带地图名（只有 x／y）', row: withQuest(q => { q.giver.candidates[0].positions[0].mapName = '样例·地图'; }) },
+  { collection: 'quests', why: '坐标未知不写 null：没有摆放用空数组', row: withQuest(q => { q.giver.candidates[0].positions = [{ x: null, y: null }]; }) },
+  { collection: 'quests', why: '坐标是整数，不是字符串', row: withQuest(q => { q.giver.candidates[0].positions[0].x = '640'; }) },
+  { collection: 'quests', why: '摆放缺 y', row: withQuest(q => { q.giver.candidates[0].positions = [{ x: 640 }]; }) },
+  { collection: 'quests', why: '已解析的提交 NPC 必须带 positions', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 194001050, name: null }; }) },
+  { collection: 'quests', why: '定义缺失的提交 NPC 没有可查摆放，不带 positions', row: withQuest(q => { q.submission.npc.positions = []; }) },
+  { collection: 'quests', why: '未配置的提交 NPC 不带 positions', row: withQuest(q => { q.submission.npc = { state: 'unconfigured', id: null, name: null, positions: [] }; }) },
   { collection: 'quests', why: '未配置的提交 NPC 不带编号', row: withQuest(q => { q.submission.npc = { state: 'unconfigured', id: 5, name: null }; }) },
   { collection: 'quests', why: '原文 present 不能是空串（空原文用 empty）', row: withQuest(q => { q.purpose = { state: 'present', value: '' }; }) },
   { collection: 'quests', why: '不收未证的原表字段（如 _Quest_Kind）', row: withQuest(q => { q.questKind = 3; }) },

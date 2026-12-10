@@ -92,15 +92,31 @@
 | `chainId` | 所属任务链 `chains.id`；没有链边为 `null`。有已解析的前置或后续就必须有 |
 | `purpose`、`note` | 原目的、任务级补充说明（`_Mission_Note1`，不绑定目标槽；字面“0”视为未配置）。`Text`：`present` 带原文；`empty` 原文为空，不补写，页面隐藏 |
 | `conditions` | 领取条件，见下表 |
-| `giver` | `text` 原领取文字；`place` 原领取地点文字；`candidates` 领取候选 NPC（`npcId`、`name`）。按 NPC 编号逐个列出，不合并同名；名称与原文字不同时两边都显示；没有候选的只显示原文字，不推断领取方 |
+| `giver` | `text` 原领取文字；`place` 原领取地点文字；`candidates` 领取候选 NPC（`npcId`、`name`、`positions`）。按 NPC 编号逐个列出，不合并同名；名称与原文字不同时两边都显示；没有候选的只显示原文字，不推断领取方。`positions` 见下“NPC 坐标” |
 | `goals` | 完成目标，见下表 |
 | `acquisition` | 领取所得：`slot`、`item`、`count` |
 | `consumption` | 提交消耗。`pairedGoalSlot` 仅在同任务、同道具、同数量的「所需道具」目标上标对应；数量不同的分开显示；所需道具目标不自动推出扣除 |
-| `submission` | `text` 原提交文字；`place` 原提交地点文字；`npc`：`unconfigured`／`resolved`（`id`、`name`）／`missing`（定义缺失，保留 `id`）；`remoteFlag` 为 `_Complete_Remote` 原值，只证明配置标记，不证明游戏端执行方式 |
+| `submission` | `text` 原提交文字；`place` 原提交地点文字；`npc`：`unconfigured`／`resolved`（`id`、`name`、`positions`）／`missing`（定义缺失，保留 `id`）；`remoteFlag` 为 `_Complete_Remote` 原值，只证明配置标记，不证明游戏端执行方式 |
 | `cityNameRaw` | `_City_Name` 原值；名称证不出，**页面不展示** |
 | `rewards` | 分档奖励，见下表 |
 | `dungeons` | 相关副本：`dungeonId`、`name`、`basis`（`targetMonsterConfigured` 目标怪物在副本刷怪里；`requiredItemKnownDrop` 所需道具是该副本怪物的任务掉落）。空数组只表示没有证据路径，**不是**与副本无关，也不是“不可重复” |
 | `successors` | 直接后续（出边并集：他人前置的反向边＋`explicitNext`），`state=missing` 的目标保留编号不链接 |
+
+**NPC 坐标 `positions`（J#49）**
+
+出现在 `giver.candidates[]` 与 `submission.npc`（仅 `state=resolved`），类型 `Array<{ x, y }>`，`x`、`y` 为整数（`MAPEVENT._PosX`、`_PosY` 原值，单位不换算）。
+
+| 情况 | 表达 |
+| --- | --- |
+| 一处摆放 | 一个元素，如 194001050 → `[{ "x": 640, "y": 1355 }]` |
+| 多处摆放 | 每处摆放一个元素，按 `MAPEVENT._RowId` 升序；不去重、不合并相同坐标 |
+| NPC 有编号、没有摆放 | 空数组 `[]`（如 24710002）；页面写「—」。**未知不写 0**，也不写 `null`、`{x:0,y:0}` |
+| `submission.npc` 为 `unconfigured`／`missing` | 没有可查的 NPC，**不带** `positions` 字段（带上即拒绝） |
+
+- 来源：`MAPEVENT` 中 `_EventType=1` 的行，`_EventTypeID` 是 NPC 编号。不用 `QUEST_PS._QuestNpc_X/Y{1,2}`：wiki-data#17 证明它与 NPC 实际摆放冲突，覆盖的任务也少。
+- 不带地图名，也不带 StageID／MapID：沿用 2026-12-05 裁决（wiki-data#17），地点只显示原地点文字。
+- 排序依赖 `_RowId`，包里不保存它，校验器只能核对结构；顺序由生产者保证，由 wiki-data 的导出测试核对。
+- `positions` 必填，按下文“兼容与版本”属于结构变化，旧读取方会拒绝新包；应用尚未部署，沿用 `quests-v1`，不升格式版本。
 
 **领取条件 `conditions`**
 
@@ -169,7 +185,7 @@
 ## 生成与契约内容身份
 
 - `node contracts/quests-v1/build.mjs` 由 [model.mjs](model.mjs) 生成 [schema.json](schema.json)、[types.d.ts](types.d.ts)、[validate.d.mts](validate.d.mts) 并打印身份；`--check` 检查生成文件未漂移。生成文件不手改。
-- 固定文件清单：`README.md`、`build.mjs`、`model.mjs`、`samples.mjs`、`schema.json`、`shape.mjs`、`types.d.ts`、`validate.d.mts`、`validate.mjs`。按文件名 ASCII 排序，逐个计算原始字节 SHA-256，形成每行 `<文件SHA256>  <文件名>\n`，对整段 UTF-8 文本再算 SHA-256，即契约内容身份（`build.mjs` 末行输出，`npm run check:quests-contract` 复算）。来源提交另行锁定，不写入本目录以免自引用。
+- 固定文件清单：`README.md`、`build.mjs`、`model.mjs`、`samples.mjs`、`schema.json`、`shape.mjs`、`types.d.ts`、`validate.d.mts`、`validate.mjs`。按文件名 ASCII 排序，逐个计算原始字节 SHA-256，形成每行 `<文件SHA256>  <文件名>\n`，对整段 UTF-8 文本再算 SHA-256，即契约内容身份（`build.mjs` 末行输出，`npm run check:quests-contract` 复算）。来源提交另行锁定，不写入这九个文件以免自引用：契约内容身份与契约提交记录在 [LOCK.md](LOCK.md)（不在清单内，同 icons-v1），供 wiki-data 锁版本；`npm run check:quests-contract` 核对身份可复算、锁定提交里的文件字节与当前一致，且 `src/quests/quests-contract-lock.ts` 与 LOCK.md 相同。契约文件再有改动须重新锁定；合并只能快进，squash 或变基会使提交号失效。
 - [samples.mjs](samples.mjs) 是契约自带的**结构样本**：一个整包合法样本、补充变体、逐条单点破坏的错误样本和整包错误样本。编号取自真实任务，文字一律是“样例·”占位，不是游戏资料，不进可浏览包；可浏览正例须来自资料仓库同版本真实导出。
 - Schema 是标准 JSON Schema 2020-12，只使用 `$ref`、`enum`、`type`、`pattern`、`minLength`、`minimum`、`maximum`、`minItems`、`maxItems`、`items`、`required`、`properties`、`additionalProperties`、`anyOf`。排序、联动、引用闭合等业务规则只在 [validate.mjs](validate.mjs) 中，外部校验器无法替代。
 

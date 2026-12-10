@@ -1,4 +1,4 @@
-import { nonneg, pos, between, S, NonEmpty, Null, Decimal, Dec2, Hash, Commit, enm, opt, union, list, obj, tag, define } from './shape.mjs';
+import { I, nonneg, pos, between, S, NonEmpty, Null, Decimal, Dec2, Hash, Commit, enm, opt, union, list, obj, tag, define } from './shape.mjs';
 
 export const formatVersion = 'quests-v1';
 export const gameVersion = '11.2.1.1';
@@ -86,16 +86,21 @@ export const Conditions = define('Conditions', obj({
 }));
 
 // ---- 领取方与提交方（R5：只放原地点文字，不含地图名／链接）-----------------------------------------------------
+// NPC 摆放坐标：MAPEVENT 中 _EventType=1 且 _EventTypeID 为该 NPC 编号的行，每处摆放一条，按 MAPEVENT._RowId 升序。
+// 空数组＝NPC 有编号但没有摆放（页面写“—”），不是 (0, 0)。不带地图名、StageID／MapID（沿用 2026-12-05 裁决）。
+// 不用 QUEST_PS._QuestNpc_X/Y（wiki-data#17：与 NPC 实际摆放冲突）。
+export const NpcPosition = define('NpcPosition', obj({ x: I, y: I }));
 export const Giver = define('Giver', obj({
   text: Text, // _NPC_Info1 原文字
   place: Text, // _Place_Info1 原地点文字
   // 经 NPC 任务菜单列表得到的候选；按 NPC 编号逐个列，不合并同名；没有候选只显示原文字，不推断领取方。
-  candidates: list(obj({ npcId: pos, name: opt(NonEmpty) })),
+  candidates: list(obj({ npcId: pos, name: opt(NonEmpty), positions: list(NpcPosition) })),
 }));
 export const Submission = define('Submission', obj({
   text: Text, // _NPC_Info2 原文字
   place: Text, // _Place_Info2 原地点文字
-  npc: union(tag('unconfigured', { id: Null, name: Null }), tag('resolved', { id: pos, name: opt(NonEmpty) }), tag('missing', { id: pos, name: Null })),
+  // unconfigured／missing 没有可查的 NPC，不带 positions；resolved 带 positions（可为空数组）。
+  npc: union(tag('unconfigured', { id: Null, name: Null }), tag('resolved', { id: pos, name: opt(NonEmpty), positions: list(NpcPosition) }), tag('missing', { id: pos, name: Null })),
   remoteFlag: enm(0, 1), // _Complete_Remote 原值；游戏端执行语义未证
 }));
 
