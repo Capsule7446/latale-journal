@@ -1,23 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXPANDED_KEY, readExpanded, shareUrl } from "../src/detail-layout.ts";
+import { shareUrl } from "../src/detail-layout.ts";
 import { readRulePicks, writeRulePicks } from "../src/routes.ts";
-
-test("展开状态：只认本机存的 1，存储不可用按没展开", () => {
-  assert.equal(readExpanded({ getItem: (key) => (key === EXPANDED_KEY ? "1" : null), setItem() {} }), true);
-  assert.equal(readExpanded({ getItem: () => "0", setItem() {} }), false);
-  assert.equal(readExpanded({ getItem: () => null, setItem() {} }), false);
-  assert.equal(
-    readExpanded({
-      getItem() {
-        throw new Error("denied");
-      },
-      setItem() {},
-    }),
-    false,
-  );
-  assert.equal(readExpanded(null), false);
-});
 
 test("分享链接：只带道具、标签、目标阶和所选方案；不带筛选、页码、展开的路线", () => {
   const params = new URLSearchParams(

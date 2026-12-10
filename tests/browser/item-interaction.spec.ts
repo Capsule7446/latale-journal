@@ -123,6 +123,8 @@ const priceInput = (page: Page, material: number) =>
   page.locator(`.sim-material-table input[data-material="${material}"]`);
 const itemLink = (page: Page) => page.locator(`a[data-item-ref="${PREVIEWED}"]`).first();
 const preview = (page: Page) => page.locator(`[data-item-preview="${PREVIEWED}"]`);
+// 详情卡自己是滚动容器（页面被锁住），滚动位置看卡片，不看 window。
+const cardScroll = (page: Page) => page.locator("#item-dialog").evaluate((node) => node.scrollTop);
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -135,37 +137,29 @@ test.describe("道具详情整体交互（桌面）", () => {
   const openGate = (page: Page) =>
     page.evaluate(() => (window as unknown as { __openSimGate: () => void }).__openSimGate());
 
-  test("验收 1：展开收起列表，切到分解仍是全宽，刷新保持展开；没有查询 API 请求", async ({ page }) => {
+  test("验收 1：详情是 960 宽的弹出卡，遮罩模糊；切标签、刷新还原 ?item=&tab=；没有「展开」；没有查询 API 请求", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const transport = await mount(page, easy);
     await open(page);
 
-    const list = page.locator(".items-results");
-    const detail = page.locator(".detail-inner");
-    await expect(list).toBeVisible();
-    const narrow = (await detail.boundingBox())!.width;
-
-    await page.getByRole("button", { name: "展开" }).click();
-    await expect(page.locator(".site-content.detail-expanded")).toHaveCount(1);
-    await expect(list).toBeHidden();
-    expect((await detail.boundingBox())!.width).toBeGreaterThan(narrow);
-    await expect(page.getByRole("button", { name: "收起" })).toBeVisible();
+    const card = page.locator(".item-modal");
+    await expect(card).toBeVisible();
+    expect((await card.boundingBox())!.width).toBe(960);
+    const overlay = await page.locator(".item-modal-overlay").evaluate((node) => {
+      const style = getComputedStyle(node);
+      return { background: style.backgroundColor, blur: style.backdropFilter };
+    });
+    expect(overlay.background).toBe("rgba(32, 35, 42, 0.38)");
+    expect(overlay.blur).toBe("blur(4px)");
+    await expect(page.getByRole("button", { name: /^(展开|收起)$/ })).toHaveCount(0);
 
     await page.getByRole("tab", { name: "分解" }).click();
     expect(params(page).get("tab")).toBe("breakdown");
-    await expect(list).toBeHidden();
-    await expect(page.locator(".site-content.detail-expanded")).toHaveCount(1);
-
     await page.reload();
     await expect(page.locator("#detail-title")).toBeVisible();
-    await expect(page.locator(".site-content.detail-expanded")).toHaveCount(1);
-    await expect(list).toBeHidden();
-
-    await page.getByRole("button", { name: "收起" }).click();
-    await expect(list).toBeVisible();
-    await page.reload();
-    await expect(page.locator(".site-content.detail-expanded")).toHaveCount(0);
+    expect(params(page).get("tab")).toBe("breakdown");
+    await expect(page.getByRole("tab", { name: "分解" })).toHaveAttribute("aria-selected", "true");
 
     expect(transport.apiCalls).toEqual([]);
     expect(errors).toEqual([]);
@@ -257,10 +251,10 @@ test.describe("道具详情整体交互（桌面）", () => {
 
     // 滚到结果附近再点名字
     await page.getByTestId("sim-distribution").scrollIntoViewIfNeeded();
-    const before = await page.evaluate(() => scrollY);
+    const before = await cardScroll(page);
     expect(before).toBeGreaterThan(50);
     await itemLink(page).evaluate((anchor) => (anchor as HTMLElement).scrollIntoView({ block: "center" }));
-    const clicked = await page.evaluate(() => scrollY);
+    const clicked = await cardScroll(page);
     await itemLink(page).click();
     await expect(page).toHaveURL(new RegExp(`item=${PREVIEWED}`));
     expect(params(page).get("forge-plan")).toBeNull();
@@ -272,7 +266,7 @@ test.describe("道具详情整体交互（桌面）", () => {
     await expect(page.locator("#forge-target")).toHaveValue("1");
     await expect(page.getByTestId("sim-multi-result")).toHaveAttribute("data-rounds", "1000");
     await expect(page.getByTestId("sim-distribution")).toBeVisible();
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(clicked - 120);
+    await expect.poll(() => cardScroll(page)).toBeGreaterThan(clicked - 120);
     await expect(historyCount(page)).toHaveText("1 / 50");
 
     await page.goForward();
@@ -333,7 +327,6 @@ test.describe("道具详情整体交互（桌面）", () => {
       await expect(other.getByTestId("sim-multi-result")).toHaveCount(0);
       await expect(other.getByTestId("sim-result")).toHaveCount(0);
       await expect(historyCount(other)).toHaveText("0 / 50");
-      await expect(other.locator(".site-content.detail-expanded")).toHaveCount(0);
       expect(errors).toEqual([]);
     } finally {
       await fresh.close();
