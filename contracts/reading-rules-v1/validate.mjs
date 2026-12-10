@@ -28,7 +28,11 @@ const part = obj({ path: S, bytes: positive, sha256: sha, count: positive, first
 export const manifestShape = obj({ formatVersion: enm(formatVersion), dataVersion: sha, gameVersion: enm('11.2.1.1'),
   kind: enm('workspace-candidate', 'versioned-export'), databaseSha256: sha, archiveSha256: sha,
   contractSha256: sha, contractCommit: opt(commit), producerSha256: sha, producerCommit: opt(commit),
+  // J#95：装扮六类的「列出款数」（口径见 README 的 J#95 一节）。伤害数字与脚底特效同属 decorations，故不能用集合行数代替。
+  listedCounts: obj({ damage: nonnegative, footEffect: nonnegative, card: nonnegative, mount: nonnegative, motion: nonnegative, weaponSkin: nonnegative }),
   collections: list(obj({ name: enm(...collectionNames), count: nonnegative, parts: list(part) })) });
+// 列出款数对应的集合：每类的列出款数不会超过它所读集合的总行数（伤害数字＋脚底特效合计不超过 decorations）。
+const listedSources = { decorations: ['damage', 'footEffect'], nameCardAppearances: ['card'], mountAppearances: ['mount'], motionDecorations: ['motion'], weaponAppearances: ['weaponSkin'] };
 export const chunkShape = name => obj({ formatVersion: enm(formatVersion), collection: enm(name), rows: list(collections[name]) });
 
 const compiled = new WeakMap();
@@ -80,6 +84,8 @@ export function assertManifest(m) {
       last = p.last; total += p.count;
     });
     requireValue(total === count, `coverage differs: ${name}`);
+    const kinds = listedSources[name];
+    if (kinds) requireValue(kinds.reduce((sum, k) => sum + m.listedCounts[k], 0) <= count, `listed count exceeds rows: ${name}`);
   });
   return m;
 }

@@ -2,7 +2,7 @@
 
 与 `items-v1` 独立的格式。当前是供两仓验证的契约，是否已冻结须看生产者锁中的真实来源提交，不能用工作区内容冒充已发布版本。
 
-- `manifest.json` 描述一个游戏版本、契约与生产内容身份、各集合的总数及分页。`dataVersion=SHA256(UTF8(versionInput(manifest)))`。`workspace-candidate` 不允许作为正式发布依据；只有 `versioned-export` 才携带已提交的契约与生产代码身份。应用不自动切换到候选。
+- `manifest.json` 描述一个游戏版本、契约与生产内容身份、各集合的总数及分页，以及装扮六类的「列出款数」`listedCounts`（J#95）。`dataVersion=SHA256(UTF8(versionInput(manifest)))`。`workspace-candidate` 不允许作为正式发布依据；只有 `versioned-export` 才携带已提交的契约与生产代码身份。应用不自动切换到候选。
 - 集合文件为 `集合名/页序号.json`；一页最多 1024 条（除末页外每页满 1024 条；`itemUses`、`petPotentials`、`petFormationLinks`、`beautyStyles` 例外，按字节分页、单页 ≤ 1 MiB，见「R2 修订」「R3 修订」），每个集合按数值业务 `id` 严格递增。分页索引按首末 ID 定位，ID 不要求连续。一次读取固定同一版本。`read.mjs` 的 `openRules(readBytes, dataVersion, contractSha256)` 验清单，`find(集合,id)` 与 `page(集合,页序号)` 校验字节长度、哈希、结构和顺序后返回资料；读取失败不能显示为未配置。
 - `publicItems` 是**同一快照**的公开道具身份字典，不是对旧 `items-v1` 补行。受类型约束的道具引用中，`resolved` 只能指向本包字典，非零断链 `missing` 保留 ID，被公开过滤的目标 `excluded` 不暴露 ID，未配置的可空槽为 `null`。其他实体 ID 的命名空间由所在集合与字段决定。没有当前状态、没有玩家价格、没有服务端随机判定。
 - A–E 的字段描述符分别在 `economy.mjs`、`enchant.mjs`、`growth.mjs`、`world.mjs`、`systems.mjs`；`build.mjs` 由这些描述符生成 `schema.json` 和 `types.d.ts`，`validate.mjs` 在两边共用。封闭结构不接收未声明字段；精确的大整数用十进制字符串。原始材料数量、品质、失败结果和效果配置不替代玩家资格；显示模型不称为服内实际概率。`consumableBuffSlots.randomDraw` 只在四选一随机效果行出现：`basis` 恒为 `inferred`，按“依次判定、后者覆盖”（第 k 项 = 本项原值/10000 × 之后各项失败概率，整数精确计算，四舍五入两位小数）推算，须标“推算”并同时显示 `configuredRaw`，不是官方公示或实测概率。2026-12-05 裁决：该字段保留在契约中但**不在界面展示**（随机效果只显示 `itemUseEffects`/`growthEffects` 的配置率原值），不做破坏性升级。
@@ -421,3 +421,33 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 读法（wiki-data#65，`inferred`）：条件 1／365＝角色等级，要求 `Value1`＞0 且 `Value2`＝0；`Value1`＝0 是歧义（11.2.1.1 共 202 条），写 `unknown`。条件 1／578＝超越等级：`Value1`＜10000 为超越Ⅰ（整数），≥10000 为超越Ⅱ，取 `LIMIT_EXP2[Value1]._SLv_String` 原文。没有该轴的槽写 `none`。其他条件槽（如 4／1）不读，只在 `conditions` 保留。
 
 样例：配方 27671（主件 84905009）→ 角色等级 300、超越Ⅱ `"0.01"`；配方 30027（主件 51000644）→ 角色等级 295、超越 `none`。`samples.mjs` 另有超越Ⅰ（`"125"`）加角色等级 `unknown`、超越 `unknown` 两行；`invalidSamples` 覆盖缺 `requirements`、角色等级 0、`ok` 状态、`none` 带值、超越缺阶段、值写成数字、超越Ⅰ带小数、`unknown` 带阶段。测试：`tests/forge-requirements-contract.test.mjs`。页面不改（强化试算和配方块由前端 #58 实现）。
+
+## J#95 修订（2026-12-11，journal#95）：清单的装扮「列出款数」
+
+资料包清单 `manifest.json` 新增必填顶层字段 `listedCounts`，给首页显示装扮各功能的条数，**不用为数条数而加载约 2 MB 的装扮资料行**。不升格式版本，理由同 J#40：应用 `applicationReady: false`、没有部署，不存在装着旧契约的 PWA；清单是封闭结构，旧清单缺该字段过不了 `assertManifest`，须由资料仓库重锁契约后重导（与其余待导出的契约变更合并为一次重锁）。页面（`src/`）不改，首页读清单计数另开步骤。
+
+| 字段 | 取值 | 对应集合 |
+|---|---|---|
+| `listedCounts.damage` | 非负整数：伤害数字 | `decorations`，`type` 为 1 |
+| `listedCounts.footEffect` | 非负整数：脚底特效 | `decorations`，`type` 为 2 |
+| `listedCounts.card` | 非负整数：个人名片 | `nameCardAppearances` |
+| `listedCounts.mount` | 非负整数：坐骑 | `mountAppearances` |
+| `listedCounts.motion` | 非负整数：动作美化 | `motionDecorations` |
+| `listedCounts.weaponSkin` | 非负整数：武器皮肤 | `weaponAppearances` |
+
+美容（`beautyStyles`）不在此列：首页的美容条数沿用集合总数。
+
+**口径**（与前端现行算法 `src/fashion/categories.ts` 的 `toEntries` 一致，装扮页列出什么、首页就数什么）：
+
+1. 一律排除 `isDefault` 为 `true` 的基础款／基本款。
+2. 个人名片另排除 `view` 不是 1 的行（游戏里不显示）。名片的「基本」是 `randomType` 1 的真实款式，不是 `isDefault`，照常计入。
+3. 伤害数字与脚底特效同属 `decorations`，按 `type` **分开计数**，两项各自独立；二者不能合并成集合行数，也不能用 `decorations` 的 `count` 代替。
+4. 其余三类（坐骑、动作美化、武器皮肤）只排除基础款。
+
+**读不出写什么**：六项都是必填非负整数，**没有 `null`**，也不写 0 冒充未知：清单要求全部集合齐全，列出款数总能由对应集合算出。生产者算不出时不应导出清单。读取端遇到旧清单（缺字段）是校验失败，由前端按「—」处理，不当成 0。
+
+**校验**（`assertManifest`）：每项不超过其集合的总行数，伤害数字＋脚底特效合计不超过 `decorations` 的行数；这只是防呆，**不证明数字正确**。数字的正确性由 wiki-data 独立核对与前端算法一致（11.2.1.1 现数：伤害数字 127、脚底特效 20、名片 1089、坐骑 137、动作 263、武器皮肤 1655，**以 wiki-data 实测为准**，本节数字只作参照）。
+
+**dataVersion**：`versionInput` 在原有内容后追加 `[damage, footEffect, card, mount, motion, weaponSkin]` 六个整数（固定顺序），列出款数因此参与 `dataVersion`，改任何一项版本都变。
+
+测试：`tests/listed-counts-contract.test.mjs`（缺字段／缺一项／多余字段被拒、非整数与负数被拒、合计超行数被拒、六项各自参与版本）；`tests/reading-contract.test.mjs` 的空清单带六项 0。

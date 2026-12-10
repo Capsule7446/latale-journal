@@ -10,6 +10,7 @@ const zero='0'.repeat(64);
 function emptyManifest() {
   const m={formatVersion,dataVersion:zero,gameVersion:'11.2.1.1',kind:'workspace-candidate',databaseSha256:zero,
     archiveSha256:zero,contractSha256:zero,contractCommit:null,producerSha256:zero,producerCommit:null,
+    listedCounts:{damage:0,footEffect:0,card:0,mount:0,motion:0,weaponSkin:0},
     collections:collectionNames.map(name=>({name,count:0,parts:[]}))};
   m.dataVersion=hash(versionInput(m));return m;
 }

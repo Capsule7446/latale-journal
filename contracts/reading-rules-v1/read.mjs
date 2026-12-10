@@ -3,7 +3,9 @@ import { assertManifest, assertChunk, formatVersion } from './validate.mjs';
 export function versionInput(m) {
   return JSON.stringify([formatVersion,m.gameVersion,m.kind,m.databaseSha256,m.archiveSha256,m.contractSha256,
     m.contractCommit,m.producerSha256,m.producerCommit,m.collections.map(c => [c.name,c.count,
-      c.parts.map(p => [p.path,p.count,p.first,p.last,p.bytes,p.sha256])])]);
+      c.parts.map(p => [p.path,p.count,p.first,p.last,p.bytes,p.sha256])]),
+    // J#95：追加在末尾，固定顺序（伤害数字、脚底特效、名片、坐骑、动作、武器外观）。
+    [m.listedCounts.damage,m.listedCounts.footEffect,m.listedCounts.card,m.listedCounts.mount,m.listedCounts.motion,m.listedCounts.weaponSkin]]);
 }
 const hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2,'0')).join('');
 const digest = async bytes => hex(await globalThis.crypto.subtle.digest('SHA-256', bytes));
