@@ -38,7 +38,7 @@ export const contractSha256 = sha256(
 
 type Rows = { [K in keyof RuleRows]?: RuleRows[K][] };
 type Slice = {
-  source: Omit<RuleManifest, "dataVersion" | "collections">;
+  source: Omit<RuleManifest, "dataVersion" | "collections" | "listedCounts">;
   scope: string;
   collections: Rows;
 };
@@ -117,11 +117,22 @@ export function buildRulesPackage(
     }
     return { name, count: rows.length, parts };
   });
+  // J#95: 列出款数 by the contract rule (README「J#95 修订」), counted over the fixture's own rows.
+  const decorations = (slice.collections.decorations ?? []).filter((r) => !r.isDefault);
+  const listedCounts = {
+    damage: decorations.filter((r) => r.type === 1).length,
+    footEffect: decorations.filter((r) => r.type === 2).length,
+    card: (slice.collections.nameCardAppearances ?? []).filter((r) => !r.isDefault && r.view === 1).length,
+    mount: (slice.collections.mountAppearances ?? []).filter((r) => !r.isDefault).length,
+    motion: (slice.collections.motionDecorations ?? []).filter((r) => !r.isDefault).length,
+    weaponSkin: (slice.collections.weaponAppearances ?? []).filter((r) => !r.isDefault).length,
+  };
   const manifest = {
     ...slice.source,
     ...override,
     formatVersion: "reading-rules-v1",
     dataVersion: "",
+    listedCounts,
     collections,
   } as RuleManifest;
   if (!override.contractSha256) manifest.contractSha256 = contractSha256;
