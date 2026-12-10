@@ -66,8 +66,8 @@ export default {
   // J#52（wiki-data#63）：cooldownGroupId＝ITEM._ItemCoolTimeID（本件所在的冷却组）；cooldownApplyGroupId＝ITEM._CoolTimeApplyID1（使用本件后锁住的组）。
   // 原表 0＝没有组，写 null（这是读到了「没有」，不是未知；itemUseEffects 行只在读到道具行时才出，所以 null 不会混进未读出）。组编号是正整数。
   // 同组＝一件的 cooldownApplyGroupId 等于另一件的 cooldownGroupId：用了本件，cooldownGroups[cooldownApplyGroupId].members 里的道具都进入冷却。
-  // 两个都是 null（586 件消耗品有冷却时间但无组）或只有 cooldownApplyGroupId（8 件只锁别的组，自己不在任何组）时界面按「没有同组道具」处理。
-  // 第二冷却槽 _CoolTime2／_CoolTimeApplyID2 在 11.2.1.1 道具表里全空，不导出。
+  // 两个都是 null（有冷却时间但无组，11.2.1.1 共 612 件：消耗品栏 457＋装备栏 1／3 155）或只有 cooldownApplyGroupId（8 件只锁别的组，自己不在任何组）时界面按「没有同组道具」处理。
+  // 第二冷却槽：_CoolTime2 全空；_CoolTimeApplyID2 有 1 件非零（170196724，值 5），不导出。
   itemUseEffects: row({ cooldownTenthsOfSecond: opt(I), cooldownGroupId: opt({ ...I, minimum: 1 }), cooldownApplyGroupId: opt({ ...I, minimum: 1 }), validityHours: opt(I),
     grantedSkills: list(obj({ slot: I, skillId: I, level: I })),
     effects: list(obj({ slot: I, effectId: I, effectType: I, cancelsSameKind: B })),
