@@ -3,7 +3,7 @@ import { PackageOpen } from "lucide-react";
 import type { ItemRef, RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { GameIcon } from "../../icons/GameIcon";
 import { useRuleRow } from "../../use-reading-rules";
-import { ItemRefView, useTabEnv } from "./rule-data";
+import { ItemRefView, itemRef, useTabEnv } from "./rule-data";
 
 /* ---------------------------------------------------------------------------------------------
  * 配方块（评审第十五、十六节；J#58）：强化、升阶、强化各级详情、获取方式「由升阶得到」共用。
@@ -35,6 +35,10 @@ export function MaterialRow({ item, count }: { item: ItemRef | null; count?: num
     </li>
   );
 }
+
+/** 模拟里的材料键（道具 ID 字符串；非公开道具用 `hidden:<槽>`）转成道具引用，非公开的写「—」。 */
+export const keyRef = (key: string): ItemRef =>
+  /^\d+$/.test(key) ? itemRef(Number(key)) : { id: null, state: "excluded" };
 
 /** 一列材料行；空列表写「—」。 */
 export function MaterialRows({

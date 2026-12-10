@@ -742,7 +742,9 @@ legend {
   position: fixed;
   z-index: 40;
   box-sizing: border-box;
-  width: min(420px, calc(100vw - 16px));
+  /* 面板固定 204 宽（journal#41）：浮窗只比面板宽出内边距；套装面板并排时两块加起来也放得下。 */
+  width: max-content;
+  max-width: min(440px, calc(100vw - 16px));
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -2061,7 +2063,14 @@ legend {
 }
 
 /* ---- 详情「展示」标签：游戏道具面板（src/item-show） ----
-   面板照游戏的深色提示框画，名称颜色取自资料，不随站点深浅主题变化。 */
+   面板照游戏提示框画（2026-12-10 定稿，journal#41）：宽 204 居中（手机也是 204）、描边 2 px、圆角 3、
+   内边距 上 10／左右 5／下 6、字 12 px、行高 15 px，空行也是 15 px。
+   颜色取自资料 panelColors（品质、要求、四状态、套装），由 ItemShow／SetPanel 写在元素上；
+   资料没给的颜色不写，文字保持面板正文色。
+   【占位】下面三项在客户端里没查到（panelColors.panel.* 为 unknown：皮肤是 PNG；字体字号未证），
+   先用原型值，查到后替换，不是游戏事实：
+     底色 #fff、描边色 #315597、字体宋体系。
+   面板不随站点深浅主题变化：深色主题下仍是白底。 */
 .item-show {
   display: flex;
   flex-direction: column;
@@ -2076,68 +2085,58 @@ legend {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
+  justify-content: center;
   gap: 14px;
 }
 .game-panel {
-  --panel-text: #ececf1;
-  --panel-muted: #9d9da8;
-  --panel-requirement: #ff6b6b;
-  --panel-set: #c58cff;
-  flex: 1 1 280px;
-  min-width: 0;
-  max-width: 420px;
-  padding: 14px 16px;
-  border: 1px solid #3a3a46;
-  border-radius: 8px;
-  background: #1b1b24;
+  --panel-text: #000; /* 占位：原说明、属性、特效的 panelColors.rows.* 为黑或 unknown */
+  --panel-muted: #5f6368; /* 界面自己的说明（资料未接入、说明缺失），不是游戏文字 */
+  box-sizing: border-box;
+  flex: none;
+  width: 204px;
+  padding: 10px 5px 6px;
+  border: 2px solid #315597; /* 占位 */
+  border-radius: 3px;
+  background: #fff; /* 占位 */
   color: var(--panel-text);
+  font-family: SimSun, NSimSun, "宋体", serif; /* 占位 */
   font-size: 12px;
-  line-height: 1.8;
+  line-height: 15px;
+  overflow-wrap: anywhere;
 }
-.game-panel.set-panel {
-  flex-basis: 260px;
+/* 名称、[类型 - 种类]、品质三行居中紧挨着；其后每一段前空一行。 */
+.game-panel > * {
+  margin: 0;
 }
-.game-panel > * + * {
-  margin-top: 6px;
+.game-panel > :not(.game-name, .show-type, .show-quality) {
+  margin-top: 15px;
 }
 .game-panel h3.game-name {
-  margin: 0;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
+  text-align: center;
   color: var(--panel-text);
 }
+.game-panel .show-type,
+.game-panel .show-quality {
+  text-align: center;
+}
 .game-panel ul {
-  margin: 0;
   padding: 0;
   list-style: none;
 }
 .game-panel .muted,
-.game-panel .show-note,
-.game-panel .original-text {
+.game-panel .show-note {
   color: var(--panel-muted);
 }
-.game-panel .show-note {
-  font-size: 11px;
-}
 .game-panel .show-error {
-  color: #ff9baa;
+  color: #b42b45;
 }
 .game-panel .button {
   margin-left: 6px;
   min-height: 24px;
   padding: 0 8px;
   font-size: 11px;
-}
-.show-type,
-.show-quality {
-  margin: 0;
-  color: var(--panel-muted);
-}
-.show-requirements {
-  color: var(--panel-requirement);
-}
-.show-requirements [data-state="unknown"] {
-  color: var(--panel-muted);
 }
 .show-lines > li {
   padding: 0;
@@ -2147,51 +2146,29 @@ legend {
   display: block;
   white-space: pre-line;
 }
-.show-effect-description {
-  color: var(--panel-muted);
-}
 .show-states {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 12px;
-  margin: 8px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid #343440;
-  color: var(--panel-muted);
-  font-size: 11px;
+  gap: 0 8px;
 }
-.show-description {
-  margin: 0;
-  font-size: 12px;
+.game-panel .original-text {
+  line-height: 15px;
 }
 .set-panel .show-set-tiers {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-.show-set-pieces {
-  display: block;
-  color: var(--panel-muted);
-}
-.show-set-full {
-  margin-top: 10px;
+  gap: 0;
 }
 .show-set-full-title {
-  margin: 0 0 2px;
+  margin: 0;
   font-size: 12px;
-  color: var(--panel-set);
+  font-weight: 400;
 }
 .show-below {
   max-width: 760px;
 }
 .show-below > p {
   margin: 0;
-}
-@media (max-width: 640px) {
-  .game-panel {
-    max-width: none;
-    flex-basis: 100%;
-  }
 }
 
 /* 装扮（J#64、J#65）：美容页与其余装扮类别共用。尺寸取自评审记录第二十七、二十八、三十、三十二节；
@@ -3457,6 +3434,213 @@ section.quest-tier {
   .sub-back {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* ───────── J#59 镶嵌、觉醒词条、试算子页、分解、材料（评审第六、七、八节） ───────── */
+.sub-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.sub-head .sim-mode {
+  margin-left: auto;
+}
+/* 右上角「非洗练／洗练」：分段切换，当前项蓝字蓝框，置灰项透明度 0.38。 */
+.sim-mode {
+  display: inline-flex;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.sim-mode-option {
+  min-height: 44px;
+  min-width: 64px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sim-mode-option[data-selected] {
+  background: var(--accent);
+  color: var(--primary);
+}
+.sim-mode-option[data-disabled] {
+  opacity: 0.38;
+  cursor: default;
+}
+.sim-mode-option[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+/* 镶嵌：属性行（名称｜增量条｜满级累计｜成功率），整行是进试算的链接。 */
+.enchant-counts {
+  margin-bottom: 16px;
+}
+.enchant-head,
+.enchant-row-link {
+  display: grid;
+  grid-template-columns: minmax(96px, 1.2fr) minmax(120px, 2fr) minmax(96px, 1.2fr) 96px;
+  column-gap: 16px;
+  align-items: center;
+}
+.enchant-head {
+  padding: 0 16px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.enchant-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.sub-link.enchant-row-link {
+  display: grid;
+  justify-content: stretch;
+  min-height: 52px;
+  padding: 4px 16px;
+  border-radius: 8px;
+  border-color: var(--border);
+  text-align: left;
+  font-weight: 400;
+  color: var(--foreground);
+}
+.enchant-name {
+  font-weight: 600;
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
+.enchant-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  min-width: 24px;
+}
+.enchant-bar i {
+  flex-basis: 0;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.enchant-total,
+.enchant-rate {
+  font-variant-numeric: tabular-nums;
+}
+.sim-log {
+  margin-top: 8px;
+}
+.sim-log summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.sim-log ol {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
+}
+.sim-section {
+  display: grid;
+  gap: 8px;
+}
+.sim-section > h4 {
+  margin: 0;
+  font-size: 15px;
+}
+/* 觉醒词条：阶段下划线标签、材料／Ely／条数门槛各占一行、白底描边胶囊。 */
+.stage-tablist {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+.stage-tab {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 2px;
+  border-bottom: 2px solid transparent;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+}
+.stage-tab[data-hovered] {
+  color: var(--primary);
+}
+.stage-tab[data-selected] {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+  font-weight: 600;
+}
+.stage-tab[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.awakening-facts {
+  margin: 0;
+}
+.awakening-facts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+.awakening-facts dt {
+  color: var(--muted-foreground);
+}
+.awakening-facts dd {
+  margin: 0;
+  text-align: right;
+}
+.awakening-entry {
+  display: flex;
+  justify-content: flex-end;
+  margin: 12px 0 16px;
+}
+.sub-link.sub-link-capsule {
+  background: var(--background);
+  border-color: var(--input);
+  color: var(--primary);
+}
+.used-flow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 719px) {
+  /* 手机：每行名称在上，增量条、满级累计、成功率在下一行三等分；表头隐藏。 */
+  .enchant-head {
+    display: none;
+  }
+  .sub-link.enchant-row-link {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 4px;
+    padding: 8px 12px;
+  }
+  .enchant-name {
+    grid-column: 1 / -1;
+  }
+  .awakening-facts > div {
+    align-items: flex-start;
+    padding: 4px 0;
+  }
+  .sub-head .sim-mode {
+    margin-left: 0;
+  }
+  .sub-head {
+    flex-wrap: wrap;
   }
 }
 

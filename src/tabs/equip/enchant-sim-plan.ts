@@ -79,6 +79,41 @@ export function buildChains(
   return [...chains.values()].sort((a, b) => a.group - b.group);
 }
 
+export interface ChainSummary {
+  /** 每级的数值增量（Lv.1 是初始范围，之后是每次累加的范围），按等级升序。 */
+  levels: { level: number; increment: { min: number; max: number } }[];
+  /** 满级累计：各级增量的下限之和～上限之和。 */
+  total: { min: number; max: number };
+  /** 各级成功率（配置区间，百分数）的最低～最高。 */
+  rate: { min: number; max: number };
+}
+
+/**
+ * 镶嵌主页「每个属性一行」要的概要：从最低起点按默认选择逐级走到头，
+ * 取每级增量、满级累计和成功率范围。没有可走的规则时返回 null。
+ */
+export function summarizeChain(chain: SimChain): ChainSummary | null {
+  const start = startLevels(chain)[0];
+  if (start === undefined) return null;
+  const path = walk(chain, start);
+  if (path.length === 0) return null;
+  const levels = path.map((rule) => ({
+    level: rule.level,
+    increment: rule.kind === "addOption" ? rule.option.initialRange : rule.option.operationRange,
+  }));
+  return {
+    levels,
+    total: {
+      min: levels.reduce((sum, { increment }) => sum + increment.min, 0),
+      max: levels.reduce((sum, { increment }) => sum + increment.max, 0),
+    },
+    rate: {
+      min: Math.min(...path.map((rule) => rule.operation.probabilityRange.min)),
+      max: Math.max(...path.map((rule) => rule.operation.probabilityRange.max)),
+    },
+  };
+}
+
 /** 可选的初始等级：有规则从该等级起步。 */
 export const startLevels = (chain: SimChain): number[] =>
   [...chain.byFrom.keys()].sort((a, b) => a - b);

@@ -462,6 +462,8 @@ test("the filter panel works from the keyboard alone", async ({ page }) => {
   await mountFixture(page, fixture);
   await page.goto("/?area=items");
   const toggle = page.getByRole("button", { name: "分类与条件", exact: true });
+  // 版本载入前按钮是禁用的，回车不会生效；等可用再按。
+  await expect(toggle).toBeEnabled();
   await toggle.focus();
   await page.keyboard.press("Enter");
   await expect(panel(page)).toBeVisible();

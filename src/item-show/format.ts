@@ -16,6 +16,48 @@ export function nameColorCss(color: Panel["nameColor"]) {
 }
 
 /**
+ * Panel colours (`panelColors`, global row id 1) come from the client's tooltip code. An entry
+ * that is `unknown` has no value: the page then sets no colour at all (never a default shade).
+ */
+export type PanelColors = RuleRows["panelColors"];
+type ColorEntry = PanelColors["kind"];
+
+export function colorCss(entry: ColorEntry | undefined) {
+  if (!entry || entry.status === "unknown") return undefined;
+  const { red, green, blue } = entry.value;
+  return `rgb(${red}, ${green}, ${blue})`;
+}
+
+/** The quality tier's colour; tiers the package does not carry (0, 6 and up) have none. */
+export function qualityColorCss(colors: PanelColors | undefined, quality: number | null) {
+  if (quality === null) return undefined;
+  return colorCss(colors?.quality.find((tier) => tier.quality === quality)?.color);
+}
+
+/**
+ * Name colour: the item's own `_NameColor` when it has one; otherwise it follows the quality
+ * tier colour (`panelColors.nameDefault`, inferred). No evidence either way → no colour.
+ */
+export function itemNameColorCss(
+  panel: Pick<Panel, "nameColor" | "quality">,
+  colors: PanelColors | undefined,
+) {
+  const own = nameColorCss(panel.nameColor);
+  if (own) return own;
+  return colors?.nameDefault.follows === "quality"
+    ? qualityColorCss(colors, panel.quality)
+    : undefined;
+}
+
+/** Colour of one of the three permission states (交易／破坏／存仓) and the auction state. */
+export function stateColorCss(
+  colors: PanelColors | undefined,
+  state: "allowed" | "forbidden" | "unknown",
+) {
+  return state === "unknown" ? undefined : colorCss(colors?.state[state]);
+}
+
+/**
  * One attribute line from the client template (`" 所有属性 %+d"`, `" 技能冷却时间减少 %+d‰"`).
  * The template already carries its unit, so a per-mille value stays ‰ and a percentage stays
  * the client's ％; nothing is converted. Only the single integer placeholder is replaced.
@@ -37,12 +79,16 @@ export function typeKindLabel(typeLabel: string | null, kindLabel: string | null
 }
 
 /**
- * Quality exists only for the equipment bag. `null` quality: not shown at all. A quality code
- * whose client name could not be read is shown as such rather than invented.
+ * The whole quality row is the client string of that tier (`panelStrings.quality`, "品质：传说");
+ * `qualityLabel` is only the tier name. Quality is exported for every item (J#53). A quality or
+ * string the package could not read is "—", never a guess and never 0.
  */
-export function qualityText(panel: Pick<Panel, "quality" | "qualityLabel">) {
-  if (panel.quality === null) return null;
-  return panel.qualityLabel ?? `品质 ${panel.quality}（名称未读出）`;
+export function qualityText(
+  panel: Pick<Panel, "quality">,
+  strings: RuleRows["panelStrings"] | undefined,
+) {
+  if (panel.quality === null) return "—";
+  return strings?.quality.find((tier) => tier.quality === panel.quality)?.text ?? "—";
 }
 
 export type RequirementLine =

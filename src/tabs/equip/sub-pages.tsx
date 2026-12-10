@@ -21,12 +21,15 @@ export function SubLink({
   patch = {},
   children,
   testId,
+  className = "sub-link",
 }: {
   sub: SubPage;
   /** 进入时一并写进网址的参数，如试算要带上本标签的方案。 */
   patch?: Record<string, string | null>;
   children: ReactNode;
   testId?: string;
+  /** 默认是普通入口；觉醒的「洗练试算」用胶囊（`sub-link sub-link-capsule`），镶嵌的属性行用 `enchant-row-link`。 */
+  className?: string;
 }) {
   const { params, update } = useTabEnv();
   const next = new URLSearchParams(params);
@@ -37,7 +40,7 @@ export function SubLink({
   }
   return (
     <Link
-      className="sub-link"
+      className={className}
       href={`?${next}`}
       data-testid={testId}
       onPress={() => {
