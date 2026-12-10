@@ -61,6 +61,10 @@ test.describe("装扮六类", () => {
 
   test("入口：首页六张卡的条数、全部功能、装扮导航，查询 API 不可达也不请求", async ({ page }) => {
     const transport = await mount(page, rules);
+    const requested: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes(RULES_PREFIX)) requested.push(new URL(request.url()).pathname);
+    });
     await page.goto("/");
     for (const [id, label, kind] of [
       ["damage", "伤害数字", "damage"],
@@ -78,6 +82,17 @@ test.describe("装扮六类", () => {
     await expect(page.locator("#home-card-motion")).toContainText("263 款");
     await expect(page.locator("#home-card-weaponSkin")).toContainText("1,655 款");
     await expect(page.locator("#home-card-footEffect")).toContainText("20 款");
+    // 条数读清单的 listedCounts：首页读过清单，但没有请求任何装扮资料分片（J#95）。
+    expect(requested.some((path) => path.endsWith("manifest.json"))).toBe(true);
+    for (const name of [
+      "decorations",
+      "nameCardAppearances",
+      "mountAppearances",
+      "motionDecorations",
+      "weaponAppearances",
+      "weaponSkinGroups",
+    ])
+      expect(requested.filter((path) => path.includes(`/${name}/`)), name).toEqual([]);
     await page.locator("#home-card-damage").click();
     await expect(page).toHaveURL(/\?area=damage$/);
     await page.locator("#shell-nav-all").click();
@@ -447,13 +462,13 @@ test("资料包读取失败：显示错误并可重试，不当作没有款", as
   await expect(page.locator(".results-heading h2")).toHaveText("共 137 款");
 });
 
-test("没有这一类资料（集合为空）：页面写「—」，首页卡片条数写「—」，不写 0、不写资料未接入", async ({ page }) => {
+test("没有这一类资料（集合为空）：页面写「—」，首页卡片读清单的真实 0 款，不写资料未接入", async ({ page }) => {
   const rules = buildFashionPackage(fixture.manifest.databaseSha256, (edit) => {
     edit.mountAppearances.length = 0;
   });
   await mount(page, rules);
   await page.goto("/");
-  await expect(page.locator("#home-card-mount")).toContainText("—");
+  await expect(page.locator("#home-card-mount")).toContainText("0 款");
   await expect(page.locator("#home-card-damage")).toContainText("127 款");
   await page.goto("/?area=mount");
   await expect(page.locator("#data-status")).toHaveText("—");
