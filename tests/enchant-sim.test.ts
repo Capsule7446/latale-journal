@@ -10,6 +10,7 @@ import {
   hasAlternatives,
   hasRateRange,
   reachableTargets,
+  summarizeChain,
   startLevels,
   walk,
 } from "../src/tabs/equip/enchant-sim-plan.ts";
@@ -43,6 +44,8 @@ const op = (id: number, patch: Partial<Operation>): Operation => ({
   failureText: null,
   resultOptionId: null,
   resultState: "none",
+  probability: { basis: "unverified", modifierRaw: 0, shape: "fixed" },
+  durabilityCost: { status: "unknown", value: null },
   ...patch,
 });
 const option = (id: number, group: number, level: number, patch: Partial<Option> = {}): Option => ({
@@ -337,4 +340,34 @@ test("计划校验：断链、不升级、起点 Lv.0 却累加、数值区间�
     () => validatePlan(plan({ stages: [{ ...stages[0]!, valueRange: { min: 5, max: 1 } }] })),
     /数值区间/,
   );
+});
+
+test("镶嵌主页概要：每级增量、满级累计、成功率最低～最高；没有规则返回 null", () => {
+  const summary = summarizeChain(chainOf([RULE_1, RULE_782]))!;
+  // Lv.1 取初始范围，Lv.2 取每次累加范围
+  assert.deepEqual(summary.levels, [
+    { level: 1, increment: { min: 1, max: 1 } },
+    { level: 2, increment: { min: 3, max: 3 } },
+  ]);
+  assert.deepEqual(summary.total, { min: 4, max: 4 });
+  assert.deepEqual(summary.rate, { min: 5, max: 95 });
+  // 只有第二级规则（起点 Lv.1）：从该起点走，只有一级
+  const only = summarizeChain(chainOf([RULE_782]))!;
+  assert.deepEqual(only.levels.map((entry) => entry.level), [2]);
+  assert.deepEqual(only.rate, { min: 95, max: 95 });
+});
+
+test("单轮操作日志：逐级记录次数与结果；装备损坏记在损坏的那一级；多轮不记", () => {
+  const done = runSocket({ plan: plan(), rounds: 1, seed: 1 });
+  assert.deepEqual(done.log, [
+    { fromLevel: 0, level: 1, attempts: 1, outcome: "success" },
+    { fromLevel: 1, level: 2, attempts: 1, outcome: "success" },
+  ]);
+  const broken = runSocket({
+    plan: plan({ stages: plan().stages.map((stage) => ({ ...stage, chance: 0 })) }),
+    rounds: 1,
+    seed: 1,
+  });
+  assert.deepEqual(broken.log, [{ fromLevel: 0, level: 1, attempts: 1, outcome: "destroyed" }]);
+  assert.equal(runSocket({ plan: plan(), rounds: 5, seed: 1 }).log, undefined);
 });

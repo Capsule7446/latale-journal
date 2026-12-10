@@ -33,14 +33,30 @@ export function formatPercentRange(min: number, max: number): string {
 
 const trimSeconds = (value: number) => Number(value.toFixed(2));
 
-/** 原值 ÷10 = 秒，最多两位小数；满 60 秒写分（120.5 秒 → 2 分 0.5 秒）。 */
+/**
+ * 原值 ÷10 = 秒，最多两位小数，自动进位：不满 60 秒写「N 秒」；整分写「N 分钟」，否则「N 分 M 秒」；
+ * 满一小时写「N 小时」「N 小时 M 分」（有零头再接「S 秒」）。
+ */
 export function formatDuration(tenthsOfSecond: number): string {
   const seconds = trimSeconds(tenthsOfSecond / 10);
   if (seconds < 60) return `${seconds} 秒`;
-  const minutes = Math.floor(seconds / 60);
-  const rest = trimSeconds(seconds - minutes * 60);
-  return rest === 0 ? `${minutes} 分` : `${minutes} 分 ${rest} 秒`;
+  if (seconds < 3600) {
+    const minutes = Math.floor(seconds / 60);
+    const rest = trimSeconds(seconds - minutes * 60);
+    return rest === 0 ? `${minutes} 分钟` : `${minutes} 分 ${rest} 秒`;
+  }
+  const hours = Math.floor(seconds / 3600);
+  const afterHours = trimSeconds(seconds - hours * 3600);
+  const minutes = Math.floor(afterHours / 60);
+  const rest = trimSeconds(afterHours - minutes * 60);
+  return [`${hours} 小时`, minutes > 0 ? `${minutes} 分` : "", rest > 0 ? `${rest} 秒` : ""]
+    .filter(Boolean)
+    .join(" ");
 }
+
+/** 冷却时间：0 或没有写「—」，其余同 {@link formatDuration}。 */
+export const formatCooldown = (tenthsOfSecond: number | null) =>
+  tenthsOfSecond === null || tenthsOfSecond <= 0 ? "—" : formatDuration(tenthsOfSecond);
 
 /** Effect duration: raw 1 means "takes effect instantly" and is written as — (PANELS 一). */
 export const formatEffectDuration = (tenthsOfSecond: number) =>
@@ -51,19 +67,29 @@ export const formatValidity = (hours: number) => `${formatCount(hours)} 小时`;
 /** Set bonus tier k (slot, 1-based) needs k+1 pieces (PANELS 三 套装). */
 export const piecesForPartialSlot = (slot: number) => slot + 1;
 
-// Value placeholders seen in client templates: printf-style and brace-style.
-const TOKEN = /%(?:\d+\$)?[dsfi]|\{\d+\}/g;
+// Value placeholders seen in client templates: printf-style (`%d`, `%+d` with the sign flag, which
+// the real client strings use) and brace-style.
+const TOKEN = /%(?:\d+\$)?\+?[dsfi]|\{\d+\}/g;
 const countTokens = (template: string) => template.match(TOKEN)?.length ?? 0;
+
+/** `%+d` always writes the sign: a non-negative number (or a range starting with a digit) gets "+". */
+const withSign = (token: string, value: number | string) => {
+  const text = String(value);
+  return token.includes("+") && /^\d/.test(text) ? `+${text}` : text;
+};
 
 /**
  * Fills a client template with values in order. A template without placeholders is not
  * rewritten: the values follow it unchanged. Template/unit absence is reported by the caller.
+ * `%%` after substitution is a literal percent sign (printf), so `%+d%%` reads `+3%`.
  */
 export function fillTemplate(template: string, values: readonly (number | string)[]): string {
   const tokens = countTokens(template);
   if (tokens === 0) return `${template} ${values.join("～")}`;
   let next = 0;
-  return template.replace(TOKEN, () => String(values[Math.min(next++, values.length - 1)]));
+  return template
+    .replace(TOKEN, (token) => withSign(token, values[Math.min(next++, values.length - 1)]))
+    .replace(/%%/g, "%");
 }
 
 /** `rangeTemplate` with min/max; one placeholder carries the whole range, none appends it. */
@@ -84,7 +110,7 @@ export function fillRange(
 export function templateName(template: string | null): string | null {
   if (!template) return null;
   const name = template
-    .replace(/\s*[+\-－]?\s*(?:%(?:\d+\$)?[dsfi]|\{\d+\})\s*[%‰]?\s*$/u, "")
+    .replace(/\s*[+\-－]?\s*(?:%(?:\d+\$)?\+?[dsfi]|\{\d+\})\s*(?:%%|[%‰])?\s*$/u, "")
     .trim();
   return name || template;
 }

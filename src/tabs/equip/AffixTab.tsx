@@ -148,10 +148,14 @@ function AffixBody({ row }: { row: Row }) {
   const groups = groupBy(row.lines, (line) => line.group);
   return (
     <>
-      <p className="muted">
-        候选范围不是镶嵌后的范围；85% 参考值＝最小＋(最大−最小)×0.85，有小数向上进位，是参考位置，不是几率。
-        {row.statedMaxLines !== null && ` 原说明写最多 ${row.statedMaxLines} 条。`}
-      </p>
+      {row.statedMaxLines !== null && (
+        <dl className="requirements" data-testid="affix-max-lines">
+          <div>
+            <dt>最多条数</dt>
+            <dd>{row.statedMaxLines}</dd>
+          </div>
+        </dl>
+      )}
       {(["initial", "designated"] as const).map((group) => {
         const lines = groups.get(group);
         return lines ? (
@@ -161,10 +165,7 @@ function AffixBody({ row }: { row: Row }) {
         ) : null;
       })}
       {row.pools.length > 0 && (
-        <Section
-          title="候选词条池"
-          note="按奈落词条表查找各池的词条；表里没有的保留编号，不猜名称。"
-        >
+        <Section title="候选词条池">
           {row.pools.map((pool) => (
             <Pool key={pool.slot} pool={pool} />
           ))}
@@ -187,7 +188,7 @@ export function AffixTab() {
           id={link.setId}
           missing={
             <p role="alert" className="muted">
-              词条组 #{link.setId} 缺失，资料包不完整；这不表示本件没有候选词条。
+              —
             </p>
           }
         >

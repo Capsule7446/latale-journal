@@ -75,6 +75,88 @@ export function rangeError(params: URLSearchParams): string | null {
   return null;
 }
 
+/** Invalid level fields by key (`lv`, `li`, `lii`), so the panel can report each in place. */
+export function rangeErrors(
+  params: URLSearchParams,
+): Partial<Record<(typeof levelFields)[number][0], string>> {
+  const errors: Partial<Record<(typeof levelFields)[number][0], string>> = {};
+  for (const [key, , label] of levelFields) {
+    const { error } = rangeIssue(params, key, label);
+    if (error) errors[key] = error;
+  }
+  return errors;
+}
+
+/** URL keys the filter panel owns; 「重置筛选」clears exactly these, never the search text. */
+export const filterKeys = [
+  "cats",
+  "job",
+  "lvmin",
+  "lvmax",
+  "limin",
+  "limax",
+  "liimin",
+  "liimax",
+  "trade",
+  "storage",
+  "auction",
+  "initial",
+  "exact",
+] as const;
+
+/**
+ * The N in 「分类与条件（N）」: the category selection counts once, then each level range,
+ * the class, each state, 只查初始形态 and 精准匹配 count once each when set.
+ */
+export function filterCount(items: Item[], params: URLSearchParams): number {
+  const job = params.get("job");
+  return (
+    (activeCategories(items, params).length ? 1 : 0) +
+    (job && classOptions(items).some((option) => option.key === job) ? 1 : 0) +
+    levelFields.filter(
+      ([key]) => params.get(`${key}min`) || params.get(`${key}max`),
+    ).length +
+    stateFilters.filter(([key]) => ["0", "1"].includes(params.get(key) || ""))
+      .length +
+    (params.get("initial") === "1" ? 1 : 0) +
+    (params.get("exact") === "1" ? 1 : 0)
+  );
+}
+
+/**
+ * Page buttons to draw: every page when there are at most 5 (no ellipsis), otherwise the first,
+ * the last and the current page with its neighbours, with `null` standing for 「…」.
+ */
+export function pageWindow(page: number, pages: number): (number | null)[] {
+  if (pages <= 5) return Array.from({ length: pages }, (_, i) => i + 1);
+  const shown = new Set([1, pages, page - 1, page, page + 1]);
+  const list = [...shown]
+    .filter((value) => value >= 1 && value <= pages)
+    .sort((a, b) => a - b);
+  const result: (number | null)[] = [];
+  list.forEach((value, index) => {
+    const previous = list[index - 1];
+    if (previous !== undefined && value - previous === 2)
+      result.push(previous + 1);
+    else if (previous !== undefined && value - previous > 2) result.push(null);
+    result.push(value);
+  });
+  return result;
+}
+
+/** Category key → labels from the bag down, e.g. `["装备栏", "战斗物品", "雨伞"]`, for chips. */
+export function categoryTrails(tree: CategoryNode[]) {
+  const trails = new Map<string, string[]>();
+  const walk = (nodes: CategoryNode[], trail: string[]) =>
+    nodes.forEach((node) => {
+      const path = [...trail, node.label];
+      trails.set(node.key, path);
+      walk(node.children, path);
+    });
+  walk(tree, []);
+  return trails;
+}
+
 /** Placement keys of one item, bag first: `bag`, `bag/type`, `bag/type/second`. */
 const placementCache = new WeakMap<Item, string[]>();
 export function placementKeys(item: Item): string[] {
@@ -137,7 +219,6 @@ const requirementHit = (
 
 export function filterItems(items: Item[], params: URLSearchParams): Item[] {
   const query = normalize(params.get("q") || "");
-  const numeric = /^\d+$/.test(query);
   const selected = new Set(activeCategories(items, params));
   const exactMatch = params.get("exact") === "1";
   const job =
@@ -193,16 +274,8 @@ export function filterItems(items: Item[], params: URLSearchParams): Item[] {
       item.initialForm.value !== true
     )
       continue;
-    if (query) {
-      if (numeric) {
-        if (item.id !== query) continue;
-      } else {
-        const texts = [item.name];
-        if (params.get("desc") === "1" && item.description.status === "success")
-          texts.push(item.description.value);
-        if (!texts.some((text) => normalize(text).includes(query))) continue;
-      }
-    }
+    // 搜索只查名称（H01 Q21）：不查编号、说明、Buff、套装名。
+    if (query && !normalize(item.name).includes(query)) continue;
     (query && normalize(item.name) === query ? exact : rest).push(item);
   }
   // The validated release is already sorted by numeric ID. Keep that order within each rank.

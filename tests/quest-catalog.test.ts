@@ -7,7 +7,6 @@ import {
   isNumericQuery,
   isPagedList,
   isWikiNamed,
-  labelSourceText,
   needsSearchAux,
   openingCategory,
   questsOf,
@@ -30,8 +29,6 @@ test("18 categories in table order; only 主线、支线、每日 carry game tex
     categories.filter((row) => !isWikiNamed(row)).map((row) => row.label),
     ["主线", "支线", "每日"],
   );
-  assert.equal(labelSourceText(category("main")), "游戏原文（字符串 2300101）");
-  assert.equal(labelSourceText(category("normal")), "Wiki 定名");
   assert.deepEqual(
     categories.filter(isPagedList).map((row) => row.key),
     ["everyday", "field", "tutorial", "normal"],

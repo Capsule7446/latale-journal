@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { filterStyles } from "../../src/beauty";
+import { filterStyles, ticketRows } from "../../src/beauty";
 import type { BeautyQuery } from "../../src/beauty";
 import { DATA_PREFIX, readFixture } from "../fixture-package";
 import { RULES_PREFIX } from "../fixtures/reading-rules-v1/package";
@@ -12,7 +12,7 @@ import { mountFixture } from "./data-fixture";
 const fixture = readFixture();
 const styles = beauty.collections.beautyStyles;
 const expected = (patch: Partial<BeautyQuery>) =>
-  filterStyles(styles, { part: "hair", q: "", levels: [], color: "", gender: "", ...patch });
+  filterStyles(styles, { part: "hair", q: "", levels: [], gender: "", sort: "", ...patch });
 const num = (value: number) => value.toLocaleString("zh-CN");
 
 async function mount(page: Page, rules: RulesPackage) {
@@ -42,12 +42,13 @@ async function mount(page: Page, rules: RulesPackage) {
   return transport;
 }
 
-const heading = (page: Page) => page.locator(".results-heading");
-const resultIds = (page: Page) =>
-  page.locator(".item-result").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-style-id")));
-const detail = (page: Page) => page.locator(".beauty-detail");
+const heading = (page: Page) => page.locator(".results-heading h2");
+const cardIds = (page: Page) =>
+  page.locator(".fashion-card").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-style-id")));
+const dialog = (page: Page) => page.getByRole("dialog");
+const search = (page: Page) => page.getByRole("textbox", { name: "搜索款式名或颜色名" });
 
-test.describe("美容美发", () => {
+test.describe("美容", () => {
   let rules: RulesPackage;
   let errors: string[];
   test.beforeAll(() => {
@@ -59,181 +60,315 @@ test.describe("美容美发", () => {
   });
   test.afterEach(() => expect(errors).toEqual([]));
 
-  test("入口、三个分页数量与资料包一致，查询 API 不可达也不请求", async ({ page }) => {
+  test("入口、装扮导航、三个子类款数与资料包一致，查询 API 不可达也不请求", async ({ page }) => {
     const transport = await mount(page, rules);
     await page.goto("/");
-    await page.locator("#side-nav-beauty").click();
+    await expect(page.locator("#home-card-beauty")).toContainText("美容");
+    await expect(page.locator("#home-card-beauty")).toContainText(`${num(styles.length)} 款`);
+    await page.locator("#home-card-beauty").click();
     await expect(page).toHaveURL(/\?area=beauty$/);
-    await expect(page.locator("#side-nav-beauty")).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("heading", { name: "美容美发", level: 1 })).toBeVisible();
-    await expect(page.getByRole("tab", { name: /^发型\s*1,191$/ })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: /^表情\s*401$/ })).toBeVisible();
-    await expect(page.getByRole("tab", { name: /^皮肤\s*19$/ })).toBeVisible();
-    await expect(heading(page)).toHaveText("款式 1,191");
-    await expect(page.locator("#data-status")).toContainText("发型 1,191、表情 401、皮肤 19");
-    await page.getByRole("tab", { name: /^表情/ }).click();
-    await expect(heading(page)).toHaveText("款式 401");
-    await page.getByRole("tab", { name: /^皮肤/ }).click();
-    await expect(heading(page)).toHaveText("款式 19");
-    await expect(page.getByRole("combobox", { name: "颜色筛选" })).toHaveCount(0);
-    await expect(page.getByText("皮肤只按名称和性别筛选")).toBeVisible();
+    await page.locator("#shell-nav-all").click();
+    await expect(page.locator("#shell-menu-beauty")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#shell-menu-beauty")).toContainText("美容");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "美容", level: 1 })).toBeVisible();
+    await expect(page.locator("#fashion-nav-beauty")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#data-status")).toHaveText(`已接入 ${num(styles.length)} 款 · 11.2.1.1`);
+    const parts = page.getByRole("radiogroup", { name: "子类" });
+    await expect(parts.getByRole("radio", { name: "发型" })).toBeChecked();
+    await expect(heading(page)).toHaveText("共 1,191 款");
+    await parts.getByRole("radio", { name: "脸型" }).click();
+    await expect(heading(page)).toHaveText("共 401 款");
+    await expect(page).toHaveURL(/part=face/);
+    await parts.getByRole("radio", { name: "肤色" }).click();
+    await expect(heading(page)).toHaveText("共 19 款");
+    await expect(page.getByRole("radiogroup", { name: "性别" })).toHaveCount(0);
+    await expect(page.getByRole("toolbar", { name: "品质" }).getByRole("button")).toHaveCount(2);
+    expect(await page.locator("body").innerText()).not.toMatch(/颜色|资料未接入/);
     expect(transport.apiCalls).toEqual([]);
   });
 
-  test("性别：发型选男只有男和不限；皮肤选男或女都是全部 19 款；切换分页保持", async ({ page }) => {
+  test("子类必选单选；品质只列本子类有的；性别只在发型、脸型出现", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=beauty");
-    const gender = page.getByRole("combobox", { name: "性别筛选" });
-    await gender.selectOption("1");
-    await expect(heading(page)).toHaveText(`款式 ${num(expected({ gender: "1" }).length)}`);
+    const parts = page.getByRole("radiogroup", { name: "子类" });
+    const quality = page.getByRole("toolbar", { name: "品质" });
+    await expect(parts.getByRole("radio")).toHaveText(["发型", "脸型", "肤色"]);
+    await expect(quality.getByRole("button")).toHaveText(["专家", "特殊", "闪耀"]);
+    await expect(page.getByRole("radiogroup", { name: "性别" })).toBeVisible();
+    // 单选且必选：再点当前项不会变成空。
+    await parts.getByRole("radio", { name: "发型" }).click();
+    await expect(parts.getByRole("radio", { name: "发型" })).toBeChecked();
+    await parts.getByRole("radio", { name: "脸型" }).click();
+    await expect(quality.getByRole("button")).toHaveText(["普通", "专家", "特殊"]);
+    await expect(page.getByRole("radiogroup", { name: "性别" })).toBeVisible();
+    // 没有颜色筛选。
+    await expect(page.locator(".fashion-filters").getByRole("combobox")).toHaveCount(0);
+    await expect(page.getByText("颜色", { exact: true })).toHaveCount(0);
+  });
+
+  test("性别：发型选男只有男和不限；换到肤色不再过滤；切回保持", async ({ page }) => {
+    await mount(page, rules);
+    await page.goto("/?area=beauty");
+    const gender = page.getByRole("radiogroup", { name: "性别" });
+    await gender.getByRole("radio", { name: "男" }).click();
+    await expect(heading(page)).toHaveText(`共 ${num(expected({ gender: "1" }).length)} 款`);
     await expect(page).toHaveURL(/gender=1/);
-    const first = await resultIds(page);
-    expect(first.length).toBeGreaterThan(0);
-    await expect(page.locator(".item-result small").first()).toContainText("男");
-    await expect(page.locator(".item-result small", { hasText: "女" })).toHaveCount(0);
-    await page.getByRole("tab", { name: /^皮肤/ }).click();
-    await expect(gender).toHaveValue("1");
-    await expect(heading(page)).toHaveText("款式 19");
-    await gender.selectOption("2");
-    await expect(heading(page)).toHaveText("款式 19");
-    await expect(page.locator(".item-result small").first()).toContainText("不限");
+    await page.getByRole("radiogroup", { name: "子类" }).getByRole("radio", { name: "肤色" }).click();
+    await expect(heading(page)).toHaveText("共 19 款");
+    await page.getByRole("radiogroup", { name: "子类" }).getByRole("radio", { name: "发型" }).click();
+    await expect(gender.getByRole("radio", { name: "男" })).toBeChecked();
   });
 
-  test("名称搜索覆盖颜色名：搜「挑染」；等级多选与颜色筛选叠加", async ({ page }) => {
+  test("名称搜索覆盖颜色名；品质多选与性别叠加；没有匹配时说明", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=beauty");
-    await page.getByRole("textbox", { name: "搜索款式名或颜色名" }).fill("挑染");
-    await expect(heading(page)).toHaveText(`款式 ${num(expected({ q: "挑染" }).length)}`);
+    await search(page).fill("挑染");
+    await expect(heading(page)).toHaveText(`共 ${num(expected({ q: "挑染" }).length)} 款`);
     await expect(page).toHaveURL(/q=%E6%8C%91%E6%9F%93/);
-    await page.getByRole("textbox", { name: "搜索款式名或颜色名" }).fill("");
-    await expect(heading(page)).toHaveText("款式 1,191");
-    await page.getByRole("checkbox", { name: "闪耀" }).check();
-    await expect(heading(page)).toHaveText("款式 934");
-    await page.getByRole("checkbox", { name: "专家" }).check();
-    await expect(heading(page)).toHaveText(`款式 ${num(expected({ levels: ["1", "3"] }).length)}`);
-    await page.getByRole("combobox", { name: "颜色筛选" }).selectOption("multi");
+    await search(page).fill("");
+    await expect(heading(page)).toHaveText("共 1,191 款");
+    const quality = page.getByRole("toolbar", { name: "品质" });
+    await quality.getByRole("button", { name: "闪耀" }).click();
+    await expect(heading(page)).toHaveText("共 934 款");
+    await quality.getByRole("button", { name: "专家" }).click();
+    await expect(heading(page)).toHaveText(`共 ${num(expected({ levels: ["1", "3"] }).length)} 款`);
+    await page.getByRole("radiogroup", { name: "性别" }).getByRole("radio", { name: "女" }).click();
     await expect(heading(page)).toHaveText(
-      `款式 ${num(expected({ levels: ["1", "3"], color: "multi" }).length)}`,
+      `共 ${num(expected({ levels: ["1", "3"], gender: "2" }).length)} 款`,
     );
-    await page.getByRole("textbox", { name: "搜索款式名或颜色名" }).fill("zzzz不存在");
+    await search(page).fill("zzzz不存在");
     await expect(page.getByText("没有匹配的款式")).toBeVisible();
-    await expect(heading(page)).toHaveText("款式 0");
+    await expect(heading(page)).toHaveText("共 0 款");
   });
 
-  test("月歌 11585：随机 0.10%（2/2084，404 款）、7 色、橙色 41.0%（50/122）、时尚分 70、两张券未证", async ({ page }) => {
+  test("卡片：图｜名称｜品质 · 概率；只有闪耀发型有概率；薄樱 #11504 写「闪耀 · 0.048%」", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?area=beauty&style=11585");
-    await expect(page.locator("#detail-title")).toHaveText("月歌");
-    const facts = page.locator(".beauty-facts");
-    await expect(facts).toContainText("闪耀");
-    await expect(facts).toContainText("男");
-    await expect(facts).toContainText("0.10%");
-    await expect(facts).toContainText("2/2084");
-    await expect(facts).toContainText("同组 404 款");
-    await expect(facts).toContainText("推算、非公告");
-    await expect(facts.locator("div", { hasText: "时尚分" })).toContainText("70");
-    await expect(facts).toContainText("#11585");
-    await expect(page.getByRole("heading", { name: "颜色 7 种" })).toBeVisible();
-    const orange = page.locator(".beauty-rows li", { hasText: "橙色" });
-    await expect(orange).toContainText("41.0%");
-    await expect(orange).toContainText("50/122");
-    await expect(page.locator(".beauty-rows li")).toHaveCount(7);
-    await expect(page.locator("#beauty-draw-note")).toHaveText(
-      "概率＝配置权重 ÷ 同组权重和；没有游戏公告核对（推算、非公告）。",
-    );
-    await expect(page.getByText("两项是都要还是任选一未证")).toHaveCount(2);
-    await expect(page.locator(".beauty-activation")).toHaveCount(2);
-    await expect(page.locator(".beauty-activation").first()).toContainText("暂时激活");
-    await expect(page.locator(".beauty-activation").nth(1)).toContainText("永久激活");
-    await expect(page.locator(".beauty-activation li")).toHaveCount(4);
-    await expect(page.locator(".beauty-dye")).toContainText("随机染色需要：");
-    await expect(page.getByRole("img", { name: "图标未接入" })).toBeVisible();
-    // The selected style's own tab is the active one even when the link has no part.
-    await expect(page.getByRole("tab", { name: /^发型/ })).toHaveAttribute("aria-selected", "true");
+    await page.goto("/?area=beauty");
+    // 默认顺序：专家在前，卡片只写品质。
+    await expect(page.locator(".fashion-card").first().locator(".fashion-card-caption")).toHaveText("专家");
+    await search(page).fill("薄樱");
+    const card = page.locator('[data-style-id="11504"]');
+    await expect(card.locator(".fashion-card-name")).toHaveText("薄樱");
+    await expect(card.locator(".fashion-card-caption")).toHaveText("闪耀 · 0.048%");
+    await expect(page.getByRole("img", { name: /.+/ })).toHaveCount(0);
   });
 
-  test("炯炯有神的眼 31101：8 色，前 7 种写无公开道具，页面不出现「头发测试」", async ({ page }) => {
+  test("分页同道具图鉴：每页 10／20／40、可跳页", async ({ page }) => {
+    await mount(page, rules);
+    await page.goto("/?area=beauty");
+    await expect(page.locator(".fashion-card")).toHaveCount(10);
+    await expect(page.getByRole("combobox", { name: "款式每页条数" })).toHaveValue("10");
+    const first = (await cardIds(page))[0];
+    await page.getByRole("button", { name: "款式下一页" }).click();
+    await expect(page).toHaveURL(/bpage=2/);
+    expect((await cardIds(page))[0]).not.toBe(first);
+    await page.getByRole("combobox", { name: "款式每页条数" }).selectOption("40");
+    await expect(page.locator(".fashion-card")).toHaveCount(40);
+    await page.getByRole("textbox", { name: "款式跳转页码" }).fill("3");
+    await page.getByRole("button", { name: "前往" }).click();
+    await expect(page.getByText(/第 3 \/ 30 页/)).toBeVisible();
+  });
+
+  test("只选闪耀时出现排序：默认／概率升序／概率降序；改选其他品质就消失", async ({ page }) => {
+    await mount(page, rules);
+    await page.goto("/?area=beauty");
+    await expect(page.getByRole("radiogroup", { name: "排序" })).toHaveCount(0);
+    const quality = page.getByRole("toolbar", { name: "品质" });
+    await quality.getByRole("button", { name: "闪耀" }).click();
+    const sort = page.getByRole("radiogroup", { name: "排序" });
+    await expect(sort.getByRole("radio")).toHaveText(["默认", "概率升序", "概率降序"]);
+    await expect(sort.getByRole("radio", { name: "默认" })).toBeChecked();
+    const share = (style: (typeof styles)[number]) =>
+      style.styleDraw.state === "weighted"
+        ? style.styleDraw.weightRaw / style.styleDraw.groupWeightSum
+        : Infinity;
+    await sort.getByRole("radio", { name: "概率升序" }).click();
+    await expect(page).toHaveURL(/sort=asc/);
+    const ids = await cardIds(page);
+    const asc = expected({ levels: ["3"], sort: "asc" }).slice(0, 10);
+    expect(ids).toEqual(asc.map((style) => String(style.id)));
+    const shares = asc.map(share);
+    expect([...shares].sort((a, b) => a - b)).toEqual(shares);
+    await sort.getByRole("radio", { name: "概率降序" }).click();
+    expect(await cardIds(page)).toEqual(
+      expected({ levels: ["3"], sort: "desc" }).slice(0, 10).map((style) => String(style.id)),
+    );
+    await quality.getByRole("button", { name: "专家" }).click();
+    await expect(page.getByRole("radiogroup", { name: "排序" })).toHaveCount(0);
+    await expect(page).not.toHaveURL(/sort=/);
+  });
+
+  test("弹窗·薄樱：头部、展示（时尚值 70、重复保存写「—」）、获取方式、染色按换色概率升序", async ({ page }) => {
+    await mount(page, rules);
+    await page.goto("/?area=beauty");
+    await search(page).fill("薄樱");
+    await page.locator("#beauty-link-11504").click();
+    await expect(page).toHaveURL(/style=11504/);
+    const box = dialog(page);
+    await expect(box).toBeVisible();
+    await expect(box.locator(".fashion-kicker")).toHaveText("发型 #11504");
+    await expect(box.getByRole("heading", { name: "薄樱" })).toBeVisible();
+    await expect(box.locator(".fashion-tags li")).toHaveText(["男", "闪耀 · 0.048%"]);
+    await expect(box.getByRole("tab")).toHaveText(["展示", "获取方式", "染色"]);
+    await expect(box.getByRole("tab", { name: "展示" })).toHaveAttribute("aria-selected", "true");
+    const show = box.locator(".fashion-show");
+    await expect(show).toContainText("薄樱");
+    await expect(show.locator("div", { hasText: "永久激活时尚值" })).toContainText("70");
+    await expect(show.locator("div", { hasText: "重复保存时尚值" })).toContainText("—");
+
+    await box.getByRole("tab", { name: "获取方式" }).click();
+    await expect(page).toHaveURL(/dtab=obtain/);
+    const rows = box.locator("tbody tr");
+    // 永久激活 2、暂时激活 2、创意染色券 1。
+    await expect(rows).toHaveCount(5);
+    await expect(rows.locator("td.fashion-col-method")).toHaveText([
+      "永久激活",
+      "永久激活",
+      "暂时激活",
+      "暂时激活",
+      "染色",
+    ]);
+    // 款式概率只在暂时激活（创意美发券）行；永久激活券、创意染色券的概率格留空。
+    await expect(rows.locator("td.fashion-col-chance")).toHaveText(["", "", "0.048%", "0.048%", ""]);
+    // 焕新值资料包未导出前写「—」。
+    await expect(rows.locator("td.fashion-col-renewal")).toHaveText(Array(5).fill("—"));
+
+    await box.getByRole("tab", { name: "染色" }).click();
+    await expect(page).toHaveURL(/dtab=dye/);
+    await expect(box.getByRole("heading", { name: "染色 7 色" })).toBeVisible();
+    const dye = box.locator("tbody tr");
+    await expect(dye.locator("td:first-child")).toHaveText([
+      "渐变色",
+      "挑染色",
+      "粉色",
+      "绿色",
+      "灰色",
+      "蓝色",
+      "粉白色",
+    ]);
+    await expect(dye.locator("td.fashion-col-chance")).toHaveText([
+      "0.70%",
+      "1.4%",
+      "14%",
+      "14%",
+      "14%",
+      "21%",
+      "35%",
+    ]);
+    expect(await page.locator("body").innerText()).not.toMatch(/推算|未证|资料未接入/);
+  });
+
+  test("弹窗·脸型 31101 只有两个标签（单色以外才有染色）；没有换色概率列；页面不出现「头发测试」", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=beauty&style=31101");
-    await expect(page.locator("#detail-title")).toHaveText("炯炯有神的眼");
-    await expect(page.getByRole("tab", { name: /^表情/ })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("heading", { name: "颜色 8 种" })).toBeVisible();
-    const rows = page.locator(".beauty-rows li");
-    await expect(rows).toHaveCount(8);
-    for (let at = 0; at < 7; at++) {
-      await expect(rows.nth(at)).toContainText(`颜色 ${at + 1}`);
-      await expect(rows.nth(at)).toContainText("无公开道具");
-    }
-    await expect(rows.nth(7)).not.toContainText("无公开道具");
-    await expect(page.locator(".beauty-facts")).not.toContainText("随机到这款");
+    const box = dialog(page);
+    await expect(box.getByRole("heading", { name: "炯炯有神的眼" })).toBeVisible();
+    await expect(box.locator(".fashion-kicker")).toHaveText("脸型 #31101");
+    // 链接没带 part，也落在这款自己的子类上。
+    await expect(page.getByRole("radio", { name: "脸型" })).toBeChecked();
+    await box.getByRole("tab", { name: "染色" }).click();
+    await expect(box.getByRole("heading", { name: "染色 8 色" })).toBeVisible();
+    await expect(box.locator("tbody tr")).toHaveCount(8);
+    await expect(box.locator("th", { hasText: "换色概率" })).toHaveCount(0);
+    await expect(box.locator("tbody tr").first()).toContainText("颜色 1");
     expect(await page.locator("body").innerText()).not.toContain("头发测试");
-    await expect(page.locator(".beauty-activation").first()).not.toContainText("未证");
+    // 脸型不是闪耀发型：展示里没有重复保存时尚值。
+    await box.getByRole("tab", { name: "展示" }).click();
+    await expect(box.locator(".fashion-show")).not.toContainText("重复保存时尚值");
   });
 
-  test("颜色道具链到道具详情，浏览器后退回到款式详情", async ({ page }) => {
+  test("没有染色的单色款：只有展示（和获取方式）两个标签", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?area=beauty");
-    await page.getByRole("textbox", { name: "搜索款式名或颜色名" }).fill("燕尾头发型");
-    await page.locator('[data-style-id="11203"]').click();
-    await expect(page).toHaveURL(/style=11203/);
-    await expect(page.locator("#detail-title")).toHaveText("燕尾头发型");
-    // 11203 colour 1 is 130117001, which the items fixture carries; the others are not listed.
-    const link = page.getByRole("link", { name: "银色燕尾头_橙红色" });
-    await expect(link).toHaveAttribute("href", "/?item=130117001");
-    await expect(page.getByText("道具资料未接入该编号").first()).toBeVisible();
+    const single = styles.find((style) => style.colors.length < 2 && style.position === 5 && ticketRows(style).length);
+    test.skip(!single, "资料里没有这样的款式");
+    await page.goto(`/?area=beauty&style=${single!.id}`);
+    await expect(dialog(page).getByRole("tab", { name: "染色" })).toHaveCount(0);
+    await expect(dialog(page).getByRole("tab", { name: "展示" })).toBeVisible();
+  });
+
+  test("弹窗的道具链接到道具详情，后退回到弹窗，再后退回到列表", async ({ page }) => {
+    // 道具资料夹具是子集、不含美容券：把薄樱的一张永久激活券指到夹具里有的道具，只改这一个测试的资料包。
+    const target = fixture.document.items[0]!;
+    const linked = buildBeautyPackage(fixture.manifest.databaseSha256, (rows) => {
+      rows.beautyStyles.find((style) => style.id === 11504)!.pItems[0]!.item = {
+        id: Number(target.id),
+        state: "resolved",
+      };
+    });
+    await mount(page, linked);
+    await page.goto("/?area=beauty&style=11504&dtab=obtain");
+    const link = dialog(page).getByRole("link", { name: target.name });
+    await expect(link).toHaveAttribute("href", `/?item=${target.id}`);
+    // 夹具里查不到名字的券只写编号，不猜名称、不链接。
+    await expect(dialog(page).getByText(/^道具 #/).first()).toBeVisible();
     await link.click();
-    await expect(page).toHaveURL(/\/\?item=130117001$/);
-    await expect(page.locator("#detail-title")).toHaveText("银色燕尾头_橙红色");
-    await expect(page.locator("#side-nav-items")).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveURL(`/?item=${target.id}`);
+    await expect(page.locator("#shell-nav-items")).toHaveAttribute("aria-current", "page");
     await page.goBack();
-    await expect(page).toHaveURL(/area=beauty/);
-    await expect(page.locator("#detail-title")).toHaveText("燕尾头发型");
-    await page.goForward();
-    await expect(page.locator("#detail-title")).toHaveText("银色燕尾头_橙红色");
+    await expect(page).toHaveURL(/area=beauty&style=11504&dtab=obtain/);
+    await expect(dialog(page)).toBeVisible();
   });
 
-  test("键盘与历史：回车打开款式、后退回列表、方向键切换分页", async ({ page }) => {
+  test("键盘与历史：回车打开、Esc 关闭并回到那一格；后退关弹窗", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=beauty");
-    await expect(heading(page)).toHaveText("款式 1,191");
-    const firstId = (await resultIds(page))[0]!;
+    await expect(heading(page)).toHaveText("共 1,191 款");
+    const firstId = (await cardIds(page))[0]!;
     await page.locator(`#beauty-link-${firstId}`).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(`style=${firstId}`));
-    await expect(page.locator("#detail-title")).toBeFocused();
-    await page.getByRole("button", { name: "返回列表" }).click();
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
     await expect(page).not.toHaveURL(/style=/);
-    await page.getByRole("tab", { name: /^发型/ }).focus();
+    await expect(page.locator(`#beauty-link-${firstId}`)).toBeFocused();
+    await page.locator(`#beauty-link-${firstId}`).click();
+    await expect(dialog(page)).toBeVisible();
+    await page.goBack();
+    await expect(dialog(page)).toHaveCount(0);
+    await page.locator(`#beauty-link-${firstId}`).click();
+    await dialog(page).getByRole("button", { name: "关闭" }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    // 标签用方向键切换。
+    await page.locator(`#beauty-link-${firstId}`).click();
+    await dialog(page).getByRole("tab", { name: "展示" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab", { name: /^表情/ })).toBeFocused();
-    await expect(page.getByRole("tab", { name: /^表情/ })).toHaveAttribute("aria-selected", "true");
-    await expect(page).toHaveURL(/part=face/);
-    await expect(heading(page)).toHaveText("款式 401");
+    await expect(dialog(page).getByRole("tab", { name: "获取方式" })).toHaveAttribute("aria-selected", "true");
   });
 
-  test("未收录的款式编号：说明并可返回", async ({ page }) => {
+  test("未收录的款式编号：弹窗里说明并可关闭", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=beauty&style=999999999");
-    await expect(page.getByText("此资料版本未收录该款式")).toBeVisible();
-    await expect(page.getByText("款式编号 #999999999")).toBeVisible();
+    await expect(dialog(page).getByText("此资料版本未收录该款式")).toBeVisible();
+    await dialog(page).getByRole("button", { name: "关闭" }).click();
+    await expect(dialog(page)).toHaveCount(0);
   });
 
-  test("手机窄屏：选款式后只显示详情，返回恢复列表", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+  test("手机 390 宽：装扮导航不撑宽页面；弹窗是底部弹层；表格不溢出", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await mount(page, rules);
     await page.goto("/?area=beauty");
-    await expect(heading(page)).toHaveText("款式 1,191");
-    await page.getByRole("textbox", { name: "搜索款式名或颜色名" }).fill("月歌");
-    await page.locator('[data-style-id="11585"]').click();
-    await expect(detail(page)).toBeVisible();
-    await expect(page.locator(".results-panel")).toBeHidden();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
-    await page.getByRole("button", { name: "返回列表" }).click();
-    await expect(page.locator(".results-panel")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "搜索款式名或颜色名" })).toHaveValue("月歌");
+    await expect(heading(page)).toHaveText("共 1,191 款");
+    const overflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await search(page).fill("薄樱");
+    await page.locator("#beauty-link-11504").click();
+    const box = page.locator(".fashion-modal");
+    await expect(box).toBeVisible();
+    const rect = await box.boundingBox();
+    expect(rect!.x).toBe(0);
+    expect(Math.round(rect!.width)).toBe(390);
+    expect(Math.round(rect!.y + rect!.height)).toBe(844);
+    await dialog(page).getByRole("tab", { name: "获取方式" }).click();
+    await expect(dialog(page).locator("th.fashion-col-method")).toBeHidden();
+    await expect(dialog(page).locator("tbody tr").first()).toContainText("永久激活");
+    const tableFits = await box.evaluate((node) => node.scrollWidth <= node.clientWidth);
+    expect(tableFits).toBe(true);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Escape");
+    await expect(search(page)).toHaveValue("薄樱");
   });
 });
 
@@ -249,9 +384,39 @@ test("资料包读取失败：显示错误并可重试，不当作没有款式",
     await route.fallback();
   });
   await page.goto("/?area=beauty");
-  await expect(page.getByText("美容美发资料加载失败").first()).toBeVisible();
-  await expect(page.locator(".results-heading")).toHaveText("款式 -");
+  await expect(page.getByText("资料加载失败").first()).toBeVisible();
+  await expect(page.locator(".results-heading h2")).toHaveText("共 — 款");
   fail = false;
   await page.getByRole("button", { name: "重试" }).click();
-  await expect(page.locator(".results-heading")).toHaveText("款式 1,191");
+  await expect(page.locator(".results-heading h2")).toHaveText("共 1,191 款");
+});
+
+// 验收截图：FASHION_SHOTS=<目录> npx playwright test tests/browser/beauty.spec.ts -g 截图
+test.describe("截图", () => {
+  test.skip(!process.env.FASHION_SHOTS, "只在需要截图时运行");
+  for (const [label, viewport] of [
+    ["desktop-1280", { width: 1280, height: 900 }],
+    ["mobile-390", { width: 390, height: 844 }],
+  ] as const) {
+    test(label, async ({ page }) => {
+      const out = process.env.FASHION_SHOTS;
+      await page.setViewportSize(viewport);
+      await mount(page, buildBeautyPackage(fixture.manifest.databaseSha256));
+      await page.goto("/?area=beauty");
+      await expect(page.locator(".fashion-card").first()).toBeVisible();
+      await page.screenshot({ path: `${out}/${label}-list.png` });
+      await page.getByRole("toolbar", { name: "品质" }).getByRole("button", { name: "闪耀" }).click();
+      await expect(page.getByRole("radiogroup", { name: "排序" })).toBeVisible();
+      await page.screenshot({ path: `${out}/${label}-list-shining-sort.png` });
+      await search(page).fill("薄樱");
+      await expect(page.locator(".fashion-card")).toHaveCount(1);
+      await page.locator("#beauty-link-11504").click();
+      await expect(dialog(page)).toBeVisible();
+      await page.screenshot({ path: `${out}/${label}-dialog-show.png` });
+      await dialog(page).getByRole("tab", { name: "获取方式" }).click();
+      await page.screenshot({ path: `${out}/${label}-dialog-obtain.png` });
+      await dialog(page).getByRole("tab", { name: "染色" }).click();
+      await page.screenshot({ path: `${out}/${label}-dialog-dye.png` });
+    });
+  }
 });

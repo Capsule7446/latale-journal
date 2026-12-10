@@ -2,7 +2,7 @@
 
 彩虹岛 Wiki 的纯前端工程。浏览器只读取独立发布的静态资料，不依赖业务查询 API、数据库或相邻仓库。
 
-**当前范围：items-v1 基础道具加载、名称／精确编号／原说明搜索、分类与分页、基础详情。**（原说明与编号搜索已由 [H01 定稿](docs/features/H01-items/SPEC.md)取消，只查名称，待实施移除。） 页面游戏内容只来自 `latale-wiki-data` 的固定产物。未配置资料入口时显示“资料未接入”；没有演示包或虚构回退。PWA、离线缓存、Cloudflare 部署与完整资料范围尚未完成。
+**当前范围：items-v1 基础道具加载、名称搜索、H24 分类与条件筛选、道具格列表与分页、基础详情。**（搜索只查名称，见 [H01 定稿](docs/features/H01-items/SPEC.md)。） 页面游戏内容只来自 `latale-wiki-data` 的固定产物。未配置资料入口时界面写「—」；没有演示包或虚构回退。PWA、离线缓存、Cloudflare 部署与完整资料范围尚未完成。
 
 ## 功能规格
 
@@ -36,6 +36,8 @@ ITEMS_STATIC_DIRECTORY=local-data/items-v1
 
 重新启动 `npm run dev`。`ITEMS_STATIC_DIRECTORY` 只给开发／预览服务提供只读静态文件挂载；不会打包游戏 JSON，也不会进入浏览器配置。不要提交 `.env.local` 或全量资料。已有独立静态主机时，只设置 `VITE_ITEMS_DATA_ROOT` 为该入口，跨域主机需允许本站读取。
 
+图标包（`icons-v1`，journal#36）用同样的两个变量：`VITE_ICONS_DATA_ROOT=/data/icons-v1/`、`ICONS_STATIC_DIRECTORY=<含 current.json 与 files/ 的目录>`。不设置时道具、美容、任务各处图标位保持「图标资料未接入」。读取顺序是 pointer → manifest（契约身份、版本身份）→ 分片（字节数与 SHA-256）→ 图片（字节数、SHA-256、32×32 无损 WebP 头）；任何一步失败显示「图标读取失败」，不当作没有图标，文字不受影响。缺图按契约六个原因显示固定提示。`workspace-candidate` 与 `producer-test-subset` 清单也会打开，页面顶栏标明「候选资料／测试子集」。
+
 配置写入构建 HTML 的 `items-data-root` 元信息，JS 不包含资料版本或全量资料。标准地址为 `/data/items-v1/current.json`。浏览器依次验证 pointer、manifest、items 的共用 Schema、冻结契约身份、字节数、SHA-256、资料版本与覆盖范围后整包展示；请求或校验失败可重试。点击“检查资料更新”重新读取入口，新包失败时保留本次会话已验证的旧版。
 
 1. 名称支持字面包含、NFKC 与英文大小写归一；纯数字只精确查道具编号。同名不同编号分别保留。
@@ -57,7 +59,7 @@ npm run preview
 
 `npm run ci` 检查契约生成文件、冻结提交与内容哈希、工程规则、真实夹具查询与拒绝用例、途径分组、TypeScript，并构建静态应用。CI 获取完整 Git 历史以核对冻结契约提交。
 
-浏览器检查使用资料出口生成的真实测试包原字节；配置拦截仅切换静态地址，非法用例仅破坏原包结构／身份／字节。测试不手填游戏名称或说明。测试服务固定使用空闲端口 4175，启动和退出均由 Playwright 管理。截图与失败 trace 位于忽略的 `test-results/`；代表截图及资料身份见 [真实资料验收记录](docs/page-style-preview.md)。
+浏览器检查使用资料出口生成的真实测试包原字节；配置拦截仅切换静态地址，非法用例仅破坏原包结构／身份／字节。测试不手填游戏名称或说明。测试服务默认使用端口 4175，可用环境变量 `PLAYWRIGHT_PORT` 改端口（多个会话同时跑时各用一个），启动和退出均由 Playwright 管理。截图与失败 trace 位于忽略的 `test-results/`；代表截图及资料身份见 [真实资料验收记录](docs/page-style-preview.md)。
 
 提交的 12／16 条夹具由同一资料出口生成，经 `node scripts/import-items-fixture.mjs "<producer-release-directory>" items-v1` 原字节导入；第二份使用名称 `items-v1-b`。导入器先运行同一加载校验，拒绝将全量包作为测试夹具提交。当前验收为 33 项规则／查询／加载检查及 9 项浏览器检查。
 

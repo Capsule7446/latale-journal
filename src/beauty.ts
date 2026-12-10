@@ -3,48 +3,56 @@ import type {
   RuleRows,
 } from "../contracts/reading-rules-v1/types.d.ts";
 import { normalize, values } from "./catalog.ts";
+import { compareShare, formatShare } from "./fashion/chance.ts";
+import type { Share } from "./fashion/chance.ts";
 
 /** One BEAUTY_SHOP style as exported by `reading-rules-v1` (BEAUTY.md). */
 export type BeautyStyle = RuleRows["beautyStyles"];
 export type BeautyColor = BeautyStyle["colors"][number];
 
-/** 三个分页以 `_PosID`（契约字段 `position`）区分：发型 3、表情 4、皮肤 5。 */
+/** 三个子类以 `_PosID`（契约字段 `position`）区分：发型 3、脸型 4、肤色 5（评审记录第二十六节）。 */
 export const BEAUTY_PARTS = [
   { key: "hair", position: 3, label: "发型" },
-  { key: "face", position: 4, label: "表情" },
-  { key: "skin", position: 5, label: "皮肤" },
+  { key: "face", position: 4, label: "脸型" },
+  { key: "skin", position: 5, label: "肤色" },
 ] as const;
 export type PartKey = (typeof BEAUTY_PARTS)[number]["key"];
 
 export const partLabel = (position: number) =>
-  BEAUTY_PARTS.find((part) => part.position === position)?.label ?? "部位未知";
+  BEAUTY_PARTS.find((part) => part.position === position)?.label ?? "—";
 
-/** 皮肤分页只有名称和性别；等级与颜色筛选只用在发型和表情。 */
-export const hasLevelAndColor = (key: PartKey) => key !== "skin";
+/** 肤色不分性别，性别筛选只在发型、脸型出现。 */
+export const hasGender = (key: PartKey) => key !== "skin";
 
-export type ColorMode = "" | "multi" | "single";
+/** `category`（`_CategoryDetail`）3＝闪耀；只有闪耀发型有抽取权重。 */
+export const SHINING = 3;
+
 export type GenderFilter = "" | "1" | "2";
+export type SortMode = "" | "asc" | "desc";
 export type BeautyQuery = {
   part: PartKey;
   q: string;
+  /** 品质（`category` 的数值），多选，空＝全部。 */
   levels: string[];
-  color: ColorMode;
   gender: GenderFilter;
+  sort: SortMode;
 };
+
+/** 排序只在品质只选「闪耀」时出现（评审记录第三十一节）。 */
+export const canSort = (levels: string[]) => levels.length === 1 && levels[0] === String(SHINING);
 
 export function beautyQuery(params: URLSearchParams): BeautyQuery {
   const requested = params.get("part");
-  const part =
-    BEAUTY_PARTS.find((entry) => entry.key === requested)?.key ?? "hair";
-  const color = params.get("color");
+  const part = BEAUTY_PARTS.find((entry) => entry.key === requested)?.key ?? "hair";
   const gender = params.get("gender");
-  const levelled = hasLevelAndColor(part);
+  const sort = params.get("sort");
+  const levels = values(params, "lv");
   return {
     part,
     q: params.get("q") ?? "",
-    levels: levelled ? values(params, "lv") : [],
-    color: levelled && (color === "multi" || color === "single") ? color : "",
-    gender: gender === "1" || gender === "2" ? gender : "",
+    levels,
+    gender: hasGender(part) && (gender === "1" || gender === "2") ? gender : "",
+    sort: canSort(levels) && (sort === "asc" || sort === "desc") ? sort : "",
   };
 }
 
@@ -52,19 +60,22 @@ export function beautyQuery(params: URLSearchParams): BeautyQuery {
 export const genderMatches = (code: number, filter: GenderFilter) =>
   filter === "" || code === 0 || String(code) === filter;
 
-/** 码 0＝不限是界面固定文字，不进资料；其他码标签缺失写「性别未知」，不按款式名猜。 */
+/** 码 0＝不限是界面固定文字，不进资料；其他码标签缺失写「—」，不按款式名猜。 */
 export const genderText = (style: Pick<BeautyStyle, "gender" | "genderLabel">) =>
-  style.gender === 0 ? "不限" : (style.genderLabel ?? "性别未知");
+  style.gender === 0 ? "不限" : (style.genderLabel ?? "—");
 
 /** 多色＝至少有一个非零 `_ColorIndexNN`；契约只导出非零槽，所以单色款 `colors` 为空。 */
 export const isMultiColor = (style: BeautyStyle) => style.colors.length > 0;
-export const colorCountText = (style: BeautyStyle) =>
-  isMultiColor(style) ? `${style.colors.length} 色` : "单色";
+/** 染色标签两色以上才有（评审记录第二十七节第 9 条）。 */
+export const hasDyeTab = (style: BeautyStyle) => style.colors.length >= 2;
 
-export const levelText = (style: Pick<BeautyStyle, "category" | "categoryName">) =>
-  style.categoryName ?? `等级 ${style.category}`;
+/** 品质名取资料原文（普通／专家／特殊／闪耀）；缺失写「—」。 */
+export const levelText = (style: Pick<BeautyStyle, "categoryName">) => style.categoryName ?? "—";
 
-/** 只列本分页实有的等级，按 `_CategoryDetail`（契约字段 `category`）排。 */
+/** 默认款（`isDefault`）不列（评审记录第二十八节）。 */
+export const listedStyles = (styles: BeautyStyle[]) => styles.filter((style) => !style.isDefault);
+
+/** 只列本子类实有的品质，按 `_CategoryDetail`（契约字段 `category`）排。 */
 export function levelOptions(styles: BeautyStyle[], key: PartKey) {
   const position = BEAUTY_PARTS.find((part) => part.key === key)!.position;
   const seen = new Map<number, string>();
@@ -77,27 +88,34 @@ export function levelOptions(styles: BeautyStyle[], key: PartKey) {
 }
 
 /**
- * 默认排序：等级 → 性别 → 款式编号。BEAUTY.md 规定的「游戏美容店顺序」`_PositionIndex`
- * 契约尚未导出，所以不参与排序（见 README 交付说明）。
+ * 默认顺序：品质 → 性别 → 游戏列表顺序（`listOrder`，没有的排后）→ 款式编号。
+ * 评审记录第二十七节第 21 条：不放排序控件，按游戏列表顺序；`listOrder` 在资料包重导前是 null。
  */
 export const compareStyles = (a: BeautyStyle, b: BeautyStyle) =>
-  a.category - b.category || a.gender - b.gender || a.id - b.id;
+  a.category - b.category ||
+  a.gender - b.gender ||
+  (a.listOrder ?? Infinity) - (b.listOrder ?? Infinity) ||
+  a.id - b.id;
+
+/** 本款抽取占比；没有权重（不在抽取池）返回 undefined。 */
+export const styleShare = (style: BeautyStyle): Share | undefined =>
+  style.styleDraw.state === "weighted"
+    ? { numerator: style.styleDraw.weightRaw, denominator: style.styleDraw.groupWeightSum }
+    : undefined;
 
 /**
- * 在本部位的全部款式里筛，不是只筛当前页。不同筛选同时满足；同一筛选里多选任一满足即可。
+ * 在本子类的全部款式里筛，不是只筛当前页。不同筛选同时满足；同一筛选里多选任一满足即可。
  * 名称搜索：款式名和颜色名，去首尾空白，NFKC 与英文大小写归一，字面包含（同道具搜索）。
+ * 概率排序只在品质只选闪耀时生效；没有概率的款排在最后。
  */
 export function filterStyles(styles: BeautyStyle[], query: BeautyQuery) {
   const position = BEAUTY_PARTS.find((part) => part.key === query.part)!.position;
   const needle = normalize(query.q);
-  return styles
+  const rows = listedStyles(styles)
     .filter((style) => {
       if (style.position !== position) return false;
-      if (!genderMatches(style.gender, query.gender)) return false;
-      if (query.levels.length && !query.levels.includes(String(style.category)))
-        return false;
-      if (query.color === "multi" && !isMultiColor(style)) return false;
-      if (query.color === "single" && isMultiColor(style)) return false;
+      if (hasGender(query.part) && !genderMatches(style.gender, query.gender)) return false;
+      if (query.levels.length && !query.levels.includes(String(style.category))) return false;
       if (!needle) return true;
       return (
         normalize(style.name ?? "").includes(needle) ||
@@ -105,47 +123,45 @@ export function filterStyles(styles: BeautyStyle[], query: BeautyQuery) {
       );
     })
     .sort(compareStyles);
-}
-
-/**
- * 占比由整数相除得出，四舍五入到 `decimals` 位小数，不经过浮点数。
- * 月歌 2/2084 → 0.10%（2 位），橙色 50/122 → 41.0%（1 位）。
- */
-export function formatPercent(numerator: number, denominator: number, decimals: number) {
-  const scale = 10n ** BigInt(decimals + 2);
-  const bottom = BigInt(denominator);
-  const scaled = (BigInt(numerator) * scale * 2n + bottom) / (2n * bottom);
-  const digits = scaled.toString().padStart(decimals + 1, "0");
-  const whole = digits.slice(0, digits.length - decimals);
-  return `${whole}.${digits.slice(digits.length - decimals)}%`;
+  if (!query.sort || !canSort(query.levels)) return rows;
+  const direction = query.sort === "asc" ? 1 : -1;
+  return rows.sort((a, b) => {
+    const [left, right] = [styleShare(a), styleShare(b)];
+    if (left && right) return direction * compareShare(left, right) || compareStyles(a, b);
+    if (left) return -1;
+    if (right) return 1;
+    return compareStyles(a, b);
+  });
 }
 
 export type Chance =
-  | { state: "weighted"; percent: string; fraction: string; note?: string }
+  | { state: "weighted"; text: string; share: Share }
   | { state: "noWeight" }
   | { state: "unknown" };
 
-/** 随机到这款：权重 ÷ 同部位、同等级、同性别全部配置行的权重和（只有闪耀发型有权重）。 */
+const chanceOf = (share: Share): Chance => ({
+  state: "weighted",
+  text: formatShare(share.numerator, share.denominator),
+  share,
+});
+
+/** 抽到这款：权重 ÷ 同部位、同品质、同性别全部配置行的权重和（只有闪耀发型有权重）。 */
 export function styleChance(style: BeautyStyle): Chance {
-  const draw = style.styleDraw;
-  if (draw.state !== "weighted") return { state: draw.state };
-  return {
-    state: "weighted",
-    percent: formatPercent(draw.weightRaw, draw.groupWeightSum, 2),
-    fraction: `${draw.weightRaw}/${draw.groupWeightSum}`,
-    note: `同组 ${draw.groupCount} 款`,
-  };
+  const share = styleShare(style);
+  return share ? chanceOf(share) : { state: style.styleDraw.state === "unknown" ? "unknown" : "noWeight" };
 }
 
-/** 颜色概率：本色权重 ÷ 本款各色权重和；单色款没有颜色权重，不显示。 */
+/** 换色概率：本色权重 ÷ 本款各色权重和；没有颜色权重的款式不显示。 */
 export function colorChance(style: BeautyStyle, color: BeautyColor): Chance {
   const draw = style.colorDraw;
   if (draw.state !== "weighted") return { state: draw.state };
-  return {
-    state: "weighted",
-    percent: formatPercent(color.weightRaw, draw.weightSumRaw, 1),
-    fraction: `${color.weightRaw}/${draw.weightSumRaw}`,
-  };
+  return chanceOf({ numerator: color.weightRaw, denominator: draw.weightSumRaw });
+}
+
+/** 卡片第三行「品质 · 概率」：只有闪耀发型有概率，其余只写品质。 */
+export function cardLabel(style: BeautyStyle) {
+  const chance = styleChance(style);
+  return chance.state === "weighted" ? `${levelText(style)} · ${chance.text}` : levelText(style);
 }
 
 export type RefView =
@@ -155,7 +171,7 @@ export type RefView =
   | { kind: "missing"; id: number };
 
 /**
- * 道具引用的展示形态。不公开的道具（`excluded`）不含编号和名称，写「无公开道具」；
+ * 道具引用的展示形态。不公开的道具（`excluded`）不含编号和名称，写「—」；
  * 公开道具的名称取自同版道具资料，查不到就只给编号，不猜名称。
  */
 export function refView(
@@ -168,48 +184,66 @@ export function refView(
   return { kind: "item", id: ref.id, name: nameOf(ref.id) };
 }
 
-export type ColorRow = {
+export type DyeRow = {
   key: string;
   label: string;
-  ref: ItemRef | null;
-  chance: Chance | null;
+  /** 本色换色概率；款式没有颜色权重时为 undefined，整列不画。 */
+  chance?: Chance & { state: "weighted" };
 };
 
-/** 颜色表：没有颜色名写「颜色 N」；单色款只列它那一件道具。 */
-export function colorRows(style: BeautyStyle): ColorRow[] {
-  if (!isMultiColor(style))
-    return [{ key: "single", label: "单色", ref: style.mainItem, chance: null }];
-  return style.colors.map((color) => ({
-    key: `color-${color.slot}`,
-    label: color.name ?? `颜色 ${color.slot}`,
-    ref: color.item,
-    chance: colorChance(style, color),
-  }));
+/** 染色表：按换色概率从低到高，同概率保持原顺序（评审记录第三十一节）。没有颜色名写「颜色 N」。 */
+export function dyeRows(style: BeautyStyle): DyeRow[] {
+  const rows = style.colors.map((color) => {
+    const chance = colorChance(style, color);
+    return {
+      key: `color-${color.slot}`,
+      label: color.name ?? `颜色 ${color.slot}`,
+      chance: chance.state === "weighted" ? chance : undefined,
+    } satisfies DyeRow;
+  });
+  if (!rows.every((row) => row.chance)) return rows;
+  return rows
+    .map((row, order) => ({ row, order }))
+    .sort(
+      (a, b) =>
+        compareShare(a.row.chance!.share, b.row.chance!.share) || a.order - b.order,
+    )
+    .map(({ row }) => row);
 }
 
-export type Activation = {
-  key: "temporary" | "permanent";
-  label: string;
-  kind: "none" | "single" | "unverified";
-  tickets: { slot: number; item: ItemRef; count: number }[];
+export type TicketRow = {
+  key: string;
+  method: "永久激活" | "暂时激活" | "染色";
+  item: ItemRef | null;
+  count: number | null;
+  /** 抽新款的款式概率：只放在暂时激活（创意美发券）那几行。 */
+  chance?: Chance & { state: "weighted" };
 };
 
-/** 暂时激活（`dItems`）、永久激活（`pItems`）各列所需券 × 数量；两张券的关系未证。 */
-export function activations(style: BeautyStyle): Activation[] {
-  return [
-    {
-      key: "temporary",
-      label: "暂时激活",
-      kind: style.activationRelations.temporary.kind,
-      tickets: style.dItems,
-    },
-    {
-      key: "permanent",
-      label: "永久激活",
-      kind: style.activationRelations.permanent.kind,
-      tickets: style.pItems,
-    },
+/**
+ * 获取方式表：永久激活券、暂时激活券各一行一张，闪耀发型的暂时激活行（创意美发券）带款式概率，
+ * 有染色权重的款式再加一行创意染色券（概率格留空，换色概率在染色标签）。
+ */
+export function ticketRows(style: BeautyStyle): TicketRow[] {
+  const chance = styleChance(style);
+  const rows: TicketRow[] = [
+    ...style.pItems.map((entry) => ({
+      key: `p-${entry.slot}`,
+      method: "永久激活" as const,
+      item: entry.item,
+      count: entry.count,
+    })),
+    ...style.dItems.map((entry) => ({
+      key: `d-${entry.slot}`,
+      method: "暂时激活" as const,
+      item: entry.item,
+      count: entry.count,
+      ...(chance.state === "weighted" ? { chance } : {}),
+    })),
   ];
+  if (style.randomColorItem)
+    rows.push({ key: "dye", method: "染色", item: style.randomColorItem, count: null });
+  return rows;
 }
 
 /** Query key that selects the page; absent means the item catalogue. */

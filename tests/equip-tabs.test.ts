@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   fillRange,
+  fillTemplate,
+  formatCooldown,
   formatCount,
   formatDuration,
   formatEffectDuration,
@@ -23,12 +25,21 @@ import type { Operation, SeriesRow } from "../src/tabs/equip/enchant-rules.ts";
 import { walkChain } from "../src/tabs/equip/growth-chain.ts";
 import { TAB_EVIDENCE } from "../src/detail-tabs.ts";
 
-test("时间读法：原值÷10，满 60 秒写分，瞬间生效写 —", () => {
+test("时间读法：原值÷10，自动进位到分钟、小时，瞬间生效写 —，冷却为 0 写 —", () => {
   assert.equal(formatDuration(1205), "2 分 0.5 秒");
-  assert.equal(formatDuration(600), "1 分");
-  assert.equal(formatDuration(1200), "2 分");
+  assert.equal(formatDuration(100), "10 秒");
+  assert.equal(formatDuration(600), "1 分钟");
+  assert.equal(formatDuration(1200), "2 分钟");
   assert.equal(formatDuration(25), "2.5 秒");
   assert.equal(formatDuration(12345), "20 分 34.5 秒");
+  assert.equal(formatDuration(1800), "3 分钟");
+  assert.equal(formatDuration(36000), "1 小时");
+  assert.equal(formatDuration(54000), "1 小时 30 分");
+  assert.equal(formatDuration(36600), "1 小时 1 分");
+  assert.equal(formatDuration(36010), "1 小时 1 秒");
+  assert.equal(formatCooldown(0), "—");
+  assert.equal(formatCooldown(null), "—");
+  assert.equal(formatCooldown(100), "10 秒");
   assert.equal(formatEffectDuration(1), "—");
   assert.equal(formatEffectDuration(50), "5 秒");
 });
@@ -58,6 +69,27 @@ test("模板：有占位符按顺序填，没有占位符不改写；‰ 照写"
     "技能冷却时间减少 +40‰",
   );
   assert.equal(formatStat(undefined, 40), null);
+});
+
+// 真实包（S-20261207）的属性模板写 `%+d`（printf 带正负号标志），不是 `+%d`；整链验收时
+// 套装／镶嵌／觉醒页签曾把 `%+d` 原样输出再追加数值。
+test("模板：真实包的 %+d 带正负号填入，%% 写成 %；范围与名称都认 %+d", () => {
+  assert.equal(
+    formatStat({ template: "最大生命值 %+d", unit: "points" }, 15392),
+    "最大生命值 +15392",
+  );
+  assert.equal(
+    formatStat({ template: "技能冷却时间减少 %+d‰", unit: "perMille" }, 40),
+    "技能冷却时间减少 +40‰",
+  );
+  assert.equal(formatStat({ template: "所有属性 %+d％", unit: "percent" }, 40), "所有属性 +40％");
+  assert.equal(fillRange("力量 %+d ~ %+d", 22, 45), "力量 +22 ~ +45");
+  assert.equal(fillRange("力量 %+d", 22, 45), "力量 +22～45");
+  assert.equal(fillRange("最大生命值 %+d%% ~ %+d%%", 1, 3), "最大生命值 +1% ~ +3%");
+  assert.equal(fillTemplate("物理减伤 %+d", [-5]), "物理减伤 -5");
+  assert.equal(templateName("体力 %+d"), "体力");
+  assert.equal(templateName("最大生命值 %+d%%"), "最大生命值");
+  assert.equal(templateName("技能冷却时间减少 %+d‰"), "技能冷却时间减少");
 });
 
 test("套装部分档：第 k 档＝k+1 件", () => {
@@ -142,6 +174,8 @@ const operation = (id: number, optionType: number): Operation => ({
   failureText: null,
   resultOptionId: null,
   resultState: "none",
+  probability: { basis: "unverified", modifierRaw: 0, shape: "durabilityBand" },
+  durabilityCost: { status: "unknown", value: null },
 });
 
 test("镶嵌规则只取已证系列且类型与本件一致的操作", () => {

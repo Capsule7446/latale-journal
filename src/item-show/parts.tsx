@@ -127,7 +127,7 @@ export function EffectLine({
   );
 }
 
-/** A required class: its name from the package, the id when the name is not there. */
+/** A required class: its name from the package; a name the package lacks is "—". */
 export function ClassName({
   classId,
   manifest,
@@ -140,7 +140,7 @@ export function ClassName({
     <span className="show-class" data-class-id={classId}>
       {row.status === "ready" && row.value.name !== null
         ? row.value.name
-        : `职业 ${classId}`}
+        : "—"}
     </span>
   );
 }

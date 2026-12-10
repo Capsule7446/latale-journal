@@ -31,6 +31,8 @@ const effect = (
   description: null,
   buffName: null,
   buffDescription: null,
+  descriptionSegments: null,
+  buffDescriptionSegments: null,
   buffId: id === 7001 ? 31 : null,
   directAttribute: null,
   configuredProbabilityRaw,
@@ -72,6 +74,8 @@ const operation = (id: number, optionType: number): RuleRows["enchantOperations"
   failureText: null,
   resultOptionId: 5001,
   resultState: "resolved",
+  probability: { basis: "unverified", modifierRaw: 0, shape: "fixed" },
+  durabilityCost: { status: "unknown", value: null },
 });
 
 type Rows = { [K in keyof RuleRows]?: RuleRows[K][] };
@@ -88,7 +92,7 @@ export const consumeRows: Rows = {
   itemUseEffects: [
     {
       id: CONSUME,
-      cooldownTenthsOfSecond: 300,
+      cooldownTenthsOfSecond: 300, cooldownGroupId: null, cooldownApplyGroupId: null,
       validityHours: 24,
       grantedSkills: [],
       effects: [
@@ -177,6 +181,11 @@ export const consumeRows: Rows = {
       },
       randomColorItem: null,
       randomColorId: null,
+      // J#50 占位：未读出一律 null（焕新值按券计，美容恒为 null），不写 0。
+      fashionScore: null,
+      renewal: null,
+      listOrder: null,
+      isDefault: false,
     },
   ],
   // 用途：2/1 四组（任务提交的任务无记录、兑换、制作、超能探索读法待证）；3/1 镶嵌材料两条规则 + 制作

@@ -8,6 +8,7 @@ import type {
   PointMissionsRow,
 } from "../../contracts/quests-v1/types.d.ts";
 import { normalize } from "../catalog.ts";
+import { DASH, levelBandText, thousands } from "./quest-display-model.ts";
 
 /**
  * Pure model of the directory-type categories (主线、支线、一转／二转、觉醒、召唤兽激活、传奇、
@@ -90,12 +91,16 @@ export function stopsOf(catalog: CatalogsRow): Stop[] {
 /**
  * 上一项／下一项: the neighbours in reading order. This is NOT a prerequisite relation: it is
  * the order the directory lists things in, and it says nothing about what must be done first.
+ * With `within` the walk stays inside the leaf (小节／等级段) the position sits in: the first
+ * quest of a level band has no previous even when another band precedes it.
  */
-export function neighbours(stops: Stop[], key: string) {
+export function neighbours(stops: Stop[], key: string, within = false) {
   const at = stops.findIndex((stop) => stop.key === key);
-  return at < 0
-    ? undefined
-    : { stop: stops[at], previous: stops[at - 1], next: stops[at + 1] };
+  if (at < 0) return undefined;
+  const stop = stops[at];
+  const scope = within ? stops.filter((other) => other.path === stop.path) : stops;
+  const index = scope.indexOf(stop);
+  return { stop, previous: scope[index - 1], next: scope[index + 1] };
 }
 
 export const membersTotal = (node: Group | Leaf) =>
@@ -129,6 +134,52 @@ export function searchDirectory(catalog: CatalogsRow, hits: ReadonlySet<number>)
     group.sections.push({ leaf, members });
   }
   return { groups, rows: groups.reduce((sum, group) => sum + group.count, 0) };
+}
+
+/**
+ * The folded cards of one top-level group: its leaves that hold members, in package order. A
+ * leaf without members is not drawn (no data → the block is left out, never an empty card).
+ */
+export const cardsOf = (catalog: CatalogsRow, groupIndex: number): LeafRef[] =>
+  leavesOf(catalog).filter((leaf) => leaf.groupIndex === groupIndex && leaf.members.length > 0);
+
+/** How many cards are open when the URL says nothing (`qopen` absent). */
+export const DEFAULT_OPEN_CARDS = 2;
+/** `qopen` value that means "every card folded" (an empty value would drop the key). */
+export const NONE_OPEN = "-";
+
+/**
+ * Which cards are open: `qopen` (comma separated leaf paths, `-` for none) or, without it, the
+ * first two. The card that holds the selected position (`qsel`) is always open so Back and the
+ * detail's 返回 land on a row that is on screen.
+ */
+export function openCards(
+  qopen: string | null,
+  cards: readonly { path: string }[],
+  selectedPath: string | null,
+): Set<string> {
+  const valid = new Set(cards.map((card) => card.path));
+  const open = new Set(
+    qopen === null
+      ? cards.slice(0, DEFAULT_OPEN_CARDS).map((card) => card.path)
+      : qopen.split(",").filter((path) => valid.has(path)),
+  );
+  if (selectedPath !== null && valid.has(selectedPath)) open.add(selectedPath);
+  return open;
+}
+
+/** The `qopen` value after one card is opened or folded, in card order. */
+export function toggleCard(
+  open: ReadonlySet<string>,
+  cards: readonly { path: string }[],
+  path: string,
+  expanded: boolean,
+): string {
+  const next = new Set(open);
+  if (expanded) next.add(path);
+  else next.delete(path);
+  const list = cards.filter((card) => next.has(card.path)).map((card) => card.path);
+  return list.length ? list.join(",") : NONE_OPEN;
 }
 
 /** The group and leaf a browse position (`qg`, `qs`) names; anything out of range opens the first. */
@@ -184,11 +235,7 @@ export function nodeName(node: GroupNode, position: number): NodeName {
   switch (node.kind) {
     case "levelBand":
       return node.levelBand
-        ? {
-            text: `等级 ${node.levelBand.minLv}–${node.levelBand.maxLv}`,
-            wikiNamed: false,
-            detail: `IsULV 原值 ${node.levelBand.isUlvRaw}`,
-          }
+        ? { text: levelBandText(node.levelBand), wikiNamed: false, detail: null }
         : { text: "未命名", wikiNamed: false, detail: null };
     case "class":
       return {
@@ -231,36 +278,45 @@ export function activityLine(member: Member) {
     : null;
 }
 
-/** An item reference as the page words it; only a resolved one has a name. */
-export function itemRefText(ref: ItemRef, names: ReadonlyMap<number, string>) {
+/** An item reference as the page words it: a name, the bare number when the dictionary lacks it, else the dash. */
+export function itemRefName(ref: ItemRef, names: ReadonlyMap<number, string>) {
   switch (ref.state) {
     case "resolved":
-      return names.get(ref.id) ?? `道具 #${ref.id}`;
+      return names.get(ref.id) ?? `#${ref.id}`;
     case "missing":
-      return `道具 #${ref.id}（资料包没有此道具）`;
-    case "excluded":
-      return "未公开的道具";
-    case "unknown":
-      return "来源不明的道具";
+      return `#${ref.id}`;
+    default:
+      return DASH;
   }
 }
 
-export const levelBandText = (band: ActiveChestsRow["levelBand"]) =>
-  `等级 ${band.minLv}–${band.maxLv}`;
+/** The virtual 「活跃度宝箱」 chip of 活跃 (`qg=chests`): it is not a catalog group. */
+export const CHESTS_GROUP = "chests";
+
+/** One value row of a chest box: a label and one or more values (the dash when nothing is configured). */
+export type ChestRow = { label: string; values: string[] };
 
 /**
- * One chest box as lines of text. A `null` field is a configured-empty value and is left out
- * (never printed as 0); a box with nothing in it says so, not "no reward".
+ * One chest box as four rows: 经验、Ely、G 点、道具. A `null` field is a configured-empty value:
+ * it reads 「—」, never 0. Numbers carry thousands separators; the 家族点数 field is the game's
+ * 「G 点」 (用户 12-10 沿用资料清单的叫法).
  */
-export function chestLines(
+export function chestRows(
   box: ActiveChestsRow["boxes"][number],
   names: ReadonlyMap<number, string>,
-) {
-  const lines = box.items.map((entry) => `${itemRefText(entry.item, names)} ×${entry.count}`);
-  if (box.experience !== null) lines.push(`经验 ${box.experience}`);
-  if (box.ely !== null) lines.push(`Ely ${box.ely}`);
-  if (box.familyPoints !== null) lines.push(`家族点数 ${box.familyPoints}`);
-  return lines;
+): ChestRow[] {
+  const number = (value: number | string | null) => [value === null ? DASH : thousands(value)];
+  return [
+    { label: "经验", values: number(box.experience) },
+    { label: "Ely", values: number(box.ely) },
+    { label: "G 点", values: number(box.familyPoints) },
+    {
+      label: "道具",
+      values: box.items.length
+        ? box.items.map((entry) => `${itemRefName(entry.item, names)} ×${thousands(entry.count)}`)
+        : [DASH],
+    },
+  ];
 }
 
 /** Point missions of one category (觉醒1／觉醒2／超能点数), searched by name only. */

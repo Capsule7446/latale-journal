@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { QUESTS_PREFIX, buildQuestsPackage, slice } from "../fixtures/quests-v1/package";
-import { leavesOf, stopsOf } from "../../src/quests/directory-model";
+import { cardsOf, leavesOf, stopsOf } from "../../src/quests/directory-model";
 import { searchCategory } from "../../src/quests/quest-catalog";
+import { levelBandText } from "../../src/quests/quest-display-model";
 
 const { categories, catalogs, questIndex, items, chains, pointMissions, activeChests } =
   slice.collections;
@@ -60,16 +61,20 @@ const stopIds = async (locator: Locator) => {
 };
 const stopEl = (page: Page, path: string, id: number) =>
   page.locator(`[id="quest-stop-${path}:${id}"]`);
+const card = (page: Page, path: string) => page.locator(`[id="quest-card-${path}"]`);
 const countOf = async (locator: Locator) =>
   Number(/\d+/.exec((await locator.locator(".quest-count").first().textContent()) ?? "")![0]);
 
 const mainLeaves = leavesOf(catalogOf("main"));
+const mainCards = cardsOf(catalogOf("main"), 0);
 const mainStops = stopsOf(catalogOf("main"));
 const reward = questIndex.find((row) => row.name === "代勒族之弓（1）")!;
 const rewardStop = mainStops.find((stop) => stop.questId === reward.id)!;
 const aux = { chains, items };
 const hitIds = (key: string, query: string) =>
   new Set(searchCategory(questIndex, category(key), query, aux).map((row) => row.id));
+const membersOfCard = (path: string) =>
+  mainLeaves.find((leaf) => leaf.path === path)!.members.map((m) => m.questId);
 
 test.describe("任务目录型大类浏览（真实任务包测试子集，见 tests/fixtures/quests-v1）", () => {
   test("11 个目录型大类和 3 个点数大类都已接入，没有「尚未接入」，也没有零结果冒充", async ({ page }) => {
@@ -81,96 +86,155 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
       await expect(page.getByText("没有匹配的任务"), key).toHaveCount(0);
       await expect(search(page), key).toBeEnabled();
       await expect(page.locator(".quest-pager, .pager"), key).toHaveCount(0);
+      // 目录行只写名称和编号，没有摘要
+      await expect(page.locator(".quest-stop .quest-purpose"), key).toHaveCount(0);
+      await expect(page.getByRole("switch", { name: "摘要" }), key).toHaveCount(0);
     }
     for (const key of ["awakenPoint1", "awakenPoint2", "ultraPoint"]) {
       await open(page, `&qcat=${key}`);
-      await expect(page.locator(".quest-point").first(), key).toBeVisible();
+      await expect(page.locator(".quest-point-card").first(), key).toBeVisible();
       await expect(search(page), key).toBeEnabled();
     }
     expect(state.apiCalls).toEqual([]);
     expect(state.errors).toEqual([]);
   });
 
-  test("主线：章 → 小节 → 任务，按资料包的阅读顺序；换章换小节，不分页", async ({ page }) => {
+  test("主线：章芯片 → 小节折叠卡，默认展开前两节；任务行只有名称和编号", async ({ page }) => {
     await mount(page);
     await open(page);
     const chapters = page.getByRole("group", { name: "章", exact: true });
-    const sections = page.getByRole("group", { name: "小节", exact: true });
     await expect(chapters.getByRole("button")).toHaveCount(catalogOf("main").groups.length);
     await expect(chapters.getByRole("button").first()).toHaveAttribute("aria-pressed", "true");
-    await expect(sections.getByRole("button")).toHaveCount(catalogOf("main").groups[0].children.length);
-    expect(await stopIds(stops(page))).toEqual(mainLeaves[0].members.map((m) => m.questId));
-    await expect(page.locator(".quest-group-heading .quest-count")).toHaveText(`成员 ${mainLeaves[0].members.length}`);
-    // next section of the same chapter
-    await page.locator("#quest-leaf-0\\.1").click();
-    await expect(page).toHaveURL(/qs=1/);
-    expect(await stopIds(stops(page))).toEqual(mainLeaves[1].members.map((m) => m.questId));
-    // next chapter opens its first section
-    await page.locator("#quest-group-1").click();
-    await expect(page).toHaveURL(/qg=1/);
-    await expect(page).not.toHaveURL(/qs=/);
-    const second = mainLeaves.find((leaf) => leaf.groupIndex === 1)!;
-    expect(await stopIds(stops(page))).toEqual(second.members.map((m) => m.questId));
+    // 小节是折叠卡，不是按钮行：每节一张卡，前两张展开
+    await expect(page.locator(".quest-card")).toHaveCount(mainCards.length);
+    await expect(card(page, "0.0")).toHaveAttribute("aria-expanded", "true");
+    await expect(card(page, "0.1")).toHaveAttribute("aria-expanded", "true");
+    await expect(card(page, "0.2")).toHaveAttribute("aria-expanded", "false");
+    expect(await stopIds(stops(page))).toEqual([...membersOfCard("0.0"), ...membersOfCard("0.1")]);
+    // 卡头：小节名＋条数
+    await expect(card(page, "0.0")).toContainText("1.开启冒险之旅");
+    expect(await countOf(page.locator(".quest-card").first())).toBe(membersOfCard("0.0").length);
+    // 一行只有名称和编号
+    const row = stopEl(page, "0.0", mainLeaves[0].members[0].questId);
+    await expect(row.locator(".game-name")).toHaveText(nameOf(mainLeaves[0].members[0].questId));
+    await expect(row.locator(".quest-stop-id")).toHaveText(`#${mainLeaves[0].members[0].questId}`);
+    await expect(row.locator("small")).toHaveCount(1);
     await expect(page.locator(".pager")).toHaveCount(0);
-    // a garbage position falls back to the first section, not an empty list
-    await open(page, "&qg=99&qs=zz");
-    expect(await stopIds(stops(page))).toEqual(mainLeaves[0].members.map((m) => m.questId));
+    // 说明句和断引用提示都不画
+    for (const text of ["不分页", "阅读顺序", "没有对应任务", "目录里有"]) await expect(page.getByText(text)).toHaveCount(0);
   });
 
-  test("验收：主线搜「希丽斯之弓」命中以它为奖励的任务，章计数等于分组命中行数；清空恢复原位置", async ({ page }) => {
+  test("验收：901000007 在第 1 章第 2 节第一行", async ({ page }) => {
+    await mount(page);
+    await open(page);
+    await expect(card(page, "0.1")).toContainText("2.寻找爱丽丝");
+    const first = page.locator('[data-section="0.1"] .quest-stop').first();
+    await expect(first).toHaveAttribute("data-quest-id", "901000007");
+    await expect(first.locator(".game-name")).toHaveText(nameOf(901000007));
+  });
+
+  test("折叠卡：点卡头展开／收起，状态写进网址；换章回到默认", async ({ page }) => {
+    await mount(page);
+    await open(page);
+    await card(page, "0.3").click();
+    await expect(card(page, "0.3")).toHaveAttribute("aria-expanded", "true");
+    await expect(page).toHaveURL(/qopen=0\.0%2C0\.1%2C0\.3|qopen=0\.0,0\.1,0\.3/);
+    expect(await stopIds(stops(page))).toEqual([
+      ...membersOfCard("0.0"),
+      ...membersOfCard("0.1"),
+      ...membersOfCard("0.3"),
+    ]);
+    // 收起全部：网址写 -，不是回到默认
+    for (const path of ["0.0", "0.1", "0.3"]) await card(page, path).click();
+    await expect(page).toHaveURL(/qopen=-/);
+    await expect(stops(page)).toHaveCount(0);
+    for (const path of mainCards.map((c) => c.path)) await expect(card(page, path)).toHaveAttribute("aria-expanded", "false");
+    // 刷新后保持
+    await page.reload();
+    await expect(card(page, "0.0")).toHaveAttribute("aria-expanded", "false");
+    // 键盘：焦点在卡头按 Enter 展开
+    await card(page, "0.2").focus();
+    await page.keyboard.press("Enter");
+    await expect(card(page, "0.2")).toHaveAttribute("aria-expanded", "true");
+    expect(await stopIds(stops(page))).toEqual(membersOfCard("0.2"));
+    // 换章：新章的前两节展开，旧的 qopen 不带过去
+    await page.locator("#quest-group-1").click();
+    await expect(page).toHaveURL(/qg=1/);
+    await expect(page).not.toHaveURL(/qopen/);
+    const second = cardsOf(catalogOf("main"), 1);
+    await expect(card(page, second[0].path)).toHaveAttribute("aria-expanded", "true");
+    expect(await stopIds(stops(page))).toEqual(second.slice(0, 2).flatMap((leaf) => leaf.members.map((m) => m.questId)));
+    // 乱写的章回到第一章
+    await open(page, "&qg=99&qs=zz&qopen=zz");
+    await expect(card(page, "0.0")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".quest-card")).toHaveCount(mainCards.length);
+  });
+
+  test("点任务行直接开详情；返回时折叠卡仍展开，焦点回到那一行", async ({ page }) => {
+    await mount(page);
+    await open(page, "&qopen=0.4");
+    const target = membersOfCard("0.4")[0];
+    const link = stopEl(page, "0.4", target);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`quest=${target}`));
+    await expect(page.locator("#quest-detail-title")).toHaveText(nameOf(target));
+    await page.goBack();
+    await expect(page).not.toHaveURL(/quest=/);
+    await expect(card(page, "0.4")).toHaveAttribute("aria-expanded", "true");
+    await expect(link).toBeFocused();
+    // 详情里的返回按钮同样回到这一行
+    await link.click();
+    await page.locator("#quest-back").click();
+    await expect(card(page, "0.4")).toHaveAttribute("aria-expanded", "true");
+    await expect(link).toBeFocused();
+  });
+
+  test("验收：主线搜「希丽斯之弓」命中以它为奖励的任务，按「章 › 小节」分组，计数等于行数；清空恢复原位置", async ({ page }) => {
     const state = await mount(page);
-    // stand on a later chapter and section first
-    await open(page, "&qg=1&qs=1");
+    // stand on a later chapter first
+    await open(page, "&qg=1");
     await search(page).fill(REWARD);
     await expect(page).toHaveURL(/qq=/);
     await expect(stops(page)).toHaveCount(1);
     await expect(stops(page).first().locator(".game-name")).toHaveText("代勒族之弓（1）");
-    // no chapter / section pickers while searching
+    // 搜索时隐藏章芯片和折叠卡，不分页
     await expect(page.getByRole("group", { name: "章", exact: true })).toHaveCount(0);
+    await expect(page.locator(".quest-card")).toHaveCount(0);
     await expect(page.locator(".pager")).toHaveCount(0);
-    const group = page.locator(".quest-group");
-    await expect(group).toHaveCount(1);
-    expect(await countOf(group)).toBe(await group.locator(".quest-stop").count());
-    await expect(group.locator(".quest-group-heading").first()).toContainText("爱丽丝·里比埃尔");
-    await expect(group.locator(".quest-section-heading")).toContainText("1.开启冒险之旅");
-    expect(await countOf(group.locator(".quest-section"))).toBe(1);
+    const hits = page.locator(".quest-hits");
+    await expect(hits).toHaveCount(1);
+    await expect(hits.locator(".quest-hits-heading")).toContainText("爱丽丝·里比埃尔 › 1.开启冒险之旅");
+    expect(await countOf(hits)).toBe(await hits.locator(".quest-stop").count());
     await expect(page.getByRole("heading", { name: /主线/ })).toContainText("命中 1");
     // clearing restores the position the browse was at
     await page.getByRole("button", { name: "清空搜索" }).click();
     await expect(page).not.toHaveURL(/qq=/);
     await expect(page).toHaveURL(/qg=1/);
-    await expect(page.locator("#quest-leaf-1\\.1")).toHaveAttribute("aria-pressed", "true");
-    expect(await stopIds(stops(page))).toEqual(mainLeaves.find((l) => l.path === "1.1")!.members.map((m) => m.questId));
+    await expect(page.locator("#quest-group-1")).toHaveAttribute("aria-pressed", "true");
     expect(state.apiCalls).toEqual([]);
     expect(state.errors).toEqual([]);
   });
 
-  test("搜索显示全部命中、按目录分组、不分页；每章每节计数等于其下行数，合计等于标题", async ({ page }) => {
+  test("搜索显示全部命中、按「章 › 小节」分组、不分页；每组计数等于其下行数，合计等于标题", async ({ page }) => {
     await mount(page);
     for (const key of ["main", "side", "legend1", "activity"]) {
       const hits = hitIds(key, "的");
       await open(page, `&qcat=${key}`);
       await search(page).fill("的");
       await expect(page).toHaveURL(/qq=/);
-      await expect(page.locator(".quest-group").first()).toBeVisible();
-      // one pass over the DOM: each group's / section's shown count against the rows under it
-      const shownCounts = await page.evaluate(() => {
+      await expect(page.locator(".quest-hits").first()).toBeVisible();
+      const shown = await page.evaluate(() => {
         const number = (el: Element | null) => Number(/\d+/.exec(el?.textContent ?? "")?.[0]);
-        return [...document.querySelectorAll(".quest-group")].map((group) => ({
-          shown: number(group.querySelector(".quest-group-heading .quest-count")),
+        return [...document.querySelectorAll(".quest-hits")].map((group) => ({
+          shown: number(group.querySelector(".quest-hits-heading .quest-count")),
           rows: group.querySelectorAll(".quest-stop").length,
-          sections: [...group.querySelectorAll(".quest-section")].map((section) => ({
-            shown: number(section.querySelector(".quest-section-heading .quest-count")),
-            rows: section.querySelectorAll(".quest-stop").length,
-          })),
+          title: group.querySelector(".quest-hits-heading span")?.textContent ?? "",
         }));
       });
-      expect(shownCounts.length).toBeGreaterThan(0);
+      expect(shown.length).toBeGreaterThan(0);
       let rows = 0;
-      for (const group of shownCounts) {
-        expect(group.shown, `${key} group`).toBe(group.rows);
-        for (const section of group.sections) expect(section.shown, `${key} section`).toBe(section.rows);
-        expect(group.sections.reduce((sum, section) => sum + section.rows, 0)).toBe(group.rows);
+      for (const group of shown) {
+        expect(group.shown, `${key} ${group.title}`).toBe(group.rows);
         rows += group.rows;
       }
       await expect(
@@ -178,13 +242,12 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
       ).toContainText(`命中 ${rows.toLocaleString("zh-CN")}`);
       expect(rows).toBeGreaterThanOrEqual(hits.size);
       await expect(page.locator(".pager")).toHaveCount(0);
-      // no row of another category leaks in
-      const shown = new Set(await stopIds(stops(page)));
-      expect([...shown].sort((a, b) => a - b)).toEqual([...hits].sort((a, b) => a - b));
+      const listed = new Set(await stopIds(stops(page)));
+      expect([...listed].sort((a, b) => a - b)).toEqual([...hits].sort((a, b) => a - b));
     }
   });
 
-  test("搜索无命中说「没有匹配的任务」；搜索框清空按钮、键盘 Enter 提交", async ({ page }) => {
+  test("搜索无命中说「没有匹配的任务」；键盘 Enter 提交，清空后回到目录", async ({ page }) => {
     await mount(page);
     await open(page, "&qcat=partner");
     await search(page).fill("绝对不会有的名字");
@@ -197,165 +260,55 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(stops(page).first()).toBeVisible();
   });
 
-  test("上一项／下一项是阅读顺序：选中、前后移动、跨小节；不显示成前置；首末项停用", async ({ page }) => {
-    await mount(page);
-    await open(page);
-    await expect(page.locator(".quest-reading")).toHaveCount(0);
-    const [a, b, c] = mainStops;
-    await stopEl(page, a.path, a.questId).click();
-    await expect(page).toHaveURL(/qsel=/);
-    const bar = page.getByRole("group", { name: "阅读位置" });
-    await expect(bar).toContainText(nameOf(a.questId));
-    await expect(bar).toContainText("按目录阅读顺序，不是任务前置");
-    // the only place the bar says 前置 is the sentence that denies it
-    await expect(bar.getByText(/前置/)).toHaveCount(1);
-    await expect(page.locator("#quest-previous")).toBeDisabled();
-    await page.locator("#quest-next").click();
-    await expect(stopEl(page, b.path, b.questId)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("#quest-previous")).toBeEnabled();
-    await page.locator("#quest-next").click();
-    await expect(stopEl(page, c.path, c.questId)).toHaveAttribute("aria-pressed", "true");
-    await page.locator("#quest-previous").click();
-    await expect(stopEl(page, b.path, b.questId)).toHaveAttribute("aria-pressed", "true");
-    // the last quest of a section is followed by the first of the next one: the section follows
-    const last = mainLeaves[0].members.at(-1)!;
-    await stopEl(page, "0.0", last.questId).click();
-    await page.locator("#quest-next").click();
-    const firstOfNext = mainLeaves[1].members[0];
-    await expect(page).toHaveURL(/qs=1/);
-    await expect(stopEl(page, "0.1", firstOfNext.questId)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("#quest-leaf-0\\.1")).toHaveAttribute("aria-pressed", "true");
-    // the very last stop has no next
-    const end = mainStops.at(-1)!;
-    await open(page, `&qg=${end.groupIndex}&qs=${end.childIndex}&qsel=${encodeURIComponent(end.key)}`);
-    await expect(page.locator("#quest-next")).toBeDisabled();
-    await page.locator("#quest-clear-selection").click();
-    await expect(page.locator(".quest-reading")).toHaveCount(0);
-    await expect(page).not.toHaveURL(/qsel/);
-  });
-
-  test("验收：搜到的任务按「下一项」去不命中的项，清除搜索显示完整章节；后退恢复搜索与选中", async ({ page }) => {
+  test("搜到的任务点开详情，返回回到搜索结果", async ({ page }) => {
     await mount(page);
     await open(page);
     await search(page).fill(REWARD);
     await expect(stops(page)).toHaveCount(1);
-    await stopEl(page, rewardStop.path, reward.id).click();
     const searched = page.url();
-    expect(searched).toMatch(/qq=/);
-    const next = mainStops[mainStops.indexOf(rewardStop) + 1];
-    expect(hitIds("main", REWARD).has(next.questId)).toBe(false);
-    await page.locator("#quest-next").click();
-    // search cleared, the whole section shows, the target is the selected row
-    await expect(page).not.toHaveURL(/qq=/);
-    await expect(search(page)).toHaveValue("");
-    expect(await stopIds(stops(page))).toEqual(mainLeaves.find((l) => l.path === next.path)!.members.map((m) => m.questId));
-    await expect(stopEl(page, next.path, next.questId)).toHaveAttribute("aria-pressed", "true");
-    // Back: the search, the group and the selected hit come back
+    await stopEl(page, rewardStop.path, reward.id).click();
+    await expect(page.locator("#quest-detail-title")).toHaveText("代勒族之弓（1）");
     await page.goBack();
     await expect(page).toHaveURL(searched);
     await expect(search(page)).toHaveValue(REWARD);
     await expect(stops(page)).toHaveCount(1);
-    await expect(stopEl(page, rewardStop.path, reward.id)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".quest-reading")).toContainText("代勒族之弓（1）");
-    // and Forward goes to the jump again
-    await page.goForward();
-    await expect(page).not.toHaveURL(/qq=/);
-    await expect(stopEl(page, next.path, next.questId)).toHaveAttribute("aria-pressed", "true");
+    await expect(stopEl(page, rewardStop.path, reward.id)).toBeFocused();
   });
 
-  test("下一项仍命中时搜索保留，不新增历史记录", async ({ page }) => {
+  test("换大类清掉章、折叠状态和搜索；目录里没有摘要开关", async ({ page }) => {
     await mount(page);
-    const hits = hitIds("main", "的");
-    const pair = mainStops.find((stop, at) => hits.has(stop.questId) && mainStops[at + 1] && hits.has(mainStops[at + 1].questId))!;
-    const follower = mainStops[mainStops.indexOf(pair) + 1];
-    await open(page);
-    await search(page).fill("的");
-    await expect(page).toHaveURL(/qq=/);
-    await stopEl(page, pair.path, pair.questId).click();
-    const before = await page.evaluate(() => history.length);
-    await page.locator("#quest-next").click();
-    await expect(stopEl(page, follower.path, follower.questId)).toHaveAttribute("aria-pressed", "true");
-    await expect(page).toHaveURL(/qq=/);
-    await expect(search(page)).toHaveValue("的");
-    expect(await page.evaluate(() => history.length)).toBe(before);
-  });
-
-  test("点任务选中是一条历史记录：后退恢复未选中、滚动与焦点", async ({ page }) => {
-    await page.setViewportSize({ width: 1000, height: 500 });
-    await mount(page);
-    const long = catalogOf("side");
-    const leaf = leavesOf(long).reduce((best, entry) => (entry.members.length > best.members.length ? entry : best));
-    await open(page, `&qcat=side&qg=${leaf.groupIndex}&qs=${leaf.childIndex}`);
-    const target = leaf.members.at(-3)!;
-    const element = stopEl(page, leaf.path, target.questId);
-    await element.scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollBy(0, 40));
-    const scrolled = await page.evaluate(() => window.scrollY);
-    expect(scrolled).toBeGreaterThan(300);
-    await element.click();
-    await expect(page).toHaveURL(/qsel=/);
-    await page.goBack();
-    await expect(page).not.toHaveURL(/qsel=/);
-    await expect(page.locator(".quest-reading")).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled - 60);
-    await expect(element).toBeFocused();
-    await page.goForward();
-    await expect(page.locator(".quest-reading")).toBeVisible();
-  });
-
-  test("刷新带 qsel 的地址：恢复选中；位置不存在的 qsel 被忽略", async ({ page }) => {
-    await mount(page);
-    const stop = mainStops[20];
-    await open(page, `&qg=${stop.groupIndex}&qs=${stop.childIndex}&qsel=${encodeURIComponent(stop.key)}`);
-    await expect(stopEl(page, stop.path, stop.questId)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".quest-reading")).toContainText(nameOf(stop.questId));
-    await open(page, "&qsel=9.9:1");
-    await expect(page.locator(".quest-reading")).toHaveCount(0);
-    await open(page, "&qsel=nonsense");
-    await expect(page.locator(".quest-reading")).toHaveCount(0);
+    await open(page, `&qg=1&qopen=1.0&qq=${encodeURIComponent("的")}`);
+    await page.locator("#quest-cat-side").click();
+    await expect(page).toHaveURL(/qcat=side/);
+    await expect(page).not.toHaveURL(/qg=|qs=|qsel=|qq=|qopen=/);
+    await expect(page.getByRole("switch", { name: "摘要" })).toHaveCount(0);
     await expect(stops(page).first()).toBeVisible();
   });
 
-  test("换大类清掉目录位置、选中和搜索；原目的摘要开关在目录里也有效", async ({ page }) => {
-    await mount(page);
-    const stop = mainStops[20];
-    await open(page, `&qg=${stop.groupIndex}&qs=${stop.childIndex}&qsel=${encodeURIComponent(stop.key)}&qq=${encodeURIComponent("的")}`);
-    await page.locator("#quest-cat-side").click();
-    await expect(page).toHaveURL(/qcat=side/);
-    await expect(page).not.toHaveURL(/qg=|qs=|qsel=|qq=/);
-    await expect(page.locator(".quest-reading")).toHaveCount(0);
-    const withPurpose = (await stops(page).evaluateAll((list) => list.filter((row) => row.querySelector(".quest-purpose")).length));
-    expect(withPurpose).toBeGreaterThan(0);
-    await page.getByLabel("显示原目的摘要").uncheck();
-    await expect(page.locator(".quest-stop .quest-purpose")).toHaveCount(0);
-    await page.getByLabel("显示原目的摘要").check();
-    await expect(page.locator(".quest-stop .quest-purpose").first()).toBeVisible();
-  });
-
-  test("支线：章行缺失的章标「章缺失」，不挂邻章名；Wiki 定名的大类带标记", async ({ page }) => {
+  test("支线：章行缺失的章标「章缺失」，不挂邻章名；不画 Wiki 标记", async ({ page }) => {
     await mount(page);
     await open(page, "&qcat=side");
     const missing = catalogOf("side").groups.findIndex((group) => group.label.state === "chapter_row_missing");
     const button = page.locator(`#quest-group-${missing}`);
     await expect(button).toContainText("章缺失");
+    await expect(button).not.toContainText("NEVER");
     await button.click();
-    const leaf = leavesOf(catalogOf("side")).find((entry) => entry.groupIndex === missing)!;
-    expect(await stopIds(stops(page))).toEqual(leaf.members.map((m) => m.questId));
-    await expect(page.locator(".quest-group-heading").first()).toContainText("章缺失");
-    await expect(page.locator(".quest-group-heading").first()).not.toContainText("NEVER");
-    // 传奇 is Wiki-named: the tab and the result heading say so
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    const cards = cardsOf(catalogOf("side"), missing);
+    expect(await stopIds(stops(page))).toEqual(cards.slice(0, 2).flatMap((leaf) => leaf.members.map((m) => m.questId)));
+    // 传奇的大类名没有 Wiki 标记
     await page.locator("#quest-cat-legend1").click();
-    await expect(page.locator("#quest-cat-legend1")).toContainText("（Wiki 定名）");
+    await expect(page.locator("#quest-cat-legend1")).toHaveText("传奇1");
+    await expect(page.locator(".wiki-mark")).toHaveCount(0);
   });
 
-  test("一转／二转：任务链顺序，直接后续标出且仍在列表里", async ({ page }) => {
+  test("一转／二转：只有一个分组，不画章芯片和折叠卡，任务直接列出，后续任务也在列表里", async ({ page }) => {
     await mount(page);
     await open(page, "&qcat=class2");
     const members = catalogOf("class2").groups[0].members;
     expect(await stopIds(stops(page))).toEqual(members.map((m) => m.questId));
-    await expect(page.locator(".quest-group-heading").first()).toContainText("任务链顺序");
-    await expect(stops(page).filter({ hasText: "直接后续" })).toHaveCount(members.filter((m) => m.role === "followUp").length);
-    await expect(page.getByRole("group", { name: "任务链" })).toHaveCount(0);
+    await expect(page.locator(".quest-chip")).toHaveCount(0);
+    await expect(page.locator(".quest-card")).toHaveCount(0);
     await open(page, "&qcat=class1");
     await expect(stops(page)).toHaveCount(1);
   });
@@ -364,25 +317,24 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await mount(page);
     await open(page, "&qcat=awaken");
     const route = catalogOf("awaken").groups[0];
-    await expect(page.locator(".quest-group-heading").first()).toContainText("开启路线 1");
-    await expect(page.locator(".quest-group-heading").first()).toContainText(`适用职业编号（${route.classIds.length}）`);
+    await expect(page.locator("#quest-group-0")).toContainText("开启路线 1");
     await expect(stops(page)).toHaveCount(route.members.length);
     await open(page, "&qcat=partner");
-    await expect(page.locator(".quest-group-heading").first()).toContainText(catalogOf("partner").groups[0].label.value!);
+    await expect(page.locator("#quest-group-0")).toContainText(catalogOf("partner").groups[0].label.value!);
     await open(page, "&qcat=relic");
-    await expect(page.locator(".quest-group-heading").first()).toContainText(catalogOf("relic").groups[0].label.value!);
+    await expect(page.locator("#quest-group-0")).toContainText(catalogOf("relic").groups[0].label.value!);
     await open(page, "&qcat=ultra");
-    await expect(page.locator(".quest-group-heading").first()).toContainText(catalogOf("ultra").groups[0].label.value!);
+    await expect(page.locator("#quest-group-0")).toContainText(catalogOf("ultra").groups[0].label.value!);
   });
 
-  test("传奇1：职业 → 章节 → 任务；同一任务在不同职业下各有一行", async ({ page }) => {
+  test("传奇1：职业芯片 → 章节折叠卡；同一任务在不同职业下各有一行", async ({ page }) => {
     await mount(page);
     await open(page, "&qcat=legend1");
     const catalog = catalogOf("legend1");
     await expect(page.getByRole("group", { name: "职业", exact: true }).getByRole("button")).toHaveCount(catalog.groups.length);
-    await expect(page.getByRole("group", { name: "章节", exact: true }).getByRole("button")).toHaveCount(catalog.groups[0].children.length);
-    await expect(page.locator("#quest-group-0")).toContainText(`职业 #${catalog.groups[0].classIds.join("、")}`);
-    await expect(page.getByText("目录里有 7 个编号在资料包里没有对应任务")).toBeVisible();
+    await expect(page.locator(".quest-card")).toHaveCount(cardsOf(catalog, 0).length);
+    // 断引用提示不画
+    await expect(page.getByText("没有对应任务")).toHaveCount(0);
     // a quest that sits in several classes is a row under each of them
     const all = stopsOf(catalog);
     const shared = all.find((stop) => all.filter((o) => o.questId === stop.questId).length > 1)!;
@@ -390,111 +342,156 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await search(page).fill(String(shared.questId));
     await expect(stops(page)).toHaveCount(copies.length);
     await expect(page.getByRole("heading", { name: /传奇1/ }).first()).toContainText(`命中 ${copies.length}`);
-    // distinct rows, distinct ids
     expect(new Set(await stops(page).evaluateAll((l) => l.map((e) => e.id))).size).toBe(copies.length);
   });
 
-  test("活跃：先分种类（Wiki 定名）→ 等级段 → 固定任务池，显示活跃值与权重原值；另列宝箱", async ({ page }) => {
+  test("活跃：种类芯片 → 等级段折叠卡 → 任务池，行上写活跃值与随机权重；另列宝箱", async ({ page }) => {
     const state = await mount(page);
     await open(page, "&qcat=activity");
     const catalog = catalogOf("activity");
     const kind = catalog.groups[0];
-    await expect(page.getByRole("group", { name: "等级段", exact: true }).getByRole("button")).toHaveCount(kind.children.length);
-    await expect(page.getByRole("group", { name: "等级段", exact: true }).getByRole("button").first()).toContainText(
-      `等级 ${kind.children[0].levelBand!.minLv}–${kind.children[0].levelBand!.maxLv}`,
-    );
-    await expect(page.locator(".quest-group-heading").first()).toContainText(kind.label.value!);
-    await expect(page.locator(".quest-group-heading .wiki-mark").first()).toBeAttached();
+    await expect(page.getByRole("group", { name: "活跃种类", exact: true }).getByRole("button")).toHaveCount(catalog.groups.length);
+    await expect(page.locator("#quest-group-0")).toContainText(kind.label.value!);
+    await expect(card(page, "0.0")).toContainText(levelBandText(kind.children[0].levelBand));
+    // 原值（IsULV）只在资料里，不在卡头
+    await expect(card(page, "0.0")).not.toContainText("IsULV");
+    // 「超越」只写在 scale 为 transcend 的等级段上
+    const transcend = kind.children.findIndex((child) => child.levelBand?.scale.value === "transcend");
+    await expect(card(page, `0.${transcend}`)).toContainText(/^超越 Lv\d+–\d+/);
+    await expect(card(page, "0.0")).not.toContainText("超越");
     const first = kind.children[0].members[0];
     const row = stopEl(page, "0.0", first.questId);
-    await expect(row).toContainText(`活跃标题：${first.activity!.title}`);
     await expect(row).toContainText(`活跃值 ${first.activity!.activityValueRaw}`);
-    await expect(row).toContainText(`随机权重（原值） ${first.activity!.randomWeightRaw}`);
+    await expect(row).toContainText(`随机权重 ${first.activity!.randomWeightRaw}`);
+    await expect(row).toContainText(`#${first.questId}`);
     await expect(row).not.toContainText("%");
-    // chests: every level band × 50/100/150/200
-    const chests = page.getByRole("region", { name: "活跃宝箱" });
-    await expect(chests.locator(".quest-chest")).toHaveCount(activeChests.length);
-    await expect(chests.locator("[data-threshold]")).toHaveCount(activeChests.length * 4);
-    const firstBox = activeChests[0].boxes[0];
-    await expect(chests.locator(".quest-chest").first().locator('[data-threshold="50"]')).toContainText(`经验 ${firstBox.experience}`);
-    await expect(chests.locator(".quest-chest").first().locator('[data-threshold="50"]')).toContainText(`家族点数 ${firstBox.familyPoints}`);
-    // chests belong to the browse view; a search shows only quests
+    // 第四个芯片「活跃度宝箱」：三个任务池页上没有宝箱
+    const chip = page.locator("#quest-group-chests");
+    await expect(chip).toContainText("活跃度宝箱");
+    await expect(chip).toContainText(String(activeChests.length));
+    await expect(page.locator(".quest-chests")).toHaveCount(0);
+    // 搜索只列任务，不带芯片和宝箱
     await search(page).fill(nameOf(first.questId));
-    await expect(page.locator(".quest-group").first()).toBeVisible();
-    await expect(chests).toHaveCount(0);
-    // other categories never show chests
+    await expect(page.locator(".quest-hits").first()).toBeVisible();
+    await expect(page.locator(".quest-chests, #quest-group-chests")).toHaveCount(0);
+    await search(page).fill("");
+    await expect(chip).toBeVisible();
     await open(page, "&qcat=main");
-    await expect(page.getByRole("region", { name: "活跃宝箱" })).toHaveCount(0);
+    await expect(page.locator("#quest-group-chests")).toHaveCount(0);
     expect(state.errors).toEqual([]);
   });
 
-  test("点数任务：觉醒1／觉醒2／超能点数列出奖励点数，按名称搜索，分页，与普通任务分开", async ({ page }) => {
+  test("活跃度宝箱：独立一屏，每个等级段一张折叠卡，卡内 50／100／150／200 四个宝箱写经验、Ely、G 点、道具", async ({ page }) => {
+    const state = await mount(page);
+    await open(page, "&qcat=activity");
+    await page.locator("#quest-group-chests").click();
+    await expect(page).toHaveURL(/qg=chests/);
+    await expect(page.locator(".quest-directory")).toHaveAttribute("data-screen", "chests");
+    // 任务池的行和卡片都不在这一屏
+    await expect(page.locator(".quest-stop")).toHaveCount(0);
+    const cards = page.locator(".quest-chests .quest-card");
+    await expect(cards).toHaveCount(activeChests.length);
+    // 与任务池同一套折叠规则：默认展开前两张
+    await expect(cards.nth(0)).toHaveAttribute("data-expanded", "true");
+    await expect(cards.nth(1)).toHaveAttribute("data-expanded", "true");
+    await expect(cards.nth(2)).not.toHaveAttribute("data-expanded", "true");
+    for (const chest of activeChests.slice(0, 2)) {
+      const chestCard = page.locator(`[data-chest="${chest.id}"]`);
+      await expect(chestCard.locator(".quest-card-title")).toHaveText(levelBandText(chest.levelBand));
+      const boxes = chestCard.locator(".quest-chest-box");
+      await expect(boxes).toHaveCount(4);
+      expect(await boxes.evaluateAll((list) => list.map((el) => (el as HTMLElement).dataset.threshold))).toEqual(["50", "100", "150", "200"]);
+      for (const [at, box] of chest.boxes.entries()) {
+        const view = boxes.nth(at);
+        await expect(view.locator("dt")).toHaveText(["经验", "Ely", "G 点", "道具"]);
+        const value = (label: string) => view.locator("div.quest-row", { has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) }).locator("dd");
+        await expect(value("Ely")).toHaveText(box.ely === null ? "—" : box.ely.toLocaleString("en-US"));
+        await expect(value("G 点")).toHaveText(box.familyPoints === null ? "—" : box.familyPoints.toLocaleString("en-US"));
+        await expect(value("经验")).toHaveText(box.experience === null ? "—" : BigInt(box.experience).toLocaleString("en-US"));
+        if (!box.items.length) await expect(value("道具")).toHaveText("—");
+        else await expect(value("道具").locator("span")).toHaveCount(box.items.length);
+      }
+    }
+    // 折叠第三张再展开：状态写进 qopen，刷新后保留
+    await cards.nth(2).locator(".quest-card-trigger").click();
+    await expect(cards.nth(2)).toHaveAttribute("data-expanded", "true");
+    await expect(page).toHaveURL(/qopen=/);
+    await page.reload();
+    await expect(page.locator(".quest-chests .quest-card").nth(2)).toHaveAttribute("data-expanded", "true");
+    // 回到任务池再回来，宝箱屏不改变任务池的选中
+    await page.locator("#quest-group-0").click();
+    await expect(page.locator(".quest-directory")).not.toHaveAttribute("data-screen", "chests");
+    await expect(stops(page).first()).toBeVisible();
+    expect(state.errors).toEqual([]);
+  });
+
+  test("点数任务：觉醒1／觉醒2／超能点数各列全部卡片（名称、说明、目标、奖励点数），不分页、没有详情页，按名称搜索", async ({ page }) => {
     await mount(page);
     await open(page, "&qcat=awakenPoint1");
     const own = pointMissions.filter((row) => row.category === category("awakenPoint1").id);
-    await expect(page.locator(".quest-point")).toHaveCount(10);
+    // 一页看完：卡片数就是成员数，没有分页器
+    await expect(page.locator(".quest-point-card")).toHaveCount(own.length);
     await expect(page.getByRole("heading", { name: /觉醒1/ })).toContainText(`成员 ${own.length}`);
-    await expect(page.locator(".pager")).toContainText(`1–10 / ${own.length}`);
-    const firstRow = page.locator(".quest-point").first();
-    await expect(firstRow.locator(".game-name")).toHaveText(own[0].name);
-    await expect(firstRow.locator(".quest-points")).toHaveText(`奖励点数 ${own[0].rewardPoints}`);
-    await expect(firstRow).toContainText("所需道具");
+    await expect(page.locator(".pager")).toHaveCount(0);
+    const firstCard = page.locator(".quest-point-card").first();
+    await expect(firstCard.locator(".game-name")).toHaveText(own[0].name);
+    await expect(firstCard.locator("div.quest-row", { has: page.locator("dt", { hasText: /^奖励点数$/ }) }).locator("dd")).toHaveText(String(own[0].rewardPoints));
+    // 有目标的任务写「目标」，目标写法与目录一致；没有说明的任务不写空的「说明」
+    const withGoal = own.find((row) => row.goals.length)!;
+    const goalCard = page.locator(`#quest-point-${withGoal.id}`);
+    await expect(goalCard.locator("dt", { hasText: /^目标$/ })).toHaveCount(1);
+    await expect(goalCard.locator("div.quest-row", { has: page.locator("dt", { hasText: /^目标$/ }) }).locator("dd span")).toHaveCount(withGoal.goals.length);
+    // 卡片不是链接：没有详情页，旧的 qpoint 参数也不再打开任何东西
+    await expect(page.locator(".quest-point-card a")).toHaveCount(0);
     await expect(page.locator(".quest-stop")).toHaveCount(0);
+    await page.goto(`/?area=quests&qcat=awakenPoint1&qpoint=${own[0].id}`);
+    await expect(page.locator(".quest-point-card").first()).toBeVisible();
+    await expect(page.locator("article.quest-detail")).toHaveCount(0);
     await search(page).fill(own[3].name);
     await expect(page.locator(`#quest-point-${own[3].id}`)).toBeVisible();
     await expect(page.getByRole("heading", { name: /觉醒1/ })).toContainText("命中");
     await search(page).fill("绝对没有这样的点数任务");
     await expect(page.getByText("没有匹配的点数任务")).toBeVisible();
-    await open(page, "&qcat=ultraPoint");
-    const ultra = pointMissions.filter((row) => row.category === category("ultraPoint").id);
-    await expect(page.locator(".pager")).toContainText(`1–10 / ${ultra.length}`);
-    await page.getByLabel("任务每页条数").selectOption("40");
-    await expect(page.locator(".quest-point")).toHaveCount(40);
+    for (const key of ["awakenPoint2", "ultraPoint"]) {
+      await open(page, `&qcat=${key}`);
+      const rows = pointMissions.filter((row) => row.category === category(key).id);
+      await expect(page.locator(".quest-point-card"), key).toHaveCount(rows.length);
+      await expect(page.locator(".pager"), key).toHaveCount(0);
+    }
   });
 
-  test("手机窄屏：只露当前章／小节，展开选中即收起；不横向溢出；键盘可选任务与前后移动", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+  test("手机 390：章芯片和大类栏横向滑动；折叠卡、任务行不横向溢出，点按区域不小于 44px", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     const state = await mount(page);
     await open(page);
-    const toggle = page.locator(".quest-picker-toggle").nth(1);
-    const sections = page.getByRole("group", { name: "小节", exact: true });
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toContainText("小节：");
-    await expect(sections).toBeHidden();
-    await toggle.click();
-    await expect(sections).toBeVisible();
-    await page.locator("#quest-leaf-0\\.1").click();
-    await expect(sections).toBeHidden();
-    await expect(toggle).toContainText(nameOfLeaf("0.1"));
-    expect(await stopIds(stops(page))).toEqual(mainLeaves[1].members.map((m) => m.questId));
-    // keyboard: reach a row, select it with Enter, step with the buttons
+    const chips = page.locator(".quest-chips");
+    await expect(chips).toBeVisible();
+    await expect(card(page, "0.0")).toHaveAttribute("aria-expanded", "true");
+    await card(page, "0.2").click();
+    await expect(card(page, "0.2")).toHaveAttribute("aria-expanded", "true");
+    expect(await stopIds(stops(page))).toEqual([...membersOfCard("0.0"), ...membersOfCard("0.1"), ...membersOfCard("0.2")]);
+    // 键盘：行是链接，Enter 开详情
     await stops(page).first().focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator(".quest-reading")).toBeVisible();
-    await page.locator("#quest-next").focus();
-    await page.keyboard.press("Enter");
-    await expect(stops(page).nth(1)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("#quest-next")).toBeFocused();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
-    // every control is at least 44px tall
-    for (const selector of [".quest-picker-toggle", "#quest-previous", "#quest-next", ".quest-stop"])
-      expect((await page.locator(selector).first().boundingBox())!.height, selector).toBeGreaterThanOrEqual(43);
-    // long searches stay inside the screen too
-    await search(page).fill("的");
-    await expect(page.locator(".quest-group").first()).toBeVisible();
+    await expect(page.locator("#quest-detail-title")).toBeVisible();
+    await page.goBack();
+    await expect(stops(page).first()).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    expect(state.errors).toEqual([]);
-  });
-
-  test("桌面：小节按钮全部可见并可用键盘切换", async ({ page }) => {
-    await mount(page);
-    await open(page);
-    await expect(page.locator(".quest-picker-toggle").first()).toBeHidden();
-    await page.locator("#quest-leaf-0\\.2").focus();
+    for (const selector of [".quest-category", ".quest-chip", ".quest-card-trigger", ".quest-stop"])
+      expect((await page.locator(selector).first().boundingBox())!.height, selector).toBeGreaterThanOrEqual(43);
+    // 搜索结果同样不溢出
+    await search(page).fill("的");
+    await expect(page.locator(".quest-hits").first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    // 传奇有很多职业芯片：芯片行在自己里面滑动，选中的那个滑进视野
+    await open(page, "&qcat=legend1");
+    const count = catalogOf("legend1").groups.length;
+    const last = page.locator(`#quest-group-${count - 1}`);
+    await last.focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/qs=2/);
-    expect(await stopIds(stops(page))).toEqual(mainLeaves[2].members.map((m) => m.questId));
+    await expect(last).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => last.evaluate((el) => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    expect(state.errors).toEqual([]);
   });
 
   test("目录资料读取失败不显示成空目录", async ({ page }) => {
@@ -506,8 +503,3 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(stops(page)).toHaveCount(0);
   });
 });
-
-function nameOfLeaf(path: string) {
-  const leaf = mainLeaves.find((entry) => entry.path === path)!;
-  return leaf.node.label.state === "text" ? leaf.node.label.value : "";
-}
