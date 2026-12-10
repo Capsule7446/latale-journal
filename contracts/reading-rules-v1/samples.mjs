@@ -13,6 +13,8 @@ const unknownColor = { background: { status: 'unknown', value: null, source: 'no
 const inferred = value => ({ status: 'inferred', value });
 const known = value => ({ status: 'ok', value });
 const unproven = { status: 'unknown', value: null };
+// J#72：配方条件读法（wiki-data#65，inferred）。没有该条件槽写 none，歧义或读不出写 unknown，都不写 0。
+const noForgeRequirements = { characterLevel: { status: 'none', value: null }, transcend: { status: 'none', stage: null, value: null } };
 
 // 美容款式样本：默认是月歌 11585（男、闪耀发型），按需覆盖字段。
 const beautyStyle = (over = {}) => ({ id: 11585, name: null, gender: 1, genderLabel: null, part: 1, position: 3, category: 3, categoryName: null,
@@ -244,13 +246,37 @@ export const validVariants = [
       resultOptionId: null, resultState: 'none',
       probability: { basis: 'unverified', modifierRaw: 10, shape: 'durabilityBand' }, durabilityCost: unproven } },
   { collection: 'forgeRecipes', why: 'J#40：失败损失位 hintCode＝5 拆成原件、晶石（位 1、4）置位，材料（位 2）未置位',
-    row: { id: 9001, mainItem: ref(1224101), mainQualityCheck: 0, result: ref(1224102), materials: [{ slot: 1, item: ref(1224103), count: 2, quality: 1 }], conditions: [],
+    row: { id: 9001, mainItem: ref(1224101), mainQualityCheck: 0, result: ref(1224102), materials: [{ slot: 1, item: ref(1224103), count: 2, quality: 1 }], conditions: [], requirements: noForgeRequirements,
       probability: { openCode: 1, minRaw: 5, maxRaw: 95, modifierRaw: 10, state: 'open', configuredRangePercent: { min: 5, max: 95 } },
       failure: { hintCode: 5, hint: null, result: null, extra: null, losses: { mainItem: known(true), materials: known(false), crystals: inferred(true) } } } },
   { collection: 'forgeRecipes', why: 'J#40：失败损失位的含义读不出时三项都写 unknown，不写 false',
-    row: { id: 9002, mainItem: ref(1224101), mainQualityCheck: 0, result: null, materials: [], conditions: [],
+    row: { id: 9002, mainItem: ref(1224101), mainQualityCheck: 0, result: null, materials: [], conditions: [], requirements: noForgeRequirements,
       probability: { openCode: 0, minRaw: 0, maxRaw: 0, modifierRaw: 0, state: 'closed', configuredRangePercent: null },
       failure: { hintCode: 9, hint: null, result: null, extra: null, losses: { mainItem: unproven, materials: unproven, crystals: unproven } } } },
+  // —— J#72（强化配方条件：角色等级、超越等级，读法 wiki-data 单 #65，证据 inferred；数值取自 11.2.1.1）——
+  { collection: 'forgeRecipes', why: 'J#72：配方 27671（主件 84905009）：条件 1／365 值 300＝角色等级 300；1／578 值 10001（≥10000）＝超越Ⅱ，取 LIMIT_EXP2 原文 "0.01"（尾零照写，不转数字）',
+    row: { id: 27671, mainItem: ref(84905009), mainQualityCheck: 0, result: null, materials: [],
+      conditions: [{ slot: 1, type: 1, code: 365, value1: 300, value2: 0 }, { slot: 2, type: 1, code: 578, value1: 10001, value2: 0 }],
+      requirements: { characterLevel: inferred(300), transcend: { status: 'inferred', stage: 'II', value: '0.01' } },
+      probability: { openCode: 0, minRaw: 0, maxRaw: 0, modifierRaw: 0, state: 'closed', configuredRangePercent: null },
+      failure: { hintCode: 0, hint: null, result: null, extra: null, losses: { mainItem: unproven, materials: unproven, crystals: unproven } } } },
+  { collection: 'forgeRecipes', why: 'J#72：配方 30027（主件 51000644）：只有角色等级槽 295；没有超越槽写 none（不是 0）；其他条件槽（4／1）不读，只在 conditions 保留',
+    row: { id: 30027, mainItem: ref(51000644), mainQualityCheck: 0, result: null, materials: [],
+      conditions: [{ slot: 1, type: 1, code: 365, value1: 295, value2: 0 }, { slot: 2, type: 4, code: 1, value1: 1, value2: 0 }],
+      requirements: { characterLevel: inferred(295), transcend: { status: 'none', stage: null, value: null } },
+      probability: { openCode: 0, minRaw: 0, maxRaw: 0, modifierRaw: 0, state: 'closed', configuredRangePercent: null },
+      failure: { hintCode: 0, hint: null, result: null, extra: null, losses: { mainItem: unproven, materials: unproven, crystals: unproven } } } },
+  { collection: 'forgeRecipes', why: 'J#72：超越Ⅰ（1／578 值＜10000）为整数文本；角色等级槽 Value1＝0 是歧义（11.2.1.1 共 202 条），写 unknown，不写 0',
+    row: { id: 30028, mainItem: ref(51000644), mainQualityCheck: 0, result: null, materials: [],
+      conditions: [{ slot: 1, type: 1, code: 365, value1: 0, value2: 0 }, { slot: 2, type: 1, code: 578, value1: 125, value2: 0 }],
+      requirements: { characterLevel: unproven, transcend: { status: 'inferred', stage: 'I', value: '125' } },
+      probability: { openCode: 0, minRaw: 0, maxRaw: 0, modifierRaw: 0, state: 'closed', configuredRangePercent: null },
+      failure: { hintCode: 0, hint: null, result: null, extra: null, losses: { mainItem: unproven, materials: unproven, crystals: unproven } } } },
+  { collection: 'forgeRecipes', why: 'J#72：超越槽读不出（unknown）：stage 与 value 都是 null，不能写 "0"',
+    row: { id: 30029, mainItem: ref(51000644), mainQualityCheck: 0, result: null, materials: [], conditions: [],
+      requirements: { characterLevel: { status: 'none', value: null }, transcend: { status: 'unknown', stage: null, value: null } },
+      probability: { openCode: 0, minRaw: 0, maxRaw: 0, modifierRaw: 0, state: 'closed', configuredRangePercent: null },
+      failure: { hintCode: 0, hint: null, result: null, extra: null, losses: { mainItem: unproven, materials: unproven, crystals: unproven } } } },
   // —— 美容美发（J#14）——数值取自 11.2.1.1 同版本资料；文字只放 null 或占位串。beautyStyles 不进 validSamples（它不是详情标签新增集合）。
   { collection: 'beautyStyles', why: '月歌 11585：随机到本款 2/2084（男闪耀发型 404 款），橙色 50/122，两张激活券关系未证',
     row: beautyStyle() },
@@ -676,6 +702,23 @@ export const invalidSamples = [
     row: (({ meaning, ...rest }) => rest)(validVariants.find(v => v.row.id === 999999).row) },
   { collection: 'diplomacyRewardGroups', why: 'J#51：含义只有 items／noItem／unknown，不能自造 none',
     row: { ...validVariants.find(v => v.row.id === 999999).row, meaning: 'none' } },
+  // —— J#72 ——
+  { collection: 'forgeRecipes', why: 'J#72：配方条件读出缺失（省略 requirements）',
+    row: (({ requirements, ...rest }) => rest)(validVariants.find(v => v.row.id === 27671).row) },
+  { collection: 'forgeRecipes', why: 'J#72：角色等级是正整数，不能写 0（Value1＝0 是歧义，写 unknown）',
+    row: { ...validVariants.find(v => v.row.id === 27671).row, requirements: { ...validVariants.find(v => v.row.id === 27671).row.requirements, characterLevel: { status: 'inferred', value: 0 } } } },
+  { collection: 'forgeRecipes', why: 'J#72：读法只有 inferred，不能写 ok（客户端没有读条件列的代码）',
+    row: { ...validVariants.find(v => v.row.id === 27671).row, requirements: { ...validVariants.find(v => v.row.id === 27671).row.requirements, characterLevel: { status: 'ok', value: 300 } } } },
+  { collection: 'forgeRecipes', why: 'J#72：没有该条件槽（none）不能带值',
+    row: { ...validVariants.find(v => v.row.id === 27671).row, requirements: { ...validVariants.find(v => v.row.id === 27671).row.requirements, characterLevel: { status: 'none', value: 300 } } } },
+  { collection: 'forgeRecipes', why: 'J#72：超越等级读出（inferred）必须带阶段，不能是 null',
+    row: { ...validVariants.find(v => v.row.id === 27671).row, requirements: { ...validVariants.find(v => v.row.id === 27671).row.requirements, transcend: { status: 'inferred', stage: null, value: '0.01' } } } },
+  { collection: 'forgeRecipes', why: 'J#72：超越等级的值是文本，不能写数字（超越Ⅱ尾零 "0.01" 原样保留）',
+    row: { ...validVariants.find(v => v.row.id === 27671).row, requirements: { ...validVariants.find(v => v.row.id === 27671).row.requirements, transcend: { status: 'inferred', stage: 'II', value: 0.01 } } } },
+  { collection: 'forgeRecipes', why: 'J#72：超越Ⅰ是整数文本，不能带小数',
+    row: { ...validVariants.find(v => v.row.id === 27671).row, requirements: { ...validVariants.find(v => v.row.id === 27671).row.requirements, transcend: { status: 'inferred', stage: 'I', value: '12.5' } } } },
+  { collection: 'forgeRecipes', why: 'J#72：超越槽 unknown 不能带阶段或值',
+    row: { ...validVariants.find(v => v.row.id === 27671).row, requirements: { ...validVariants.find(v => v.row.id === 27671).row.requirements, transcend: { status: 'unknown', stage: 'II', value: '0' } } } },
   // —— J#53 ——
   { collection: 'itemDisplayPanels', why: 'J#53：要求行缺 value（省略字段）',
     row: { ...validSamples.itemDisplayPanels, requirements: { ...validSamples.itemDisplayPanels.requirements,

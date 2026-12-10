@@ -44,7 +44,19 @@ export default {
     // losses（J#40，wiki-data#50）：失败损失位 hintCode 按位拆成语义字段（位 1 原件、位 2 材料、位 4 晶石），value＝该位是否置位（失败时损失）。
     // 位语义的证据等级由生产者按核验结果写 ok／inferred；读不出写 unknown，不写 false。hintCode 原值仍保留。
     failure: obj({ hintCode: I, hint: opt(S), result: opt(item), extra: opt(obj({ item, count: I })),
-      losses: obj({ mainItem: graded(B, { inferred: true }), materials: graded(B, { inferred: true }), crystals: graded(B, { inferred: true }) }) }) }),
+      losses: obj({ mainItem: graded(B, { inferred: true }), materials: graded(B, { inferred: true }), crystals: graded(B, { inferred: true }) }) }),
+    // J#72（wiki-data#65，读法见 wiki-data docs/forge-condition-evidence.md，证据等级 inferred）：requirements＝从 conditions 读出的角色等级与超越等级，
+    // conditions 原值照留。读法：条件 1／365＝角色等级（Value1＞0、Value2＝0）；1／578＝超越等级，Value1＜10000 为超越Ⅰ（整数），≥10000 为超越Ⅱ，
+    // 取 LIMIT_EXP2 的 _SLv_String 原文（与 itemDisplayPanels.requirements.transcendII 同口径，原样写、不去尾零）。客户端没有读这两列的代码，
+    // 读法来自与道具要求共用写法加全量互证，所以只有 inferred，没有 ok。
+    // status：inferred＝读出；none＝配方没有该条件槽（不是 0）；unknown＝歧义或读不出（如角色等级槽 Value1＝0，11.2.1.1 里 202 条），**不写 0、不补值**。
+    // 非 inferred 时 value（及 stage）一律为 null。其他条件槽（如 4／1）不读，只在 conditions 里保留。
+    requirements: obj({
+      characterLevel: graded({ ...I, minimum: 1 }, { ok: false, inferred: true, absent: ['none'] }),
+      transcend: { anyOf: [
+        obj({ status: enm('inferred'), stage: enm('I'), value: Dec }),
+        obj({ status: enm('inferred'), stage: enm('II'), value: Dec2 }),
+        obj({ status: enm('none', 'unknown'), stage: { type: 'null' }, value: { type: 'null' } })] } }) }),
   abyssRefiningRecipes: row({ mainItem: item, result: opt(item), materials, feeEly: Dec,
     basePercent: I, crystalCheck: I, failureHintCode: I }),
   abyssGear: row({ quality: I, mainOptions: slots({ optionId: I }), washPoolId: opt(I),

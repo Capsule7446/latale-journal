@@ -44,6 +44,7 @@ const recipe = (
   id,
   mainItem: ref(main),
   mainQualityCheck: 1,
+  requirements: { characterLevel: { status: "none", value: null }, transcend: { status: "none", stage: null, value: null } },
   result: ref(result),
   materials: [
     { slot: 1, item: ref(main), count: 1, quality: 0 },

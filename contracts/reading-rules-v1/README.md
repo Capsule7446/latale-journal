@@ -341,7 +341,7 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 | `noItem` | **没有道具奖励**（组 999999 的约定：评审记录第十七节「物品组 999999 表示没有道具」） | `entries`、`itemShares` 为空数组，`totalWeight` 写 0；**不导出原表占位行**（20200401 × 1、权重 100，不然巴尔特、玛丽等 61 行会显示「羁绊之石 × 1　100%」） |
 | `unknown` | 含义未核验 | 同样不带道具行，界面写「—」 |
 
-11.2.1.1 里 `DIPLOMACY_REWARD` 共 252 行，209 行带效果，61 行只引用 999999（另有 5 行同时引用 999999 与别的组，共 66 行用到它；没有任何引用 999999 的行没有效果）。**以 wiki-data#62 的核验结果为准**：核验为「没有道具」写 `noItem`，没核验写 `unknown`，不写成 `items`。`diplomacyRewards.groups` 照旧保留 `groupId: 999999`，由界面按 `meaning` 决定画不画。`noItem`／`unknown` 的「为空、为 0」结构上不拦（顶层不能放 `anyOf`），由生产者保证，样本与 `tests/diplomacy-contract.test.mjs` 守住。
+11.2.1.1 里 `DIPLOMACY_REWARD` 共 252 行，209 行带效果，61 行只引用 999999（另有 6 行同时引用 999999 与别的组（爱因斯特 800201～800205 与莉萝·艾 600501），共 67 行用到它；原写 5／66 漏了 600501，已按 wiki-data#62 的 PR #72 更正；没有任何引用 999999 的行没有效果）。**以 wiki-data#62 的核验结果为准**：核验为「没有道具」写 `noItem`，没核验写 `unknown`，不写成 `items`。`diplomacyRewards.groups` 照旧保留 `groupId: 999999`，由界面按 `meaning` 决定画不画。`noItem`／`unknown` 的「为空、为 0」结构上不拦（顶层不能放 `anyOf`），由生产者保证，样本与 `tests/diplomacy-contract.test.mjs` 守住。
 
 外交档位行（`successRateBonusSources` 的 `diplomacySupport`）的 `evidence` 仍是 `unverified`，是否改为 `verified` 由 wiki-data#62 核验决定，不在本契约单内。
 
@@ -408,3 +408,16 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 - 要求行的标签（`限制级别：%s`、`所需超越等级: Lv.%s`、`所需超越2等级：SLv.%s`）仍由 `rows[].label` 与既有要求原文给出，不进 `panelStrings`。
 
 样例（评审记录第二十一节）：`22224061` 拉尔希的每日修行计划（限制级别 40～60，品质 1）；`180190104` 金（其它 3/0，无要求行，品质 1）；只有下限（`value2` 0、`max` 为 `null`）、非区间类型 `1／1`、品质读不出写 `null` 各一行。`84905009`（品质 5、三条要求、耐久范围 200～250）展示字段齐。`invalidSamples` 覆盖缺 `value`、拼好的字符串、`max: 0`、缺 `range`、品质写成名称、`panelStrings` 品质 0／缺 `auction`／`id` 非 1。测试：`tests/panel-requirements-contract.test.mjs`。页面不改（界面要显示「—」与新拼法，由展示面板的前端单实现）。
+
+### J#72 强化配方条件：角色等级、超越等级（journal#72，wiki-data#65）
+
+`forgeRecipes[]` 新增必填 `requirements`，不升格式版本，理由见上；既有集合新增必填字段，旧分片过不了新校验，须重导。读法与证据见 wiki-data `docs/forge-condition-evidence.md`（N 节），来源 `ITEM_UPGRADE._RequireN_*`。`conditions` 原值照留，`requirements` 是从它读出的结果。
+
+| 字段 | 取值 | 缺值表示 |
+|---|---|---|
+| `requirements.characterLevel` | `{ status, value }`：`inferred`＝读出，`value` 为正整数｜`none`＝配方没有该条件槽｜`unknown`＝歧义或读不出 | `none`／`unknown` 时 `value` 为 `null`；**不写 0**。没有 `ok`：客户端没有读条件列的代码，读法只能是推定 |
+| `requirements.transcend` | `{ status, stage, value }`：`inferred` 且 `stage`＝`I`（超越Ⅰ，`value` 为整数文本）｜`inferred` 且 `stage`＝`II`（超越Ⅱ，`value` 为 `LIMIT_EXP2._SLv_String` 原文）｜`none`｜`unknown` | `none`／`unknown` 时 `stage`、`value` 都是 `null`；超越Ⅱ的 `value` **原样写、不去尾零**（`"0.01"`、`"12.50"`），与 `itemDisplayPanels.requirements.transcendII` 同口径 |
+
+读法（wiki-data#65，`inferred`）：条件 1／365＝角色等级，要求 `Value1`＞0 且 `Value2`＝0；`Value1`＝0 是歧义（11.2.1.1 共 202 条），写 `unknown`。条件 1／578＝超越等级：`Value1`＜10000 为超越Ⅰ（整数），≥10000 为超越Ⅱ，取 `LIMIT_EXP2[Value1]._SLv_String` 原文。没有该轴的槽写 `none`。其他条件槽（如 4／1）不读，只在 `conditions` 保留。
+
+样例：配方 27671（主件 84905009）→ 角色等级 300、超越Ⅱ `"0.01"`；配方 30027（主件 51000644）→ 角色等级 295、超越 `none`。`samples.mjs` 另有超越Ⅰ（`"125"`）加角色等级 `unknown`、超越 `unknown` 两行；`invalidSamples` 覆盖缺 `requirements`、角色等级 0、`ok` 状态、`none` 带值、超越缺阶段、值写成数字、超越Ⅰ带小数、`unknown` 带阶段。测试：`tests/forge-requirements-contract.test.mjs`。页面不改（强化试算和配方块由前端 #58 实现）。

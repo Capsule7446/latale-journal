@@ -296,6 +296,10 @@ test.describe("设置 · 试算只显示对应的外交", () => {
         result: ref(40101901),
         materials: [{ slot: 1, item: ref(180190113), count: 10, quality: 0 }],
         conditions: [],
+        requirements: {
+          characterLevel: { status: "none" as const, value: null },
+          transcend: { status: "none" as const, stage: null, value: null },
+        },
         probability: { openCode: 1, minRaw: 30, maxRaw: 60, modifierRaw: 0, state: "open" as const, configuredRangePercent: { min: 30, max: 60 } },
         failure: {
           hintCode: 6,

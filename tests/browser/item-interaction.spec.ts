@@ -26,6 +26,7 @@ const rulesAt = (percent: number): RulesPackage =>
         id: 9301,
         mainItem: ref(BATTLE),
         mainQualityCheck: 1,
+        requirements: { characterLevel: { status: "none", value: null }, transcend: { status: "none", stage: null, value: null } },
         result: ref(CHAIN_FIRST),
         materials: [
           { slot: 1, item: ref(PREVIEWED), count: 10, quality: 0 },
