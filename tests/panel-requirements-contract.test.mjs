@@ -53,8 +53,13 @@ test('J#53 固定字串全局一份：id 恒为 1；读不到写 null；品质�
   assert.deepEqual(collections.panelStrings.properties.id.enum, [1]);
   assert.deepEqual(Object.keys(collections.panelStrings.properties.limits.properties), ['lower', 'upper', 'between', 'paragonLower', 'paragonUpper']);
   assert.deepEqual(Object.keys(collections.panelStrings.properties.statuses.properties), ['trade', 'breakdown', 'storage']);
+  // J#97：信息行三个标签模板（强化耐久度、属性强化最高等级、可封印次数），读不到写 null。
+  assert.deepEqual(Object.keys(collections.panelStrings.properties.info.properties), ['durability', 'enhanceMax', 'sealCount']);
+  assert.equal(strings.info.sealCount, null, '读不到写 null');
+  assert.ok(strings.info.durability.includes('%d') && strings.info.enhanceMax.includes('%d'), '模板带占位符，由界面代入');
   const bad = row => assert.throws(() => assertChunk('panelStrings', chunk('panelStrings', [row])), /invalid field/);
   bad({ ...strings, id: 2 }); bad({ ...strings, quality: [{ quality: 0, text: null }] });
   const { auction, ...noAuction } = strings; bad(noAuction);
+  const { info, ...noInfo } = strings; bad(noInfo); bad({ ...strings, info: { durability: null, enhanceMax: null } }); bad({ ...strings, info: { ...strings.info, sealCount: 0 } });
   assert.doesNotThrow(() => assertChunk('panelStrings', chunk('panelStrings', [strings])));
 });
