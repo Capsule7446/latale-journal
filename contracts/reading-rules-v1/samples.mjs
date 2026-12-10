@@ -86,7 +86,7 @@ export const validSamples = {
   puppetFashionPacks: { id: 5001, parts: [{ slot: 1, part: 2, item: ref(5002), name: null }, { slot: 2, part: 3, item: null, name: null }] },
   // R2：可镶嵌次数没有已证来源，写 null（不是 0）；基础封印次数＝ITEM_SEAL._SealCount。
   itemEnchantSettings: { id: 160100501, enchantableCount: null, baseSealCount: 2 },
-  itemUseEffects: { id: 186217313, cooldownTenthsOfSecond: 1200, validityHours: 720, grantedSkills: [{ slot: 1, skillId: 10, level: 10 }],
+  itemUseEffects: { id: 186217313, cooldownTenthsOfSecond: 1200, cooldownGroupId: 10012, cooldownApplyGroupId: 10012, validityHours: 720, grantedSkills: [{ slot: 1, skillId: 10, level: 10 }],
     effects: [{ slot: 1, effectId: 1, effectType: 3, cancelsSameKind: false }, { slot: 2, effectId: 2, effectType: 54, cancelsSameKind: true }],
     statedDurations: [{ slot: 1, statedTenthsOfSecond: 600, comparison: 'conflict' }] },
   // R2：表值类型 2 与说明所写类型（码 1）不同时两个都导出。
@@ -136,6 +136,9 @@ export const validSamples = {
     stages: ['clampWithBonusInside', 'addBonusAfter', 'addStones', 'cap'], cap: 100, bonusRouting: 'unproven',
     crystals: { maxPerWindow: inferred(5), stacking: inferred('additive'), consumedOnSuccess: unproven, shieldAbsence: inferred('noShield') },
     bonusGroups: { stackablePairs: [{ a: 'enchantElixir', b: 'enchantTonic', status: 'ok' }] } },
+  // J#52：冷却组 10001（普通恢复药水所在组，11.2.1.1 共 125 件，样本只放 3 件）；成员按道具编号升序；成员自己没有冷却时间写 null，不写 0。
+  cooldownGroups: { id: 10001, members: [{ item: ref(170195401), cooldownTenthsOfSecond: 100 }, { item: ref(170195402), cooldownTenthsOfSecond: 1800 },
+    { item: ref(170195499), cooldownTenthsOfSecond: null }] },
   // —— J#50（装扮七类）——只放新增集合；七类自己的集合行在 validVariants。
   // 创意美发券(不可存仓) 202012142：美容发型，焕新值 10（FASHION_CHANGE_SCORE 第 5 行）。useWayLabel 是原表文字，样本里只能放 null。
   fashionRenewalItems: { id: 202012142, sourceRowId: 5, item: ref(202012142), renewal: 10, useWayLabel: null },
@@ -320,6 +323,16 @@ export const validVariants = [
   { collection: 'diplomacyRewardGroups', why: 'J#51：普通道具奖励组照旧（meaning＝items）',
     row: { id: 600201, meaning: 'items', totalWeight: 100, itemShares: [{ item: ref(4001), weight: 100, withinGroupPercent: 100 }],
       entries: [{ id: 1, item: ref(4001), minCount: 1, maxCount: 1, weight: 100, withinGroupPercent: 100 }] } },
+  // —— J#52（使用效果冷却组，读法 wiki-data 单 #63；数值取自 11.2.1.1）——
+  { collection: 'itemUseEffects', why: 'J#52：170195401 普通恢复药水：冷却 10 秒（100），自己在组 10001，使用后也锁组 10001（同组共 125 件）；第二冷却槽全空，不导出',
+    row: { id: 170195401, cooldownTenthsOfSecond: 100, cooldownGroupId: 10001, cooldownApplyGroupId: 10001, validityHours: null, grantedSkills: [],
+      effects: [{ slot: 1, effectId: 1, effectType: 3, cancelsSameKind: false }], statedDurations: [] } },
+  { collection: 'itemUseEffects', why: 'J#52：有冷却时间但两个组编号原表都是 0（586 件消耗品）：写 null，界面按没有同组道具处理',
+    row: { id: 170195410, cooldownTenthsOfSecond: 600, cooldownGroupId: null, cooldownApplyGroupId: null, validityHours: null, grantedSkills: [], effects: [], statedDurations: [] } },
+  { collection: 'itemUseEffects', why: 'J#52：只锁别的组、自己不在任何组（8 件，例：原味棒棒糖使用后锁 13003）：cooldownGroupId 为 null',
+    row: { id: 170195411, cooldownTenthsOfSecond: 300, cooldownGroupId: null, cooldownApplyGroupId: 13003, validityHours: null, grantedSkills: [], effects: [], statedDurations: [] } },
+  { collection: 'cooldownGroups', why: 'J#52：8 件「只锁别的组」里被锁的组 13003 的成员；成员自己没有冷却时间写 null（界面写「—」）',
+    row: { id: 13003, members: [{ item: ref(170195411), cooldownTenthsOfSecond: null }] } },
 ];
 
 // 典型错误：每条必须被 assertChunk 拒绝。
@@ -632,4 +645,21 @@ export const invalidSamples = [
     row: (({ meaning, ...rest }) => rest)(validVariants.find(v => v.row.id === 999999).row) },
   { collection: 'diplomacyRewardGroups', why: 'J#51：含义只有 items／noItem／unknown，不能自造 none',
     row: { ...validVariants.find(v => v.row.id === 999999).row, meaning: 'none' } },
+  // —— J#52 ——
+  { collection: 'itemUseEffects', why: 'J#52：原表 0＝没有组，要写 null，不能照抄 0（组编号是正整数）',
+    row: { ...validSamples.itemUseEffects, cooldownGroupId: 0 } },
+  { collection: 'itemUseEffects', why: 'J#52：使用后锁住的组 0 同理要写 null',
+    row: { ...validSamples.itemUseEffects, cooldownApplyGroupId: 0 } },
+  { collection: 'itemUseEffects', why: 'J#52：冷却组编号缺失（省略字段；没有组写 null）',
+    row: (({ cooldownGroupId, ...rest }) => rest)(validSamples.itemUseEffects) },
+  { collection: 'itemUseEffects', why: 'J#52：使用后锁住的组缺失（省略字段）',
+    row: (({ cooldownApplyGroupId, ...rest }) => rest)(validSamples.itemUseEffects) },
+  { collection: 'itemUseEffects', why: 'J#52：组编号是整数，不能是字符串',
+    row: { ...validSamples.itemUseEffects, cooldownGroupId: '10001' } },
+  { collection: 'cooldownGroups', why: 'J#52：成员的冷却时间缺失（省略字段；没有写 null，不能写 0 当缺失）',
+    row: { id: 10001, members: [{ item: ref(170195401) }] } },
+  { collection: 'cooldownGroups', why: 'J#52：成员必须是道具引用，不能只给数字',
+    row: { id: 10001, members: [{ item: 170195401, cooldownTenthsOfSecond: 100 }] } },
+  { collection: 'cooldownGroups', why: 'J#52：成员列表缺失（省略字段）',
+    row: { id: 10001 } },
 ];
