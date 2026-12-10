@@ -2,15 +2,17 @@ import { useDeferredValue, useEffect, useMemo } from "react";
 import { PackageOpen } from "lucide-react";
 import { Button } from "react-aria-components";
 import { filterItems, pageState } from "./catalog";
-import { Empty, Retry } from "./components";
-import { useDetailExpanded } from "./detail-layout";
+import type { Manifest } from "../contracts/items-v1/types.d.ts";
+import { Empty, Loading, Retry } from "./components";
 import { FilterPanel, FilterToggle, SearchBar } from "./Filters";
 import { GameIcon } from "./icons/GameIcon";
 import { ItemCatalogContext } from "./item-catalog";
 import { categoryPath } from "./item-data";
 import type { Item } from "./item-data";
+import { DetailBar, ItemDetailCard } from "./ItemDetailCard";
 import { ItemDetails } from "./ItemDetails";
 import { ItemPager } from "./ItemPager";
+import { useCellPreview } from "./ItemPreview";
 import type { ItemsRelease } from "./load-items";
 import type { Update } from "./navigation";
 import { useShell } from "./shell/shell-context";
@@ -75,22 +77,30 @@ function StatusRow({ data }: { data: Data }) {
 
 function ItemCell({
   item,
+  manifest,
   selected,
   onSelect,
 }: {
   item: Item;
+  manifest: Manifest | undefined;
   selected: boolean;
   onSelect: (id: string) => void;
 }) {
   const path = categoryPath(item);
-  return (
+  const preview = useCellPreview<HTMLButtonElement>(item, manifest);
+  const cell = (
     <button
       type="button"
+      ref={preview.ref}
       id={`item-link-${item.id}`}
       data-item-id={item.id}
       className={`item-cell${selected ? " selected" : ""}`}
       aria-current={selected ? "true" : undefined}
-      onClick={() => onSelect(item.id)}
+      {...preview.props}
+      onClick={() => {
+        preview.props.onClick();
+        onSelect(item.id);
+      }}
     >
       <span className="item-cell-face">
         <GameIcon
@@ -109,6 +119,12 @@ function ItemCell({
       </span>
     </button>
   );
+  return (
+    <>
+      {cell}
+      {preview.node}
+    </>
+  );
 }
 
 function GridSkeleton() {
@@ -126,7 +142,7 @@ function GridSkeleton() {
 }
 
 /**
- * 道具图鉴列表（#56）：搜索、H24 筛选面板、道具格、分页。详情仍在右栏，由 #57 改成弹出卡／手机整页。
+ * 道具图鉴列表（#56）：搜索、H24 筛选面板、道具格、分页。详情（#57）是盖在列表上的弹出卡，手机是整页。
  * 长度由分页封顶（每页最多 40 格），不需要虚拟滚动。
  */
 export function ItemsPage({
@@ -146,7 +162,6 @@ export function ItemsPage({
 }) {
   const requestedId = params.get("item");
   const selected = requestedId ? byId.get(requestedId) : undefined;
-  const [expanded] = useDetailExpanded();
   const catalog = useMemo(
     () => ({ byId, manifest: data.release?.manifest }),
     [byId, data.release?.manifest],
@@ -161,9 +176,9 @@ export function ItemsPage({
     if (selected)
       document.getElementById("detail-title")?.focus({ preventScroll: true });
   }, [selected?.id]);
+  // 详情是盖在列表上的弹出卡／整页：列表不动，页码、滚动和焦点自然还在。
   const selectItem = (id: string) => {
     update({ item: id, tab: null, "open-routes": null }, true);
-    if (innerWidth < 1280) window.scrollTo(0, 0);
   };
   const release = data.release;
   const body = !release ? (
@@ -184,6 +199,7 @@ export function ItemsPage({
         <ItemCell
           key={item.id}
           item={item}
+          manifest={release.manifest}
           selected={selected?.id === item.id}
           onSelect={selectItem}
         />
@@ -193,10 +209,11 @@ export function ItemsPage({
     <Empty title="没有匹配的道具" />
   );
   return (
+    <ItemCatalogContext.Provider value={catalog}>
     <main
       id="main-content"
       data-data-version={release?.manifest.dataVersion}
-      className={`site-content items-page${release && requestedId ? " has-detail" : ""}${release && selected && expanded ? " detail-expanded" : ""}`}
+      className="site-content items-page"
     >
       <section className="items-head" aria-label="搜索与筛选">
         <h1>道具图鉴</h1>
@@ -233,39 +250,44 @@ export function ItemsPage({
             <ItemPager params={listParams} total={filtered.length} update={update} />
           )}
         </section>
-        {requestedId && (
-          <aside className="detail-panel" aria-label="道具详情">
-            {selected ? (
-              <ItemCatalogContext.Provider value={catalog}>
-                <ItemDetails
-                  item={selected}
-                  manifest={release?.manifest}
-                  params={params}
-                  update={update}
-                  back={back}
-                />
-              </ItemCatalogContext.Provider>
-            ) : (
-              <div className="detail-inner">
-                {!release ? (
-                  <Empty title="—" />
-                ) : (
-                  <Empty
-                    title="此资料版本未收录该编号"
-                    action={
-                      <button className="button" onClick={back}>
-                        返回列表
-                      </button>
-                    }
-                  >
-                    编号 #{requestedId}
-                  </Empty>
-                )}
-              </div>
-            )}
-          </aside>
-        )}
       </div>
+      {requestedId && (
+        <ItemDetailCard onClose={back} scrollKey={requestedId}>
+          {selected ? (
+            <ItemDetails
+              item={selected}
+              manifest={release?.manifest}
+              params={params}
+              update={update}
+              back={back}
+            />
+          ) : (
+            <div className="detail-inner">
+              <DetailBar onClose={back} />
+              {!release ? (
+                data.status === "loading" ? (
+                  <Loading />
+                ) : (
+                  <Empty title="—" />
+                )
+              ) : (
+                // 未收录的编号：只写编号和返回，不改写地址（评审记录第三节）。
+                <Empty
+                  title="此资料版本未收录该编号"
+                  action={
+                    <button className="button" onClick={back}>
+                      返回列表
+                    </button>
+                  }
+                >
+                  编号 #{requestedId}
+                </Empty>
+              )}
+            </div>
+          )}
+        </ItemDetailCard>
+      )}
     </main>
+    </ItemCatalogContext.Provider>
   );
 }

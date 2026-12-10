@@ -68,6 +68,9 @@ test("real basic fields load through static files, ids no longer match, and reti
   await expect(
     page.locator(".route-toggle,.permissions,.stat-list"),
   ).toHaveCount(0);
+  // 详情是盖在列表上的弹出卡：先关掉才能再用搜索框。
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".item-modal")).toHaveCount(0);
   await searchBox(page).fill(anchor.name.slice(0, 2) + "不存在");
   await expect(count(page)).toHaveText(total(0));
   expect(transport.apiCalls).toEqual([]);
@@ -221,22 +224,33 @@ test("desktop and 320px show producer text and preserve navigation and display s
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    if (width === 320) await expect(page.locator(".items-results")).toBeHidden();
+    // 桌面是 960 宽的卡，手机整页（盖满屏幕）。
+    const box = (await page.locator(".item-modal").boundingBox())!;
+    if (width === 320) {
+      expect(box.width).toBe(320);
+      expect(box.height).toBe(1000);
+    } else expect(box.width).toBe(960);
     await page.screenshot({
       path: test.info().outputPath(`real-${width}-detail.png`),
-      fullPage: true,
+    });
+    const close = page.getByRole("button", {
+      name: width === 1440 ? "关闭" : "返回",
+      exact: true,
     });
     if (width === 1440) {
       const another = listed(items).find((item) => item.id !== anchor.id)!;
+      await page.keyboard.press("Escape");
+      await expect(page.locator(`[data-item-id="${anchor.id}"]`)).toBeFocused();
       await searchBox(page).fill(another.name);
       await page.locator(`[data-item-id="${another.id}"]`).click();
       await expect(page.locator("#detail-title")).toHaveText(another.name);
-      await page
-        .getByRole("button", { name: "返回上一页", exact: true })
-        .click();
+      await close.click();
+      await expect(page.locator(`[data-item-id="${another.id}"]`)).toBeFocused();
+      await searchBox(page).fill(anchor.name);
+      await page.locator(`[data-item-id="${anchor.id}"]`).click();
       await expect(page.locator("#detail-title")).toHaveText(anchor.name);
     }
-    await page.getByRole("button", { name: "返回列表", exact: true }).click();
+    await close.click();
     await expect(page.locator(`[data-item-id="${anchor.id}"]`)).toBeFocused();
     await expect(searchBox(page)).toHaveValue(anchor.name);
   }
@@ -256,23 +270,210 @@ test("desktop and 320px show producer text and preserve navigation and display s
 // 全量运行时偶发失败的原因：返回时列表用 useDeferredValue 的旧搜索词先渲染，焦点还原只试了一帧，
 // 那一帧里目标格还没出现。现在还原最多重试到格子出现；这里把 CPU 压慢，让「先画旧列表、后画新列表」
 // 的间隔稳定出现（修复前在 8 倍降速下会失败）。
-test("returning to the list restores focus even when the list renders late", async ({
+test("going back to a list that renders late still restores focus", async ({
   page,
 }) => {
-  const another = listed(items).find((item) => item.id !== anchor.id)!;
   await mountFixture(page, fixture);
   await page.goto(`/?area=items&q=${encodeURIComponent(anchor.name)}`);
   await page.locator(`[data-item-id="${anchor.id}"]`).click();
   await expect(page.locator("#detail-title")).toHaveText(anchor.name);
-  await searchBox(page).fill(another.name);
-  await page.locator(`[data-item-id="${another.id}"]`).click();
-  await expect(page.locator("#detail-title")).toHaveText(another.name);
-  await page.getByRole("button", { name: "返回上一页", exact: true }).click();
+  await page.keyboard.press("Escape");
+  // 把这一条历史改成「全部道具」，并让第一格（不在 anchor.name 的结果里）拿到焦点；
+  // 再前进到详情（列表换成 anchor.name 的结果），退回来时目标格只出现在稍后才画出的新列表里。
+  await searchBox(page).fill("");
+  await expect(count(page)).toHaveText(total(listedCount));
+  const target = cells(page).first();
+  const targetId = (await target.getAttribute("data-item-id"))!;
+  expect(byName(items, anchor.name).some((item) => item.id === targetId)).toBe(false);
+  await target.focus();
+  await page.goForward();
+  await expect(page.locator("#detail-title")).toHaveText(anchor.name);
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setCPUThrottlingRate", { rate: 8 });
-  await page.getByRole("button", { name: "返回列表", exact: true }).click();
-  await expect(page.locator(`[data-item-id="${anchor.id}"]`)).toBeFocused();
+  await page.goBack();
+  await expect(page.locator(`[data-item-id="${targetId}"]`)).toBeFocused();
   await session.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+});
+
+test.describe("道具格悬停浮窗与详情弹出卡（#57）", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("hovering a cell shows a 204-wide panel to its right; moving away, Esc and a click close it", async ({
+    page,
+  }) => {
+    await mountFixture(page, fixture);
+    await page.goto(`/?area=items&q=${encodeURIComponent(anchor.name)}`);
+    const cell = page.locator(`[data-item-id="${anchor.id}"]`);
+    const preview = page.locator(`[data-cell-preview="${anchor.id}"]`);
+    await page.mouse.move(2, 2);
+    await cell.hover();
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText(anchor.name);
+    const cellBox = (await cell.boundingBox())!;
+    const box = (await preview.boundingBox())!;
+    expect(Math.round(box.width)).toBe(204);
+    expect(box.x).toBeGreaterThanOrEqual(cellBox.x + cellBox.width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
+    // 格子本身：边框 #858a92，上移 2px。
+    await expect
+      .poll(() =>
+        cell.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return [style.backgroundColor, style.transform];
+        }),
+      )
+      .toEqual(["rgb(133, 138, 146)", "matrix(1, 0, 0, 1, 0, -2)"]);
+    await page.keyboard.press("Escape");
+    await expect(preview).toHaveCount(0);
+    await cell.hover({ position: { x: 20, y: 20 } });
+    await page.mouse.move(2, 2);
+    await expect(preview).toHaveCount(0);
+    // 点击进详情时浮窗已收起
+    await cell.hover();
+    await expect(preview).toBeVisible();
+    await cell.click();
+    await expect(preview).toHaveCount(0);
+    await expect(page.locator(".item-modal")).toBeVisible();
+  });
+
+  test("reduced motion keeps the hover colour but does not lift the cell", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mountFixture(page, fixture);
+    await page.goto(`/?area=items&q=${encodeURIComponent(anchor.name)}`);
+    const cell = page.locator(`[data-item-id="${anchor.id}"]`);
+    await cell.hover();
+    await expect
+      .poll(() => cell.evaluate((node) => getComputedStyle(node).backgroundColor))
+      .toBe("rgb(133, 138, 146)");
+    expect(await cell.evaluate((node) => getComputedStyle(node).transform)).toBe("none");
+  });
+
+  test("the popup card is 960 wide over a blurred overlay; header shows icon, #id, name and the path without the bag", async ({
+    page,
+  }) => {
+    await mountFixture(page, fixture);
+    await page.goto(`/?area=items&q=${encodeURIComponent(anchor.name)}`);
+    await page.locator(`[data-item-id="${anchor.id}"]`).click();
+    const card = page.locator(".item-modal");
+    await expect(card).toBeVisible();
+    expect((await card.boundingBox())!.width).toBe(960);
+    const overlay = await page.locator(".item-modal-overlay").evaluate((node) => {
+      const style = getComputedStyle(node);
+      return [style.backgroundColor, style.backdropFilter];
+    });
+    expect(overlay).toEqual(["rgba(32, 35, 42, 0.38)", "blur(4px)"]);
+    const heading = page.locator(".detail-heading");
+    await expect(heading.locator(".item-icon")).toHaveCount(1);
+    await expect(heading.locator(".eyebrow")).toHaveText(`道具 #${anchor.id}`);
+    await expect(heading.locator("#detail-title")).toHaveText(anchor.name);
+    await expect(heading.locator(".category-path")).toHaveText(
+      "战斗物品 / 武器 / 雨伞",
+    );
+    // 列表留在下面不动
+    await expect(searchBox(page)).toHaveValue(anchor.name);
+  });
+
+  test("Esc, the overlay and the close button each close the card and put focus back on the cell", async ({
+    page,
+  }) => {
+    await mountFixture(page, fixture);
+    await page.goto(`/?area=items&q=${encodeURIComponent(anchor.name)}`);
+    const cell = page.locator(`[data-item-id="${anchor.id}"]`);
+    const card = page.locator(".item-modal");
+    for (const how of ["escape", "overlay", "button"] as const) {
+      await cell.click();
+      await expect(card).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`item=${anchor.id}`));
+      if (how === "escape") await page.keyboard.press("Escape");
+      else if (how === "overlay") await page.mouse.click(8, 450);
+      else await page.getByRole("button", { name: "关闭", exact: true }).click();
+      await expect(card).toHaveCount(0);
+      await expect(page).not.toHaveURL(/item=/);
+      await expect(cell).toBeFocused();
+    }
+  });
+
+  test("back and refresh restore ?item= and &tab=; the card's tabs change only the URL", async ({
+    page,
+  }) => {
+    await mountFixture(page, fixture);
+    await page.goto(`/?area=items&q=${encodeURIComponent(anchor.name)}`);
+    await page.locator(`[data-item-id="${anchor.id}"]`).click();
+    const tabs = page.getByRole("tab");
+    const second = (await tabs.nth(1).isEnabled()) ? tabs.nth(1) : tabs.nth(0);
+    const key = (await second.getAttribute("id"))!.replace("detail-tab-", "");
+    await second.click();
+    if (key !== "display") await expect(page).toHaveURL(new RegExp(`tab=${key}`));
+    await page.reload();
+    await expect(page.locator("#detail-title")).toHaveText(anchor.name);
+    await expect(second).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".item-modal")).toHaveCount(0);
+    await page.goForward();
+    await expect(page.locator("#detail-title")).toHaveText(anchor.name);
+    await page.goBack();
+    await expect(page.locator(".item-modal")).toHaveCount(0);
+  });
+
+  test("an item the release does not have shows its id and a way back, and the URL is left alone", async ({
+    page,
+  }) => {
+    await mountFixture(page, fixture);
+    const absentId = String(Math.max(...items.map((item) => Number(item.id))) + 1);
+    await page.goto(`/?area=items&item=${absentId}&tab=sources`);
+    const card = page.locator(".item-modal");
+    await expect(card.getByText("此资料版本未收录该编号", { exact: true })).toBeVisible();
+    await expect(card.getByText(`编号 #${absentId}`)).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`item=${absentId}&tab=sources`));
+    await card.getByRole("button", { name: "返回列表", exact: true }).click();
+    await expect(card).toHaveCount(0);
+    await expect(page).not.toHaveURL(/item=/);
+  });
+});
+
+test.describe("手机整页详情（390 宽）（#57）", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("no hover panel; a tap opens a full page with a 44-high bar; back restores page, scroll and focus", async ({
+    page,
+  }) => {
+    await mountFixture(page, fixture);
+    // 带着搜索词滚到列表中段，返回后搜索、滚动位置和焦点都要还在。
+    await page.goto("/?area=items&size=10");
+    const target = cells(page).nth(6);
+    const id = (await target.getAttribute("data-item-id"))!;
+    await target.scrollIntoViewIfNeeded();
+    const scrolled = await page.evaluate(() => scrollY);
+    expect(scrolled).toBeGreaterThan(0);
+    await target.hover();
+    await page.waitForTimeout(500);
+    await expect(page.locator("[data-cell-preview]")).toHaveCount(0);
+    await target.tap();
+    const card = page.locator(".item-modal");
+    await expect(card).toBeVisible();
+    expect(await card.boundingBox()).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
+    const bar = page.locator(".detail-toolbar");
+    expect(Math.round((await bar.boundingBox())!.height)).toBe(44);
+    await expect(page.getByRole("button", { name: "关闭", exact: true })).toBeHidden();
+    const back = page.getByRole("button", { name: "返回", exact: true });
+    await expect(back).toBeVisible();
+    expect((await back.boundingBox())!.x).toBeLessThan(40);
+    // 标签条横向可滚动，没有撑破页面
+    const strip = page.getByRole("tablist", { name: "道具详情标签" });
+    expect(await strip.evaluate((node) => getComputedStyle(node).overflowX)).toMatch(/auto|scroll/);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThanOrEqual(1);
+    await back.tap();
+    await expect(card).toHaveCount(0);
+    await expect(page).toHaveURL(/size=10/);
+    await expect(page).not.toHaveURL(/item=/);
+    await expect(page.locator(`[data-item-id="${id}"]`)).toBeFocused();
+    expect(Math.abs((await page.evaluate(() => scrollY)) - scrolled)).toBeLessThan(40);
+  });
 });
 
 test("IME composition completes before applying an actual producer name query", async ({
