@@ -143,7 +143,15 @@ export function QuestChain({
               else layerEls.current.delete(layer.layer);
             }}
           >
-            <ul style={{ gridTemplateColumns: `repeat(${layer.nodes.length}, minmax(0, 1fr))` }}>
+            <ul
+              style={{
+                // Branches sit side by side; a very wide layer wraps instead of squeezing.
+                gridTemplateColumns:
+                  layer.nodes.length <= 3
+                    ? `repeat(${layer.nodes.length}, minmax(0, 1fr))`
+                    : "repeat(auto-fill, minmax(112px, 1fr))",
+              }}
+            >
               {layer.nodes.map((node) => (
                 <li
                   key={node.id}

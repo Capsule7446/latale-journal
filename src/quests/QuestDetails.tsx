@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactNode, RefObject } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, PackageOpen } from "lucide-react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { GameIcon } from "../icons/GameIcon";
@@ -113,8 +113,8 @@ export function QuestLink({
           },
           true,
         );
+        // The list stays where it is under the card; the card itself scrolls to its top.
         if (fromList) markFromList();
-        window.scrollTo(0, 0);
       }}
     >
       {children}
@@ -151,7 +151,6 @@ export function PointLink({
         event.preventDefault();
         update({ qpoint: String(id), quest: null, qcat: categoryKey }, true);
         if (fromList) markFromList();
-        window.scrollTo(0, 0);
       }}
     >
       {children}
@@ -283,6 +282,57 @@ function leaveDetail(category: Category | undefined, update: Update) {
 }
 
 /**
+ * The card is the scroller (the page underneath is locked), so its scroll position lives with the
+ * history entry: a new quest starts at the top, and coming back to an entry (浏览器后退，或从道具
+ * 返回) scrolls the card to where the reader was, once the content is tall enough to get there.
+ */
+function useCardScroll(card: RefObject<HTMLElement | null>, key: string) {
+  useEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    const saved: number = history.state?.journal?.cardScroll ?? 0;
+    el.scrollTop = 0;
+    let settled = saved <= 0;
+    let frame = 0;
+    let frames = 0;
+    const settle = () => {
+      settled = true;
+    };
+    const restore = () => {
+      if (settled) return;
+      if (el.scrollHeight - el.clientHeight >= saved - 1) {
+        el.scrollTop = saved;
+        settled = true;
+      } else if (++frames < 180) frame = requestAnimationFrame(restore);
+    };
+    // The reader taking over the scroll ends the restore.
+    for (const type of ["wheel", "touchstart", "keydown"] as const)
+      el.addEventListener(type, settle, { once: true, passive: true });
+    restore();
+    let queued = 0;
+    const save = () => {
+      if (!settled || queued) return;
+      queued = requestAnimationFrame(() => {
+        queued = 0;
+        history.replaceState(
+          { ...history.state, journal: { ...history.state?.journal, cardScroll: el.scrollTop } },
+          "",
+          location.href,
+        );
+      });
+    };
+    el.addEventListener("scroll", save, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(queued);
+      el.removeEventListener("scroll", save);
+      for (const type of ["wheel", "touchstart", "keydown"] as const)
+        el.removeEventListener(type, settle);
+    };
+  }, [card, key]);
+}
+
+/**
  * The detail's container (评审记录第三十三节第 6 条): a 720px card over the list on desktop, a
  * full page on mobile (the same layer, styled full-bleed). 「返回」 sits top-left in both; Esc and
  * a click outside the card do the same thing. The list stays mounted underneath, so its page,
@@ -301,9 +351,7 @@ export function DetailModal({
   children: ReactNode;
 }) {
   const card = useRef<HTMLElement>(null);
-  useEffect(() => {
-    card.current?.scrollTo({ top: 0 });
-  }, [scrollKey]);
+  useCardScroll(card, scrollKey);
   const fromItem = originOf() === "item";
   return (
     <ModalOverlay
