@@ -3093,6 +3093,8 @@ legend {
   .sub-back {
     transition: none !important;
     animation: none !important;
+  }
+}
 
 /* ---- 羁绊（latale-journal#66）：列表与入口。尺寸取自 docs/design/journal-bond-design.md 第 2、3 节 ---- */
 .bond-page {
