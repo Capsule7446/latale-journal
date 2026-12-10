@@ -226,6 +226,9 @@ test("非装备栏：没有属性与特效行；品质每件都有（J#53），�
     displayRow("panelStrings", 1)!.quality.find((tier) => tier.quality === row.quality)!.text!,
   );
   await expect(page.locator(".show-states")).toBeVisible();
+  // 它唯一的要求行（1／2004）游戏会画但名称表没文字（noText）：不画，不留一行「—」。
+  expect(row.requirements.rows.map((entry) => entry.label.status)).toEqual(["noText"]);
+  await expect(page.locator(".show-requirements")).toHaveCount(0);
   await expect(panel(page).locator('[data-description-status="success"]')).toHaveText(
     potion.description.value,
   );

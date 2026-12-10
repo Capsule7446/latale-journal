@@ -158,15 +158,13 @@ test("超越等级：小于 10000 写「所需超越等级: Lv.N ▲」；10000 
   });
 });
 
-test("不画的行与缺资料：notDrawn、unknown 不画；noText 与含义未证的占位写「—」", () => {
+test("不画的行与缺资料：notDrawn、unknown、noText 不画；含义未证的占位写「—」", () => {
   const strings = panelStrings();
   const withStrings = { ...context, strings };
   assert.equal(requirementText(row(14, 1, { status: "notDrawn", value: null }), withStrings), null);
   assert.equal(requirementText(row(1, 1, { status: "unknown", value: null }), withStrings), null);
-  assert.deepEqual(requirementText(row(5, 2, { status: "noText", value: null }), withStrings), {
-    kind: "text",
-    text: "—",
-  });
+  // 游戏会画、名称表没文字：只有「—」没有标签的行没有信息，不画。
+  assert.equal(requirementText(row(5, 2, { status: "noText", value: null }), withStrings), null);
   // 技能等级、任务完成数、性别：占位含义没有证实，不从数字推名称。
   assert.deepEqual(
     requirementText(row(3, 2, { status: "ok", value: "所需技能等级：%s %d级" }, { value1: 9791103 }), withStrings),
