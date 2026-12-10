@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Progress, RunHandle } from "./client.ts";
+import type { SeriesStats } from "./stats.ts";
 
 export type RunState =
   | { status: "idle" }
-  | { status: "running"; done: number; total: number }
+  | {
+      status: "running";
+      done: number;
+      total: number;
+      /** 已跑轮次的统计，每跑完一批更新一次；还没有时为 undefined。 */
+      partial?: SeriesStats;
+    }
   | { status: "cancelled" }
   | { status: "error"; message: string };
 
@@ -12,8 +19,8 @@ export const MULTI_ROUNDS = [100, 1_000, 10_000] as const;
 export const DEFAULT_ROUNDS = 10_000;
 
 /**
- * 管理一次后台多轮模拟：进度、取消、出错。同一时间只有一次；离开页面（组件卸载）自动取消。
- * 取消后 `start` 得到 `null`，调用方不显示任何结果。
+ * 管理一次后台多轮模拟：进度、已跑轮次的统计、停止、取消、出错。同一时间只有一次；离开页面（组件卸载）自动取消。
+ * 停止（2026-12-10 起）保留已跑的轮次：`start` 得到只含这些轮次的结果；取消仍然什么也不留（`null`）。
  */
 export function useMultiRun() {
   const [state, setState] = useState<RunState>({ status: "idle" });
@@ -32,8 +39,14 @@ export function useMultiRun() {
     setState({ status: "running", done: 0, total: 0 });
     let handle: RunHandle<T>;
     try {
-      handle = begin((done, total) => {
-        if (mounted.current && current.current === handle) setState({ status: "running", done, total });
+      handle = begin((done, total, partial) => {
+        if (mounted.current && current.current === handle)
+          setState((previous) => ({
+            status: "running",
+            done,
+            total,
+            partial: partial ?? (previous.status === "running" ? previous.partial : undefined),
+          }));
       });
     } catch (error) {
       setState({ status: "error", message: error instanceof Error ? error.message : String(error) });
@@ -55,6 +68,7 @@ export function useMultiRun() {
   }, []);
 
   const cancel = useCallback(() => current.current?.cancel(), []);
+  const stop = useCallback(() => current.current?.stop(), []);
   const reset = useCallback(() => setState({ status: "idle" }), []);
-  return { state, start, cancel, reset };
+  return { state, start, cancel, stop, reset };
 }

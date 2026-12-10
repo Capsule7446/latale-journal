@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactNode, RefObject } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, PackageOpen } from "lucide-react";
+import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { GameIcon } from "../icons/GameIcon";
 import type { QuestIndexRow } from "../../contracts/quests-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
@@ -10,16 +11,10 @@ import { viewPatch } from "../beauty";
 import { CategoryName } from "./CategoryName";
 import { isDirectory } from "./quest-catalog";
 import type { Category } from "./quest-catalog";
+import { neighbours, parseStopKey, stopKey, stopsOf } from "./directory-model";
+import type { Stop } from "./directory-model";
 import {
-  leavesOf,
-  neighbours,
-  nodeName,
-  parseStopKey,
-  stopKey,
-  stopsOf,
-} from "./directory-model";
-import type { LeafRef, Stop } from "./directory-model";
-import {
+  DASH,
   activityPlacements,
   basicSection,
   chainLayers,
@@ -33,7 +28,8 @@ import {
   submissionSection,
   successorViews,
 } from "./quest-display-model";
-import type { Lookup, Piece, Row, Section } from "./quest-display-model";
+import type { Lookup, Piece, Row, Section, TierView } from "./quest-display-model";
+import { QuestChain } from "./QuestChain";
 import { useQuestsQuery } from "./use-quests";
 
 /** URL keys the detail views add to the quests page (all removed when leaving the area). */
@@ -117,8 +113,8 @@ export function QuestLink({
           },
           true,
         );
+        // The list stays where it is under the card; the card itself scrolls to its top.
         if (fromList) markFromList();
-        window.scrollTo(0, 0);
       }}
     >
       {children}
@@ -155,7 +151,6 @@ export function PointLink({
         event.preventDefault();
         update({ qpoint: String(id), quest: null, qcat: categoryKey }, true);
         if (fromList) markFromList();
-        window.scrollTo(0, 0);
       }}
     >
       {children}
@@ -227,7 +222,7 @@ function PieceView({ piece, links }: { piece: Piece; links: Links }) {
             <span className="game-name">{piece.name}</span>
           )
         ) : (
-          <span className="muted">道具 #{piece.id}（资料里没有该道具）</span>
+          <span className="muted">{DASH} #{piece.id}</span>
         )}
         {piece.count !== undefined && <span className="quest-count"> ×{piece.count}</span>}
       </span>
@@ -239,7 +234,7 @@ function PieceView({ piece, links }: { piece: Piece; links: Links }) {
         <span className="game-name">{piece.name}</span>
       </QuestLink>
     );
-  return <span className="muted">任务 #{piece.id}（资料里没有该任务）</span>;
+  return <span className="muted">{DASH} #{piece.id}</span>;
 }
 
 function RowList({ rows, links }: { rows: Row[]; links: Links }) {
@@ -256,7 +251,6 @@ function RowList({ rows, links }: { rows: Row[]; links: Links }) {
                 </span>
               ))}
             </span>
-            {row.note && <small className="quest-row-note">{row.note}</small>}
           </dd>
         </div>
       ))}
@@ -273,65 +267,139 @@ function SectionView({ section, links }: { section: Section; links: Links }) {
     >
       <h3 id={`quest-section-${section.key}`}>{section.title}</h3>
       <RowList rows={section.rows} links={links} />
-      {section.footnote && <p className="quest-footnote muted">{section.footnote}</p>}
     </section>
   );
 }
 
 /**
- * 「返回列表」: back when this entry came straight from a list, else open the category list.
- * An entry opened from an item (道具 → 任务) goes back to that item and its tab instead.
+ * Leaves the detail: back when this entry came straight from a list (the list underneath is the
+ * one the reader left), else open the category list. An entry opened from an item (道具 → 任务)
+ * goes back to that item and its tab instead.
  */
-function BackToList({ category, update }: { category: Category | undefined; update: Update }) {
+function leaveDetail(category: Category | undefined, update: Update) {
+  if (originOf() === "item" || history.state?.journal?.fromList) history.back();
+  else update({ ...CLEAR_DETAIL, ...(category ? { qcat: category.key } : {}) }, true);
+}
+
+/**
+ * The card is the scroller (the page underneath is locked), so its scroll position lives with the
+ * history entry: a new quest starts at the top, and coming back to an entry (浏览器后退，或从道具
+ * 返回) scrolls the card to where the reader was, once the content is tall enough to get there.
+ */
+function useCardScroll(card: RefObject<HTMLElement | null>, key: string) {
+  useEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    const saved: number = history.state?.journal?.cardScroll ?? 0;
+    el.scrollTop = 0;
+    let settled = saved <= 0;
+    let frame = 0;
+    let frames = 0;
+    const settle = () => {
+      settled = true;
+    };
+    const restore = () => {
+      if (settled) return;
+      if (el.scrollHeight - el.clientHeight >= saved - 1) {
+        el.scrollTop = saved;
+        settled = true;
+      } else if (++frames < 180) frame = requestAnimationFrame(restore);
+    };
+    // The reader taking over the scroll ends the restore.
+    for (const type of ["wheel", "touchstart", "keydown"] as const)
+      el.addEventListener(type, settle, { once: true, passive: true });
+    restore();
+    let queued = 0;
+    const save = () => {
+      if (!settled || queued) return;
+      queued = requestAnimationFrame(() => {
+        queued = 0;
+        history.replaceState(
+          { ...history.state, journal: { ...history.state?.journal, cardScroll: el.scrollTop } },
+          "",
+          location.href,
+        );
+      });
+    };
+    el.addEventListener("scroll", save, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(queued);
+      el.removeEventListener("scroll", save);
+      for (const type of ["wheel", "touchstart", "keydown"] as const)
+        el.removeEventListener(type, settle);
+    };
+  }, [card, key]);
+}
+
+/**
+ * The detail's container (评审记录第三十三节第 6 条): a 720px card over the list on desktop, a
+ * full page on mobile (the same layer, styled full-bleed). 「返回」 sits top-left in both; Esc and
+ * a click outside the card do the same thing. The list stays mounted underneath, so its page,
+ * search, open cards and scroll are exactly as the reader left them.
+ */
+export function DetailModal({
+  category,
+  update,
+  scrollKey,
+  children,
+}: {
+  category: Category | undefined;
+  update: Update;
+  /** Changes when the detail shows another quest: the card scrolls back to its top. */
+  scrollKey: string;
+  children: ReactNode;
+}) {
+  const card = useRef<HTMLElement>(null);
+  useCardScroll(card, scrollKey);
   const fromItem = originOf() === "item";
   return (
-    <button
-      type="button"
-      className="button quest-back"
-      id="quest-back"
-      onClick={() => {
-        if (fromItem || history.state?.journal?.fromList) history.back();
-        else {
-          update({ ...CLEAR_DETAIL, ...(category ? { qcat: category.key } : {}) }, true);
-          window.scrollTo(0, 0);
-        }
+    <ModalOverlay
+      className="quest-modal-overlay"
+      isOpen
+      isDismissable
+      onOpenChange={(open) => {
+        if (!open) leaveDetail(category, update);
       }}
     >
-      <ArrowLeft aria-hidden="true" />
-      {fromItem ? "返回道具" : `返回${category ? `「${category.label}」` : ""}列表`}
-    </button>
+      <Modal className="quest-modal">
+        <Dialog className="quest-dialog" aria-label="任务详情" ref={card}>
+          <div className="quest-dialog-bar">
+            <button
+              type="button"
+              className="button quest-back"
+              id="quest-back"
+              onClick={() => leaveDetail(category, update)}
+            >
+              <ArrowLeft aria-hidden="true" />
+              {fromItem ? "返回道具" : "返回"}
+            </button>
+          </div>
+          {children}
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
   );
 }
 
-function CategoryLine({
-  owned,
-  update,
-}: {
-  owned: Category[];
-  update: Update;
-}) {
+/** 1–3 category tags in the header: plain labels, the page does not navigate from them. */
+function CategoryTags({ owned }: { owned: Category[] }) {
   return (
-    <p className="quest-detail-categories">
-      <span>所属大类：</span>
+    <p className="quest-tags">
       {owned.map((category) => (
-        <a
-          key={category.id}
-          className="quest-category-chip"
-          href={`?area=quests&qcat=${category.key}`}
-          onClick={(event) => {
-            if (!plainClick(event)) return;
-            event.preventDefault();
-            update(
-              { ...CLEAR_DETAIL, qcat: category.key, qq: null, qpage: null },
-              true,
-            );
-            window.scrollTo(0, 0);
-          }}
-        >
+        <span key={category.id} className="quest-tag">
           <CategoryName category={category} />
-        </a>
+        </span>
       ))}
     </p>
+  );
+}
+
+function TierBody({ tier, links }: { tier: TierView; links: Links }) {
+  return tier.state === "resolved" && tier.rows.length ? (
+    <RowList rows={tier.rows} links={links} />
+  ) : (
+    <p className="quest-dash">{DASH}</p>
   );
 }
 
@@ -425,7 +493,7 @@ export function QuestDetails({
     here.scrollIntoView({ block: "center" });
   });
 
-  if (state.status === "unconnected") return <Empty title="资料未接入" />;
+  if (state.status === "unconnected") return <Empty title={DASH} />;
   if (state.status === "error")
     return (
       <Empty title="任务资料加载失败" error action={<Retry onClick={state.retry} />}>
@@ -435,12 +503,9 @@ export function QuestDetails({
   if (!loaded) return <Loading />;
   if (!ready || !quest)
     return (
-      <>
-        <BackToList category={categories.find((row) => row.key === params.get("qcat"))} update={update} />
-        <Empty title="这个资料包里没有此任务">
-          编号 #{id} 不在当前资料包的任务里；这不表示它在游戏里不存在或已删除。
-        </Empty>
-      </>
+      <Empty title="这个资料包里没有此任务">
+        编号 #{id} 不在当前资料包的任务里；这不表示它在游戏里不存在或已删除。
+      </Empty>
     );
 
   const placements =
@@ -464,25 +529,13 @@ export function QuestDetails({
   // several groups sits in each); otherwise the first position of this quest decides.
   const browseCatalog = category && isDirectory(category) ? catalogOf(category.id) : undefined;
   const stops = browseCatalog ? stopsOf(browseCatalog) : [];
-  const leaves = browseCatalog ? leavesOf(browseCatalog) : [];
   const selected = parseStopKey(params.get("qsel"));
   const wanted = selected?.questId === id ? stopKey(selected.path, id) : null;
   const currentStop =
     stops.find((stop) => stop.key === wanted) ?? stops.find((stop) => stop.questId === id);
   const around = currentStop ? neighbours(stops, currentStop.key) : undefined;
-  const pathText = (stop: Stop) => {
-    const leaf: LeafRef | undefined = leaves.find((entry) => entry.path === stop.path);
-    if (!leaf) return "";
-    const group = nodeName(leaf.group, leaf.groupIndex + 1).text;
-    return leaf.childIndex === null
-      ? group
-      : `${group} › ${nodeName(leaf.node, leaf.childIndex + 1).text}`;
-  };
 
-  const stopLink = (
-    stop: NonNullable<typeof around>["previous"],
-    direction: "previous" | "next",
-  ) => {
+  const stopLink = (stop: Stop | null | undefined, direction: "previous" | "next") => {
     if (!stop || !category) return null;
     const name = lookup.questName(stop.questId);
     const Icon = direction === "previous" ? ArrowLeft : ArrowRight;
@@ -491,7 +544,7 @@ export function QuestDetails({
       <li className={`quest-neighbor quest-neighbor-${direction}`}>
         {name === undefined ? (
           <span className="muted">
-            {label}：任务 #{stop.questId}（资料里没有该任务）
+            {label}：{DASH} #{stop.questId}
           </span>
         ) : (
           <QuestLink
@@ -504,7 +557,6 @@ export function QuestDetails({
             <span>
               <small>{label}</small>
               <span className="game-name">{name}</span>
-              <small>{pathText(stop)}</small>
             </span>
             {direction === "next" && <Icon aria-hidden="true" />}
           </QuestLink>
@@ -520,23 +572,13 @@ export function QuestDetails({
 
   return (
     <article className="quest-detail" data-quest-id={id} aria-labelledby="quest-detail-title">
-      <BackToList category={category} update={update} />
       <header className="quest-detail-header">
-        <CategoryLine owned={owned} update={update} />
+        <small className="quest-detail-number">#{quest.id}</small>
         <h2 id="quest-detail-title" className="game-name" tabIndex={-1}>
           {quest.name}
         </h2>
-        <small className="muted">任务 #{quest.id}</small>
+        <CategoryTags owned={owned} />
       </header>
-      {around && (around.previous || around.next) && category && (
-        <nav className="quest-neighbors" aria-label={`「${category.label}」阅读顺序`}>
-          <ul>
-            {stopLink(around.previous, "previous")}
-            {stopLink(around.next, "next")}
-          </ul>
-          <small className="muted">阅读顺序，不等于前置关系。</small>
-        </nav>
-      )}
       {sections.map((section) => (
         <SectionView key={section.key} section={section} links={links} />
       ))}
@@ -546,31 +588,26 @@ export function QuestDetails({
           data-section="rewards"
           aria-labelledby="quest-section-rewards"
         >
-          <h3 id="quest-section-rewards">分档奖励</h3>
-          <p className="quest-footnote muted">各档独立保存，不相加。</p>
-          {tiers.map((tier) => (
-            <details
-              className="quest-tier"
-              key={tier.rank}
-              data-rank={tier.rank}
-              data-reward-id={tier.rewardId}
-              open
-            >
-              <summary>
-                第 {tier.rank} 档
-                <small className="muted"> · 奖励行 #{tier.rewardId}</small>
-              </summary>
-              {tier.state === "missing" ? (
-                <p className="muted">
-                  这一档的奖励行在资料里缺失（奖励编号 {tier.rewardId}），不显示任何内容。
-                </p>
-              ) : tier.rows.length ? (
-                <RowList rows={tier.rows} links={links} />
-              ) : (
-                <p className="muted">这一档的奖励行没有可显示的内容。</p>
-              )}
-            </details>
-          ))}
+          <h3 id="quest-section-rewards">奖励</h3>
+          {tiers.length === 1 ? (
+            <div className="quest-tier" data-rank={tiers[0].rank} data-reward-id={tiers[0].rewardId}>
+              <TierBody tier={tiers[0]} links={links} />
+            </div>
+          ) : (
+            // Several tiers: one block each, titled 第 N 档; the tiers are never added together.
+            tiers.map((tier) => (
+              <section
+                className="quest-tier"
+                key={tier.rank}
+                data-rank={tier.rank}
+                data-reward-id={tier.rewardId}
+                aria-labelledby={`quest-tier-${tier.rank}`}
+              >
+                <h4 id={`quest-tier-${tier.rank}`}>第 {tier.rank} 档</h4>
+                <TierBody tier={tier} links={links} />
+              </section>
+            ))
+          )}
         </section>
       )}
       {successors.length > 0 && (
@@ -590,9 +627,9 @@ export function QuestDetails({
                       <span className="game-name">{next.name}</span>
                     </QuestLink>
                   ) : (
-                    <span className="muted">任务 #{next.questId}（资料里没有该任务）</span>
+                    <span className="muted">{DASH}</span>
                   )}
-                  <small className="muted"> #{next.questId} · {next.sources.join("、")}</small>
+                  <small className="muted"> #{next.questId}</small>
                 </li>
               );
             })}
@@ -620,66 +657,38 @@ export function QuestDetails({
             查看任务链（{chain.nodes.length} 项）
           </button>
           {chainOpen && (
-            <div id="quest-chain-panel" className="quest-chain">
-              <p className="muted quest-chain-hint">
-                同一层的任务可以并行；「分叉」是同一任务之后有多个后续，「合流」是多个任务汇到同一后续。
-              </p>
-              <ol
-                className="quest-chain-layers"
-                onClickCapture={(event) => {
-                  if (plainClick(event) && (event.target as HTMLElement).closest("a"))
-                    reveal.current = true;
+            <div
+              id="quest-chain-panel"
+              className="quest-chain"
+              onClickCapture={(event) => {
+                if (plainClick(event) && (event.target as HTMLElement).closest("a"))
+                  reveal.current = true;
+              }}
+            >
+              <QuestChain
+                layers={layers}
+                renderName={(node) => {
+                  const target = node.current ? null : links.quest(node.id);
+                  if (target && node.name !== null)
+                    return (
+                      <QuestLink id={node.id} categoryKey={target.categoryKey} update={update}>
+                        <span className="game-name">{node.name}</span>
+                      </QuestLink>
+                    );
+                  return <span className="game-name">{node.name ?? DASH}</span>;
                 }}
-              >
-                {layers.map((layer) => (
-                  <li className="quest-chain-layer" key={layer.layer} value={layer.layer + 1}>
-                    <ul>
-                      {layer.nodes.map((node) => {
-                        const target = node.current ? null : links.quest(node.id);
-                        const names = (ids: number[]) =>
-                          ids.map((other) => lookup.questName(other) ?? `任务 #${other}`).join("、");
-                        return (
-                          <li
-                            key={node.id}
-                            className={`quest-chain-node${node.current ? " is-current" : ""}`}
-                            data-quest-id={node.id}
-                            data-chain-current={node.current ? "true" : undefined}
-                            aria-current={node.current ? "step" : undefined}
-                          >
-                            {target && node.name !== null ? (
-                              <QuestLink
-                                id={node.id}
-                                categoryKey={target.categoryKey}
-                                update={update}
-                              >
-                                <span className="game-name">{node.name}</span>
-                              </QuestLink>
-                            ) : (
-                              <span className="game-name">
-                                {node.name ?? `任务 #${node.id}（资料里没有该任务）`}
-                              </span>
-                            )}
-                            <small className="muted"> #{node.id}</small>
-                            {node.current && <strong className="quest-chain-here">（当前）</strong>}
-                            {node.from.length === 0 && (
-                              <small className="quest-chain-tag">链首</small>
-                            )}
-                            {node.from.length > 1 && (
-                              <small className="quest-chain-tag">合流自：{names(node.from)}</small>
-                            )}
-                            {node.to.length > 1 && (
-                              <small className="quest-chain-tag">分叉到：{names(node.to)}</small>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </li>
-                ))}
-              </ol>
+              />
             </div>
           )}
         </section>
+      )}
+      {category && around && (around.previous || around.next) && (
+        <nav className="quest-neighbors" aria-label="上一项与下一项">
+          <ul>
+            {stopLink(around.previous, "previous")}
+            {stopLink(around.next, "next")}
+          </ul>
+        </nav>
       )}
     </article>
   );
@@ -717,7 +726,7 @@ export function PointDetails({
     [update, params, hasItem],
   );
 
-  if (state.status === "unconnected") return <Empty title="资料未接入" />;
+  if (state.status === "unconnected") return <Empty title={DASH} />;
   if (state.status === "error")
     return (
       <Empty title="任务资料加载失败" error action={<Retry onClick={state.retry} />}>
@@ -725,15 +734,11 @@ export function PointDetails({
       </Empty>
     );
   if (!ready) return <Loading />;
-  const back = own ?? categories.find((row) => row.key === params.get("qcat"));
   if (!mission)
     return (
-      <>
-        <BackToList category={back} update={update} />
-        <Empty title="这个资料包里没有此点数任务">
-          点数任务 #{id} 不在当前资料包里；这不表示它在游戏里不存在或已删除。
-        </Empty>
-      </>
+      <Empty title="这个资料包里没有此点数任务">
+        点数任务 #{id} 不在当前资料包里；这不表示它在游戏里不存在或已删除。
+      </Empty>
     );
   const view = pointView(mission, lookup);
   const sections: Section[] = [
@@ -751,13 +756,12 @@ export function PointDetails({
   ];
   return (
     <article className="quest-detail" data-point-id={id} aria-labelledby="quest-detail-title">
-      <BackToList category={back} update={update} />
       <header className="quest-detail-header">
-        {own && <CategoryLine owned={[own]} update={update} />}
+        <small className="quest-detail-number">#{mission.id}</small>
         <h2 id="quest-detail-title" className="game-name" tabIndex={-1}>
           {view.name}
         </h2>
-        <small className="muted">点数任务 #{mission.id}（与同名普通任务是两个不同条目）</small>
+        {own && <CategoryTags owned={[own]} />}
       </header>
       {sections.map((section) => (
         <SectionView key={section.key} section={section} links={links} />

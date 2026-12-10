@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  DASH,
+  positionsText,
+  thousands,
   activityPlacements,
   basicSection,
   chainLayers,
@@ -36,7 +39,6 @@ const rowsText = (rows: Row[]) =>
   rows
     .flatMap((row) => [
       row.label,
-      row.note ?? "",
       ...row.pieces.map((piece) =>
         piece.kind === "text" ? piece.text : piece.name ?? `#${piece.id}`,
       ),
@@ -89,10 +91,10 @@ test("level: withheld (原值下限 999) and none hide the row; a range shows, m
     );
 });
 
-test("rank is 级别 with its reading flagged, never called 等级", () => {
+test("rank is 级别, never called 等级", () => {
   const ranked = quests.find((quest) => quest.conditions.rank.state === "range")!;
   const row = conditionRows(ranked.conditions, lookup).find((r) => r.label === "级别")!;
-  assert.match(row.note ?? "", /读法待证/);
+  assert.equal("note" in row, false, "rows carry no explanatory note");
   assert.ok(row.pieces.every((piece) => piece.kind !== "text" || !piece.text.includes("Lv")));
 });
 
@@ -107,7 +109,7 @@ test("prerequisites: resolved ones carry the name, completion limits are not sho
   // 4/2 completionLimits exist on most quests but must never surface as 可重复／每日／终身
   const wording = quests
     .flatMap((quest) => conditionRows(quest.conditions, lookup))
-    .map((row) => `${row.label}\n${row.note ?? ""}`)
+    .map((row) => row.label)
     .join("\n");
   assert.doesNotMatch(wording, /可重复|每日|终身|完成次数|上限/);
   assert.ok(quests.some((quest) => quest.conditions.completionLimits.length > 0));
@@ -127,7 +129,7 @@ test("giver: text, place and each candidate NPC separately, never merged by name
   assert.ok(rows.some((row) => row.label === "领取地点"));
 });
 
-test("goals: only a complete/partial set with parsed items makes a section; partial says so", () => {
+test("goals: only a complete/partial set with parsed items makes a section", () => {
   const withheld = quests.find((quest) => quest.goals.completeness === "withheld")!;
   assert.equal(goalsSection(withheld, lookup), null);
   const unconfigured = quests.find((quest) => quest.goals.completeness === "unconfigured")!;
@@ -137,11 +139,8 @@ test("goals: only a complete/partial set with parsed items makes a section; part
   )!;
   const section = goalsSection(partial, lookup)!;
   assert.equal(section.rows.length, partial.goals.items.length);
-  assert.match(section.footnote ?? "", /部分目标暂无法完整解析/);
-  const complete = quests.find(
-    (quest) => quest.goals.completeness === "complete" && quest.goals.items.length > 1,
-  )!;
-  assert.equal(goalsSection(complete, lookup)!.footnote, undefined);
+  // 「部分目标暂无法完整解析」属于证据说明，不进界面：区段不带脚注。
+  assert.equal("footnote" in section, false);
 });
 
 test("every goal kind of the real subset renders from its own fields", () => {
@@ -165,18 +164,13 @@ test("every goal kind of the real subset renders from its own fields", () => {
   assert.ok(seen.has("kill") && seen.has("holdItem") && seen.has("event"));
 });
 
-test("consumption keeps the pairing note only where the contract paired it", () => {
+test("consumption: one row per resolvable item, no pairing note", () => {
   const paired = quests.find((quest) =>
     quest.consumption.some((c) => c.pairedGoalSlot !== null && c.item.state === "resolved"),
   )!;
   const section = consumptionSection(paired, lookup)!;
-  assert.ok(section.rows.some((row) => /是同一道具、同数量/.test(row.note ?? "")));
-  const unpaired = quests.find(
-    (quest) =>
-      quest.consumption.length > 0 &&
-      quest.consumption.every((c) => c.pairedGoalSlot === null && c.item.state === "resolved"),
-  )!;
-  assert.ok(consumptionSection(unpaired, lookup)!.rows.every((row) => row.note === undefined));
+  assert.ok(section.rows.length > 0);
+  assert.ok(section.rows.every((row) => !("note" in row)));
   const none = quests.find((quest) => quest.consumption.length === 0)!;
   assert.equal(consumptionSection(none, lookup), null);
 });
@@ -188,11 +182,11 @@ test("dungeons: no evidence path means no section (not 「无相关副本」)", 
   if (some) assert.equal(dungeonsSection(some)!.rows.length, some.dungeons.length);
 });
 
-test("submission: remote flag is a configuration value, only shown when 1", () => {
+test("submission: remote flag is shown as the raw value, only when 1", () => {
   const remote = quests.find((quest) => quest.submission.remoteFlag === 1)!;
   const section = submissionSection(remote)!;
   const row = section.rows.find((r) => r.label === "远程提交标记")!;
-  assert.match(row.note ?? "", /不代表游戏端的执行方式/);
+  assert.deepEqual(row.pieces, [{ kind: "text", text: "1" }]);
   const local = quests.find(
     (quest) => quest.submission.remoteFlag === 0 && quest.submission.npc.state === "resolved",
   )!;
@@ -226,7 +220,7 @@ test("rewards: each tier stays alone; nothing is added across tiers; unconfigure
     if (multi.rewards.tiers.length > 1 && source.ely !== null && sum !== source.ely)
       assert.ok(!text.includes(sum.toLocaleString("zh-CN")));
   });
-  // probability is the raw 原值 and carries its caveat; build the case from a real quest
+  // probability is the raw 原值 (no percentage); build the case from a real quest
   const base = quests.find(
     (quest) => quest.rewards.state === "configured" && quest.rewards.tiers[0].state === "resolved",
   )!;
@@ -243,7 +237,7 @@ test("rewards: each tier stays alone; nothing is added across tiers; unconfigure
     lookup,
   )[0].rows;
   const probability = tierRows.find((row) => row.label === "机率原值")!;
-  assert.match(probability.note ?? "", /不换算成百分比/);
+  assert.deepEqual(probability.pieces, [{ kind: "text", text: "5" }]);
   assert.doesNotMatch(rowsText(tierRows), /%/);
   const missing = quests.find((quest) => quest.rewards.tiers.some((t) => t.state === "missing"));
   if (missing) {
@@ -252,7 +246,7 @@ test("rewards: each tier stays alone; nothing is added across tiers; unconfigure
   }
 });
 
-test("successors: resolved link, missing keep the number and say where they come from", () => {
+test("successors: resolved link, missing keep the number; no source is written", () => {
   const quest = quests.find((candidate) => candidate.successors.length > 1)!;
   const views = successorViews(quest, lookup);
   assert.deepEqual(
@@ -260,14 +254,11 @@ test("successors: resolved link, missing keep the number and say where they come
     quest.successors.map((next) => next.questId),
   );
   assert.ok(views.every((view) => view.linkable && view.name));
-  assert.ok(views.every((view) => view.sources.length > 0));
   const gone = successorViews(
     { ...quest, successors: [{ questId: 987654321, state: "missing", sources: ["explicitNext"] }] },
     lookup,
   );
-  assert.deepEqual(gone, [
-    { questId: 987654321, name: null, linkable: false, sources: ["显式后续"] },
-  ]);
+  assert.deepEqual(gone, [{ questId: 987654321, name: null, linkable: false }]);
 });
 
 test("chain layers keep forks and merges, mark the current node, and count every node once", () => {
@@ -322,7 +313,6 @@ test("活跃: level band, activity value and raw weight come from the catalog, w
   const text = rowsText(section.rows);
   assert.match(text, new RegExp(`活跃值 ${first.activityValueRaw}`));
   assert.match(text, new RegExp(`随机权重 ${first.randomWeightRaw}`));
-  assert.match(text, /不换算成概率/);
   assert.doesNotMatch(text, /%|概率 ?\d/);
   // a quest that is not in the activity catalog gets nothing
   assert.deepEqual(activityPlacements(catalog, 987654321), []);
@@ -365,4 +355,60 @@ test("point missions: name, description, goals, reward points; kinds stay kill /
   assert.equal(piece.kind, "item");
   // 觉醒1 / 觉醒2 / 超能点数 are separate identities from same-named ordinary quests
   assert.deepEqual([...new Set(pointMissions.map((mission) => mission.category))].sort(), [10, 11, 13]);
+});
+
+test("coordinates: written (x, y); an empty list is the dash; no NPC id means no row", () => {
+  assert.equal(positionsText([{ x: 608, y: 864 }]), "(608, 864)");
+  assert.equal(positionsText([{ x: 1, y: 2 }, { x: 3, y: 4 }]), "(1, 2)、(3, 4)");
+  assert.equal(positionsText([]), DASH);
+  const find = (id: number) => questById.get(id)!;
+  const labels = (rows: Row[]) => rows.map((row) => row.label);
+  const text = (row: Row | undefined) => rowsText(row ? [row] : []).replace(/^[^\n]*\n/, "");
+
+  // 提交 NPC known, no position yet: the row is there and says —.
+  const empty = submissionSection(find(24710002))!;
+  assert.equal(text(empty.rows.find((row) => row.label === "提交坐标")), DASH);
+  // 提交 NPC with a position.
+  const placed = submissionSection(find(101100))!;
+  assert.equal(text(placed.rows.find((row) => row.label === "提交坐标")), "(1920, 1360)");
+  // The coordinate row sits right after its NPC row.
+  const at = labels(placed.rows).indexOf("提交 NPC");
+  assert.equal(placed.rows[at + 1].label, "提交坐标");
+  // No NPC at all (unconfigured): neither NPC nor coordinate row.
+  const none = submissionSection(find(901000007));
+  assert.ok(!labels(none?.rows ?? []).some((label) => label === "提交 NPC" || label === "提交坐标"));
+
+  // 领取：每个候选 NPC 一格，顺序与「领取 NPC」一致；没有候选就没有坐标行。
+  for (const quest of quests) {
+    const rows = giverRows(quest.giver);
+    if (quest.giver.candidates.length === 0) {
+      assert.ok(!labels(rows).includes("领取坐标"), String(quest.id));
+      continue;
+    }
+    const index = labels(rows).indexOf("领取 NPC");
+    assert.equal(rows[index + 1].label, "领取坐标", String(quest.id));
+    assert.deepEqual(
+      rows[index + 1].pieces,
+      quest.giver.candidates.map((npc) => ({ kind: "text", text: positionsText(npc.positions) })),
+    );
+  }
+});
+
+test("thousands separators for 经验 and Ely only; the rest keep their raw text", () => {
+  assert.equal(thousands(1234567), "1,234,567");
+  assert.equal(thousands("1500000"), "1,500,000");
+  assert.equal(thousands(0), "0");
+  assert.equal(thousands("30%"), "30%");
+  const quest = questById.get(101100)!;
+  const tiers = rewardTiers(quest, lookup);
+  assert.equal(tiers.length, 2);
+  const shown = (row: Row) => (row.pieces[0].kind === "text" ? row.pieces[0].text : "");
+  for (const [at, source] of quest.rewards.tiers.entries()) {
+    if (source.state !== "resolved") continue;
+    const rows = tiers[at].rows;
+    if (source.experience !== null)
+      assert.equal(shown(rows.find((row) => row.label === "经验")!), thousands(source.experience));
+    if (source.ely !== null)
+      assert.equal(shown(rows.find((row) => row.label === "Ely")!), source.ely.toLocaleString("en-US"));
+  }
 });
