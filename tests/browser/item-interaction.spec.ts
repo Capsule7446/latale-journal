@@ -142,7 +142,7 @@ test.describe("道具详情整体交互（桌面）", () => {
     const transport = await mount(page, easy);
     await open(page);
 
-    const list = page.locator(".results-panel");
+    const list = page.locator(".items-results");
     const detail = page.locator(".detail-inner");
     await expect(list).toBeVisible();
     const narrow = (await detail.boundingBox())!.width;
