@@ -3,21 +3,21 @@ import type { ReactNode } from "react";
 import { Button, Disclosure, DisclosurePanel, Heading, ToggleButton } from "react-aria-components";
 import { ChevronRight } from "lucide-react";
 import type {
+  ActiveChestsRow,
   CatalogsRow,
   Member,
   QuestIndexRow,
 } from "../../contracts/quests-v1/types.d.ts";
-import { Empty, Loading, Pager, Retry } from "../components";
-import { pageState } from "../catalog";
+import { Empty, Loading, Retry } from "../components";
 import type { Update } from "../navigation";
 import {
+  CHESTS_GROUP,
   activityLine,
   browsePosition,
   cardsOf,
-  chestLines,
+  chestRows,
   kindWord,
   leavesOf,
-  levelBandText,
   membersTotal,
   nodeName,
   openCards,
@@ -28,7 +28,8 @@ import {
   toggleCard,
 } from "./directory-model";
 import type { DirectoryGroup, GroupNode, LeafRef, Stop } from "./directory-model";
-import { PointLink, QuestLink, placeOf } from "./QuestDetails";
+import { DASH, levelBandText, restoreLineBreaks } from "./quest-display-model";
+import { QuestLink, placeOf } from "./QuestDetails";
 import { useQuestsQuery } from "./use-quests";
 import type { Category } from "./quest-catalog";
 
@@ -92,7 +93,14 @@ function Chips({
   choices,
 }: {
   label: string;
-  choices: { id: string; text: ReactNode; count: number; pressed: boolean; pick: () => void }[];
+  choices: {
+    id: string;
+    text: ReactNode;
+    /** Undefined while the number is still being read (the chest chip waits for its rows). */
+    count: number | undefined;
+    pressed: boolean;
+    pick: () => void;
+  }[];
 }) {
   return (
     <ScrollRow
@@ -109,7 +117,7 @@ function Chips({
           onChange={() => choice.pick()}
         >
           {choice.text}
-          <small className="quest-chip-count">{choice.count}</small>
+          {choice.count !== undefined && <small className="quest-chip-count">{choice.count}</small>}
         </ToggleButton>
       ))}
     </ScrollRow>
@@ -168,7 +176,16 @@ export function QuestDirectory({
   update: Update;
 }) {
   const leaves = useMemo(() => (catalog ? leavesOf(catalog) : []), [catalog]);
-  const stopOf = (leaf: LeafRef, member: Member): Stop => ({
+  // 活跃 has a fourth chip, 活跃度宝箱: its own screen, not mixed with the three quest pools.
+  const chestData = useQuestsQuery(
+    "chests",
+    async (source) => ({
+      chests: await source.all("activeChests"),
+      items: await source.all("items"),
+    }),
+    category.key === "activity",
+  );
+  const stopOf =(leaf: LeafRef, member: Member): Stop => ({
     key: stopKey(leaf.path, member.questId),
     path: leaf.path,
     questId: member.questId,
@@ -234,22 +251,52 @@ export function QuestDirectory({
   const cards = direct ? [] : cardsOf(catalog, groupIndex);
   const selected = parseStopKey(params.get("qsel"));
   const open = openCards(params.get("qopen"), cards, selected ? selected.path : null);
+  if (category.key === "activity" && params.get("qg") === CHESTS_GROUP) {
+    if (chestData.status === "error")
+      return (
+        <Empty title="活跃宝箱资料加载失败" error action={<Retry onClick={chestData.retry} />}>
+          {chestData.error}
+        </Empty>
+      );
+    if (chestData.status === "loading" || chestData.status === "idle") return <Loading />;
+  }
+  const chests = chestData.status === "ready" ? chestData.value.chests : [];
+  // The chest chip exists only when the package carries chest rows; without them `qg=chests` is
+  // just an unknown chapter and the first group opens.
+  const hasChests = category.key === "activity" && chests.length > 0;
+  const onChests = hasChests && params.get("qg") === CHESTS_GROUP;
   const groupChoices = catalog.groups.map((entry, index) => ({
     id: `quest-group-${index}`,
     text: <NodeLabel node={entry} position={index + 1} detail={false} />,
-    count: membersTotal(entry),
-    pressed: index === groupIndex,
+    count: membersTotal(entry) as number | undefined,
+    pressed: !onChests && index === groupIndex,
     pick: () => update({ qg: String(index), qs: null, qsel: null, qopen: null }),
   }));
+  if (hasChests)
+    groupChoices.push({
+      id: "quest-group-chests",
+      text: <>活跃度宝箱</>,
+      count: chests.length,
+      pressed: onChests,
+      pick: () => update({ qg: CHESTS_GROUP, qs: null, qsel: null, qopen: null }),
+    });
   return (
-    <div className="quest-directory" data-mode="browse">
+    <div className="quest-directory" data-mode="browse" data-screen={onChests ? "chests" : undefined}>
       {/* 只有一个「任务链顺序」时没有可选的东西，不画芯片；其余分组（路线、召唤兽、圣物…）总要写出名字。 */}
-      {(catalog.groups.length > 1 || group.kind !== "chain") && (
+      {(catalog.groups.length > 1 || group.kind !== "chain" || hasChests) && (
         <Chips label={kindWord[group.kind]} choices={groupChoices} />
       )}
-      {direct && direct.members.length > 0 && rows(direct, direct.members)}
-      {!direct && cards.length === 0 && <Empty title="—" />}
-      {cards.map((card) => {
+      {onChests && (
+        <ChestScreen
+          chests={chests}
+          items={chestData.status === "ready" ? chestData.value.items : []}
+          params={params}
+          update={update}
+        />
+      )}
+      {!onChests && direct && direct.members.length > 0 && rows(direct, direct.members)}
+      {!onChests && !direct && cards.length === 0 && <Empty title="—" />}
+      {(onChests ? [] : cards).map((card) => {
         const expanded = open.has(card.path);
         return (
           <Disclosure
@@ -278,21 +325,12 @@ export function QuestDirectory({
   );
 }
 
-const PAGER = "q";
-const SIZES = [10, 20, 40];
-
-/** 觉醒1／觉醒2／超能点数: point missions (their own identity, not QUEST), name search, paged. */
-export function PointMissionList({
-  category,
-  query,
-  params,
-  update,
-}: {
-  category: Category;
-  query: string;
-  params: URLSearchParams;
-  update: Update;
-}) {
+/**
+ * 觉醒1／觉醒2／超能点数: point missions as cards (their own identity, not QUEST). Each card carries
+ * name, 说明, 目标 and 奖励点数 and nothing else: there is no detail page. Name search only; the
+ * largest category has a few dozen cards, so there is no paging.
+ */
+export function PointMissionList({ category, query }: { category: Category; query: string }) {
   const data = useQuestsQuery("points", async (source) => ({
     rows: await source.all("pointMissions"),
     items: await source.all("items"),
@@ -312,127 +350,120 @@ export function PointMissionList({
       </Empty>
     );
   if (data.status !== "ready") return <Loading />;
-  const page = pageState(params, found.length, PAGER, SIZES);
+  if (!found.length)
+    return <Empty title={category.memberCount === 0 ? DASH : "没有匹配的点数任务"} />;
   return (
-    <>
-      <p className="quest-directory-note muted">
-        点数任务不是普通任务：只有名称、说明、目标和奖励点数，与同名普通任务分开。
-      </p>
-      <ol className="quest-results" aria-label={`${category.label}点数任务`}>
-        {found.slice(page.start, page.start + page.size).map((row) => (
+    <ol className="quest-point-cards" aria-label={`${category.label}点数任务`}>
+      {found.map((row) => {
+        const description =
+          row.description.state === "present" && row.description.value.trim() !== ""
+            ? restoreLineBreaks(row.description.value).trimEnd()
+            : null;
+        return (
           <li
             key={row.id}
             id={`quest-point-${row.id}`}
             data-point-id={row.id}
-            className="quest-result quest-point"
+            className="quest-point-card"
           >
-            <PointLink
-              id={row.id}
-              categoryKey={category.key}
-              update={update}
-              fromList
-              className="game-name quest-link"
-              elementId={`quest-point-link-${row.id}`}
-            >
-              {row.name}
-            </PointLink>
-            <small>
-              来源 {row.source} 第 {row.rowId} 行
-              {row.page !== null && ` · 第 ${row.page} 页`}
-            </small>
-            <strong className="quest-points">奖励点数 {row.rewardPoints}</strong>
-            {row.description.state === "present" && (
-              <p className="quest-purpose">{row.description.value}</p>
-            )}
-            {row.goals.length > 0 && (
-              <ul className="quest-goals" aria-label="目标">
-                {row.goals.map((goal) => (
-                  <li key={goal.slot}>{pointGoalText(goal, names)}</li>
-                ))}
-              </ul>
-            )}
+            <h3 className="game-name">{row.name}</h3>
+            <dl className="quest-rows">
+              {description && (
+                <div className="quest-row">
+                  <dt>说明</dt>
+                  <dd>{description}</dd>
+                </div>
+              )}
+              {row.goals.length > 0 && (
+                <div className="quest-row">
+                  <dt>目标</dt>
+                  <dd>
+                    {row.goals.map((goal) => (
+                      <span key={goal.slot}>{pointGoalText(goal, names)}</span>
+                    ))}
+                  </dd>
+                </div>
+              )}
+              <div className="quest-row">
+                <dt>奖励点数</dt>
+                <dd>{row.rewardPoints}</dd>
+              </div>
+            </dl>
           </li>
-        ))}
-      </ol>
-      {!found.length &&
-        (category.memberCount === 0 ? (
-          <Empty title="此资料包没有该大类的点数任务">
-            不显示成零个结果；资料包里这个大类没有成员。
-          </Empty>
-        ) : (
-          <Empty title="没有匹配的点数任务">在「{category.label}」内调整任务名后重试。</Empty>
-        ))}
-      <Pager
-        total={found.length}
-        params={params}
-        update={update}
-        prefix={PAGER}
-        sizes={SIZES}
-        label="任务"
-      />
-    </>
+        );
+      })}
+    </ol>
   );
 }
 
-/** 活跃宝箱: each level band × 50／100／150／200, straight from RG_DAILY_REWARD rows. */
-export function ActiveChests() {
-  const data = useQuestsQuery("chests", async (source) => ({
-    chests: await source.all("activeChests"),
-    items: await source.all("items"),
-  }));
-  const names = useMemo(
-    () => (data.status === "ready" ? new Map(data.value.items.map((item) => [item.id, item.name])) : new Map<number, string>()),
-    [data],
-  );
-  if (data.status === "error")
-    return (
-      <Empty title="活跃宝箱资料加载失败" error action={<Retry onClick={data.retry} />}>
-        {data.error}
-      </Empty>
-    );
-  if (data.status !== "ready") return null;
-  // No chest rows means the package does not carry them: the section stays hidden.
-  if (!data.value.chests.length) return null;
+/**
+ * 活跃度宝箱: one folded card per level band, four boxes (50／100／150／200) in each, straight
+ * from the RG_DAILY_REWARD rows. Which cards are open lives in `qopen`, like every other card.
+ */
+function ChestScreen({
+  chests,
+  items,
+  params,
+  update,
+}: {
+  chests: ActiveChestsRow[];
+  items: { id: number; name: string }[];
+  params: URLSearchParams;
+  update: Update;
+}) {
+  const names = useMemo(() => new Map(items.map((item) => [item.id, item.name])), [items]);
+  const cards = chests.map((chest) => ({ path: String(chest.id), chest }));
+  const open = openCards(params.get("qopen"), cards, null);
   return (
-    <section className="quest-chests" aria-label="活跃宝箱">
-      <h3 className="quest-group-heading">
-        <span>活跃宝箱</span>
-        <span className="quest-count">{data.value.chests.length} 个等级段</span>
-      </h3>
-      <p className="quest-directory-note muted">
-        每个等级段的 50／100／150／200 活跃度宝箱，来自奖励配置原值。
-      </p>
-      <div className="quest-chest-bands">
-        {data.value.chests.map((chest) => (
-          <article key={chest.id} className="quest-chest" data-chest={chest.id}>
-            <h4>
-              {levelBandText(chest.levelBand)}
-              <small className="quest-node-detail">IsULV 原值 {chest.levelBand.isUlvRaw}</small>
-            </h4>
-            <dl>
-              {chest.boxes.map((box) => {
-                const lines = chestLines(box, names);
-                return (
-                  <div key={box.threshold} data-threshold={box.threshold}>
-                    <dt>活跃度 {box.threshold}</dt>
-                    <dd>
-                      {lines.length ? (
-                        <ul>
-                          {lines.map((line, at) => (
-                            <li key={at}>{line}</li>
-                          ))}
-                        </ul>
-                      ) : (
-                        "没有配置内容"
-                      )}
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
-          </article>
-        ))}
-      </div>
-    </section>
+    <div className="quest-chests">
+      {cards.map(({ path, chest }) => {
+        const expanded = open.has(path);
+        return (
+          <Disclosure
+            key={path}
+            className="quest-card"
+            data-section={`chest-${path}`}
+            data-chest={chest.id}
+            isExpanded={expanded}
+            onExpandedChange={(next) => update({ qopen: toggleCard(open, cards, path, next) })}
+          >
+            <Heading level={3} className="quest-card-heading">
+              <Button slot="trigger" id={`quest-chest-card-${path}`} className="quest-card-trigger">
+                <ChevronRight className="quest-card-chevron" aria-hidden="true" />
+                <span className="quest-card-title">{levelBandText(chest.levelBand)}</span>
+              </Button>
+            </Heading>
+            <DisclosurePanel className="quest-card-panel">
+              {expanded && (
+                <div className="quest-chest-boxes">
+                  {chest.boxes.map((box) => (
+                    <section
+                      key={box.threshold}
+                      className="quest-chest-box"
+                      data-threshold={box.threshold}
+                      aria-label={`活跃度 ${box.threshold}`}
+                    >
+                      <h4>活跃度 {box.threshold}</h4>
+                      <dl className="quest-rows">
+                        {chestRows(box, names).map((row) => (
+                          <div className="quest-row" key={row.label}>
+                            <dt>{row.label}</dt>
+                            <dd>
+                              {row.values.map((value, at) => (
+                                <span key={at}>{value}</span>
+                              ))}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  ))}
+                </div>
+              )}
+            </DisclosurePanel>
+          </Disclosure>
+        );
+      })}
+    </div>
   );
 }

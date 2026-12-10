@@ -9,13 +9,14 @@ import {
   consumptionSection,
   dungeonsSection,
   goalsSection,
+  levelBandText,
   rewardTiers,
   submissionSection,
 } from "../../src/quests/quest-display-model";
 import type { Lookup } from "../../src/quests/quest-display-model";
-import { stopsOf } from "../../src/quests/directory-model";
+import { leavesOf, stopsOf } from "../../src/quests/directory-model";
 
-const { categories, quests, questIndex, items, chains, catalogs, pointMissions } = slice.collections;
+const { categories, quests, questIndex, items, chains, catalogs } = slice.collections;
 const category = (key: string) => categories.find((row) => row.key === key)!;
 const questById = new Map(quests.map((quest) => [quest.id, quest]));
 const name = (id: number) => questById.get(id)!.name;
@@ -76,7 +77,7 @@ const params = (page: Page) => new URL(page.url()).searchParams;
 function expectedKeys(id: number) {
   const quest = questById.get(id)!;
   const keys = [
-    basicSection(quest, [])?.key,
+    basicSection(quest)?.key,
     conditionsSection(quest, lookup)?.key,
     goalsSection(quest, lookup)?.key,
     consumptionSection(quest, lookup)?.key,
@@ -210,22 +211,55 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await expect(ely.locator("dd")).toContainText(",");
   });
 
-  test("活跃任务：等级段、活跃值，随机权重只显示原值；不显示目标与奖励分区", async ({ page }) => {
+  test("活跃任务：详情写等级段与活跃值；上一项／下一项只在进入的等级段内走，同一任务从不同等级段进入各有各的值", async ({ page }) => {
     await mount(page, pack);
-    const group = catalogs.find((row) => row.id === category("activity").id)!;
-    const band = group.groups[0].children[0];
-    const member = band.members[0];
-    await openQuest(page, member.questId, "&qcat=activity");
-    const activity = detail(page).locator("div.quest-row", { has: page.locator("dt", { hasText: /^活跃$/ }) });
-    await expect(activity).toContainText(`Lv${band.levelBand!.minLv}–${band.levelBand!.maxLv}`);
-    await expect(activity).toContainText(`活跃值 ${member.activity!.activityValueRaw}`);
-    await expect(activity).toContainText(`随机权重 ${member.activity!.randomWeightRaw}`);
-    await expect(activity).not.toContainText("不换算成概率");
-    await expect(activity).not.toContainText("%");
+    const catalog = catalogs.find((row) => row.id === category("activity").id)!;
+    const leaves = leavesOf(catalog);
+    const stops = stopsOf(catalog);
+    const placeUrl = (stop: (typeof stops)[number]) =>
+      `&qcat=activity&qg=${stop.groupIndex}&qs=${stop.childIndex}&qsel=${encodeURIComponent(stop.key)}`;
+    const value = (label: string) =>
+      detail(page).locator("div.quest-row", { has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) }).locator("dd");
+    const bandOf = (stop: (typeof stops)[number]) => leaves.find((leaf) => leaf.path === stop.path)!.node.levelBand!;
+
+    // 等级段第一项没有上一项（前面还有别的等级段也一样）；随机权重和短标题不在详情里
+    const first = stops.find((stop) => stop.questId === 24710002)!;
+    await openQuest(page, first.questId, placeUrl(first));
+    await expect(value("等级段")).toHaveText(levelBandText(bandOf(first)));
+    await expect(value("活跃值")).toHaveText(String(first.member.activity!.activityValueRaw));
+    await expect(detail(page)).not.toContainText(/随机权重|%|概率/);
+    await expect(page.locator(".quest-neighbor-previous")).toHaveCount(0);
+    await expect(page.locator(".quest-neighbor-next a")).toHaveCount(1);
     await expect(section(page, "goals")).toHaveCount(0);
     await expect(section(page, "rewards")).toHaveCount(0);
     // the 活跃 category is among the header tags
     await expect(detail(page).locator(".quest-tag", { hasText: "活跃" })).toBeVisible();
+
+    // 24710123 在两个等级段里：活跃值 200 和 70，上一项／下一项各走各的
+    const copies = stops.filter((stop) => stop.questId === 24710123);
+    expect(copies.map((stop) => stop.member.activity!.activityValueRaw).sort()).toEqual([200, 70]);
+    const seen: string[] = [];
+    for (const copy of copies) {
+      await openQuest(page, copy.questId, placeUrl(copy));
+      await expect(value("等级段")).toHaveText(levelBandText(bandOf(copy)));
+      await expect(value("活跃值")).toHaveText(String(copy.member.activity!.activityValueRaw));
+      const band = stops.filter((stop) => stop.path === copy.path);
+      const at = band.findIndex((stop) => stop.key === copy.key);
+      await expect(page.locator(".quest-neighbor-previous a")).toHaveCount(at > 0 ? 1 : 0);
+      await expect(page.locator(".quest-neighbor-next a")).toHaveCount(at < band.length - 1 ? 1 : 0);
+      if (at > 0) await expect(page.locator(".quest-neighbor-previous a")).toHaveAttribute("data-quest-id", String(band[at - 1].questId));
+      if (at < band.length - 1) await expect(page.locator(".quest-neighbor-next a")).toHaveAttribute("data-quest-id", String(band[at + 1].questId));
+      seen.push(`${await value("等级段").innerText()}|${await value("活跃值").innerText()}`);
+    }
+    expect(new Set(seen).size).toBe(2);
+
+    // 一步走到下一项后详情跟着换成那一项自己的活跃值
+    const wide = stops.filter((stop) => stop.path === first.path);
+    await openQuest(page, wide[0].questId, placeUrl(wide[0]));
+    await page.locator(".quest-neighbor-next a").click();
+    await expect(detail(page)).toHaveAttribute("data-quest-id", String(wide[1].questId));
+    await expect(value("活跃值")).toHaveText(String(wide[1].member.activity!.activityValueRaw));
+    await expect(page.locator(".quest-neighbor-previous a")).toHaveAttribute("data-quest-id", String(wide[0].questId));
   });
 
   test("头部：编号、名称、所属大类标签（1–3 个），不带 Wiki 标记，没有说明句", async ({ page }) => {
@@ -497,35 +531,6 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await expect(page.locator(`[id="quest-stop-${target.key}"]`)).toBeFocused();
   });
 
-  test("点数任务列表里点名称进详情，返回回到列表", async ({ page }) => {
-    await mount(page, pack);
-    const mission = pointMissions.find((row) => row.category === 11)!;
-    await page.goto("/?area=quests&qcat=awakenPoint2");
-    await page.locator(`#quest-point-link-${mission.id}`).click();
-    await expect(page.locator("article.quest-detail")).toHaveAttribute("data-point-id", String(mission.id));
-    await expect(title(page)).toHaveText(mission.name);
-    await page.getByRole("button", { name: "返回", exact: true }).click();
-    await expect(page).toHaveURL(/qcat=awakenPoint2/);
-    expect(params(page).has("qpoint")).toBe(false);
-    await expect(page.locator(`#quest-point-${mission.id}`)).toBeVisible();
-  });
-
-  test("觉醒1／2、超能点数的点数任务：名称、说明、目标、奖励点数，没有任务链和分档奖励", async ({ page }) => {
-    await mount(page, pack);
-    for (const mission of [pointMissions.find((row) => row.category === 10)!, pointMissions.find((row) => row.category === 11)!, pointMissions.find((row) => row.category === 13)!]) {
-      await page.goto(`/?area=quests&qpoint=${mission.id}`);
-      await expect(page.locator("article.quest-detail")).toHaveAttribute("data-point-id", String(mission.id));
-      await expect(title(page)).toHaveText(mission.name);
-      await expect(detail(page).locator(".quest-tag")).toHaveText(new RegExp(categories.find((row) => row.id === mission.category)!.label));
-      if (mission.description.state === "present") await expect(section(page, "basic")).toContainText(mission.description.value.split("\n")[0].slice(0, 6));
-      await expect(section(page, "points")).toContainText(String(mission.rewardPoints));
-      await expect(page.getByRole("heading", { name: "奖励点数" })).toBeVisible();
-      await expect(section(page, "goals").locator("div.quest-row")).toHaveCount(mission.goals.length);
-      await expect(detail(page)).not.toContainText("与同名普通任务是两个不同条目");
-      for (const key of ["rewards", "successors", "chain", "conditions"]) await expect(section(page, key)).toHaveCount(0);
-    }
-  });
-
   test("验收样例：远程提交标记写原值；坐标紧跟 NPC 行，空数组写「—」，没有 NPC 编号不画行", async ({ page }) => {
     await mount(page, pack);
     const row = (label: string) =>
@@ -606,7 +611,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await page.locator("#shell-nav-items").click();
     await expect(page.getByRole("heading", { name: "道具图鉴" })).toBeVisible();
     expect(params(page).get("area")).toBe("items");
-    for (const key of ["quest", "qpoint", "qchain", "qcat", "qg", "qsel"]) expect(params(page).has(key), key).toBe(false);
+    for (const key of ["quest", "qchain", "qcat", "qg", "qsel"]) expect(params(page).has(key), key).toBe(false);
     await page.goBack();
     expect(params(page).get("area")).toBe("quests");
     expect(params(page).has("quest")).toBe(false);

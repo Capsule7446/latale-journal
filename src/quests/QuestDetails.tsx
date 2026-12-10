@@ -11,11 +11,10 @@ import { viewPatch } from "../beauty";
 import { CategoryName } from "./CategoryName";
 import { isDirectory } from "./quest-catalog";
 import type { Category } from "./quest-catalog";
-import { neighbours, parseStopKey, stopKey, stopsOf } from "./directory-model";
+import { leavesOf, neighbours, parseStopKey, stopKey, stopsOf } from "./directory-model";
 import type { Stop } from "./directory-model";
 import {
   DASH,
-  activityPlacements,
   basicSection,
   chainLayers,
   conditionsSection,
@@ -23,18 +22,24 @@ import {
   detailCategory,
   dungeonsSection,
   goalsSection,
-  pointView,
   rewardTiers,
   submissionSection,
   successorViews,
 } from "./quest-display-model";
-import type { Lookup, Piece, Row, Section, TierView } from "./quest-display-model";
+import type {
+  ActivityPlacement,
+  Lookup,
+  Piece,
+  Row,
+  Section,
+  TierView,
+} from "./quest-display-model";
 import { QuestChain } from "./QuestChain";
 import { useQuestsQuery } from "./use-quests";
 
 /** URL keys the detail views add to the quests page (all removed when leaving the area). */
-export const DETAIL_KEYS = ["quest", "qpoint", "qchain"] as const;
-const CLEAR_DETAIL = { quest: null, qpoint: null, qchain: null };
+export const DETAIL_KEYS = ["quest", "qchain"] as const;
+const CLEAR_DETAIL = { quest: null, qchain: null };
 
 export const positiveId = (value: string | null) =>
   value !== null && /^[1-9]\d{0,11}$/.test(value) ? Number(value) : null;
@@ -106,7 +111,6 @@ export function QuestLink({
         update(
           {
             quest: String(id),
-            qpoint: null,
             qcat: categoryKey,
             // A selection that is not this quest would mislead the directory later.
             ...(place ? place : { qsel: null }),
@@ -114,42 +118,6 @@ export function QuestLink({
           true,
         );
         // The list stays where it is under the card; the card itself scrolls to its top.
-        if (fromList) markFromList();
-      }}
-    >
-      {children}
-    </a>
-  );
-}
-
-/** Link to a point-mission detail (觉醒1／觉醒2／超能点数 have their own identity). */
-export function PointLink({
-  id,
-  categoryKey,
-  update,
-  fromList = false,
-  className,
-  elementId,
-  children,
-}: {
-  id: number;
-  categoryKey: string;
-  update: Update;
-  fromList?: boolean;
-  className?: string;
-  elementId?: string;
-  children: ReactNode;
-}) {
-  return (
-    <a
-      id={elementId}
-      className={className}
-      href={`?area=quests&qcat=${categoryKey}&qpoint=${id}`}
-      data-point-id={id}
-      onClick={(event) => {
-        if (!plainClick(event)) return;
-        event.preventDefault();
-        update({ qpoint: String(id), quest: null, qcat: categoryKey }, true);
         if (fromList) markFromList();
       }}
     >
@@ -508,10 +476,30 @@ export function QuestDetails({
       </Empty>
     );
 
-  const placements =
-    category?.key === "activity" ? activityPlacements(catalogOf(category.id), id) : [];
+  // 上一项／下一项 come from the directory model (#4): the reading order of this category's
+  // catalog. `qsel` names the exact position when it points at this quest (a quest shared by
+  // several groups sits in each); otherwise the first position of this quest decides.
+  const browseCatalog = category && isDirectory(category) ? catalogOf(category.id) : undefined;
+  const stops = browseCatalog ? stopsOf(browseCatalog) : [];
+  const selected = parseStopKey(params.get("qsel"));
+  const wanted = selected?.questId === id ? stopKey(selected.path, id) : null;
+  const currentStop =
+    stops.find((stop) => stop.key === wanted) ?? stops.find((stop) => stop.questId === id);
+  // 活跃: the position decides the level band and the 活跃值 (one quest may sit in several bands
+  // with different values), and the walk stays inside the band the reader came from.
+  const activity = category?.key === "activity";
+  const placement: ActivityPlacement | null =
+    activity && browseCatalog && currentStop?.member.activity
+      ? {
+          levelBand:
+            leavesOf(browseCatalog).find((leaf) => leaf.path === currentStop.path)?.node.levelBand ??
+            null,
+          activityValueRaw: currentStop.member.activity.activityValueRaw,
+        }
+      : null;
+  const around = currentStop ? neighbours(stops, currentStop.key, activity) : undefined;
   const sections = [
-    basicSection(quest, placements),
+    basicSection(quest, placement),
     conditionsSection(quest, lookup),
     goalsSection(quest, lookup),
     consumptionSection(quest, lookup),
@@ -524,16 +512,6 @@ export function QuestDetails({
   const successors = successorViews(quest, lookup);
   const chain = ready.chain;
   const layers = chain ? chainLayers(chain, id, lookup) : [];
-  // 上一项／下一项 come from the directory model (#4): the reading order of this category's
-  // catalog. `qsel` names the exact position when it points at this quest (a quest shared by
-  // several groups sits in each); otherwise the first position of this quest decides.
-  const browseCatalog = category && isDirectory(category) ? catalogOf(category.id) : undefined;
-  const stops = browseCatalog ? stopsOf(browseCatalog) : [];
-  const selected = parseStopKey(params.get("qsel"));
-  const wanted = selected?.questId === id ? stopKey(selected.path, id) : null;
-  const currentStop =
-    stops.find((stop) => stop.key === wanted) ?? stops.find((stop) => stop.questId === id);
-  const around = currentStop ? neighbours(stops, currentStop.key) : undefined;
 
   const stopLink = (stop: Stop | null | undefined, direction: "previous" | "next") => {
     if (!stop || !category) return null;
@@ -694,78 +672,3 @@ export function QuestDetails({
   );
 }
 
-/* ---------------- point mission detail ---------------- */
-
-export function PointDetails({
-  id,
-  params,
-  update,
-  categories,
-  hasItem,
-}: {
-  id: number;
-  params: URLSearchParams;
-  update: Update;
-  categories: Category[];
-  hasItem?: (id: number) => boolean;
-}) {
-  const state = useQuestsQuery("point-missions", async (source) => ({
-    missions: await source.all("pointMissions"),
-    items: await source.all("items"),
-  }));
-  const ready = state.status === "ready" ? state.value : undefined;
-  const mission = ready?.missions.find((row) => row.id === id);
-  const lookup = useMemo<Lookup>(() => {
-    const itemNames = new Map((ready?.items ?? []).map((item) => [item.id, item.name]));
-    return { questName: () => undefined, itemName: (itemId) => itemNames.get(itemId) };
-  }, [ready?.items]);
-  const own = mission ? categories.find((row) => row.id === mission.category) : undefined;
-  useDetailTitle(mission?.name, `p${id}`);
-  const links: Links = useMemo(
-    () => ({ update, params, quest: () => null, item: (target) => hasItem?.(target) ?? false }),
-    [update, params, hasItem],
-  );
-
-  if (state.status === "unconnected") return <Empty title={DASH} />;
-  if (state.status === "error")
-    return (
-      <Empty title="任务资料加载失败" error action={<Retry onClick={state.retry} />}>
-        {state.error}
-      </Empty>
-    );
-  if (!ready) return <Loading />;
-  if (!mission)
-    return (
-      <Empty title="这个资料包里没有此点数任务">
-        点数任务 #{id} 不在当前资料包里；这不表示它在游戏里不存在或已删除。
-      </Empty>
-    );
-  const view = pointView(mission, lookup);
-  const sections: Section[] = [
-    ...(view.description
-      ? [{ key: "basic", title: "基础说明", rows: [{ label: "说明", pieces: [{ kind: "text" as const, text: view.description }] }] }]
-      : []),
-    ...(view.goals.length ? [{ key: "goals", title: "完成目标", rows: view.goals }] : []),
-    {
-      key: "points",
-      title: "奖励点数",
-      rows: [
-        { label: "点数", pieces: [{ kind: "text" as const, text: String(view.rewardPoints) }] },
-      ],
-    },
-  ];
-  return (
-    <article className="quest-detail" data-point-id={id} aria-labelledby="quest-detail-title">
-      <header className="quest-detail-header">
-        <small className="quest-detail-number">#{mission.id}</small>
-        <h2 id="quest-detail-title" className="game-name" tabIndex={-1}>
-          {view.name}
-        </h2>
-        {own && <CategoryTags owned={[own]} />}
-      </header>
-      {sections.map((section) => (
-        <SectionView key={section.key} section={section} links={links} />
-      ))}
-    </article>
-  );
-}
