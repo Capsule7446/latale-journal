@@ -2825,3 +2825,309 @@ legend {
 .history-list .sim-chip {
   margin-left: 6px;
 }
+
+/* ---- 羁绊（latale-journal#66）：列表与入口。尺寸取自 docs/design/journal-bond-design.md 第 2、3 节 ---- */
+.bond-page {
+  --chip-line: #7e838a;
+  --bond-pad: max(24px, calc((100% - 1200px) / 2));
+  display: block;
+}
+:root.dark .bond-page {
+  --chip-line: var(--input);
+}
+.bond-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 60px var(--bond-pad) 45px;
+}
+.bond-head h1 {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1.38;
+}
+.bond-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.bond-status i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.bond-status .version-link {
+  min-width: 63px;
+  padding: 0;
+  justify-content: center;
+  color: var(--foreground);
+  font-size: 13px;
+}
+.bond-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 651px);
+  min-height: 54px;
+  padding: 5px 5px 5px 18px;
+  border-radius: 999px;
+  background: var(--background);
+  box-shadow:
+    inset 0 0 0 1px var(--input),
+    0 3px 10px #1b222e0a;
+}
+.bond-search:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.bond-search-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.bond-search-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted-foreground);
+}
+.bond-search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 16px;
+}
+.bond-search-field input::placeholder {
+  color: var(--muted-foreground);
+}
+.bond-search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+.bond-search-field kbd {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 12px;
+}
+.bond-search-field[data-empty] .bond-search-clear {
+  display: none;
+}
+.bond-search-field:not([data-empty]) kbd {
+  display: none;
+}
+.bond-search-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: var(--muted-foreground);
+  border-radius: 50%;
+}
+.bond-search-clear svg {
+  width: 16px;
+  height: 16px;
+}
+.bond-search-submit {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+}
+:root.dark .bond-search-submit {
+  color: #0b0b0c;
+}
+.bond-search-submit:disabled {
+  opacity: 0.5;
+}
+.bond-search-submit svg {
+  width: 18px;
+  height: 18px;
+}
+.bond-chips-wrap {
+  position: relative;
+  margin-top: 8px;
+}
+.bond-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bond-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--background);
+  box-shadow: inset 0 0 0 1px var(--chip-line);
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.bond-chip[data-hovered]:not([data-selected]) {
+  color: var(--primary);
+}
+.bond-chip[data-selected] {
+  background: var(--current-bg, #ebf3fc);
+  box-shadow: none;
+  color: var(--primary);
+  font-weight: 600;
+}
+.bond-chip[data-focus-visible],
+.bond-cell:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.bond-results {
+  padding: 48px var(--bond-pad) 66px;
+  border-top: 1px solid var(--border);
+  background: var(--muted);
+}
+.bond-count {
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  margin: 0 0 24px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.bond-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bond-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  aspect-ratio: 1;
+  padding: 19px 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--background);
+  box-shadow: 0 3px 10px #1b222e0a;
+  text-align: center;
+}
+.bond-avatar {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  background: #e4e4e7;
+}
+:root.dark .bond-avatar {
+  background: var(--secondary);
+}
+.bond-name {
+  margin-top: 22px;
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.bond-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  margin-top: 17px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+@media (max-width: 1199px) {
+  .bond-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .bond-page {
+    --bond-pad: 16px;
+  }
+  .bond-head {
+    padding: 31px var(--bond-pad) 23px;
+  }
+  .bond-head h1 {
+    font-size: 36px;
+  }
+  .bond-search {
+    width: 100%;
+    padding-left: 15px;
+  }
+  .bond-search-field kbd {
+    display: none;
+  }
+  .bond-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-right: 24px;
+  }
+  .bond-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .bond-chips-wrap::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 24px;
+    background: linear-gradient(to left, var(--background), transparent);
+    pointer-events: none;
+  }
+  .bond-results {
+    padding: 22px var(--bond-pad) 32px;
+  }
+  .bond-count {
+    min-height: 44px;
+    margin-bottom: 16px;
+  }
+  .bond-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .bond-cell {
+    padding-top: 16px;
+  }
+  .bond-name {
+    margin-top: 22px;
+    font-size: 14px;
+  }
+  .bond-tag {
+    margin-top: 12px;
+  }
+}
