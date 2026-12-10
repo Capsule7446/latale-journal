@@ -13,9 +13,10 @@ import {
   itemNameColorCss,
   qualityColorCss,
   qualityText,
-  requirementLines,
+  infoRows,
+  requirementText,
   stateColorCss,
-  stateParts,
+  stateLines,
   typeKindLabel,
 } from "./format";
 import type { PanelColors } from "./format";
@@ -101,8 +102,6 @@ export function ItemShow({ item, manifest }: ItemShowProps) {
   );
 }
 
-const STATE_ORDER = ["trade", "storage", "breakdown", "auction"] as const;
-
 function TypeLine({ item, kind }: { item: Item; kind: string | null }) {
   const text = typeKindLabel(item.placement.typeLabel, kind);
   return text ? <p className="show-type">{text}</p> : null;
@@ -125,7 +124,22 @@ function PanelBody({
   strings: RuleRows["panelStrings"] | undefined;
   manifest: Manifest | undefined;
 }) {
-  const requirements = requirementLines(row.requirements);
+  const { requirements } = row;
+  const rows = requirements.rows.flatMap((entry) => {
+    const text = requirementText(entry, {
+      strings,
+      classIds: requirements.classes.state === "required" ? requirements.classes.value : null,
+      paragonName: requirements.transcendII.state === "required" ? requirements.transcendII.value : null,
+    });
+    return text ? [{ slot: entry.slot, text }] : [];
+  });
+  const info = infoRows(row, strings);
+  const infoColor = {
+    durability: colors?.rows.durability,
+    enhanceMax: colors?.rows.enhanceMax,
+    seal: colors?.rows.sealCount,
+  };
+  const states = stateLines(row.statuses, row.auctionCategory, strings);
   return (
     <>
       <h3 className="game-name" style={{ color: itemNameColorCss(row, colors) }}>
@@ -135,28 +149,40 @@ function PanelBody({
       <p className="show-quality" style={{ color: qualityColorCss(colors, row.quality) }}>
         {qualityText(row, strings)}
       </p>
-      {requirements.length > 0 && (
-        // 要求行一律用「要求达成」色：静态资料不知道角色是否达成，不画未达成色。
-        <ul
-          className="show-requirements"
-          aria-label="使用要求"
-          style={{ color: colorCss(colors?.requirement.met) }}
-        >
-          {requirements.map((line) => (
-            <li key={line.key} data-requirement={line.key} data-state={line.state}>
-              {line.label}：
-              {line.state === "unknown" ? (
-                "未知"
-              ) : line.key === "classes" ? (
-                line.classIds.map((classId, index) => (
-                  <Fragment key={classId}>
-                    {index > 0 && "、"}
-                    <ClassName classId={classId} manifest={manifest} />
-                  </Fragment>
-                ))
+      {rows.length + info.length > 0 && (
+        // 要求行按槽序，一律用「要求达成」色：静态资料不知道角色是否达成，不画未达成色。
+        <ul className="show-requirements" aria-label="使用要求">
+          {rows.map(({ slot, text }) => (
+            <li
+              key={slot}
+              className="show-requirement"
+              data-requirement-slot={slot}
+              style={{ color: colorCss(colors?.requirement.met) }}
+            >
+              {text.kind === "classes" ? (
+                <>
+                  {text.before}
+                  {text.classIds.map((classId, index) => (
+                    <Fragment key={classId}>
+                      {index > 0 && "、"}
+                      <ClassName classId={classId} manifest={manifest} />
+                    </Fragment>
+                  ))}
+                  {text.after}
+                </>
               ) : (
-                line.text
+                text.text
               )}
+            </li>
+          ))}
+          {info.map(({ key, text }) => (
+            <li
+              key={key}
+              className="show-info"
+              data-info={key}
+              style={{ color: colorCss(infoColor[key]) }}
+            >
+              {text}
             </li>
           ))}
         </ul>
@@ -169,19 +195,31 @@ function PanelBody({
           ))}
         </ul>
       )}
-      <p className="show-states">
-        {stateParts(row.statuses, row.auctionCategory).map((part, index) => (
-          // stateParts keeps this order: 交易、存仓、破坏、拍卖.
-          <span
-            key={part}
-            style={{
-              color: stateColorCss(colors, row.statuses[STATE_ORDER[index]!]),
-            }}
-          >
-            {part}
-          </span>
-        ))}
-      </p>
+      <div className="show-states" aria-label="四状态">
+        {states.permissions.length > 0 && (
+          <p data-state-line="permissions">
+            {states.permissions.map((slot) => (
+              <span
+                key={slot.key}
+                data-state={slot.key}
+                style={{ color: stateColorCss(colors, slot.state) }}
+              >
+                {slot.text}
+              </span>
+            ))}
+          </p>
+        )}
+        {states.auction && (
+          <p data-state-line="auction">
+            <span
+              data-state="auction"
+              style={{ color: stateColorCss(colors, states.auction.state) }}
+            >
+              {states.auction.text}
+            </span>
+          </p>
+        )}
+      </div>
       <Description item={item} />
     </>
   );

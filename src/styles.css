@@ -2146,7 +2146,8 @@ legend {
   display: block;
   white-space: pre-line;
 }
-.show-states {
+/* 四状态两行：交易、破坏、存仓一行；拍卖一行。 */
+.show-states > p {
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;

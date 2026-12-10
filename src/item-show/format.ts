@@ -91,80 +91,148 @@ export function qualityText(
   return strings?.quality.find((tier) => tier.quality === panel.quality)?.text ?? "—";
 }
 
-export type RequirementLine =
-  | { key: "classes"; label: string; state: "required"; classIds: number[] }
-  | {
-      key: "level" | "transcendI" | "transcendII";
-      label: string;
-      state: "required";
-      text: string;
-    }
-  | { key: RequirementKey; label: string; state: "unknown" };
-export type RequirementKey = "classes" | "level" | "transcendI" | "transcendII";
+type Strings = RuleRows["panelStrings"];
+export type RequirementRow = Panel["requirements"]["rows"][number];
+const MISSING = "—";
 
 /**
- * Red requirement lines. 有要求 → a line with the value; 没有要求 → no line (the game prints
- * nothing); 未知 → a line that says unknown, so it is never read as "no requirement".
+ * A level range in the client's spelling: lower "N ▲", upper "M ▼", both "N ▲ ~ M ▼" (the
+ * strings are `panelStrings.limits`, placeholders `%I64d`). `value2` 0 means no upper limit
+ * (the package writes `max: null`). A string the package could not read is "—".
  */
-export function requirementLines(requirements: Panel["requirements"]) {
-  const lines: RequirementLine[] = [];
-  const classes = requirements.classes;
-  if (classes.state === "required")
-    lines.push({ key: "classes", label: "职业", state: "required", classIds: classes.value });
-  else if (classes.state === "unknown")
-    lines.push({ key: "classes", label: "职业", state: "unknown" });
-  const numeric: Array<
-    [
-      "level" | "transcendI" | "transcendII",
-      string,
-      { state: "required" | "none" | "unknown"; value: number | string | null },
-    ]
-  > = [
-    ["level", "等级", requirements.level],
-    ["transcendI", "超越Ⅰ", requirements.transcendI],
-    ["transcendII", "超越Ⅱ", requirements.transcendII],
-  ];
-  for (const [key, label, requirement] of numeric) {
-    if (requirement.state === "required")
-      lines.push({ key, label, state: "required", text: String(requirement.value) });
-    else if (requirement.state === "unknown")
-      lines.push({ key, label, state: "unknown" });
-  }
-  return lines;
+export function limitText(
+  range: { min: number; max: number | null },
+  limits: Strings["limits"] | undefined,
+) {
+  const lower = limits?.lower?.replace("%I64d", String(range.min));
+  const upper = range.max === null ? null : limits?.upper?.replace("%I64d", String(range.max));
+  if (range.max === null) return lower ?? MISSING;
+  if (range.min === 0) return upper ?? MISSING; // only an upper limit
+  return lower && upper && limits?.between ? lower + limits.between + upper : MISSING;
 }
 
-const permissionWords = {
-  trade: ["可以交易", "不可交易"],
-  storage: ["可以存仓", "不可存仓"],
-  breakdown: ["可以破坏", "不可破坏"],
-} as const;
+/** The paragon (超越2) level name goes through `paragonLower` (`%s ▲`); no name → "—". */
+export function paragonText(name: string | null, limits: Strings["limits"] | undefined) {
+  return name === null || !limits?.paragonLower ? MISSING : limits.paragonLower.replace("%s", name);
+}
+
+/** From this value on a `1／578` requirement is a 超越2 level (a key of a table not in the package). */
+export const PARAGON_FROM = 10000;
+
+export type RequirementText =
+  | { kind: "text"; text: string }
+  /** `类型：%s` row: the class names come from the classes rows, rendered by the component. */
+  | { kind: "classes"; before: string; after: string; classIds: number[] };
 
 /**
- * The grey four-state line. 拍卖: when the panel carries an auction category it is written as
- * `拍卖分类：大类 > 小类`, a forbidden auction as `不能拍卖`; an unknown state stays unknown.
- * Names missing from the package are written as ids, never dropped.
+ * One requirement row of the client panel, in slot order, from its own label template
+ * (`rows[].label`). `null` = the game does not draw this row (`notDrawn`) or the package could
+ * not say (`unknown`): no row. A row the game draws but whose text the name table lacks
+ * (`noText`) is "—". Placeholders whose meaning is not proven (skill ids, quest ids, gender…)
+ * are "—" too; nothing is guessed from the name or the number.
  */
-export function stateParts(
+export function requirementText(
+  row: RequirementRow,
+  context: {
+    strings: Strings | undefined;
+    /** Class ids of `requirements.classes` when it is `required`. */
+    classIds: number[] | null;
+    /** `requirements.transcendII` text when it is `required` (the 超越2 level name). */
+    paragonName: string | null;
+  },
+): RequirementText | null {
+  if (row.label.status === "notDrawn" || row.label.status === "unknown") return null;
+  if (row.label.status === "noText") return { kind: "text", text: MISSING };
+  const template = row.label.value;
+  const fill = (value: string) =>
+    template.replace("%s", value).replace(/%[sd]/g, MISSING);
+  const { range } = row.value;
+  if (range !== null) {
+    const paragon = row.type === 1 && row.code === 578 && range.min >= PARAGON_FROM;
+    const limits = context.strings?.limits;
+    return {
+      kind: "text",
+      text: fill(paragon ? paragonText(context.paragonName, limits) : limitText(range, limits)),
+    };
+  }
+  if (row.type === 1 && row.code === 1 && template.includes("%s")) {
+    if (context.classIds === null || context.classIds.length === 0)
+      return { kind: "text", text: fill(MISSING) };
+    const [before = "", after = ""] = template.split("%s", 2);
+    return { kind: "classes", before, after: after.replace(/%[sd]/g, MISSING), classIds: context.classIds };
+  }
+  return { kind: "text", text: fill(MISSING) };
+}
+
+/**
+ * Info rows under the requirements, in the client's order: 强化耐久度, 属性强化最高等级,
+ * 可封印次数. Their wording is the client's (#42 gives it; `panelStrings` does not export these
+ * three yet, so they are fixed here and should move to the package when it carries them).
+ * 耐久度 is the generated RANGE (the item instance's current value is not data). 已觉醒 and the time
+ * limit are instance state: never drawn. `unknown` / not drawn → no row.
+ */
+export const INFO_LABELS = {
+  durability: "强化耐久度：",
+  enhanceMax: "属性强化最高等级：",
+  seal: "可封印次数：",
+} as const;
+export type InfoRow = { key: keyof typeof INFO_LABELS; text: string };
+
+export function infoRows(panel: Panel, strings: Strings | undefined): InfoRow[] {
+  const rows: InfoRow[] = [];
+  if (panel.durability.row === "drawn") {
+    const range = panel.durability.range;
+    const text =
+      range.status === "inferred"
+        ? range.value.min === range.value.max
+          ? String(range.value.min)
+          : `${range.value.min}${strings?.limits.between ?? " ~ "}${range.value.max}`
+        : MISSING;
+    rows.push({ key: "durability", text: INFO_LABELS.durability + text });
+  }
+  if (panel.maxEnchantLevel.status === "ok")
+    rows.push({ key: "enhanceMax", text: INFO_LABELS.enhanceMax + panel.maxEnchantLevel.value });
+  if (panel.sealBaseCount.status === "ok")
+    rows.push({ key: "seal", text: `${INFO_LABELS.seal}${panel.sealBaseCount.value}次` });
+  return rows;
+}
+
+export type StateSlot = {
+  key: "trade" | "breakdown" | "storage" | "auction";
+  text: string;
+  state: "allowed" | "forbidden";
+};
+
+/**
+ * The grey four-state block, two lines. Line 1: 交易, 破坏, 存仓; line 2: 拍卖. Wording is
+ * `panelStrings` ("不能", not the prototype's "不可"). The auction line is the forbidden string, or the
+ * category template with the MAJOR category only ("拍卖分类：综合"). A state the package marks
+ * `unknown` is not drawn; a string it could not read is "—".
+ */
+export function stateLines(
   statuses: Panel["statuses"],
   auctionCategory: Panel["auctionCategory"],
+  strings: Strings | undefined,
 ) {
-  const parts: string[] = [];
-  for (const key of ["trade", "storage", "breakdown"] as const) {
+  const permissions: StateSlot[] = [];
+  for (const key of ["trade", "breakdown", "storage"] as const) {
     const state = statuses[key];
-    parts.push(
-      state === "unknown"
-        ? `${permissionWords[key][0].slice(2)}未知`
-        : permissionWords[key][state === "allowed" ? 0 : 1],
-    );
+    if (state === "unknown") continue;
+    permissions.push({ key, state, text: strings?.statuses[key][state] ?? MISSING });
   }
-  if (statuses.auction === "unknown") parts.push("拍卖未知");
-  else if (statuses.auction === "forbidden") parts.push("不能拍卖");
-  else if (auctionCategory === null) parts.push("可以拍卖（分类未读出）");
-  else
-    parts.push(
-      `拍卖分类：${auctionCategory.majorName ?? `大类 ${auctionCategory.majorId}`} > ${auctionCategory.minorName ?? `小类 ${auctionCategory.minorId}`}`,
-    );
-  return parts;
+  let auction: StateSlot | null = null;
+  if (statuses.auction === "forbidden")
+    auction = { key: "auction", state: "forbidden", text: strings?.auction.forbidden ?? MISSING };
+  else if (statuses.auction === "allowed")
+    auction = {
+      key: "auction",
+      state: "allowed",
+      text:
+        strings?.auction.categoryTemplate
+          ? strings.auction.categoryTemplate.replace("%s", auctionCategory?.majorName ?? MISSING)
+          : MISSING,
+    };
+  return { permissions, auction };
 }
 
 /**
