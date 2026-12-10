@@ -181,6 +181,11 @@ export const consumeRows: Rows = {
       },
       randomColorItem: null,
       randomColorId: null,
+      // J#50 占位：未读出一律 null（焕新值按券计，美容恒为 null），不写 0。
+      fashionScore: null,
+      renewal: null,
+      listOrder: null,
+      isDefault: false,
     },
   ],
   // 用途：2/1 四组（任务提交的任务无记录、兑换、制作、超能探索读法待证）；3/1 镶嵌材料两条规则 + 制作

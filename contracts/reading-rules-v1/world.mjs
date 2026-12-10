@@ -18,6 +18,18 @@ const positive = { ...I, minimum: 1 };
 const rank3 = { ...I, minimum: 1, maximum: 3 };
 const inferredDraw = fields => ({ anyOf: [obj({ state: enm('weighted'), basis: enm('inferred'), ...fields }),
   obj({ state: enm('noWeight') }), obj({ state: enm('unknown') })] });
+// J#50（装扮七类公共字段，读法见 README「J#50 修订」）：
+// fashionScore＝时尚值（FASHION_BASIC_SCORE 1 型行 _levelscore ＋ 本款 _Quality），null＝查不到，不写 0；
+// renewal＝焕新值（2 型行）：美容、名片按券计（见 fashionRenewalItems），本行恒为 null；其余五类查不到也是 null；
+// listOrder＝游戏列表顺序（正整数，null＝未读出，界面按 id）；isDefault＝基础款／基本款（装扮页不列）。
+const nonnegative = { ...I, minimum: 0 };
+const fashionFields = renewal => ({ fashionScore: opt(nonnegative), renewal, listOrder: opt(positive), isDefault: B });
+const renewalPerValue = opt(nonnegative), renewalPerCoupon = { type: 'null' };
+// 兑换之外的副本获取方式（J#50）：method 只有 flipCard（翻牌表 INDUN_PASSREWARD 对得上）；对不上（只有 INDUN_ITEM 的道具与副本关系，
+// 分不出翻牌还是 Boss 掉落，也没有概率）时 method、passRewardId、cardTypeRaw、probabilityRaw 四项都是 null，不写 0。
+const dungeonSource = { anyOf: [
+  obj({ slot: I, dungeonId: I, method: enm('flipCard'), passRewardId: I, cardTypeRaw: I, probabilityRaw: I }),
+  obj({ slot: I, dungeonId: I, method: { type: 'null' }, passRewardId: { type: 'null' }, cardTypeRaw: { type: 'null' }, probabilityRaw: { type: 'null' } })] };
 // 激活券槽之间的关系：none＝没有非零槽；single＝只有一张；unverified＝有两张，「都要」还是「任选一」未证。
 // 枚举就是已证边界：证明后才能加 allOf／anyOf（升级契约）。conRaw 是原表 *_RequireItem_Con 原值，null＝资料没有该列。
 const activationKind = obj({ kind: enm('none', 'single', 'unverified'), conRaw: opt(I) });
@@ -61,7 +73,10 @@ export default {
     consumption: costs, rewardRanks: slotted({ targetId: id, conditions: requirements }) }),
   explicitQuestSuccessors: row({ successorId: I, sourceExists: B, targetExists: B }),
   npcQuestLists: row({ quests: ids }), questRewardTiers: row({ experienceRaw: text, ely: I, items: rewards, effects: ids }),
-  npcs: row({ name: text, menus: slotted({ type: I, targetId: id, kind: enm('talk','trade','quest','portal','exchange','other'), label: text }) }),
+  // J#50：locations＝NPC 摆放位置（MAPEVENT._EventType＝1，按 NPC 编号；同一 NPC 可有多处，没有摆放写空数组，不是「不在游戏里」）。
+  // eventId＝mapEvents 行 ID；location 沿用 mapEvents 的坐标；mapName＝地图名，对不上地图名表时为 null（11.2.1.1 里 1,322 处只对上 812 处），不写空串、不按相邻图补。
+  npcs: row({ name: text, menus: slotted({ type: I, targetId: id, kind: enm('talk','trade','quest','portal','exchange','other'), label: text }),
+    locations: slotted({ eventId: I, location, mapName: text }) }),
   npcDialogues: row({ speaker: text, message: text }),
   npcTradeLists: row({ groups: ids }), npcTradeGroups: row({ entries: ids, buyFactor: N }),
   npcTradeGoods: row({ item: maybeItem, count: I, rarity: I, sellFactor: N }),
@@ -98,18 +113,36 @@ export default {
     shiningHairDisplayScore: id, colors: slotted({ item, appearance: beautyPart, name: text, weightRaw: I }),
     colorDraw: inferredDraw({ weightSumRaw: positive }),
     dItems: costs, pItems: costs, activationRelations: obj({ temporary: activationKind, permanent: activationKind }),
-    randomColorItem: maybeItem, randomColorId: id }),
+    randomColorItem: maybeItem, randomColorId: id, ...fashionFields(renewalPerCoupon) }),
   beautyDyeOptions: row({ name: text, mainItem: maybeItem, requiredItem: maybeItem, randomRequiredItem: maybeItem,
     colors: slotted({ item, name: text, showFlag: I, mayRandom: I, weightRaw: I }) }),
-  decorations: row({ name: text, type: I, subtype: I, quality: I, icon, activationItem: maybeItem, count: I, footEffectId: id }),
-  motionDecorations: row({ name: text, description: text, type: I, icon, activationItem: maybeItem, eventItem: maybeItem, count: I, quality: I,
-    motions: list(obj({ action: enm('SIT_DOWN','SIT_DOWN_WAIT','STAND_UP','STAND','STANDLOOP'), motionId: id, effectGroupId: id })) }),
-  nameCardAppearances: row({ category: I, randomType: I, view: I, icon, quality: I, probabilityRaw: I, dItems: costs, pItems: costs }),
+  // J#50：decorations 同时装伤害数字与脚底特效（type 区分），description＝DECORATE._Description（空串写 null）。
+  decorations: row({ name: text, description: text, type: I, subtype: I, quality: I, icon, activationItem: maybeItem, count: I, footEffectId: id,
+    ...fashionFields(renewalPerValue) }),
+  // J#50：subtype＝DECORATE_MOTION._SubType（游戏的普通／稀有／闪耀，1～3），motionTab＝_Motion_Tab（11.2.1.1 全是 1＝坐下）。
+  motionDecorations: row({ name: text, description: text, type: I, subtype: I, motionTab: I, icon, activationItem: maybeItem, eventItem: maybeItem, count: I, quality: I,
+    motions: list(obj({ action: enm('SIT_DOWN','SIT_DOWN_WAIT','STAND_UP','STAND','STANDLOOP'), motionId: id, effectGroupId: id })),
+    ...fashionFields(renewalPerValue) }),
+  // J#50：draw＝抽取到本款的占比：同子类（category）、闪耀（randomType 2）、view＝1 的池，weightRaw＝本款 _probility，groupWeightSum＝池权重和，groupCount＝池款数。
+  // 不在池里（基本款、view 不为 1）写 noWeight；读不出写 unknown。与 beautyStyles.styleDraw 同三态、同口径（推算，不是公告）。
+  nameCardAppearances: row({ category: I, randomType: I, view: I, icon, quality: I, probabilityRaw: I, dItems: costs, pItems: costs,
+    draw: inferredDraw({ weightRaw: positive, groupWeightSum: positive, groupCount: positive }), ...fashionFields(renewalPerCoupon) }),
+  // J#50：tab＝VEHICLE._Vehicle_Tab（1／2／3，游戏页签普通／稀有／闪耀），quality＝VEHICLE._Quality（时尚值加成）。
   mountAppearances: row({ name: text, description: text, icon, activationItem: maybeItem, eventItem: maybeItem, count: I,
-    gradeId: id, motionTypeId: id, skills: slotted({ skillId: I, level: I }) }),
+    gradeId: id, motionTypeId: id, skills: slotted({ skillId: I, level: I }), tab: I, quality: I, ...fashionFields(renewalPerValue) }),
   mountGrades: row({ name: text, attributes: slotted({ type: I, value: I }) }),
-  weaponAppearances: row({ name: text, icon, groupId: id, category: I, activationItem: maybeItem, count: I,
-    eventItem: maybeItem, extraItem: maybeItem, motionTypes: ids, quality: I }),
+  // J#50：description＝WEAPON_SKIN._Description（空串写 null）。
+  weaponAppearances: row({ name: text, description: text, icon, groupId: id, category: I, activationItem: maybeItem, count: I,
+    eventItem: maybeItem, extraItem: maybeItem, motionTypes: ids, quality: I, ...fashionFields(renewalPerValue) }),
+  // J#50：武器类型 41 组。id＝WEAPON_SKIN_GROUP_ICON._WeaponSkinGroupID（weaponAppearances.groupId 指向它），name＝_WeaponSkinGroup_String，
+  // listOrder＝该表 _RowId（下拉顺序）。WEAPON_SKIN_GROUP(_CN) 的数字列是职业可用标记，不是类型名，不导出。
+  weaponSkinGroups: row({ name: text, listOrder: positive }),
+  // J#50：按券计的焕新值（FASHION_CHANGE_SCORE，45 行）。id＝券道具 ID（经公开道具字典，非公开券不出行），sourceRowId＝原表 _RowId，
+  // renewal＝_ItemScore，useWayLabel＝_UseWay 原文（美容发型、美容脸型、美容肤色、美容换色、个人名片、时装幻化）。
+  // 没有行＝查不到这张券的焕新值（11.2.1.1 美容用到 72 种券里 35 种不在表里），界面写「—」，不是 0。
+  fashionRenewalItems: row({ sourceRowId: positive, item, renewal: nonnegative, useWayLabel: text }),
+  // J#50：副本获取（翻牌）。id＝道具 ID；每条 slot 是一个能获得它的副本，method 等字段见 dungeonSource 的说明。
+  dungeonPassRewards: row({ sources: list(dungeonSource) }),
   fashionCollectionRewards: row({ category: I, missionKind: I, missionIds: ids, goal: text, threshold: I, statusType: I, statusValue: I, rewards }),
   fashionStageRewards: row({ name: text, threshold: I, statusType: I, statusValue: I, rewards }),
 };
