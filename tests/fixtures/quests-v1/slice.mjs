@@ -4,7 +4,8 @@
 //   node tests/fixtures/quests-v1/slice.mjs --version-dir <versions/dataVersion> [--out rows.json]
 // J#49 transition: the rows now in rows.json predate the producer's NPC `positions` export (wiki-data#60), so
 // every candidate and resolved submission NPC carries `positions: []` as a mechanical placeholder, NOT a real
-// "no placement" fact. Re-run this program on a package exported after wiki-data#60 to replace them.
+// "no placement" fact; source.contractSha256/contractCommit were moved to the J#49 lock by hand for the same reason.
+// Re-run this program on a package exported after wiki-data#60 to replace them.
 // The subset is NOT a producer package: package.ts repackages it with scope producer-test-subset.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
