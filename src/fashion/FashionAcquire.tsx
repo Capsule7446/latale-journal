@@ -82,15 +82,22 @@ function Cost({ row, nameOf }: { row: ExchangeRow; nameOf: NameOf }) {
 
 /**
  * 兑换：NPC｜地图｜坐标｜道具×数量。地图名对不上、大图坐标算不出的写「—」。
- * 本款有几件道具各自能兑换时，才多一列「获得」说明每行换到哪一件。
+ * 本款有几件道具（激活、活动、附加）可能被兑换时，才多一列「获得」说明每行换到哪一件。
  */
-function ExchangeTable({ rows, nameOf }: { rows: ExchangeRow[]; nameOf: NameOf }) {
-  const gains = new Set(rows.map((row) => row.gain?.id ?? null));
+function ExchangeTable({
+  rows,
+  nameOf,
+  showGain,
+}: {
+  rows: ExchangeRow[];
+  nameOf: NameOf;
+  showGain: boolean;
+}) {
   return (
     <table className="fashion-table fashion-exchange" data-testid="fashion-exchange">
       <thead>
         <tr>
-          {gains.size > 1 && <th scope="col">获得</th>}
+          {showGain && <th scope="col">获得</th>}
           <th scope="col">NPC</th>
           <th scope="col">地图</th>
           <th scope="col">坐标</th>
@@ -100,7 +107,7 @@ function ExchangeTable({ rows, nameOf }: { rows: ExchangeRow[]; nameOf: NameOf }
       <tbody>
         {rows.map((row) => (
           <tr key={row.key}>
-            {gains.size > 1 && (
+            {showGain && (
               <td data-label="获得">
                 <ItemRefText view={refView(row.gain, nameOf)} />
               </td>
@@ -138,7 +145,7 @@ function Sources({ manifest, items, nameOf }: { manifest: Manifest | undefined; 
       {exchange.length > 0 && (
         <section aria-labelledby="fashion-exchange-title">
           <h3 className="fashion-section" id="fashion-exchange-title">兑换</h3>
-          <ExchangeTable rows={exchange} nameOf={nameOf} />
+          <ExchangeTable rows={exchange} nameOf={nameOf} showGain={items.length > 1} />
         </section>
       )}
       {dungeons.length > 0 && (

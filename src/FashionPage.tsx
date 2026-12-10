@@ -402,7 +402,11 @@ export function FashionPage({
                     mode="multiple"
                     selected={active.levels}
                     options={levels.map((level) => ({ key: String(level.key), label: level.label }))}
-                    onChange={(keys) => filter({ lv: keys.join(",") || null })}
+                    onChange={(keys) =>
+                      filter({
+                        lv: keys.sort((a, b) => Number(a) - Number(b)).join(",") || null,
+                      })
+                    }
                   />
                 </div>
               )}
