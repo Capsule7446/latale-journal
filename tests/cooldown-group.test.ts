@@ -5,6 +5,7 @@ import {
   GROUP_PAGE_SIZE,
   countedMembers,
   filterMembers,
+  memberHasNoDetail,
   pageCount,
   pageSlice,
 } from "../src/tabs/consume/cooldown-group.ts";
@@ -52,6 +53,24 @@ test("共 N 件：不计本件和没有详情页的类型 7；非公开道具照
   // 没有道具表（无法判断类型）时只去掉本件
   const blind = countedMembers(members, { ...context, hasNoDetail: () => false });
   assert.equal(blind.length, 6);
+});
+
+test("没有详情页：类型 7 与道具表里查不到的已解析道具（梦境不收录）；非公开、道具表未读到都不判", () => {
+  const catalog = new Map([
+    ["1", { placement: { nativeType: "2/1" } }],
+    ["701", { placement: { nativeType: "7/0" } }],
+    ["2", { placement: { nativeType: null } }],
+  ]);
+  assert.equal(memberHasNoDetail(ref(1), catalog, true), false);
+  assert.equal(memberHasNoDetail(ref(2), catalog, true), false);
+  assert.equal(memberHasNoDetail(ref(701), catalog, true), true);
+  // 真实包组 10001：200115、200116 是梦境，不在 items-v2 里
+  assert.equal(memberHasNoDetail(ref(200115), catalog, true), true);
+  assert.equal(memberHasNoDetail(hidden, catalog, true), false);
+  assert.equal(memberHasNoDetail(ref(200115), null, true), false);
+  // 测试子集里查不到只是没选进子集：不判
+  assert.equal(memberHasNoDetail(ref(200115), catalog, false), false);
+  assert.equal(memberHasNoDetail(ref(701), catalog, false), true);
 });
 
 test("冷却时间小于本件：严格小于；成员没有冷却时间的不算；本件没有冷却时一个都不出", () => {
