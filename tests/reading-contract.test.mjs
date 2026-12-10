@@ -10,6 +10,7 @@ const zero='0'.repeat(64);
 function emptyManifest() {
   const m={formatVersion,dataVersion:zero,gameVersion:'11.2.1.1',kind:'workspace-candidate',databaseSha256:zero,
     archiveSha256:zero,contractSha256:zero,contractCommit:null,producerSha256:zero,producerCommit:null,
+    listedCounts:{damage:0,footEffect:0,card:0,mount:0,motion:0,weaponSkin:0},
     collections:collectionNames.map(name=>({name,count:0,parts:[]}))};
   m.dataVersion=hash(versionInput(m));return m;
 }
@@ -48,7 +49,15 @@ const detailTabCollections = [...simulationCollections,'abyssWashPools', 'battle
   'itemGrowthLinks', 'itemQuestLinks', 'itemSources', 'itemUseEffects', 'itemUses', 'openBoxContents', 'petCodexEntries', 'petCodexLinks',
   'petFormationLinks', 'petPotentials', 'puppetFashionPacks', 'seedStages', 'spiritGrowthForms', 'spiritRebirthSources',
   // R2（journal#30、#31）
-  'affixCandidateSets', 'clientShopHiddenBundles', 'giftInfoEvents', 'petCollectionBonuses'];
+  'affixCandidateSets', 'clientShopHiddenBundles', 'giftInfoEvents', 'petCollectionBonuses',
+  // J#40（wiki-data#43、#46、#50）：面板颜色与成功率显示模型是全局单行（id 恒为 1）。
+  'panelColors', 'enchantRateModel', 'enhanceCrystals', 'itemShieldFlags',
+  // J#50（装扮七类）：按券焕新值、武器类型、副本翻牌获取。
+  'fashionRenewalItems', 'weaponSkinGroups', 'dungeonPassRewards',
+  // J#52：冷却组成员。
+  'cooldownGroups',
+  // J#53：展示面板固定字串（全局一份）。
+  'panelStrings'];
 const chunk = (collection, rows) => ({ formatVersion, collection, rows });
 
 test('每个详情标签新增集合都有契约样本，样本集合名都在清单内', () => {
@@ -119,7 +128,7 @@ test('模拟字段：加值缺失、为 0、为 null、为数字都被拒绝，�
   const { addedPercent, ...missing } = row;
   bad(missing); bad({ ...row, addedPercent: null }); bad({ ...row, addedPercent: '0' }); bad({ ...row, addedPercent: 5 }); bad({ ...row, addedPercent: '-1' });
   assert.deepEqual(Object.keys(collections.enchantOperations.properties), ['id', 'label', 'type', 'action', 'prerequisite', 'changeGroupCode',
-    'materials', 'ely', 'probabilityRange', 'failureCode', 'failureText', 'resultOptionId', 'resultState']);
+    'materials', 'ely', 'probabilityRange', 'failureCode', 'failureText', 'resultOptionId', 'resultState', 'probability', 'durabilityCost']);
   assert.deepEqual(Object.keys(collections.itemEnchantSettings.properties), ['id', 'enchantableCount', 'baseSealCount']);
 });
 test('模拟字段：道具来源经引用检查遍历，称号来源没有道具引用', () => {
@@ -246,7 +255,8 @@ test('R3 任务栏三项：奖励档次序、开包分组与箱子数量、兑�
 test('R3 契约身份清单：verify 脚本、vite、测试夹具三处一致且都不含 samples.mjs', async () => {
   const { readFileSync } = await import('node:fs');
   const list = text => [...text.match(/\[[^\]]*"README\.md"[^\]]*\]|\[[^\]]*'README\.md'[^\]]*\]/s)[0].matchAll(/["']([\w.]+)["']/g)].map(m => m[1]).sort();
-  const sources = ['scripts/verify-reading-version.mjs', 'vite.config.ts', 'tests/fixtures/reading-rules-v1/package.ts', 'tests/fixtures/reading-rules-v1/slice.mjs'];
+  const sources = ['scripts/verify-reading-version.mjs', 'vite.config.ts', 'tests/fixtures/reading-rules-v1/package.ts', 'tests/fixtures/reading-rules-v1/slice.mjs',
+    'scripts/check-reading-contract.mjs'];
   const lists = sources.map(p => list(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')));
   for (const [i, l] of lists.entries()) assert.deepEqual(l, lists[0], `${sources[i]} 的清单与 ${sources[0]} 不同`);
   assert.ok(!lists[0].includes('samples.mjs'));

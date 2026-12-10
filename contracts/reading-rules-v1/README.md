@@ -2,7 +2,7 @@
 
 与 `items-v1` 独立的格式。当前是供两仓验证的契约，是否已冻结须看生产者锁中的真实来源提交，不能用工作区内容冒充已发布版本。
 
-- `manifest.json` 描述一个游戏版本、契约与生产内容身份、各集合的总数及分页。`dataVersion=SHA256(UTF8(versionInput(manifest)))`。`workspace-candidate` 不允许作为正式发布依据；只有 `versioned-export` 才携带已提交的契约与生产代码身份。应用不自动切换到候选。
+- `manifest.json` 描述一个游戏版本、契约与生产内容身份、各集合的总数及分页，以及装扮六类的「列出款数」`listedCounts`（J#95）。`dataVersion=SHA256(UTF8(versionInput(manifest)))`。`workspace-candidate` 不允许作为正式发布依据；只有 `versioned-export` 才携带已提交的契约与生产代码身份。应用不自动切换到候选。
 - 集合文件为 `集合名/页序号.json`；一页最多 1024 条（除末页外每页满 1024 条；`itemUses`、`petPotentials`、`petFormationLinks`、`beautyStyles` 例外，按字节分页、单页 ≤ 1 MiB，见「R2 修订」「R3 修订」），每个集合按数值业务 `id` 严格递增。分页索引按首末 ID 定位，ID 不要求连续。一次读取固定同一版本。`read.mjs` 的 `openRules(readBytes, dataVersion, contractSha256)` 验清单，`find(集合,id)` 与 `page(集合,页序号)` 校验字节长度、哈希、结构和顺序后返回资料；读取失败不能显示为未配置。
 - `publicItems` 是**同一快照**的公开道具身份字典，不是对旧 `items-v1` 补行。受类型约束的道具引用中，`resolved` 只能指向本包字典，非零断链 `missing` 保留 ID，被公开过滤的目标 `excluded` 不暴露 ID，未配置的可空槽为 `null`。其他实体 ID 的命名空间由所在集合与字段决定。没有当前状态、没有玩家价格、没有服务端随机判定。
 - A–E 的字段描述符分别在 `economy.mjs`、`enchant.mjs`、`growth.mjs`、`world.mjs`、`systems.mjs`；`build.mjs` 由这些描述符生成 `schema.json` 和 `types.d.ts`，`validate.mjs` 在两边共用。封闭结构不接收未声明字段；精确的大整数用十进制字符串。原始材料数量、品质、失败结果和效果配置不替代玩家资格；显示模型不称为服内实际概率。`consumableBuffSlots.randomDraw` 只在四选一随机效果行出现：`basis` 恒为 `inferred`，按“依次判定、后者覆盖”（第 k 项 = 本项原值/10000 × 之后各项失败概率，整数精确计算，四舍五入两位小数）推算，须标“推算”并同时显示 `configuredRaw`，不是官方公示或实测概率。2026-12-05 裁决：该字段保留在契约中但**不在界面展示**（随机效果只显示 `itemUseEffects`/`growthEffects` 的配置率原值），不做破坏性升级。
@@ -55,7 +55,7 @@
 
 | `state` | 含义 | 界面 |
 |---|---|---|
-| `weighted` | 有配置权重，带 `basis: "inferred"` 与权重原值、分母 | 显示占比，必须标「推算、非公告」 |
+| `weighted` | 有配置权重，带 `basis: "inferred"` 与权重原值、分母 | 显示占比；「推算、非公告」只在本文档注明，界面不写（J#50 修订，2026-12-10 裁决） |
 | `noWeight` | 配置权重为 0（不在随机池里，如非闪耀发型） | 不显示概率；**不是 0%** |
 | `unknown` | 权重缺失，或分母读不出 | 不显示概率；与 `noWeight` 不同 |
 
@@ -63,7 +63,7 @@
 
 ### 美容概率口径
 
-与 `consumableBuffSlots.randomDraw` 同类：`basis` 恒为 `inferred`，是**配置权重占比的推算，没有游戏公告核对，不是官方公示或实测概率**，界面统一写「概率＝配置权重 ÷ 同组权重和；没有游戏公告核对」。推算依赖三个都没有游戏侧证据的假设（D5）：A 随机池按角色性别分开；B 池不排除已拥有的款，也不排除 `_EventType=2` 的款；C 随机得到发型时的颜色与染色券染出的颜色共用同一组权重。契约只输出权重原值和分母，占比由界面按整数相除计算；`consumableBuffSlots.randomDraw` 的「保留但不展示」裁决不适用于这里，美容概率会展示。
+与 `consumableBuffSlots.randomDraw` 同类：`basis` 恒为 `inferred`，是**配置权重占比的推算，没有游戏公告核对，不是官方公示或实测概率**。这条口径**只写在本文档，界面不写说明**（J#50 修订，2026-12-10 裁决：界面是模板，只放标签与数值；概率＝本款权重 ÷ 同池权重和，界面直接显示占比）。推算依赖三个都没有游戏侧证据的假设（D5）：A 随机池按角色性别分开；B 池不排除已拥有的款，也不排除 `_EventType=2` 的款；C 随机得到发型时的颜色与染色券染出的颜色共用同一组权重。契约只输出权重原值和分母，占比由界面按整数相除计算；`consumableBuffSlots.randomDraw` 的「保留但不展示」裁决不适用于这里，美容概率会展示。
 
 不公开的颜色道具：`colors[].item` 只输出 `excluded`（`id` 为 `null`），字段里没有道具名，不会出现测试名（如「头发测试」）；`colors[].name` 是款式自己的颜色名，没有时为 `null`，界面写「颜色 N」。
 
@@ -144,3 +144,327 @@ wiki-data#4（specialUpgrades）与 wiki-data#9（任务栏）发现的剩余缺
 校验器（`world.mjs`）只要求 `group` 为正整数、`boxCount` 为正整数或 `null`；连续、升序与去重属于资料仓库的生产规则，契约不新增校验，也未改 schema。
 
 [samples.mjs](samples.mjs) 增加 R3 的合法样本（三张表各一条特效升级、`rank`、`group`、`boxCount`、`count: null`）、变体（只有一张表有的条目、四种角色的 `rank` 为 `null`、`boxCount: null`）和错误样本（表名自造、`applicableTable` 挑表、缺材料、`rank` 越界或缺失、缺组号、`boxCount` 为 0、兑换数量为 0 或缺失）。
+
+## J#40 修订（2026-12-08，journal#40）
+
+wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一次锁定、wiki-data 一次重导。读法依据：资料仓库 `verified-reading-rules.md` 的 J、K、L 节与 #50、#51 正文。页面（`src/`）本修订不改；界面是模板，只放标签和数值，证据等级与「未证」写在这里，不进界面。
+
+### 兼容性判断
+
+**不升格式版本，入口仍是 `reading-rules-v1`，身份以内容哈希为准**（与 J#14、R2、R3 同一做法）。按 [数据契约协作](../../docs/data-contract.md) 第 4 条逐项核对：
+
+| 项 | 结论 |
+|---|---|
+| 新增集合 | 4 个：`panelColors`、`enchantRateModel`、`enhanceCrystals`、`itemShieldFlags`。清单必须列全部集合，所以 R3 形状的清单与分片读不进新契约，反之亦然 |
+| 既有集合形状 | 5 个集合增加必填字段（`itemDisplayPanels`、`enchantOperations`、`forgeRecipes`、`growthEffects`、`successRateBonusSources`），封闭结构不接收未声明字段，**严格说不是「兼容追加」**：旧消费者读不了新包，旧分片也过不了新校验 |
+| 为什么仍不升版本 | 没有旧版发布物需要继续读：应用 `applicationReady: false`，没有部署（Cloudflare 尚未建立，见本仓 README 与 wiki-data `docs/release.md`），不存在装着旧契约的 PWA；资料侧的 R3 包只在本机，随本次重锁整体重导。升版本的前提是「先让支持新格式的前端上线、旧 PWA 保留旧入口」，这里没有可保留的旧入口，升版本只会多一套无人使用的并行格式 |
+| 前提被推翻时 | 若有 R3 形状的包已经对用户发布，本修订必须改为 `reading-rules-v2`，不能按本节落地 |
+| 校验器 | 只给描述符工具增加 `graded`、`rgb`、`textSegments`、`bonusGroup` 四个构件（`shape.mjs`），`validate.mjs` 不变 |
+
+### 通用约定：`status`
+
+新字段里「带证据等级的值」统一为 `{ status, value }`（`shape.mjs` 的 `graded`）：
+
+| `status` | 含义 | `value` |
+|---|---|---|
+| `ok` | 已证 | 必带值 |
+| `inferred` | 推定：常量或读法已读到，但行归属、条件或列对应靠结构推断。**不得冒充 `ok`** | 必带值 |
+| 各字段自列的缺席状态（`notDrawn`、`noRecord`、`noRange`、`noText`、`none`） | 游戏不画这一行、没有配置行、记录没有范围、名称表缺文字、明确没有；**不是 0** | `null` |
+| `unknown` | 未证或读不出：**不写 0、不写默认值** | `null` |
+
+仍处于「只可能是推定」的字段（耐久生成范围、耐久消耗、晶石等级上限）枚举里没有 `ok`：证明后才能加（升级契约），与 `enchantOperationSeries.series` 同一做法。
+
+### #42 展示面板缺的行（`itemDisplayPanels`）
+
+| 字段路径 | 内容 | 边界 |
+|---|---|---|
+| `requirements.rows[]` | 游戏**按槽序**绘制的全部要求行：`slot`、`type`、`code`、`label`。数组顺序即槽序；含契约四项之外的类型，同类重复照实保留 | `label.status`：`ok`（名称表有原文，`value` 为文字）｜`noText`（名称表缺，面板会画但表里没文字）｜`notDrawn`（该类型面板不绘制）｜`unknown`。四项（`classes`／`level`／`transcendI`／`transcendII`）仍保留 |
+| `requirements.transcendII` | 不改形状，`Dec2` 本就允许尾零 | **导出必须原样写 `LIMIT_EXP2` 原文，不去尾零**（`"12.50"` 不得写成 `"12.5"`；当前导出公开 343／1,148 件与游戏文本不同） |
+| `maxEnchantLevel` | 属性强化最高等级（`_OptionClass`） | `ok`＝正整数；`notDrawn`＝原值 0，游戏不画这行，**不是 0 级**；`unknown` |
+| `sealBaseCount` | 可封印的基础次数（`ITEM_SEAL._SealCount`） | `ok`＝正整数；`noRecord`＝没有 `ITEM_SEAL` 行，**不是 0 次**；`unknown`。游戏显示「基础 − 已用」，已用次数是实例值，不导出。与 `itemEnchantSettings.baseSealCount` 同一来源，两处都有值时必须相等 |
+| `awakeningConfig` | `configured`（有 `ITEM_AWAKEN*` 配置行）｜`none`（没有配置行）｜`unknown` | **静态资料不能给「已觉醒」**（实例标志），字段名故意叫 `awakeningConfig` |
+| `durability.row` | 面板是否画「强化耐久度」行：`drawn`（装备 `_OptionType≠0`）｜`notDrawn`｜`unknown` | 已证 |
+| `durability.range` | 道具记录的耐久**生成范围**（`_ItemPointMin`／`_ItemPointMax`）：`{ min, max }` | 列对应是推定，所以只有 `inferred`；`noRange`＝记录没有范围；`min` 等于 `max` 为定值；`min` 大于 `max`（`160290301`）写 `unknown`，不修正。**不是实例当前值**（84905009 范围 200～250，游戏显示的 222 是实例值，不导出）；范围与 `row` 互不蕴含 |
+| `descriptionSegments` | 原说明里颜色标记解析后的文字段，见 #43 | 说明没有任何颜色标记（11.2.1.1 全部如此）写 `null` |
+
+### #43 面板颜色（`panelColors`，新集合，全局一份，`id` 恒为 1）
+
+颜色常量取自客户端提示框绘制代码（静态反编译，未运行、未注入），不取截图像素。每个颜色项是 `{ status, value, source }`：`value` 为 `{ red, green, blue }`（0～255 整数）；`source` 是出处类别，`clientToolTipConstant`（提示框构造函数里的 float32 槽）｜`clientQualitySwitch`（品质 switch）｜`clientGlobalConstant`（`.data` 全局 float4）；`unknown` 时 `value` 为 `null`、`source` 为 `notFound`，**不填默认色**。
+
+| 字段路径 | 内容 | 预期状态（wiki-data K 节） |
+|---|---|---|
+| `panel.background`、`panel.border` | 面板底色、描边 | `unknown`（皮肤是 PNG，不取像素冒充） |
+| `nameDefault` | 无 `_NameColor` 时名称色：`{ status: 'inferred', follows: 'quality' }`（跟随 `quality[]` 的品质档色；品质 0、1、8 以上为黑）｜`{ status: 'unknown', follows: null }` | `inferred`。`_NameColor` 为 1 时取 `itemDisplayPanels.nameColor`（已有，`null` 即 `_NameColor≠1`） |
+| `quality[]` | 品质 1～5 各一条：`{ quality, color }` | `ok`：普通 0,0,0；优秀 44,143,53；精良 26,155,209；史诗 222,146,27；传说 255,0,0。客户端另有 6、7 档，11.2.1.1 数据没有，不导出 |
+| `kind` | 「类型 - 种类」行 | `ok` 0,0,0 |
+| `requirement.met`／`unmet` | 要求达成／未达成 | `ok` 180,43,69／255,0,0 |
+| `state.allowed`／`forbidden` | 四状态的允许／禁止 | `ok` 255,130,130／184,184,184 |
+| `rows.durability`、`enhanceMax`、`sealCount` | 强化耐久度、属性强化最高等级、可封印次数 | `ok` 0,0,0 |
+| `rows.awakened` | 已觉醒行 | `ok` 180,30,0 |
+| `rows.awakenedEntries`、`attributes`、`equipmentEffects` | 觉醒词条、属性、装备特效 | `inferred`（常量已证，行归属靠结构推断） |
+| `rows.randomOption.normal`／`special` | 随机词条（`special` 的业务含义未证，备查） | `inferred` 40,62,135／154,66,176 |
+| `rows.description` | 原说明 | `unknown`（提示框函数里没有绘制调用） |
+| `set.name` | 套装名：`{ status: 'ok', follows: 'itemNameColor' }`（随道具名称色，不是常量） | `ok` |
+| `set.header`、`tierActive`、`tierInactive`、`effectActive`、`effectInactive` | 套装面板标题与各档选中／未选中色；激活条件只读到形式 | `header` 为 `ok` 154,65,176；其余 `inferred` |
+
+字体与字号不是颜色，且未证，**不进契约**（wiki-data K 节 `font`）。封印剩余时间等只在个体实例上出现的颜色不收。
+
+**文字颜色段**：`textSegments`（`shape.mjs`）＝`[{ text, bold, color }]`，`color` 是 `{ status, value }`：`ok`＝`[C][r,g,b]` 写法；`inferred`＝`<#&#ARGB…#/#>` 写法（通道顺序推定）；`none`＝该段没有颜色标记（`value` 为 `null`）。用在三处：`itemDisplayPanels.descriptionSegments`（原说明）、`growthEffects.descriptionSegments`、`growthEffects.buffDescriptionSegments`（特效说明）。文字没有任何标记写 `null`，全文仍取普通文字字段；11.2.1.1 里道具说明与 `EFFECT` 文字命中 0 行，所以现在全部是 `null`，不会丢颜色。
+
+### #46 镶嵌成功率语义
+
+| 字段路径 | 内容 | 边界 |
+|---|---|---|
+| `enchantOperations[].probability` | `{ basis, modifierRaw, shape }`。`basis`＝`clientDisplayFormula`（`probabilityRange` 的 `min`／`max` 与 `modifierRaw` 按客户端显示公式读）｜`unverified`；`modifierRaw`＝`_Probability_Modifier` 原值（可为负）；`shape`＝`fixed`（`min` 等于 `max`）｜`durabilityBand`（`min` 小于 `max`） | `probabilityRange` 保留，名称仍是「配置区间」，**不是随机区间，也不是「只用 max」**。`min` 大于 `max` 是非法行，生产者阻断，不写 `invalid`。区间行需要个体输入「当前强化耐久度」，界面不做下限／中点／上限三选一，也不默认 95 |
+| `enchantOperations[].durabilityCost` | 每次操作消耗的强化耐久度（`_Consumption_OP_Min`／`Max` 原值）：`{ min, max }`（用户在 #46 补充的建议） | 读法是推定：只有 `inferred`／`unknown`。降级行为负且 `min` 大于 `max`（−1、−5），不排序、不取绝对值。失败时是否同样扣、耐久到 0 以后怎样未证 |
+| `enchantRateModel` | 全局一份，`id` 恒为 1：`model`＝`client-display-v1`、`status`＝`ok`（已证的是客户端界面显示公式）、**`server`＝`unproven`（必带出）**、`durabilityInput`（`source`＝`itemInstance`、`panelLabelStringId`＝`1030001`、`staticRangeStatus`）、`stages`（阶段枚举 `clampWithBonusInside`→`addBonusAfter`→`addStones`→`cap`，不放表达式字符串）、`cap`＝100、`bonusRouting`＝`unproven` | 公式：`raw ＝ 耐久度 − modifier ＋ b`；`base ＝ raw 小于 min 取 min，否则 min(raw, max ＋ b)`；`shown ＝ min(100, base ＋ 另一路加成 ＋ 晶石加成)`。服务端掷骰是否等于显示值**未证**，界面须标「按客户端界面显示公式推算」。称号／药水／外交支持各走 `b`（0x29 号）还是另一路（0xf 号）**未证**，不得把 `successRateBonusSources` 映射到某一路 |
+
+### #50 强化晶石与屏蔽标志
+
+| 字段路径 | 内容 | 边界 |
+|---|---|---|
+| `enhanceCrystals`（新集合，`id`＝晶石道具 ID） | `UPGRADE_JEW`：`sortRaw`（`_Upgrade_sort` 原值）、`sort`（1 `enchant`｜2 `forge`｜3 `refine`｜4 `spiritTransfer`，其他含 0 写 `unverified`）、`enchantBonusRaw`（`_Upgrade_proba1`）、`forgeBonusRaw`（`_Upgrade_proba2`）、`levelLimit`（`_Level_SET`） | 加成是原值（0 就是 0）；单位为百分点是旁证。`levelLimit` 的读法「主件角色等级要求不超过它」是推定，只有 `inferred`／`unknown` |
+| `itemShieldFlags`（新集合，`id`＝主件道具 ID） | `DANGER_UP`：`flagRaw`（`_DangerFlag` 原值）、`blocks.enchantStones`（位 1）、`blocks.enchantSharedBonus`（位 2）、`blocks.forgeStones`（位 4）、`blocks.forgeSharedBonus`（位 8）。每个 `blocks.*` 是 `{ status, value }`，`value` 为布尔：`true`＝该位置位（屏蔽） | 各位语义的证据等级由生产者按核验结果写 `ok`／`inferred`（L 节记录位 1、2 的含义当时未证）；读不出写 `unknown`，不写 `false`。出现 1／2／4／8 以外的位，生产者报错，不猜读法 |
+| `enchantRateModel.crystals` | `maxPerWindow`（每次最多几颗）、`stacking`（`additive`）、`consumedOnSuccess`（成功是否消耗晶石）、`shieldAbsence`（`noShield`：不在 `itemShieldFlags` 里的道具视为无屏蔽，`DANGER_UP` 是完整配置表；不是 0，也不是未接入） | 都是 `{ status, value }`；成功是否消耗晶石是推定，标 `inferred`，读不出 `unknown`，不写成已证 |
+| `forgeRecipes[].failure.losses` | 失败损失位 `hintCode` 按位拆成 `mainItem`（位 1 原件）、`materials`（位 2 材料）、`crystals`（位 4 晶石），各是 `{ status, value }`，`value` 为布尔 | `hintCode` 原值仍保留；位语义证据等级同上，读不出 `unknown`，不写 `false`。`enchantOperations.failureCode` 的位语义本修订不拆（L 节只记录其含原件破坏位，未证全部位） |
+
+### #51 加成互斥组
+
+| 字段路径 | 内容 | 边界 |
+|---|---|---|
+| `successRateBonusSources[].exclusiveGroup` | 同组最多生效一个，界面据此防呆。`{ status, value }`，`value` 为组：`title`（称号单选）｜`enchantElixir`（镶嵌神药组：高级神药、镶嵌神药）｜`enchantTonic`（镶嵌妙药组：高级妙药、镶嵌妙药） | `ok`＝原文或规则已证（两个药水组，原文「无法与镶嵌神药／妙药一起使用」）；`inferred`＝按游戏规则推定、待原文或实测（称号单选）；`none`＝明确没有互斥；`unknown`＝未证，**不等于 `none`，也不等于可叠加**。状态类型 369 的同类增益是否叠加未证，不设组 |
+| `enchantRateModel.bonusGroups.stackablePairs[]` | `{ a, b, status }`：有原文或实测依据、可叠加的两组（神药组与妙药组，原文「可以和现有的拼图镶嵌妙药增益重复使用」，`ok`） | **没有列出的两组之间不代表可叠加，也不代表互斥** |
+| `successRateBonusSources[].source.mergedEffectId`（`kind` 为 `item`） | 该药水授予的同一增益的效果 ID（`itemUseEffects` 的 13005701／02／04／05），或 `null` | 药水与它的效果是同一个增益，导出只留道具一行，不再另列 `kind` 为 `effect` 的来源；13005706 没有道具来源，仍以 `effect` 单列 |
+| `successRateBonusSources[].appliesToEvidence` | `verified`｜`unverified` | `unverified`＝只证了 `appliesTo` 所写的一侧：称号原文只写「镶嵌成功率」的 7 个（横行霸岛、俱乐部会长、点石成金、幸运之术×2、俱乐部助理、俱乐部会员）`appliesTo` 为 `enchant`，是否也作用于锻造**未证**，界面不得当锻造生效 |
+
+### 给 wiki-data 的导出清单
+
+1. 清单增加 4 个集合；5 个集合补必填字段；`validate.mjs` 的分页规则不变（4 个新集合都很小，按 1024 行分页即可）。
+2. 每个值写已核验的状态：K 节的 31 项预期状态见上表；#50 各位与 #51 称号单选的状态以各自单的核验结果为准，没有证据的写 `unknown`。
+3. 用候选导出验证；正式包由 #46 之后合并的一张单统一重导，包身份必须包含 #42 的新增行。
+4. `samples.mjs` 的 `validSamples`、`validVariants` 给出每个新字段的合法形状，`invalidSamples` 是必须被拒绝的写法；夹具（`tests/fixtures/reading-rules-v1/`）里的新字段是占位：未读出一律 `unknown`、文字段为 `null`、`requirements.rows` 为空，待重导后用 slice 脚本整体替换。
+
+### 契约身份与提交
+
+内容身份算法与文件清单同「R3 修订」（13 个文件，不含 `samples.mjs`）。本修订的内容哈希与契约提交号记录在同目录的 `LOCK.md`（它在锁定提交之后才出现，所以这里不写成链接）：它不入身份清单（记录身份本身，含它会自引用），由 `scripts/check-reading-contract.mjs`（`npm run ci` 内）复算核对。契约文件再有改动，必须重新锁定并更新五张 wiki-data 单的评论。
+
+## J#47 修订（2026-12-08，journal#47，wiki-data#57）：外交羁绊与时尚收集的成功率加成
+
+只给 `successRateBonusSources` 增加枚举值，不增删集合和字段，不升格式版本；理由同 J#40 修订（没有旧版发布物，无已部署的 PWA）。已按旧枚举生成的包仍通过校验，只是缺这些行；新行用新契约重导（wiki-data#57）。页面只补两个标签（`SettingsPanel.tsx` 的 `SCENE_TAG`、`KIND_LABEL`，类型要求穷尽）；`listBonuses` 只收 `evidence` 为 `verified` 且适用于当前场景的来源，所以新增的 `unverified`／`unknown` 行在页面上**不出现**，界面行为不变。
+
+| 字段 | 新增取值 | 含义与边界 |
+|---|---|---|
+| `source.kind` | `fashionStage` | `sourceId`＝`FASHION_STATE_REWARD` 行 ID（11.2.1.1 为 7、13，状态类型 369、值 1）。`diplomacySupport` 早已在枚举里，`sourceId`＝`DIPLOMACY_SUP` ID（巴尔特 100201～100205、玛丽 500201～500205） |
+| `appliesTo` | `unknown` | 来源没有任何适用范围原文（时尚收集阶段）。**不是 `both`，也不是某一侧**；界面不得把它算进强化或镶嵌。此时 `appliesToEvidence` 恒为 `unverified`（契约不在结构上绑定，由生产者保证） |
+| `exclusiveGroup.value` | `diplomacyBalt`、`diplomacyMary` | 外交羁绊的一组档位：Lv.1～5 共用同一 `_BuffID`、只差 `_BuffLv`，同时只生效一档。巴尔特（锻造）与玛丽（镶嵌）各一组，不设笼统的 `diplomacy`。组归属只是**结构推定**（共用 Buff），导出写 `inferred`，不写 `ok` |
+
+不变的约定：`addedPercent` 仍必须大于 0；数值读不出的来源仍不出行，不写 0。外交加成的百分点单位在客户端只有旁证（同族 1536、369 的模板为「%+d％」，1532 没有模板），所以这些行 `evidence` 写 `unverified`；`statedText` 在原文没写数字时为 `null`。时尚阶段的同类增益是否叠加未证，`exclusiveGroup` 写 `unknown`（不设组）。不同组之间是否可叠加仍只看 `enchantRateModel.bonusGroups.stackablePairs`，外交组没有列出，不代表可叠加，也不代表互斥。
+
+[samples.mjs](samples.mjs) 增加外交一档与时尚一档的合法变体，以及 `fashion`（不是 `fashionStage`）、`appliesTo: null`、笼统 `diplomacy` 组的错误样本。契约内容身份与提交见 `LOCK.md`，本修订须重新锁定。
+
+## J#50～J#53 修订（2026-12-10，epic journal#68）：装扮、羁绊支援效果、使用效果冷却组、展示面板
+
+按手札改版定稿（评审记录第十七、十九、二十一、二十六～二十八节）补四批字段，各占一个 PR、一次锁定，wiki-data#61～#64 依次导出。**不升格式版本，入口仍是 `reading-rules-v1`，身份以内容哈希为准**，理由同 J#40：应用 `applicationReady: false`、没有部署，不存在装着旧契约的 PWA；既有集合增加必填字段，旧分片过不了新校验，须由资料仓库重锁契约后重导。页面（`src/`）不改；界面是模板，只放标签与数值，证据等级、「推算」「未证」只写在本文档，不进界面。
+
+### J#50 装扮七类（journal#50，wiki-data#61）
+
+七个装扮类别与集合的对应：
+
+| 类别 | 集合 | 来源表 |
+|---|---|---|
+| 美容 | `beautyStyles` | `BEAUTY_SHOP` |
+| 伤害数字、脚底特效 | `decorations`（`type` 区分，`_Type=2` 的归属客户端没核过，不在契约里命名） | `DECORATE` |
+| 个人名片 | `nameCardAppearances` | `NAME_BACKGROUND` |
+| 坐骑 | `mountAppearances` | `VEHICLE` |
+| 动作美化 | `motionDecorations` | `DECORATE_MOTION` |
+| 武器皮肤 | `weaponAppearances` | `WEAPON_SKIN` |
+
+**公共字段**（六个集合都有，全部必填，缺值写 `null`／`false`，**未知不写 0**）：
+
+| 字段 | 取值 | 缺值与边界 |
+|---|---|---|
+| `fashionScore` | 非负整数：时尚值＝`FASHION_BASIC_SCORE` 1 型行的 `_levelscore` 加本款 `_Quality`（`_level` 对应：美容 `_CategoryDetail`、伤害数字与脚底特效 `_SubType`、名片 `_Random_type`、坐骑 `_Vehicle_Tab`、动作美化 `_SubType`、武器皮肤 `_CategoryDetail`） | 查不到基础分写 `null`。算例：发型 11733 40＋30＝70；名片背景 1 号 40＋10＝50；武器皮肤 102040 1＋50＝51；坐骑 50001 5＋0＝5。`beautyStyles.shiningHairDisplayScore`（J#14）保留，闪耀发型上两者相等 |
+| `renewal` | 非负整数：焕新值＝`FASHION_BASIC_SCORE` 2 型行。伤害数字 200；坐骑 100／300／3000；动作美化（坐垫）100／300／1000；武器皮肤 10／15／500／500；脚底特效按表写 500（黑月站显示 200，以表为准） | **美容与名片恒为 `null`**：它们按券计，数值在新集合 `fashionRenewalItems`（结构上只接受 `null`，写 0 或数值都拒绝）。其余四类查不到也写 `null`；`null` 的两种含义由类别区分，界面都写「—」 |
+| `listOrder` | 正整数或 `null`：游戏列表里的顺序（评审记录第二十七节第 21 条：不放排序控件，按游戏列表顺序） | `null`＝生产者还没读出，界面退回按 `id`；不能是 0 |
+| `isDefault` | 布尔：该行是每组一行的基础款／基本款，装扮页不列（动作美化 `DECORATE_MOTION` 100000、武器皮肤 `_CategoryDetail=9`、伤害数字与脚底特效的基础行） | 名片的「基本」是 `randomType` 1（真实款式），**不是** `isDefault`；只标已核验的默认款，没核验的写 `false`，核验结果写进 wiki-data#61 的报告 |
+
+**各类专属字段**：
+
+| 集合 | 新字段 | 内容 |
+|---|---|---|
+| `decorations`、`weaponAppearances` | `description` | `_Description` 原文，空串写 `null`（11.2.1.1 里黑月公主 100090 为空） |
+| `mountAppearances` | `tab`、`quality` | `_Vehicle_Tab`（1／2／3，游戏页签文字用术语表的普通／稀有／闪耀，品质名是游戏原文，不取黑月站叫法）；`_Quality`（时尚值加成） |
+| `motionDecorations` | `subtype`、`motionTab` | `_SubType`（1／2／3 即普通／稀有／闪耀）；`_Motion_Tab`（11.2.1.1 全是 1＝坐下） |
+| `nameCardAppearances` | `draw` | 抽取到本款的占比，与 `beautyStyles.styleDraw` 同三态（`weighted`／`noWeight`／`unknown`）、同口径：池＝**同子类（`category`）、闪耀（`randomType` 2）、`view`＝1**，`weightRaw`＝本款 `_probility`，`groupWeightSum`＝池权重和，`groupCount`＝池款数。名片背景 1 号 2/726（池 92 款）；四个子类的权重和 726／4100／1354／452。基本款或不在池里写 `noWeight`（**不是 0%**）。`probabilityRaw` 原值保留 |
+| `weaponSkinGroups`（新集合） | `name`、`listOrder` | 武器类型 41 组：`id`＝`WEAPON_SKIN_GROUP_ICON._WeaponSkinGroupID`（`weaponAppearances.groupId` 指向它），`name`＝`_WeaponSkinGroup_String`，`listOrder`＝该表 `_RowId`（下拉顺序）。`WEAPON_SKIN_GROUP(_CN)` 的数字列是职业可用标记，不是类型名，不导出 |
+| `fashionRenewalItems`（新集合） | `sourceRowId`、`item`、`renewal`、`useWayLabel` | 按券的焕新值（`FASHION_CHANGE_SCORE`，45 行）：`id`＝券道具 ID（经公开道具字典，非公开券不出行），`renewal`＝`_ItemScore`（创意美发券 10、闪耀发型永久激活券 100……），`useWayLabel`＝`_UseWay` 原文。**没有行＝查不到这张券的焕新值**（美容用到的 72 种券里 35 种不在表里），界面写「—」，不是 0 |
+
+美容的抽取占比继续用 `styleDraw`／`colorDraw`，**不重复加字段**。重复保存的时尚值（字串 14700184）资料里没有对应字段，**不导出**，界面写「—」。
+
+**获取方式**（评审记录第二十七节第 16 条：兑换写 NPC 名＋地图＋坐标＋道具和数量；副本写副本＋方式＋概率）：
+
+- **兑换**：沿用 `itemSources`（`how: eventExchange`，`source: npcExchangeGoods`）→ 兑换行 → `npcExchangeGroups`／`npcExchangeLists` → `npcs.menus`（`kind: exchange`）。新增 **`npcs.locations`**：该 NPC 的摆放位置，来自 `MAPEVENT._EventType=1`（1,246 个 NPC、1,322 处），每条 `{ slot, eventId, location, mapName }`，`location` 沿用 `mapEvents.location` 的坐标；**`mapName` 对不上地图名表时为 `null`**（11.2.1.1 里 1,322 处只对上 812 处，例：汉克尔 stage 868 (3408, 575) 没有地图名），不写空串、不按相邻图补。同一 NPC 可有多处；没有摆放写**空数组**，不等于游戏里没有这个 NPC。
+- **副本**：新集合 **`dungeonPassRewards`**，`id`＝道具 ID，`sources[]` 每条是一个能获得它的副本。两种形状：
+  - `method: "flipCard"`：翻牌表 `INDUN_PASSREWARD` 对得上，带 `passRewardId`（`_RowId`）、`cardTypeRaw`（`_RewardN_CardType` 原值，含义未证）、`probabilityRaw`（`_RewardN_Probability` 原值，单位未证，不换算）。
+  - `method`、`passRewardId`、`cardTypeRaw`、`probabilityRaw` **四项都是 `null`**：只有 `INDUN_ITEM` 的道具与副本关系，分不出翻牌还是 Boss 掉落，也没有概率。结构上不允许只填一部分，也不允许写 0。
+  - `method` 枚举只有 `flipCard`：Boss 掉落在客户端资料里没有表，证明后才能加（升级契约）。11.2.1.1 的翻牌表 269 行里只有 15 行对得上副本，其余不导出。
+
+**界面对应**：缺值一律写「—」（epic 裁决 2）；装扮副本的方式、概率在翻牌表导出前写「—」（裁决 6）。
+
+### 给 wiki-data#61 的导出清单
+
+1. 清单增加 3 个集合（`fashionRenewalItems`、`weaponSkinGroups`、`dungeonPassRewards`）；6 个装扮集合各补公共字段；`npcs` 补 `locations`；按字节分页的集合清单不变（新集合都很小）。
+2. 验收样例逐值对上 `samples.mjs`：薄樱 11504（`styleDraw` 1／2084，款数 404，时尚值 70）、名片背景 1 号（`draw` 2／726，池 92 款，时尚值 50）、黑月公主 100090（时尚值 19、焕新值 200）、蝙蝠 50001（页签 1、品质 0、时尚值 5、焕新值 100）、武器皮肤 102040（时尚值 51、焕新值 500）。样本里的 `listOrder`、图标、副本与 NPC 编号是占位。
+3. 夹具 `tests/fixtures/reading-rules-v1/beauty-rows.json` 已按 2026-12-07 的真实导出重切（journal#96，`slice-beauty.mjs`），`fashionScore` 等新字段是真实值，不再是占位。
+4. 前端 `BeautyPage` 里现有的「推算、非公告」说明文字由装扮页前端单去掉，本契约单不改页面。
+
+### J#51 羁绊支援效果与 999999 组（journal#51，wiki-data#62）
+
+只改 `diplomacyRewards`、`diplomacyRewardGroups`（既有集合增加必填字段，旧分片过不了新校验，须重导），不升格式版本，理由见上。来源：`DIPLOMACY_REWARD._Reward_EffectID1～4` → `EFFECT`；评审记录第十七节。
+
+**`diplomacyRewards.effects[]`**（必填，没有效果写 `[]`；`slot` 为 1～4，空槽不出）：
+
+| 字段 | 取值 | 边界 |
+|---|---|---|
+| `effectId` | `EFFECT._RowId` | 玛丽 500205 → 20200450；巴尔特 100201～05 → 20200416～20；拉达特 600205 → 20201415 |
+| `kind` | `buff`（增益，如「羁绊·玛丽Lv.N」）｜`rewardHint`（奖励提示，如「奖励提示：拉达特」，**不是增益**） | 必带，缺失拒绝。11.2.1.1 里怎样区分未证（`_ApplyTime` 36000 对 1、名称前缀都只是旁证），由生产者按核验结果写，界面不猜 |
+| `name` | `EFFECT._Name` 原文或 `null` | 空串写 `null` |
+| `parameterRaw` | 整数：`_EffectParameter1` **原值** | **不换算成百分比**（也不接受 `"5%"`、小数、`parameterPercent` 之类字段）。提示效果的原值是 0，照写；旁证是「8周年活动-强化成功率增加(5%)」的参数也是 5，1536 类型模板写「镶嵌&强化」，单位仍未证 |
+| `durationTenthsOfSecond` | 整数或 `null`：`_ApplyTime`，单位 0.1 秒（36000＝60 分钟） | 不换算；读不出写 `null`，不写 0。提示效果原值是 1，照写 |
+| `evidence` | `verified`｜`unverified` | kind 与参数单位的证据。`unverified` 时界面参数写「—」（epic 裁决 7）；全部核验后才写 `verified` |
+
+**组 999999 的表示法**：`diplomacyRewardGroups` 增加必填 `meaning`：
+
+| `meaning` | 含义 | 内容 |
+|---|---|---|
+| `items` | 有道具奖励 | `entries`、`itemShares`、`totalWeight` 照旧 |
+| `noItem` | **没有道具奖励**（组 999999 的约定：评审记录第十七节「物品组 999999 表示没有道具」） | `entries`、`itemShares` 为空数组，`totalWeight` 写 0；**不导出原表占位行**（20200401 × 1、权重 100，不然巴尔特、玛丽等 61 行会显示「羁绊之石 × 1　100%」） |
+| `unknown` | 含义未核验 | 同样不带道具行，界面写「—」 |
+
+11.2.1.1 里 `DIPLOMACY_REWARD` 共 252 行，209 行带效果，61 行只引用 999999（另有 6 行同时引用 999999 与别的组（爱因斯特 800201～800205 与莉萝·艾 600501），共 67 行用到它；原写 5／66 漏了 600501，已按 wiki-data#62 的 PR #72 更正；没有任何引用 999999 的行没有效果）。**以 wiki-data#62 的核验结果为准**：核验为「没有道具」写 `noItem`，没核验写 `unknown`，不写成 `items`。`diplomacyRewards.groups` 照旧保留 `groupId: 999999`，由界面按 `meaning` 决定画不画。`noItem`／`unknown` 的「为空、为 0」结构上不拦（顶层不能放 `anyOf`），由生产者保证，样本与 `tests/diplomacy-contract.test.mjs` 守住。
+
+外交档位行（`successRateBonusSources` 的 `diplomacySupport`）的 `evidence` 仍是 `unverified`，是否改为 `verified` 由 wiki-data#62 核验决定，不在本契约单内。
+
+样本：`samples.mjs` 的 `validVariants` 有玛丽 500205（1 组 999999 加 1 个增益）、拉达特 600205（2 组加 1 个提示）、无效果行、`noItem`／`unknown`／`items` 三种组；`invalidSamples` 有缺 `kind`、`kind` 自造、参数写成百分比、多余百分比字段、缺 `evidence`／`effects`／`meaning`。页面不改（支援效果屏由羁绊前端单实现）。
+
+### J#52 使用效果冷却组与同组成员（journal#52，wiki-data#63）
+
+只改 `itemUseEffects` 并新增 `cooldownGroups`，不升格式版本，理由见上。`itemUseEffects` 增加必填字段，旧分片过不了新校验，须重导。来源：`ITEM._ItemCoolTimeID`、`_CoolTimeApplyID1`、`_CoolTime1`；评审记录第十九节。
+
+**`itemUseEffects`** 新增（紧跟 `cooldownTenthsOfSecond`）：
+
+| 字段 | 取值 | 缺值表示 |
+|---|---|---|
+| `cooldownGroupId` | `_ItemCoolTimeID`：本件所在的冷却组，正整数 | 原表 0＝没有组，写 `null` |
+| `cooldownApplyGroupId` | `_CoolTimeApplyID1`：使用本件后锁住的组，正整数 | 原表 0＝没有，写 `null` |
+
+- 这里的 `null` 是「读到了没有组」，不是未读出：`itemUseEffects` 行只在读到道具行时才出。所以不会把「没读到」写成 0，也不会把 0 当组编号（校验拒绝 0）。
+- 同组＝一件的 `cooldownApplyGroupId` 等于另一件的 `cooldownGroupId`。用了本件，`cooldownGroups[cooldownApplyGroupId].members` 里的道具都进入冷却。**界面取的是本件的 `cooldownApplyGroupId`**，不是 `cooldownGroupId`。
+- 两种情况界面按「没有同组道具」处理（评审记录第十九节，评审时再定）：`itemUseEffects` 行里有冷却时间但两个组都是 `null` 的共 612 件（消耗品栏 457＋装备栏 1／3 155；wiki-data#63 实测）；8 件只有 `cooldownApplyGroupId`、自己不在任何组（例：原味棒棒糖使用后锁 13003；13003 仍照常有 `cooldownGroups` 行，成员由 `cooldownGroupId`＝13003 的道具组成）。
+- 第二冷却槽在 11.2.1.1 道具表里：`_CoolTime2` 全空；`_CoolTimeApplyID2` 有 1 件非零（170196724，值 5），不导出。冷却单位 0.1 秒，不换算。
+
+**`cooldownGroups`**（新集合，`id`＝冷却组编号）：
+
+| 字段 | 取值 | 缺值表示 |
+|---|---|---|
+| `members[].item` | 道具引用（本包公开道具字典） | — |
+| `members[].cooldownTenthsOfSecond` | 成员自己的 `_CoolTime1`，0.1 秒 | 没有或为 0 写 `null`，界面写「—」，不写 0 |
+
+- `members`＝`_ItemCoolTimeID`＝本组编号的全部道具，按道具编号升序。搜索（道具名称）、分页（每页 10 条）和「冷却时间小于本件」筛选都在前端对 `members` 做，不扫全表；「共 N 件」＝`members.length`。
+- 组可能很大（组 10012 有 630 件）；单行过大时按本包的分片规则拆分，不在契约里限制成员数。
+- 只给被某个道具作为 `cooldownGroupId` 引用的组出行；只被 `cooldownApplyGroupId` 引用、没有成员的组不出行，界面见查不到行按「没有同组道具」处理。
+
+样例（评审记录第十九节）：170195401 普通恢复药水，`cooldownTenthsOfSecond` 100（10 秒）、组 10001、锁组 10001，同组 125 件，其中冷却时间小于本件的 33 件。`samples.mjs` 的 `validSamples.cooldownGroups` 只放 3 件示意；`validVariants` 有普通药水、有冷却无组、只锁别的组三种 `itemUseEffects`；`invalidSamples` 覆盖组编号 0、字符串、省略字段，成员缺冷却时间或写成裸数字。页面不改。
+
+### J#53 「展示」面板全部品质与要求取值（journal#53，wiki-data#64）
+
+改 `itemDisplayPanels`（`requirements.rows[]` 增加必填 `value`，`quality` 语义变宽）并新增全局集合 `panelStrings`，不升格式版本，理由见上。`rows[].value` 是既有集合新增必填字段，旧分片过不了新校验，须重导。来源：`ITEM._RequireN_Type／_ID／_Value1／_Value2`、`_RareLimit`、`GLOBAL_STRING`；评审记录第二十、二十一节。
+
+**`requirements.rows[].value`**（必填；任何类型都有，含契约四项没覆盖的类型）：
+
+| 字段 | 取值 | 边界 |
+|---|---|---|
+| `value1`、`value2` | `_RequireN_Value1`、`_Value2` **原值**，整数 | 照实保留，含 0；不解释。库里 47 个要求槽的 `_Value2` 是空串，导出按 0 读（推定，与 `Value2`＝0 的「无上限」同读）。其他类型（职业、道具、技能……）两个值的含义因类型而异，界面只按 `label` 原文显示 |
+| `range` | 区间类：`{ min, max }`；其他类型 `null` | 只给「值是等级区间」的行：`1／3` 与 `1／365`（限制级别）、`1／578`（所需超越等级），客户端对这几类按下限▲、上限▼拼写（评审记录第二十一节，已证）。`min`＝`value1`；`max`＝`value2`，**`value2` 为 0＝没有上限，写 `null`**，不是上限 0（校验拒绝 `max: 0`） |
+
+- 「限制级别」有上限的道具共 142 件（`1／365` 且 `value2`＞0）。`requirements.level` 形状不改，仍只有下限；上限只在 `rows[].value.range`。界面拼等级要求行以 `rows` 为准。
+- 超越等级 `1／578` 的值≥10000 时是超越2（`所需超越2等级：SLv.%s`），值按超越2 等级表（`SPParagonLevelManager`，第「值−1」条）取名称，这张表**不在本契约**；界面取不到名称时写「—」。`range` 照常给 `{ min: value1, max: null }`（此时 `min` 是超越2 等级表的键，不是等级数，界面不得把它当等级拼「N ▲」）。
+- 11.2.1.1 里 `1／1`（类型）、`3／3`、`8／1` 等的取值不是区间：`range` 一律 `null`，`value1`／`value2` 原值保留，不得为凑区间而写成 min／max。
+
+**`quality`**（既有字段，语义变宽）：**每件道具**都导出（`ITEM._RareLimit` 原值，11.2.1.1 只有 1～5），不再只限装备栏；游戏对 [其它] 道具也写「品质：普通」，非装备类是推定。`null`＝`_RareLimit` 读不出，界面写「—」，不是不显示，更不是 0。`qualityLabel` 是品质名；完整行文字取 `panelStrings.quality`。
+
+**`panelStrings`**（新全局集合，`id` 恒为 1）：展示面板的固定客户端字串，取自 `GLOBAL_STRING`，**导出而不写死在前端**（字串随客户端版本变；措辞以数据为准）。读不到的串写 `null`，界面写「—」，不自拟。
+
+| 字段 | `GLOBAL_STRING` | 11.2.1.1 原文 |
+|---|---|---|
+| `limits.lower`／`upper`／`between` | 1200010／1200011／1200012 | `%I64d ▲`／`%I64d ▼`／` ~ `（含前后空格，原样保留） |
+| `limits.paragonLower`／`paragonUpper` | 28000013／28000014 | `%s ▲`／`%s ▼`（超越2 按名称拼） |
+| `quality[]`（`quality` 1～5） | 20206420～24 | `品质：普通`、优秀、精良、史诗、传说 |
+| `statuses.trade／breakdown／storage` 的 `allowed`／`forbidden` | 15500031～36 | `可以交易／不能交易`、`可以破坏／不能破坏`、`可以存仓／不能存仓` |
+| `auction.forbidden`／`categoryTemplate` | 1000119／1000120 | `不能拍卖`／`拍卖分类：%s` |
+
+- 拼法：只有下限＝`lower`；上下限＝`lower`＋`between`＋`upper`；只有上限＝`upper`。`%I64d`、`%s` 是占位符，由界面代入。例：22224061 限制级别 40～60 → 「40 ▲ ~ 60 ▼」。
+- **「不能」还是「不可」**：数据里是「不能」（15500031～36、1000119），评审记录和原型里混用的「不可」不是客户端字串；界面以 `panelStrings` 为准。这是已定的口径，不再逐处追查。
+- 要求行的标签（`限制级别：%s`、`所需超越等级: Lv.%s`、`所需超越2等级：SLv.%s`）仍由 `rows[].label` 与既有要求原文给出，不进 `panelStrings`。
+
+样例（评审记录第二十一节）：`22224061` 拉尔希的每日修行计划（限制级别 40～60，品质 1）；`180190104` 金（其它 3/0，品质 1；有一行 1／365 限制级别 1、`value2` 0，`max` 为 `null`）；只有下限（`value2` 0、`max` 为 `null`）、非区间类型 `1／1`、品质读不出写 `null` 各一行。`84905009`（品质 5、三条要求、耐久范围 200～250）展示字段齐。`invalidSamples` 覆盖缺 `value`、拼好的字符串、`max: 0`、缺 `range`、品质写成名称、`panelStrings` 品质 0／缺 `auction`／`id` 非 1。测试：`tests/panel-requirements-contract.test.mjs`。页面不改（界面要显示「—」与新拼法，由展示面板的前端单实现）。
+
+### J#72 强化配方条件：角色等级、超越等级（journal#72，wiki-data#65）
+
+`forgeRecipes[]` 新增必填 `requirements`，不升格式版本，理由见上；既有集合新增必填字段，旧分片过不了新校验，须重导。读法与证据见 wiki-data `docs/forge-condition-evidence.md`（N 节），来源 `ITEM_UPGRADE._RequireN_*`。`conditions` 原值照留，`requirements` 是从它读出的结果。
+
+| 字段 | 取值 | 缺值表示 |
+|---|---|---|
+| `requirements.characterLevel` | `{ status, value }`：`inferred`＝读出，`value` 为正整数｜`none`＝配方没有该条件槽｜`unknown`＝歧义或读不出 | `none`／`unknown` 时 `value` 为 `null`；**不写 0**。没有 `ok`：客户端没有读条件列的代码，读法只能是推定 |
+| `requirements.transcend` | `{ status, stage, value }`：`inferred` 且 `stage`＝`I`（超越Ⅰ，`value` 为整数文本）｜`inferred` 且 `stage`＝`II`（超越Ⅱ，`value` 为 `LIMIT_EXP2._SLv_String` 原文）｜`none`｜`unknown` | `none`／`unknown` 时 `stage`、`value` 都是 `null`；超越Ⅱ的 `value` **原样写、不去尾零**（`"0.01"`、`"12.50"`），与 `itemDisplayPanels.requirements.transcendII` 同口径 |
+
+读法（wiki-data#65，`inferred`）：条件 1／365＝角色等级，要求 `Value1`＞0 且 `Value2`＝0；`Value1`＝0 是歧义（11.2.1.1 共 202 条），写 `unknown`。条件 1／578＝超越等级：`Value1`＜10000 为超越Ⅰ（整数），≥10000 为超越Ⅱ，取 `LIMIT_EXP2[Value1]._SLv_String` 原文。没有该轴的槽写 `none`。其他条件槽（如 4／1）不读，只在 `conditions` 保留。
+
+样例：配方 27671（主件 84905009）→ 角色等级 300、超越Ⅱ `"0.01"`；配方 30027（主件 51000644）→ 角色等级 295、超越 `none`。`samples.mjs` 另有超越Ⅰ（`"125"`）加角色等级 `unknown`、超越 `unknown` 两行；`invalidSamples` 覆盖缺 `requirements`、角色等级 0、`ok` 状态、`none` 带值、超越缺阶段、值写成数字、超越Ⅰ带小数、`unknown` 带阶段。测试：`tests/forge-requirements-contract.test.mjs`。页面不改（强化试算和配方块由前端 #58 实现）。
+
+### J#97 `panelStrings` 补信息行三个标签（journal#97 第 1 步，wiki-data 导出为第 2 步）
+
+`panelStrings` 增加必填 `info`，不升格式版本（reading-rules-v1 未发布，理由见上）。`panelStrings` 是既有集合，旧分片过不了新校验，须重导。只改契约；界面里写死的 `INFO_LABELS` 不在本步改，等资料仓库导出后另做。
+
+| 字段 | `GLOBAL_STRING` | 11.2.1.1 原文 | 读不到 |
+|---|---|---|---|
+| `info.durability` | 1030001 | `强化耐久度：%d` | `null`，界面写「—」 |
+| `info.enhanceMax` | 1030002 | `属性强化最高等级：%d` | 同上 |
+| `info.sealCount` | 13004005 | `可封印次数: %d次` | 同上 |
+
+- 三条都是**模板**，含 `%d`，由界面代入数值（强化耐久度、属性强化最高等级、可封印次数）；占位符原样保留，不在导出时代入。
+- **标点照原文，不统一**：`sealCount` 的冒号是半角冒号加空格（`可封印次数: %d次`），另两条是全角冒号。工单里写的「可封印次数：N次」是转述，不是原文。
+- **没有导出的相近串**：`16020001`「强化耐久度: %d ~ %d」是耐久范围写法，而范围本身只有推定（`durability.range`），不导出；`13004002`「可封印次数：」只是前缀；`13004006`「剩余封印次数（适用于%d次~%d次区间）」是另一处界面。
+- 面板**实际使用**哪一条客户端没有代码证据，这是候选对应；以 wiki-data 的核验为准（核验不了就写 `null`，不猜）。计数（成功、缺失、歧义、未知）由 wiki-data 写。
+
+样本：`validSamples.panelStrings` 的 `info`（`sealCount` 示意读不到写 `null`）；`invalidSamples` 覆盖缺 `info`、缺一项、写成数字。测试：`tests/panel-requirements-contract.test.mjs`。真实夹具 `display-rows.json` 的 `panelStrings` 行补了三项 `null` 占位，重导后由 slice 脚本整体替换。页面不改。
+
+## J#95 修订（2026-12-11，journal#95）：清单的装扮「列出款数」
+
+资料包清单 `manifest.json` 新增必填顶层字段 `listedCounts`，给首页显示装扮各功能的条数，**不用为数条数而加载约 2 MB 的装扮资料行**。不升格式版本，理由同 J#40：应用 `applicationReady: false`、没有部署，不存在装着旧契约的 PWA；清单是封闭结构，旧清单缺该字段过不了 `assertManifest`，须由资料仓库重锁契约后重导（与其余待导出的契约变更合并为一次重锁）。页面（`src/`）不改，首页读清单计数另开步骤。
+
+| 字段 | 取值 | 对应集合 |
+|---|---|---|
+| `listedCounts.damage` | 非负整数：伤害数字 | `decorations`，`type` 为 1 |
+| `listedCounts.footEffect` | 非负整数：脚底特效 | `decorations`，`type` 为 2 |
+| `listedCounts.card` | 非负整数：个人名片 | `nameCardAppearances` |
+| `listedCounts.mount` | 非负整数：坐骑 | `mountAppearances` |
+| `listedCounts.motion` | 非负整数：动作美化 | `motionDecorations` |
+| `listedCounts.weaponSkin` | 非负整数：武器皮肤 | `weaponAppearances` |
+
+美容（`beautyStyles`）不在此列：首页的美容条数沿用集合总数。
+
+**口径**（与前端现行算法 `src/fashion/categories.ts` 的 `toEntries` 一致，装扮页列出什么、首页就数什么）：
+
+1. 一律排除 `isDefault` 为 `true` 的基础款／基本款。
+2. 个人名片另排除 `view` 不是 1 的行（游戏里不显示）。名片的「基本」是 `randomType` 1 的真实款式，不是 `isDefault`，照常计入。
+3. 伤害数字与脚底特效同属 `decorations`，按 `type` **分开计数**，两项各自独立；二者不能合并成集合行数，也不能用 `decorations` 的 `count` 代替。
+4. 其余三类（坐骑、动作美化、武器皮肤）只排除基础款。
+
+**读不出写什么**：六项都是必填非负整数，**没有 `null`**，也不写 0 冒充未知：清单要求全部集合齐全，列出款数总能由对应集合算出。生产者算不出时不应导出清单。读取端遇到旧清单（缺字段）是校验失败，由前端按「—」处理，不当成 0。
+
+**校验**（`assertManifest`）：每项不超过其集合的总行数，伤害数字＋脚底特效合计不超过 `decorations` 的行数；这只是防呆，**不证明数字正确**。数字的正确性由 wiki-data 独立核对与前端算法一致（11.2.1.1 现数：伤害数字 127、脚底特效 20、名片 1089、坐骑 137、动作 263、武器皮肤 1655，**以 wiki-data 实测为准**，本节数字只作参照）。
+
+**dataVersion**：`versionInput` 在原有内容后追加 `[damage, footEffect, card, mount, motion, weaponSkin]` 六个整数（固定顺序），列出款数因此参与 `dataVersion`，改任何一项版本都变。
+
+测试：`tests/listed-counts-contract.test.mjs`（缺字段／缺一项／多余字段被拒、非整数与负数被拒、合计超行数被拒、六项各自参与版本）；`tests/reading-contract.test.mjs` 的空清单带六项 0。

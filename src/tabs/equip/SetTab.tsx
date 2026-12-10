@@ -15,25 +15,12 @@ type Effect = { type: number; code: number; value: number };
 export function SetEffect({ effect }: { effect: Effect }) {
   if (effect.type === 2)
     return (
-      <Rule
-        name="growthEffects"
-        id={effect.code}
-        missing={<span>效果 #{effect.code}<small className="muted"> · 名称未收录</small></span>}
-      >
+      <Rule name="growthEffects" id={effect.code} missing={<span>—</span>}>
         {(row) => <span>{row.name ?? `效果 #${effect.code}`}</span>}
       </Rule>
     );
   return (
-    <Rule
-      name="equipmentStatFormats"
-      id={effect.code}
-      missing={
-        <span>
-          属性 #{effect.code} 值 {effect.value}
-          <small className="muted"> · 模板未收录</small>
-        </span>
-      }
-    >
+    <Rule name="equipmentStatFormats" id={effect.code} missing={<span>—</span>}>
       {(format) => (
         <span>{formatStat(format, effect.value) ?? `属性 #${effect.code}`}</span>
       )}
@@ -41,11 +28,43 @@ export function SetEffect({ effect }: { effect: Effect }) {
   );
 }
 
-function SetBody({ setId, currentId }: { setId: number; currentId: number }) {
-  const rules = useRelated("equipmentSetRules", setId);
+function SetMembers({ setId, currentId }: { setId: number; currentId: number }) {
   const members = useRelated("equipmentSetMembers", setId);
   return (
+    <Gate result={members} what={`套装 ${setId} 的成员`}>
+      {(set) => (
+        <Section title="套装成员">
+          <ul className="set-members">
+            {set.members.map((member) => (
+              <li
+                key={member.slot}
+                aria-current={
+                  member.item.state === "resolved" && member.item.id === currentId
+                    ? "true"
+                    : undefined
+                }
+              >
+                <ItemRefView item={member.item} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </Gate>
+  );
+}
+
+function SetBody({ setId, currentId }: { setId: number; currentId: number }) {
+  const rules = useRelated("equipmentSetRules", setId);
+  return (
     <>
+      {/* 上面是套名和成员，下面是件数｜效果（评审第十二节）；缺效果规则时成员照常显示。 */}
+      {rules.status === "ready" && (
+        <h3 className="set-name" data-testid="set-name">
+          {rules.value.name ?? `套装 #${rules.value.id}`}
+        </h3>
+      )}
+      <SetMembers setId={setId} currentId={currentId} />
       <Gate result={rules} what={`套装 ${setId} 的效果`}>
         {(set) => {
           const tiers = [...groupBy(set.partial, (entry) => entry.slot)].sort(
@@ -53,10 +72,7 @@ function SetBody({ setId, currentId }: { setId: number; currentId: number }) {
           );
           return (
             <>
-              <h3 className="set-name" data-testid="set-name">
-                {set.name ?? `套装 #${set.id}（名称未收录）`}
-              </h3>
-              <Section title="套装效果" note="各档效果不相加；满套单独一行。">
+              <Section title="套装效果">
                 <table className="rule-table set-table">
                   <thead>
                     <tr>
@@ -103,34 +119,11 @@ function SetBody({ setId, currentId }: { setId: number; currentId: number }) {
           );
         }}
       </Gate>
-      <Gate result={members} what={`套装 ${setId} 的成员`}>
-        {(set) => (
-          <Section
-            title="套装成员"
-            note={`共 ${set.members.length} 个位置；当前件已高亮，非公开成员不显示名称。`}
-          >
-            <ul className="set-members">
-              {set.members.map((member) => (
-                <li
-                  key={member.slot}
-                  aria-current={
-                    member.item.state === "resolved" && member.item.id === currentId
-                      ? "true"
-                      : undefined
-                  }
-                >
-                  <ItemRefView item={member.item} />
-                </li>
-              ))}
-            </ul>
-          </Section>
-        )}
-      </Gate>
     </>
   );
 }
 
-/** 套装：套名、成员（当前件高亮、点成员跳转）、几件｜效果，满套单独一行。 */
+/** 套装：套名、成员（当前件高亮、点成员跳转），下面是件数｜效果，满套单独一行。 */
 export function SetTab() {
   const id = useItemId();
   const economy = useRelated("itemEconomyDetails", id);

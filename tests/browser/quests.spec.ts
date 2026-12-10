@@ -59,25 +59,33 @@ const rowIds = (page: Page) =>
 const search = (page: Page) => page.locator("#quest-search");
 
 test.describe("任务页（真实任务包测试子集，见 tests/fixtures/quests-v1）", () => {
-  test("主导航「任务」进入，18 大类按表序，Wiki 定名的标出来，默认主线", async ({ page }) => {
+  test("主导航「任务」进入，18 大类按表序排成一行，默认主线，没有 Wiki 说明和标签来源", async ({ page }) => {
     const state = await mount(page, pack);
     await page.goto("/");
     await page.getByRole("link", { name: "任务" }).first().click();
     await expect(page).toHaveURL(/\?area=quests$/);
     const bar = page.getByRole("navigation", { name: "任务大类" });
     await expect(bar.getByRole("button")).toHaveCount(18);
-    expect(await bar.getByRole("button").evaluateAll((list) => list.map((b) => b.querySelector(".wiki-mark") ? b.firstChild!.textContent : b.textContent))).toEqual(
-      categories.map((row) => row.label),
-    );
+    expect(await bar.getByRole("button").allTextContents()).toEqual(categories.map((row) => row.label));
     await expect(page.locator("#quest-cat-main")).toHaveAttribute("aria-pressed", "true");
-    // game text carries no mark; Wiki-named labels do, and say so to assistive tech
-    await expect(page.locator("#quest-cat-main .wiki-mark")).toHaveCount(0);
-    await expect(page.locator("#quest-cat-everyday .wiki-mark")).toHaveCount(0);
-    await expect(page.locator("#quest-cat-class1 .wiki-mark")).toHaveCount(1);
-    await expect(page.locator("#quest-cat-normal")).toContainText("（Wiki 定名）");
-    await expect(page.getByText("标签来源：游戏原文（字符串 2300101）")).toBeVisible();
+    // 选中项深底白字；其余不着色
+    const colors = (id: string) =>
+      page.locator(id).evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.backgroundColor, style.color];
+      });
+    const [selectedBackground, selectedColor] = await colors("#quest-cat-main");
+    expect(selectedBackground).toBe("rgb(29, 29, 31)");
+    expect(selectedColor).toBe("rgb(255, 255, 255)");
+    expect((await colors("#quest-cat-normal"))[0]).toBe("rgba(0, 0, 0, 0)");
+    // 桌面一行放下：18 项同一高度，页面不横向溢出
+    const tops = await bar.getByRole("button").evaluateAll((list) => list.map((b) => Math.round(b.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.locator("#quest-cat-normal").click();
-    await expect(page.getByText("标签来源：Wiki 定名")).toBeVisible();
+    await expect(page.locator("#quest-cat-normal")).toHaveAttribute("aria-pressed", "true");
+    // 说明段、Wiki 标记、标签来源、断引用提示都不在界面里
+    for (const text of ["Wiki", "标签来源", "没有对应任务", "按大类浏览"]) await expect(page.getByText(text)).toHaveCount(0);
     expect(state.apiCalls).toEqual([]);
     expect(state.errors).toEqual([]);
   });
@@ -91,7 +99,7 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await expect(page.getByRole("heading", { name: /主线/ })).toContainText(`成员 ${category("main").memberCount}`);
   });
 
-  test("每日：分页列表 10／20／40，名称、编号、所属大类、原目的摘要可开关，断引用单独说明", async ({ page }) => {
+  test("每日：分页列表每页 10 条，一行写名称、大类标签、编号，摘要开关默认开", async ({ page }) => {
     const state = await mount(page, pack);
     await open(page, "&qcat=everyday");
     const everyday = membersOf("everyday");
@@ -100,20 +108,30 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     expect(await rowIds(page)).toEqual(everyday.slice(0, 10).map((row) => row.id));
     const first = rows(page).first();
     await expect(first.locator(".game-name")).toHaveText(everyday[0].name);
-    await expect(first.locator("small")).toContainText(`#${everyday[0].id}`);
-    await expect(first.locator("small")).toContainText("所属大类：每日");
-    // unresolved references are not members and not "deleted"
-    await expect(page.getByText("目录里有 46 个编号在资料包里没有对应任务")).toBeVisible();
+    await expect(first.locator(".quest-id")).toHaveText(`#${everyday[0].id}`);
+    const tags = await first.locator(".quest-tag").allTextContents();
+    expect(tags).toEqual(
+      everyday[0].categories.map((id) => categories.find((row) => row.id === id)!.label),
+    );
+    expect(tags).toContain("每日");
+    // 摘要开关在工具行右边、搜索框同一行，默认开
+    const toggle = page.getByRole("switch", { name: "摘要" });
+    await expect(toggle).toBeChecked();
+    const [box, bar] = await Promise.all([toggle.boundingBox(), search(page).boundingBox()]);
+    expect(Math.abs((box!.y + box!.height / 2) - (bar!.y + bar!.height / 2))).toBeLessThan(30);
+    expect(box!.x).toBeGreaterThan(bar!.x + bar!.width / 2);
     // purpose summary: on by default, original text; off hides it
     const purpose = everyday.find((row) => row.purpose.state === "present")!;
     const target = page.locator(`#quest-row-${purpose.id}`);
     if (await target.count())
       await expect(target.locator(".quest-purpose")).toHaveText(purpose.purpose.value!);
-    await page.getByLabel("显示原目的摘要").uncheck();
+    await page.locator(".quest-switch").click();
+    await expect(toggle).not.toBeChecked();
     await expect(page).toHaveURL(/qpurpose=0/);
     await expect(page.locator(".quest-purpose")).toHaveCount(0);
-    await page.getByLabel("显示原目的摘要").check();
+    await page.locator(".quest-switch").click();
     await expect(page).not.toHaveURL(/qpurpose/);
+    await expect(page.locator(".quest-purpose").first()).toBeVisible();
     // page sizes
     await page.getByLabel("任务每页条数").selectOption("40");
     await expect(rows(page)).toHaveCount(40);
@@ -126,6 +144,18 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     expect(state.errors).toEqual([]);
   });
 
+  test("点列表行直接开详情；返回回到同一页同一行", async ({ page }) => {
+    await mount(page, pack);
+    await open(page, "&qcat=normal");
+    const target = membersOf("normal")[3];
+    await page.locator(`#quest-link-${target.id}`).click();
+    await expect(page).toHaveURL(new RegExp(`quest=${target.id}`));
+    await expect(page.locator("#quest-detail-title")).toHaveText(target.name);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/quest=/);
+    await expect(page.locator(`#quest-link-${target.id}`)).toBeFocused();
+  });
+
   test("搜索：数字精确查编号；同名不同编号分别列出；只在当前大类内", async ({ page }) => {
     await mount(page, pack);
     const normal = membersOf("normal");
@@ -133,7 +163,7 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await open(page, "&qcat=normal");
     await search(page).fill(String(target.id));
     await expect(rows(page)).toHaveCount(1);
-    await expect(rows(page).first().locator("small")).toContainText(`#${target.id}`);
+    await expect(rows(page).first().locator(".quest-id")).toHaveText(`#${target.id}`);
     await expect(page).toHaveURL(/qq=\d+/);
     // the same number in another category finds nothing there, and says so as 没有匹配
     await page.locator("#quest-cat-field").click();
@@ -212,8 +242,8 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     const url = page.url();
     // The side nav sits above the fold; focus and click it without scrolling, as a keyboard
     // user would, so the saved position is the one this test scrolled to.
-    await page.locator("#side-nav-items").evaluate((link) => (link as HTMLElement).focus({ preventScroll: true }));
-    await page.locator("#side-nav-items").dispatchEvent("click");
+    await page.locator("#shell-nav-items").evaluate((link) => (link as HTMLElement).focus({ preventScroll: true }));
+    await page.locator("#shell-nav-items").dispatchEvent("click");
     await expect(page).not.toHaveURL(/area=quests/);
     await expect(page.getByRole("heading", { name: "道具图鉴" })).toBeVisible();
     await page.goBack();
@@ -223,23 +253,51 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await expect(page.getByText("第 2 /")).toBeVisible();
     expect(await rowIds(page)).toEqual(ids);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 40);
-    await expect(page.locator("#side-nav-items")).toBeFocused();
+    await expect(page.locator("#shell-nav-items")).toBeFocused();
     await page.goForward();
     await expect(page).not.toHaveURL(/area=quests/);
   });
 
-  test("手机窄屏：任务入口可达，大类和列表不横向溢出，键盘可切大类", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+  test("手机窄屏：任务入口可达，大类栏横向滑动加渐隐，选中项自动滑进视野，键盘可切大类", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await mount(page, pack);
     await page.goto("/");
     await page.getByRole("link", { name: "任务" }).first().click();
-    await expect(page.getByRole("navigation", { name: "任务大类" })).toBeVisible();
+    const bar = page.getByRole("navigation", { name: "任务大类" });
+    await expect(bar).toBeVisible();
+    const row = bar.locator(".quest-categories");
+    // 18 项排成一行，比屏幕宽，在栏里滑动；页面本身不横向溢出
+    const sizes = await row.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth, left: el.scrollLeft }));
+    expect(sizes.scroll).toBeGreaterThan(sizes.client);
+    expect(sizes.left).toBe(0);
+    const tops = await bar.getByRole("button").evaluateAll((list) => list.map((b) => Math.round(b.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    expect(await row.evaluate((el) => getComputedStyle(el).maskImage)).toContain("linear-gradient");
+    // 屏外的「普通」「觉醒1」被点中后滑到屏内
+    for (const key of ["normal", "awakenPoint1"]) {
+      await page.locator(`#quest-cat-${key}`).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(`#quest-cat-${key}`)).toHaveAttribute("aria-pressed", "true");
+      await expect
+        .poll(() =>
+          page.locator(`#quest-cat-${key}`).evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            return box.left >= 0 && box.right <= innerWidth;
+          }),
+        )
+        .toBe(true);
+    }
+    expect((await row.evaluate((el) => el.scrollLeft))).toBeGreaterThan(0);
+    // 直接带 qcat 打开，也把选中项滑进视野
+    await open(page, "&qcat=normal");
+    await expect
+      .poll(() => page.locator("#quest-cat-normal").evaluate((el) => el.getBoundingClientRect().right <= innerWidth))
+      .toBe(true);
     await page.locator("#quest-cat-everyday").focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/qcat=everyday/);
     await expect(rows(page)).toHaveCount(10);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.keyboard.press("Tab");
     await expect(page.locator(":focus")).toBeVisible();
   });
@@ -248,7 +306,7 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     // no data root: 资料未接入
     await mount(page, null);
     await page.goto("/?area=quests");
-    await expect(page.getByText("资料未接入").first()).toBeVisible();
+    await expect(page.locator("#data-status")).toHaveText("—");
     await expect(page.getByRole("navigation", { name: "任务大类" })).toHaveCount(0);
 
     // a shard that no longer matches its manifest hash
@@ -276,10 +334,9 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await expect(third.getByRole("button", { name: "重试" }).first()).toBeVisible();
   });
 
-  test("测试子集标明范围，不冒充全量", async ({ page }) => {
+  test("测试子集在状态行标出范围，不冒充全量", async ({ page }) => {
     await mount(page, pack);
     await open(page);
-    await expect(page.locator("#data-status")).toContainText("真实测试子集");
-    await expect(page.locator("#data-status")).toContainText("不是全量");
+    await expect(page.locator("#data-status")).toContainText("测试子集");
   });
 });

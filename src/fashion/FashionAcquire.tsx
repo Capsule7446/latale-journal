@@ -1,0 +1,198 @@
+import type { Manifest } from "../../contracts/items-v1/types.d.ts";
+import { refView } from "../beauty";
+import { Loading, Retry } from "../components";
+import { formatEly } from "../tabs/shared/format";
+import { formatShare } from "./chance";
+import type { AcquireRow, Entry } from "./categories";
+import type { ExchangeRow } from "./exchange";
+import { ItemRefText, orDash } from "./FashionDialog";
+import { useAcquisition } from "./use-fashion";
+
+type NameOf = (id: number) => string | null;
+
+/**
+ * 获取方式表：方式｜道具｜数量，名片再加概率（暂时激活行带抽到本款的占比）和焕新值（按每张券）。
+ * 不适用的格子留空，查不到的焕新值写「—」。手机只剩道具一列，方式和数量并进道具名。
+ */
+function AcquireTable({
+  rows,
+  nameOf,
+  renewal,
+  ticket,
+}: {
+  rows: AcquireRow[];
+  nameOf: NameOf;
+  renewal: Map<number, number> | undefined;
+  /** 名片按券计：多概率、焕新值两列。 */
+  ticket: boolean;
+}) {
+  return (
+    <table className="fashion-table" data-testid="fashion-acquire">
+      <thead>
+        <tr>
+          <th scope="col" className="fashion-col-method">方式</th>
+          <th scope="col">道具</th>
+          <th scope="col" className="fashion-col-count">数量</th>
+          {ticket && <th scope="col" className="fashion-col-chance">概率</th>}
+          {ticket && <th scope="col" className="fashion-col-renewal">焕新值</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key}>
+            <td className="fashion-col-method">{row.method}</td>
+            <td>
+              <small className="fashion-method-inline">{row.method}</small>
+              <ItemRefText view={refView(row.item, nameOf)} />
+              {row.count !== null && <span className="fashion-count-inline"> ×{row.count}</span>}
+            </td>
+            <td className="fashion-col-count">{row.count === null ? "" : `×${row.count}`}</td>
+            {ticket && (
+              <td className="fashion-col-chance">
+                {row.share ? formatShare(row.share.numerator, row.share.denominator) : ""}
+              </td>
+            )}
+            {ticket && (
+              <td className="fashion-col-renewal">
+                {row.item?.id != null ? orDash(renewal?.get(row.item.id)) : "—"}
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Cost({ row, nameOf }: { row: ExchangeRow; nameOf: NameOf }) {
+  if (!row.costs.length && !row.ely.length) return <span className="muted">—</span>;
+  return (
+    <ul className="fashion-cost">
+      {row.costs.map((cost) => (
+        <li key={cost.key}>
+          <ItemRefText view={refView(cost.item, nameOf)} /> ×{cost.count}
+        </li>
+      ))}
+      {row.ely.map((value) => (
+        <li key={`ely-${value}`}>{formatEly(value)}</li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * 兑换：NPC｜地图｜坐标｜道具×数量。地图名对不上、大图坐标算不出的写「—」。
+ * 本款有几件道具（激活、活动、附加）可能被兑换时，才多一列「获得」说明每行换到哪一件。
+ */
+function ExchangeTable({
+  rows,
+  nameOf,
+  showGain,
+}: {
+  rows: ExchangeRow[];
+  nameOf: NameOf;
+  showGain: boolean;
+}) {
+  return (
+    <table className="fashion-table fashion-exchange" data-testid="fashion-exchange">
+      <thead>
+        <tr>
+          {showGain && <th scope="col">获得</th>}
+          <th scope="col">NPC</th>
+          <th scope="col">地图</th>
+          <th scope="col">坐标</th>
+          <th scope="col">消耗</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key}>
+            {showGain && (
+              <td data-label="获得">
+                <ItemRefText view={refView(row.gain, nameOf)} />
+              </td>
+            )}
+            <td data-label="NPC">{row.npc.name ?? `NPC #${row.npc.id}`}</td>
+            <td data-label="地图">{row.map ?? "—"}</td>
+            <td data-label="坐标">
+              {row.coordinate ? `(${row.coordinate.x}, ${row.coordinate.y})` : "—"}
+            </td>
+            <td data-label="消耗">
+              <Cost row={row} nameOf={nameOf} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** 兑换和副本两节：资料里没有的那一节整块不画。 */
+function Sources({ manifest, items, nameOf }: { manifest: Manifest | undefined; items: number[]; nameOf: NameOf }) {
+  const result = useAcquisition(manifest, items);
+  if (result.status === "loading") return <Loading />;
+  if (result.status === "error")
+    return (
+      <div role="alert" className="fashion-error">
+        <p>{result.error}</p>
+        <Retry onClick={result.retry} />
+      </div>
+    );
+  if (result.status !== "ready") return null;
+  const { exchange, dungeons } = result.value;
+  return (
+    <>
+      {exchange.length > 0 && (
+        <section aria-labelledby="fashion-exchange-title">
+          <h3 className="fashion-section" id="fashion-exchange-title">兑换</h3>
+          <ExchangeTable rows={exchange} nameOf={nameOf} showGain={items.length > 1} />
+        </section>
+      )}
+      {dungeons.length > 0 && (
+        <section aria-labelledby="fashion-dungeon-title">
+          <h3 className="fashion-section" id="fashion-dungeon-title">副本</h3>
+          <table className="fashion-table fashion-dungeon" data-testid="fashion-dungeon">
+            <thead>
+              <tr>
+                <th scope="col">副本</th>
+                <th scope="col">方式</th>
+                <th scope="col" className="fashion-col-chance">概率</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dungeons.map((row) => (
+                <tr key={row.dungeonId}>
+                  <td data-label="副本">{row.name ?? `副本 #${row.dungeonId}`}</td>
+                  <td data-label="方式">{row.method === "flipCard" ? "翻牌" : "—"}</td>
+                  <td data-label="概率" className="fashion-col-chance">—</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** 「获取方式」标签：本款自己的激活道具表，加上兑换、副本两节（名片按券计，不查来源）。 */
+export function AcquireTab({
+  entry,
+  manifest,
+  nameOf,
+  renewal,
+}: {
+  entry: Entry;
+  manifest: Manifest | undefined;
+  nameOf: NameOf;
+  renewal: Map<number, number> | undefined;
+}) {
+  return (
+    <>
+      <AcquireTable rows={entry.acquire} nameOf={nameOf} renewal={renewal} ticket={entry.kind === "card"} />
+      {entry.sourceItems.length > 0 && (
+        <Sources manifest={manifest} items={entry.sourceItems} nameOf={nameOf} />
+      )}
+    </>
+  );
+}

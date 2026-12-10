@@ -1,4 +1,4 @@
-import { I, N, S, B, Dec, item, opt, list, obj, enm } from './shape.mjs';
+import { I, N, S, B, Dec, item, opt, list, obj, enm, textSegments } from './shape.mjs';
 
 const row = fields => obj({ id: I, ...fields });
 const text = opt(S), slotIds = list(obj({ slot: I, id: I }));
@@ -63,10 +63,18 @@ export default {
       outcomes: list(obj({ slot: I, effectId: I, configuredRaw: I, inferredPercent: N })) })) }),
   // 使用效果（wiki-data#5 装备、#7 消耗品）。冷却原值 ÷10 = 秒；有效期单位小时；cancelsSameKind 对应效果类型 54「用于取消」，界面不列该槽。
   // effects 含非 Buff 槽（consumableBuffSlots 只收 Buff 槽）；statedDurations 是说明文字另写的持续，与 growthEffects 配置并列比较。
-  itemUseEffects: row({ cooldownTenthsOfSecond: opt(I), validityHours: opt(I),
+  // J#52（wiki-data#63）：cooldownGroupId＝ITEM._ItemCoolTimeID（本件所在的冷却组）；cooldownApplyGroupId＝ITEM._CoolTimeApplyID1（使用本件后锁住的组）。
+  // 原表 0＝没有组，写 null（这是读到了「没有」，不是未知；itemUseEffects 行只在读到道具行时才出，所以 null 不会混进未读出）。组编号是正整数。
+  // 同组＝一件的 cooldownApplyGroupId 等于另一件的 cooldownGroupId：用了本件，cooldownGroups[cooldownApplyGroupId].members 里的道具都进入冷却。
+  // 两个都是 null（有冷却时间但无组，11.2.1.1 共 612 件：消耗品栏 457＋装备栏 1／3 155）或只有 cooldownApplyGroupId（8 件只锁别的组，自己不在任何组）时界面按「没有同组道具」处理。
+  // 第二冷却槽：_CoolTime2 全空；_CoolTimeApplyID2 有 1 件非零（170196724，值 5），不导出。
+  itemUseEffects: row({ cooldownTenthsOfSecond: opt(I), cooldownGroupId: opt({ ...I, minimum: 1 }), cooldownApplyGroupId: opt({ ...I, minimum: 1 }), validityHours: opt(I),
     grantedSkills: list(obj({ slot: I, skillId: I, level: I })),
     effects: list(obj({ slot: I, effectId: I, effectType: I, cancelsSameKind: B })),
     statedDurations: list(obj({ slot: I, statedTenthsOfSecond: I, comparison: enm('notComparable','agrees','conflict') })) }),
+  // J#52：冷却组成员。id＝冷却组编号（＝成员的 _ItemCoolTimeID）；members＝该组全部成员，按道具编号升序，前端不扫全表。
+  // cooldownTenthsOfSecond＝成员自己的 _CoolTime1（0.1 秒），没有或为 0 写 null（界面写「—」，不写 0）。搜索、分页、「冷却时间小于本件」筛选都在前端对 members 做。
+  cooldownGroups: row({ members: list(obj({ item, cooldownTenthsOfSecond: opt(I) })) }),
   // 宠物栏（wiki-data#10）。战斗宠物段、潜力、图鉴、阵容入口、灵宠成长与转生来源。
   // growthType／growthTypeLabel＝表值（FIGHTPET_INFO._Up_Attribute 及 FIGHTPET_UPATTRIBUTE._Name）；
   // statedGrowthType／statedGrowthTypeLabel＝道具说明里写的成长类型（仿 levelCap／statedLevelCap），两者都导出、不互相覆盖：
@@ -89,7 +97,10 @@ export default {
   spiritRebirthSources: row({ sources: list(obj({ slot: I, configurationId: I })) }),
 
   // buffName／buffDescription＝EFFECT._Buff_Name／_Buff_Description 原文（Buff 自己的名称与说明），可为 null；与效果本身的 name／description 分开，不互相补。
-  growthEffects: row({ name: text, description: text, buffName: text, buffDescription: text, buffId: opt(I),directAttribute: opt(obj({ code: I, unit, value: I })),
+  // J#40（wiki-data#43）：descriptionSegments／buffDescriptionSegments＝说明文字里颜色标记解析后的文字段（见 shape.mjs textSegments）；
+  // 文字没有任何颜色标记写 null（11.2.1.1 的 EFFECT 说明全部如此），全文仍取 description／buffDescription。
+  growthEffects: row({ name: text, description: text, buffName: text, buffDescription: text,
+    descriptionSegments: opt(textSegments), buffDescriptionSegments: opt(textSegments), buffId: opt(I),directAttribute: opt(obj({ code: I, unit, value: I })),
     configuredProbabilityRaw: I, durationTenthsOfSecond: opt(I), saveCheck: opt(I),
     conditions: list(obj({ slot: I, kind: I, code: I, firstValue: S, secondValue: S, firstPerLevel: S, secondPerLevel: S })),
     configuredAttack: opt(obj({ baseCoefficient: I, perRankCoefficient: I, configuredPercent: N })) }),

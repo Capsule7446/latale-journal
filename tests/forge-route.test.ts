@@ -107,7 +107,7 @@ test("URL：目标阶、所选方案与失败选择；坏值回到默认", () =>
     "enchant-fail", "enchant-group", "enchant-rate", "enchant-rules", "enchant-scheme",
     "enchant-start", "enchant-sval", "enchant-target", "enchant-tval",
     "forge-fail", "forge-plan", "forge-rate", "forge-target",
-    "refine-fail", "refine-plan", "refine-rate", "refine-target",
+    "refine-fail", "refine-plan", "refine-rate", "refine-target", "sub",
   ]);
 });
 
@@ -133,6 +133,7 @@ const dragonRecipe = (index: number, percent: number): Forge => ({
   id: 12130 + index,
   mainItem: ref(chainIds[index]),
   mainQualityCheck: 1,
+  requirements: { characterLevel: { status: "none", value: null }, transcend: { status: "none", stage: null, value: null } },
   result: ref(chainIds[index + 1]),
   materials: [
     { slot: 1, item: ref(HELM), count: 1, quality: 0 },
@@ -146,6 +147,11 @@ const dragonRecipe = (index: number, percent: number): Forge => ({
     // 失败仍是前一阶（第 1 阶没有配失败结果）
     result: index === 0 ? null : ref(chainIds[index - 1]),
     extra: null,
+    losses: {
+      mainItem: { status: "unknown", value: null },
+      materials: { status: "unknown", value: null },
+      crystals: { status: "unknown", value: null },
+    },
   },
 });
 const dragon = [60, 50, 40, 35].map((percent, index) => dragonRecipe(index, percent));
@@ -186,7 +192,7 @@ test("1224101 目标 +4：连续模拟两次，次数可以不同；材料用量
 
 test("失败后果：配了就按配置（回前一阶／留本阶／路线外结束），没配按玩家选", () => {
   const stage = (index: number, failure: StageFailure) => {
-    const recipe: Forge = { ...dragonRecipe(index, 50), failure: { hintCode: 0, hint: null, result: failure, extra: null } };
+    const recipe: Forge = { ...dragonRecipe(index, 50), failure: { hintCode: 0, hint: null, result: failure, extra: null, losses: { mainItem: { status: "unknown", value: null }, materials: { status: "unknown", value: null }, crystals: { status: "unknown", value: null } } } };
     return forgeStageInput(recipe.id, chainIds[index], recipe);
   };
   type StageFailure = Forge["failure"]["result"];

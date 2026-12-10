@@ -151,12 +151,25 @@ test('R4：未配置奖励档与「没有奖励」分开，经验空值与 0 分
 
 test('R5 裁决：地点只放原文字，领取候选 NPC 带 npcId 与 name，名称不同两边都留', () => {
   const q = quest(100310);
-  assert.deepEqual(q.giver.candidates.map(c => c.npcId), [103, 2041]);
+  assert.deepEqual(q.giver.candidates.map(c => c.npcId), [103, 2041, 194001050]);
   assert.deepEqual(Object.keys(q.giver).sort(), ['candidates', 'place', 'text']);
   assert.deepEqual(Object.keys(q.submission).sort(), ['npc', 'place', 'remoteFlag', 'text']);
   assert.equal(q.submission.npc.state, 'missing');
   assert.equal(q.submission.npc.id, 10020);
   assert.equal(q.cityNameRaw, 5);
+});
+
+test('J#49：NPC 坐标——一处、多处、没有摆放（空数组，不写 0）；未解析的提交 NPC 不带 positions', () => {
+  const [multi, none, one] = quest(100310).giver.candidates;
+  assert.deepEqual(multi.positions, [{ x: 120, y: 480 }, { x: 2210, y: 365 }]);
+  assert.deepEqual(none.positions, []);
+  assert.deepEqual(one.positions, [{ x: 640, y: 1355 }]);
+  for (const c of quest(100310).giver.candidates) assert.deepEqual(Object.keys(c).sort(), ['name', 'npcId', 'positions']);
+  const submitted = (npc) => ({ ...clone(validPackage.quests[0]), submission: { ...quest(100310).submission, npc } });
+  assert.doesNotThrow(() => assertRow('quests', submitted({ state: 'resolved', id: 24710002, name: null, positions: [] })));
+  assert.throws(() => assertRow('quests', submitted({ state: 'resolved', id: 24710002, name: null })), /quests-v1/);
+  assert.throws(() => assertRow('quests', submitted({ state: 'missing', id: 10020, name: null, positions: [] })), /quests-v1/);
+  assert.throws(() => assertRow('quests', submitted({ state: 'resolved', id: 24710002, name: null, positions: [{ x: 0, y: 0, stageId: 1 }] })), /quests-v1/);
 });
 
 test('R6：相关副本只记配置依据，没有关系的任务是空数组而不是“无关”', () => {

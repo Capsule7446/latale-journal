@@ -1,0 +1,104 @@
+# icons-v1：静态图标包
+
+状态：**草案，尚未冻结**。唯一来源为本目录；资料仓库 `latale-wiki-data` 在合入后按 [LOCK.md](LOCK.md) 锁定的契约内容身份与契约提交导出（wiki-data#32）。没有真实来源提交时，工作区哈希只能用于联调，不能用于发布或切换当前版本。epic：journal#37；界面接入见 journal#36。共用流程见 [数据契约协作](../../docs/data-contract.md)。
+
+## 原则
+
+1. **只收可追溯字段。** 帧键沿用 `reading-rules-v1` 已有的 `icon { resourceId, index }`；道具的图标引用由本契约补齐（`items-v2` 没有图标字段，不改）。读法与缺图原因依据 wiki-data#31 核验，契约只固定词表与结构，不预设判定细节。
+2. **缺图不补造。** 没有图就是没有：不按名称猜图、不借相邻编号或其他道具的图、不画默认图。缺图项保留原因，界面显示占位与原因（journal#36）。
+3. **只发无损 WebP。** 图标是 32×32 像素图，有损压缩会破坏边缘与透明度；公开图片一律 WebP（用户要求，降低体积），且必须是无损（`VP8L`）。校验器拒绝有损、动画与非 32×32。
+4. **按像素内容寻址。** 文件名 = 解码后 RGBA 像素的 SHA-256 + `.webp`，所以去重不依赖编码字节，同像素只存一份、可长期缓存。
+5. **未知、缺失、零值分开。** 没有帧行 ≠ 没有图；`blank`（图格是透明空白）≠ `noAtlas`（缺图集）≠ `badIndex`（格号非法）。
+
+## 文件与地址
+
+数据根推荐 `/data/icons-v1/`。`current.json` 是 `Pointer`，指向 `versions/<dataVersion>/manifest.json`；版本目录不可变。图片字节放在数据根 `files/`，内容寻址、跨版本共用、可设 `immutable` 长缓存。
+
+| 路径 | 内容 |
+| --- | --- |
+| `current.json` | `Pointer`：格式、`dataVersion`、清单路径／字节数／SHA-256 |
+| `versions/<dataVersion>/manifest.json` | `Manifest`：格式、游戏版本 `11.2.1.1`、`kind`、`scope`、输入／契约／生产代码身份、各集合分片登记、`stats` 分母 |
+| `versions/<dataVersion>/<集合名>/<序号>.json` | `{formatVersion, collection, rows}`，每片 1～2048 行，按业务键严格递增；清单登记路径、字节数、SHA-256、行数、首末键 |
+| `files/<像素哈希>.webp` | 32×32 无损 WebP；字节数与文件哈希登记在 `images` 行 |
+
+- `dataVersion = SHA256(UTF8(versionInput(manifest)))`（`validate.mjs` 导出 `versionInput`）。`kind=workspace-candidate` 不得当正式依据；`versioned-export` 必须带 `contractCommit` 与 `producerCommit`。
+- `scope=full-public` 为完整包；`producer-test-subset` 是测试子集，页面必须标明范围，不能冒充全量。子集仍须闭合（见「一致性」）。
+- `databaseSha256` 与 `items-v2`、`reading-rules-v1` 清单的同名字段配对：三个包来自同一份输入才可一起使用。`archiveSha256` 是读取的客户端资源集合身份，由 wiki-data#32 定义并在报告中说明。
+- 读取失败、哈希不符、结构不符都不能显示成“没有图标”。
+
+## 集合
+
+| 集合 | 业务键 | 一行是 | 读法 |
+| --- | --- | --- | --- |
+| `frames` | `(resourceId, index)` 升序 | 一个帧键的结果 | `frame.state=ok` 带 `file`、`width`＝32、`height`＝32；`missing` 带 `reason` |
+| `images` | `pixelSha256` 升序 | 一个图片文件 | `bytes`、`sha256` 是 WebP 文件字节的长度与哈希（文件名用像素哈希，不是这个哈希） |
+| `itemIcons` | 道具编号（1～4294967295）升序 | 一个公开道具的图标引用 | `icon.state=frame` 带 `resourceId`、`index`（指向 `frames`）；`missing` 带 `reason`（只有 `noResource`、`notConfigured`） |
+
+### 帧键与引用
+
+- 帧键 = `resourceId:index`（`frameKey(resourceId, index)`），`index` 不做范围假设，非法格号由 `badIndex` 记录。
+- **道具**：读 `itemIcons`（`find` 按清单首末键二分定位，只下载一片）→ `frame` 引用再读 `frames` → `ok` 的 `file` 即 `files/<file>`。
+- **reading-rules-v1 里已有 `icon {resourceId, index}` 的集合**（`beautyStyles`、`decorations`、`motionDecorations`、`mountAppearances`、`nameCardAppearances`、`weaponAppearances`）直接用帧键查 `frames`，本包不重复存这些引用。`resourceId` 为 `null`（没有资源编号）时组不出帧键，读取方按 `noResource` 显示，不查表。
+- 非空帧键在 `frames` 里没有行：`scope=full-public` 是资料包不完整，读取方须报错（读取失败），不能当“没有图标”；`producer-test-subset` 表示测试范围未覆盖，按“图标资料未接入”显示。
+- 道具层与帧层的缺图原因分开：道具行本身没有可组成帧键的引用才记 `itemIcons` 的 `missing`；带资源编号的引用一律走帧键，原因记在 `frames`。
+
+### 缺图原因（固定词表）
+
+| `reason` | 出现位置 | 含义（判定依据由 wiki-data#31 报告定稿） |
+| --- | --- | --- |
+| `noResource` | 道具层、帧层 | 没有资源编号 |
+| `notConfigured` | 道具层、帧层 | 来源行未配置图标 |
+| `noAtlas` | 帧层 | 有资源编号，但找不到对应图集 |
+| `badIndex` | 帧层 | 格号不在图集范围内（含 0、负数、越界） |
+| `blank` | 帧层 | 图格存在但整格透明（空白格） |
+| `undecodable` | 帧层 | 图集或图格无法解码 |
+
+界面文字不在契约内，由 journal#36 按此词表写固定文案；新增原因要先在 wiki-data#31 证明，再按「兼容与版本」升级。
+
+## 图片
+
+- 固定 32×32；`frames` 的 `width`／`height` 枚举只有 32，其他尺寸整包拒绝。
+- `webp.mjs` 的 `inspectWebp(bytes)` 只读 RIFF 容器与 `VP8L` 头：拒绝有损（`VP8 `、`ALPH`）、动画（`ANIM`／`ANMF`、VP8X 动画位）、画布与图像尺寸不一致、RIFF 长度不符。`assertImageFile(bytes, imagesRow)` 在此基础上核对字节数与 32×32。
+- 读取方须另行核对 `images` 行的 `sha256`（文件字节，可用 SubtleCrypto）。**像素哈希需要解码器，契约不要求读取方复核；由生产者计算，同输入重跑须得到相同哈希集合。**
+- 同一像素的多个帧键共用同一个文件（`frames` 多行指向同一 `file`）；每个 `images` 行至少被一个 `ok` 帧使用，不留孤儿文件。
+
+## 清单与分母
+
+`manifest.stats` 给出报告所需分母，且必须能由集合行完整复算（`computeStats(rows)`，`assertPackage(rows, manifest)` 核对）：
+
+| 字段 | 含义 |
+| --- | --- |
+| `items.total`、`frame`、`noResource`、`notConfigured` | 道具引用总数，及各状态数（三者之和等于总数） |
+| `frames.total`、`ok`、`missing.<六种原因>` | 帧键总数、成功数、各缺图原因数（成功＋各原因＝总数） |
+| `images.count`、`bytes` | 图片文件数与总字节数 |
+
+清单校验另外要求：分片路径为 `<集合名>/<序号>.json`、首末键升序且片间不重叠、除末片外每片满 2048 行、计数与 `stats` 一致。
+
+## 一致性（`assertPackage`）
+
+生产者出口与测试对完整行集合调用：各集合按键严格递增；`ok` 帧指向的图片必须在 `images`；每张图片至少被一个 `ok` 帧使用；`itemIcons` 的 `frame` 引用必须有对应帧行；给出清单时 `stats` 与各集合计数同行集合一致。测试子集同样须闭合。
+
+## 与 journal#35 建议形状的差异
+
+| 项 | 建议 | 实现 | 原因 |
+| --- | --- | --- | --- |
+| 帧键 | 字符串 `resourceId:index` | 行内拆为 `resourceId`＋`index`，`frameKey()` 派生字符串 | 与 `reading-rules-v1` 的 `icon` 同形，查表不必拆串；排序与分片定位用数值比较 |
+| 缺图原因 | 全部在帧上 | `noResource`、`notConfigured` 在帧层与道具层都允许，道具行没有帧键时只能写在道具层 | `ITEM_1..5` 没有资源编号时无键可挂 |
+| 图片登记 | 版本清单列出全部文件 | 单独 `images` 集合分片，清单只登记分片与 `stats` | 图片约两万个，不放进单个清单 |
+| 分母 | 未提 | `manifest.stats` 可复算 | wiki-data#31 要求报告分母可复现 |
+
+## 兼容与版本
+
+格式入口 `icons-v1`。兼容追加（新集合、新缺图原因、新状态值不改旧含义）须验证旧读取方仍可用；改字段含义、删字段、改必填结构要新格式入口，先准备支持它的前端再切换资料（见 [数据契约协作](../../docs/data-contract.md) 第 4 条）。共用校验器遇到未知字段整体拒绝，因此**任何字段或原因增补都会让旧读取方拒绝新包**，视为结构变化，按新格式入口处理。
+
+## 生成与契约内容身份
+
+- `node contracts/icons-v1/build.mjs` 由 [model.mjs](model.mjs) 生成 [schema.json](schema.json)、[types.d.ts](types.d.ts)、[validate.d.mts](validate.d.mts)、[webp.d.mts](webp.d.mts) 并打印身份；`--check` 检查生成文件未漂移、目录文件与清单一致。生成文件不手改，已进 `npm run ci`。
+- 固定文件清单（10 个）：`README.md`、`build.mjs`、`model.mjs`、`schema.json`、`shape.mjs`、`types.d.ts`、`validate.d.mts`、`validate.mjs`、`webp.d.mts`、`webp.mjs`。按文件名 ASCII 排序，逐个计算原始字节 SHA-256，形成每行 `<文件SHA256>  <文件名>\n`，对整段 UTF-8 文本再算 SHA-256，即契约内容身份（`build.mjs` 末行输出）。**不含 `samples.mjs`**（只是结构样本，运行时不用）**与 `LOCK.md`**（记录身份本身，含它会自引用）。
+- 身份与契约提交记录在 [LOCK.md](LOCK.md)，供 wiki-data#32 锁版本；`scripts/check-icons-contract.mjs` 在 CI 中复算身份，并逐文件核对该提交里的字节与当前文件一致。契约文件之后若有改动，必须重新写 `LOCK.md`。该提交须保留在 epic／master 历史中（合并用保留祖先的方式，不 squash），否则核对会失败。
+- [samples.mjs](samples.mjs) 是契约自带的**结构样本**：一个整包合法样本（覆盖 `ok` 与每种缺图原因）、逐条单点破坏的错误样本、整包错误样本与 WebP 头部样本。道具与资源编号取自资料证据中的真实位置，像素哈希与 WebP 字节是合成占位，不是游戏图标，不进可浏览包；可浏览正例须来自 wiki-data#32 同版本真实导出。
+- Schema 是标准 JSON Schema 2020-12，只使用 `$ref`、`enum`、`type`、`pattern`、`minLength`、`minimum`、`maximum`、`minItems`、`maxItems`、`items`、`required`、`properties`、`additionalProperties`、`anyOf`。排序、联动、引用闭合等业务规则只在 [validate.mjs](validate.mjs) 中，外部校验器无法替代。
+
+## 不覆盖
+
+技能、成就、Buff、怪物、NPC 等其他图标与插画；非 32×32 的图；动画；游戏原始图集与 SPF 档案（不进公开包）；云端发布。契约存在不表示图标包导出或界面接入完成。

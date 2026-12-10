@@ -2,7 +2,6 @@ import { Fragment } from "react";
 import type { Manifest } from "../../contracts/items-v1/types.d.ts";
 import type { RuleRows } from "../../contracts/reading-rules-v1/types.d.ts";
 import type { Item } from "../item-data";
-import { categoryStates } from "../item-data";
 import { useRuleRow } from "../use-reading-rules";
 import type { RuleResult } from "../use-reading-rules";
 import { TitleBookGrants } from "../tabs/consume/TitleBookGrants";
@@ -10,12 +9,17 @@ import { ClassName, EffectLine, Gate, StatLine } from "./parts";
 import { SetPanel } from "./SetPanel";
 import { PetShowBelow } from "../tabs/pet/PetShowBelow";
 import {
-  nameColorCss,
+  colorCss,
+  itemNameColorCss,
+  qualityColorCss,
   qualityText,
-  requirementLines,
-  stateParts,
+  infoRows,
+  requirementText,
+  stateColorCss,
+  stateLines,
   typeKindLabel,
 } from "./format";
+import type { PanelColors } from "./format";
 
 export type ItemShowProps = {
   item: Item;
@@ -36,6 +40,11 @@ export function ItemShow({ item, manifest }: ItemShowProps) {
   const id = Number(item.id);
   const panel = useRuleRow("itemDisplayPanels", id, manifest);
   const economy = useRuleRow("itemEconomyDetails", id, manifest);
+  // Global rows (id 1): colours and fixed strings of the panel. Not ready → no colour / "—".
+  const colorRow = useRuleRow("panelColors", 1, manifest);
+  const stringRow = useRuleRow("panelStrings", 1, manifest);
+  const colors = colorRow.status === "ready" ? colorRow.value : undefined;
+  const strings = stringRow.status === "ready" ? stringRow.value : undefined;
   const equipment = item.placement.bag === "equipment";
   const setId = economy.status === "ready" ? economy.value.setId : null;
   return (
@@ -54,6 +63,8 @@ export function ItemShow({ item, manifest }: ItemShowProps) {
               row={panel.value}
               economy={economy}
               equipment={equipment}
+              colors={colors}
+              strings={strings}
               manifest={manifest}
             />
           ) : (
@@ -73,20 +84,20 @@ export function ItemShow({ item, manifest }: ItemShowProps) {
         {setId !== null && <SetPanel setId={setId} manifest={manifest} />}
       </div>
       <PetShowBelow nativeType={item.placement.nativeType} id={id} manifest={manifest} />
-      <section className="show-below" aria-label="游戏面板不显示的资料">
-        <h3>分类状态</h3>
-        <p>{categoryStates[item.category.status]}</p>
-        {item.category.continuation === "unresolved" && (
-          <p className="muted">后续分类尚未辨识。</p>
-        )}
-        {item.placement.status === "missing" && (
-          <p className="muted">道具类型未辨识，只显示基本身份与原说明。</p>
-        )}
-        {(item.placement.bag === "other" || item.placement.bag === "quests") && (
-          // 称号书授予不在游戏面板里：其他栏、任务栏放在这里；消耗品栏放在「使用效果」。
-          <TitleBookGrants id={id} manifest={manifest} detail />
-        )}
-      </section>
+      {/* 「分类状态」不在展示里（2026-12-07 用户定）；分类状态若要出现，只放资料状态等非展示位置。 */}
+      {(item.placement.status === "missing" ||
+        item.placement.bag === "other" ||
+        item.placement.bag === "quests") && (
+        <section className="show-below" aria-label="游戏面板不显示的资料">
+          {item.placement.status === "missing" && (
+            <p className="muted">道具类型未辨识，只显示基本身份与原说明。</p>
+          )}
+          {(item.placement.bag === "other" || item.placement.bag === "quests") && (
+            // 称号书授予不在游戏面板里：其他栏、任务栏放在这里；消耗品栏放在「使用效果」。
+            <TitleBookGrants id={id} manifest={manifest} detail />
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -101,40 +112,77 @@ function PanelBody({
   row,
   economy,
   equipment,
+  colors,
+  strings,
   manifest,
 }: {
   item: Item;
   row: RuleRows["itemDisplayPanels"];
   economy: Economy;
   equipment: boolean;
+  colors: PanelColors | undefined;
+  strings: RuleRows["panelStrings"] | undefined;
   manifest: Manifest | undefined;
 }) {
-  const quality = qualityText(row);
-  const requirements = requirementLines(row.requirements);
+  const { requirements } = row;
+  const rows = requirements.rows.flatMap((entry) => {
+    const text = requirementText(entry, {
+      strings,
+      classIds: requirements.classes.state === "required" ? requirements.classes.value : null,
+      paragonName: requirements.transcendII.state === "required" ? requirements.transcendII.value : null,
+    });
+    return text ? [{ slot: entry.slot, text }] : [];
+  });
+  const info = infoRows(row, strings);
+  const infoColor = {
+    durability: colors?.rows.durability,
+    enhanceMax: colors?.rows.enhanceMax,
+    seal: colors?.rows.sealCount,
+  };
+  const states = stateLines(row.statuses, row.auctionCategory, strings);
   return (
     <>
-      <h3 className="game-name" style={{ color: nameColorCss(row.nameColor) }}>
+      <h3 className="game-name" style={{ color: itemNameColorCss(row, colors) }}>
         {item.name}
       </h3>
       <TypeLine item={item} kind={row.kindLabel} />
-      {quality && <p className="show-quality">{quality}</p>}
-      {requirements.length > 0 && (
+      <p className="show-quality" style={{ color: qualityColorCss(colors, row.quality) }}>
+        {qualityText(row, strings)}
+      </p>
+      {rows.length + info.length > 0 && (
+        // 要求行按槽序，一律用「要求达成」色：静态资料不知道角色是否达成，不画未达成色。
         <ul className="show-requirements" aria-label="使用要求">
-          {requirements.map((line) => (
-            <li key={line.key} data-requirement={line.key} data-state={line.state}>
-              {line.label}：
-              {line.state === "unknown" ? (
-                "未知"
-              ) : line.key === "classes" ? (
-                line.classIds.map((classId, index) => (
-                  <Fragment key={classId}>
-                    {index > 0 && "、"}
-                    <ClassName classId={classId} manifest={manifest} />
-                  </Fragment>
-                ))
+          {rows.map(({ slot, text }) => (
+            <li
+              key={slot}
+              className="show-requirement"
+              data-requirement-slot={slot}
+              style={{ color: colorCss(colors?.requirement.met) }}
+            >
+              {text.kind === "classes" ? (
+                <>
+                  {text.before}
+                  {text.classIds.map((classId, index) => (
+                    <Fragment key={classId}>
+                      {index > 0 && "、"}
+                      <ClassName classId={classId} manifest={manifest} />
+                    </Fragment>
+                  ))}
+                  {text.after}
+                </>
               ) : (
-                line.text
+                text.text
               )}
+            </li>
+          ))}
+          {info.map(({ key, text }) => (
+            <li
+              key={key}
+              className="show-info"
+              data-info={key}
+              style={{ color: colorCss(infoColor[key]) }}
+            >
+              {text}
             </li>
           ))}
         </ul>
@@ -147,11 +195,31 @@ function PanelBody({
           ))}
         </ul>
       )}
-      <p className="show-states">
-        {stateParts(row.statuses, row.auctionCategory).map((part) => (
-          <span key={part}>{part}</span>
-        ))}
-      </p>
+      <div className="show-states" aria-label="四状态">
+        {states.permissions.length > 0 && (
+          <p data-state-line="permissions">
+            {states.permissions.map((slot) => (
+              <span
+                key={slot.key}
+                data-state={slot.key}
+                style={{ color: stateColorCss(colors, slot.state) }}
+              >
+                {slot.text}
+              </span>
+            ))}
+          </p>
+        )}
+        {states.auction && (
+          <p data-state-line="auction">
+            <span
+              data-state="auction"
+              style={{ color: stateColorCss(colors, states.auction.state) }}
+            >
+              {states.auction.text}
+            </span>
+          </p>
+        )}
+      </div>
       <Description item={item} />
     </>
   );

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   SETTINGS_STORAGE_KEY,
   bonusKey,
+  chooseBonus,
   createSettingsStore,
   elyToRmb,
   emptySettings,
@@ -14,6 +15,8 @@ import {
   readSettings,
   sanitizeSettings,
   searchPriceCandidates,
+  setDiplomacy,
+  setFashionValue,
   setPrice,
   setRate,
   toggleBonus,
@@ -41,6 +44,8 @@ const row = (over: Partial<BonusRow> & Pick<BonusRow, "id" | "source">): BonusRo
   evidence: "verified",
   statedText: null,
   exclusion: { state: "none", text: null },
+  exclusiveGroup: { status: "unknown", value: null },
+  appliesToEvidence: "verified",
   ...over,
 });
 // 与契约样例同形：称号 720 +5%（锻造镶嵌通用）、效果 13005701 +1%（只锻造）、道具 +2.5%（只镶嵌，原文互斥）、未证项。
@@ -54,7 +59,7 @@ const effectForge = row({
 });
 const itemEnchant = row({
   id: 3,
-  source: { kind: "item", item: { id: 170171328, state: "resolved" } },
+  source: { kind: "item", item: { id: 170171328, state: "resolved" }, mergedEffectId: null },
   appliesTo: "enchant",
   addedPercent: "2.5",
   statedText: "<原文占位>",
@@ -165,25 +170,67 @@ test("未定价材料不进总值：交给 summarizeSeries 后 valueComplete 为
   assert.equal(full.value!.mean, 100 + 2 * 10 + 1 * 5);
 });
 
-test("本机存储：写入后另一份 store 能恢复，清空后全部回到未定价", () => {
+test("本机存储：写入后另一份 store 能恢复（不含单价），清空后全部回到默认", () => {
   const storage = memoryStorage();
   const a = createSettingsStore(storage);
-  a.update((s) => setPrice(toggleBonus(setRate(s, 1000), "title:720", true), "160100501", 300));
+  a.update((s) =>
+    setFashionValue(
+      setDiplomacy(setPrice(toggleBonus(setRate(s, 1000), "title:720", true), "160100501", 300), "mary", 4),
+      1200,
+    ),
+  );
   assert.ok(a.persisted());
+  assert.deepEqual(a.getSnapshot().prices, { "160100501": 300 }, "本次页面里还在");
+  assert.equal(storage.data.get(SETTINGS_STORAGE_KEY)!.includes("prices"), false, "单价不写本机");
   const restored = createSettingsStore(storage).getSnapshot();
   assert.deepEqual(restored, {
-    version: 1,
+    version: 2,
     bonuses: ["title:720"],
-    prices: { "160100501": 300 },
+    diplomacy: { balt: 1, mary: 4 },
+    fashionValue: 1200,
     elyPerRmb: 1000,
+    prices: {},
   });
+  assert.equal(String(storage.data.get(SETTINGS_STORAGE_KEY)).includes("160100501"), false);
   a.reset();
   assert.equal(storage.data.has(SETTINGS_STORAGE_KEY), false);
   assert.deepEqual(createSettingsStore(storage).getSnapshot(), emptySettings());
-  assert.deepEqual(a.getSnapshot().prices, {});
+  assert.deepEqual(a.getSnapshot(), emptySettings());
 });
 
-test("共用：一个标签填的单价，同一份 store 的另一个订阅者立刻看到；另一浏览器标签靠 reload", () => {
+test("外交等级默认 Lv1、只收 1～5；时尚值只收非负整数；单选组互相取代", () => {
+  assert.deepEqual(emptySettings().diplomacy, { balt: 1, mary: 1 });
+  const bad = sanitizeSettings({ version: 2, diplomacy: { balt: 0, mary: 6 }, fashionValue: -1 });
+  assert.deepEqual(bad.diplomacy, { balt: 1, mary: 1 });
+  assert.equal(bad.fashionValue, null);
+  assert.equal(sanitizeSettings({ version: 2, fashionValue: 1.5 }).fashionValue, null);
+  assert.equal(sanitizeSettings({ version: 2, fashionValue: 0 }).fashionValue, 0);
+  const group = ["item:1", "item:2"];
+  let s = chooseBonus(toggleBonus(emptySettings(), "title:720", true), group, "item:1");
+  assert.deepEqual(s.bonuses, ["title:720", "item:1"]);
+  s = chooseBonus(s, group, "item:2");
+  assert.deepEqual(s.bonuses, ["title:720", "item:2"]);
+  s = chooseBonus(s, group, null);
+  assert.deepEqual(s.bonuses, ["title:720"]);
+});
+
+test("旧的 1 版本机数据：保留加成和比例，丢掉单价", () => {
+  const old = sanitizeSettings({ version: 1, bonuses: ["title:720"], prices: { "1": 5 }, elyPerRmb: 800 });
+  assert.deepEqual(old, { ...emptySettings(), bonuses: ["title:720"], elyPerRmb: 800 });
+});
+
+test("旧版本存下的单价也不读；clearPrices 只清单价，加成和比例不动", () => {
+  const old = memoryStorage({
+    [SETTINGS_STORAGE_KEY]: JSON.stringify({ version: 1, bonuses: ["title:720"], prices: { "1": 5 }, elyPerRmb: 800 }),
+  });
+  const store = createSettingsStore(old);
+  assert.deepEqual(store.getSnapshot().prices, {});
+  store.update((s) => setPrice(s, "2", 9));
+  store.clearPrices();
+  assert.deepEqual(store.getSnapshot(), { ...emptySettings(), bonuses: ["title:720"], elyPerRmb: 800 });
+});
+
+test("共用：一个标签填的单价，同一份 store 的另一个订阅者立刻看到；另一浏览器标签靠 reload 同步加成", () => {
   const storage = memoryStorage();
   const forge = createSettingsStore(storage);
   let socketSeen = 0;
@@ -191,12 +238,12 @@ test("共用：一个标签填的单价，同一份 store 的另一个订阅者�
   forge.update((s) => setPrice(s, "1001", 50));
   assert.equal(socketSeen, 1);
   assert.equal(isPriced(forge.getSnapshot(), "1001"), true);
-  // 另一个浏览器标签：独立 store，写入后需 reload 才看到。
+  // 另一个浏览器标签：独立 store，写入后需 reload 才看到；它的单价不进存储，本标签当场填的单价留着。
   const otherTab = createSettingsStore(storage);
-  otherTab.update((s) => setPrice(s, "1002", 7));
+  otherTab.update((s) => setPrice(toggleBonus(s, "title:720", true), "1002", 7));
   assert.equal(isPriced(forge.getSnapshot(), "1002"), false);
   forge.reload();
-  assert.deepEqual(forge.getSnapshot().prices, { "1001": 50, "1002": 7 });
+  assert.deepEqual(forge.getSnapshot().prices, { "1001": 50 }, "单价不跨标签，本页填的保留");
   unsubscribe();
   forge.update((s) => setPrice(s, "1003", 1));
   assert.equal(socketSeen, 2, "取消订阅后不再通知（reload 那次算一次）");
@@ -205,15 +252,18 @@ test("共用：一个标签填的单价，同一份 store 的另一个订阅者�
 test("损坏或旧版本的本机数据不抛错，回到空设置；坏字段单独丢弃", () => {
   const read = (text: string) => readSettings(memoryStorage({ [SETTINGS_STORAGE_KEY]: text }));
   assert.deepEqual(read("{不是 JSON"), emptySettings());
-  assert.deepEqual(read(JSON.stringify({ version: 2, prices: { "1": 5 } })), emptySettings());
+  assert.deepEqual(read(JSON.stringify({ version: 3, bonuses: ["x"] })), emptySettings());
   assert.deepEqual(read("null"), emptySettings());
   const mixed = sanitizeSettings({
-    version: 1,
+    version: 2,
     bonuses: ["title:720", 5, "title:720"],
-    prices: { "1": 5, "2": -1, "3": "9", "4": null, "5": Number.NaN, "": 3 },
+    prices: { "1": 5 },
     elyPerRmb: 0,
   });
-  assert.deepEqual(mixed, { version: 1, bonuses: ["title:720"], prices: { "1": 5 }, elyPerRmb: null });
+  assert.deepEqual(mixed, { ...emptySettings(), bonuses: ["title:720"] });
+  const store = createSettingsStore(null);
+  store.update((s) => ({ ...s, prices: { "1": 5, "2": -1, "3": "9" as unknown as number, "": 3 } }));
+  assert.deepEqual(store.getSnapshot().prices, { "1": 5 }, "内存里的坏单价也丢弃");
 });
 
 test("存储不可用：照常在内存里工作，persisted 为 false", () => {

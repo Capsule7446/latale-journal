@@ -147,6 +147,8 @@ const operation = (id: number, optionType: number, over: Partial<Operation> = {}
   failureText: null,
   resultOptionId: 5001,
   resultState: "resolved",
+  probability: { basis: "unverified", modifierRaw: 0, shape: "fixed" },
+  durabilityCost: { status: "unknown", value: null },
   ...over,
 });
 const choice = (id: number): SeriesRow => ({
