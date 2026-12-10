@@ -67,19 +67,29 @@ export const formatValidity = (hours: number) => `${formatCount(hours)} 小时`;
 /** Set bonus tier k (slot, 1-based) needs k+1 pieces (PANELS 三 套装). */
 export const piecesForPartialSlot = (slot: number) => slot + 1;
 
-// Value placeholders seen in client templates: printf-style and brace-style.
-const TOKEN = /%(?:\d+\$)?[dsfi]|\{\d+\}/g;
+// Value placeholders seen in client templates: printf-style (`%d`, `%+d` with the sign flag, which
+// the real client strings use) and brace-style.
+const TOKEN = /%(?:\d+\$)?\+?[dsfi]|\{\d+\}/g;
 const countTokens = (template: string) => template.match(TOKEN)?.length ?? 0;
+
+/** `%+d` always writes the sign: a non-negative number (or a range starting with a digit) gets "+". */
+const withSign = (token: string, value: number | string) => {
+  const text = String(value);
+  return token.includes("+") && /^\d/.test(text) ? `+${text}` : text;
+};
 
 /**
  * Fills a client template with values in order. A template without placeholders is not
  * rewritten: the values follow it unchanged. Template/unit absence is reported by the caller.
+ * `%%` after substitution is a literal percent sign (printf), so `%+d%%` reads `+3%`.
  */
 export function fillTemplate(template: string, values: readonly (number | string)[]): string {
   const tokens = countTokens(template);
   if (tokens === 0) return `${template} ${values.join("～")}`;
   let next = 0;
-  return template.replace(TOKEN, () => String(values[Math.min(next++, values.length - 1)]));
+  return template
+    .replace(TOKEN, (token) => withSign(token, values[Math.min(next++, values.length - 1)]))
+    .replace(/%%/g, "%");
 }
 
 /** `rangeTemplate` with min/max; one placeholder carries the whole range, none appends it. */
@@ -100,7 +110,7 @@ export function fillRange(
 export function templateName(template: string | null): string | null {
   if (!template) return null;
   const name = template
-    .replace(/\s*[+\-－]?\s*(?:%(?:\d+\$)?[dsfi]|\{\d+\})\s*[%‰]?\s*$/u, "")
+    .replace(/\s*[+\-－]?\s*(?:%(?:\d+\$)?\+?[dsfi]|\{\d+\})\s*(?:%%|[%‰])?\s*$/u, "")
     .trim();
   return name || template;
 }

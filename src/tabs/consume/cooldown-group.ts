@@ -19,6 +19,23 @@ export type GroupContext = {
 };
 
 /**
+ * 成员有没有详情页。类型 7（梦境）没有，也不在道具包里（items-v2 不收录 7/x），所以道具表
+ * 已读到而查不到的已解析道具就是它们（真实包组 10001 的 200115、200116）；非公开道具没有编号，
+ * 不在此列。道具表还没读到（`catalog` 为空）时不判断；「查不到」只在道具表覆盖全部公开道具
+ * （`fullPublic`）时才说明没有详情页，测试子集里查不到只是没选进子集。
+ */
+export function memberHasNoDetail(
+  item: ItemRef,
+  catalog: { get(id: string): { placement: { nativeType: string | null } } | undefined } | null,
+  fullPublic: boolean,
+): boolean {
+  if (item.id === null || catalog === null) return false;
+  const entry = catalog.get(String(item.id));
+  if (entry === undefined) return fullPublic;
+  return (entry.placement.nativeType ?? "").startsWith("7/");
+}
+
+/**
  * 计入「共 N 件」的成员：去掉本件和没有详情页的类型 7 道具（协调裁决，wiki-data#63），
  * 非公开道具照常计入，顺序沿用契约（按道具编号升序）。
  */

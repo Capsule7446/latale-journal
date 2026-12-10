@@ -8,7 +8,13 @@ import { formatCooldown } from "../shared/format";
 import { MaterialRow } from "../shared/RecipeBlock";
 import { Empty, Retry } from "../../components";
 import { useRelated } from "../shared/rule-data";
-import { countedMembers, filterMembers, pageCount, pageSlice } from "./cooldown-group";
+import {
+  countedMembers,
+  filterMembers,
+  memberHasNoDetail,
+  pageCount,
+  pageSlice,
+} from "./cooldown-group";
 import type { GroupContext, GroupFilter } from "./cooldown-group";
 
 function GroupTable({
@@ -34,8 +40,11 @@ function GroupTable({
       nameOf: (item: ItemRef) =>
         item.id === null ? null : (catalog?.byId.get(String(item.id))?.name ?? null),
       hasNoDetail: (item: ItemRef) =>
-        item.id !== null &&
-        (catalog?.byId.get(String(item.id))?.placement.nativeType ?? "").startsWith("7/"),
+        memberHasNoDetail(
+          item,
+          catalog?.byId ?? null,
+          catalog?.manifest?.coverage.kind === "full-public",
+        ),
     }),
     [catalog, selfCooldown, selfId],
   );
