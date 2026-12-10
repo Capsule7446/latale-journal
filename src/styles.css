@@ -2538,6 +2538,135 @@ legend {
 .fashion-item-link:hover {
   text-decoration: underline;
 }
+/* J#65：说明原文、获取方式的兑换／副本两节、武器类型下拉。 */
+.fashion-show .fashion-show-desc dd {
+  font-weight: 400;
+  color: var(--muted-foreground);
+  white-space: pre-line;
+}
+.fashion-dialog .fashion-section:not(:first-child),
+.fashion-tab-panel section + section,
+.fashion-tab-panel .fashion-table + section {
+  margin-top: 16px;
+}
+.fashion-cost {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fashion-cost li + li {
+  margin-top: 2px;
+}
+.fashion-exchange td,
+.fashion-dungeon td {
+  vertical-align: top;
+}
+.fashion-error {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.fashion-select {
+  position: relative;
+}
+.fashion-select-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 140px;
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  background: var(--background);
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.fashion-select-button:hover {
+  background: var(--muted);
+}
+.fashion-select-button:focus-visible,
+.fashion-option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.fashion-select-button svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+}
+.fashion-popover {
+  min-width: var(--trigger-width);
+  max-height: min(360px, 60dvh);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+.fashion-listbox {
+  padding: 4px;
+  outline: 0;
+}
+.fashion-option {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.fashion-option[data-focused],
+.fashion-option[data-hovered] {
+  background: var(--muted);
+}
+.fashion-option[data-selected] {
+  background: var(--accent);
+  color: var(--primary);
+}
+@media (max-width: 767px) {
+  /* 兑换、副本改成竖排「标签｜值」：每行一块，手机放不下四五列。 */
+  .fashion-exchange thead,
+  .fashion-dungeon thead {
+    display: none;
+  }
+  .fashion-exchange,
+  .fashion-exchange tbody,
+  .fashion-exchange tr,
+  .fashion-exchange td,
+  .fashion-dungeon,
+  .fashion-dungeon tbody,
+  .fashion-dungeon tr,
+  .fashion-dungeon td {
+    display: block;
+    width: 100%;
+  }
+  .fashion-exchange tr,
+  .fashion-dungeon tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .fashion-exchange td,
+  .fashion-dungeon td {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 8px;
+    padding: 3px 4px;
+    border-bottom: 0;
+  }
+  .fashion-exchange td::before,
+  .fashion-dungeon td::before {
+    content: attr(data-label);
+    color: var(--muted-foreground);
+    font-size: 11px;
+  }
+  .fashion-dungeon .fashion-col-chance {
+    width: 100%;
+  }
+}
 @media (max-width: 767px) {
   .fashion-page .search-area {
     padding: 16px 16px 12px;

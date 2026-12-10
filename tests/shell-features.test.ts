@@ -30,7 +30,7 @@ test("只带道具参数的旧链接仍进图鉴", () => {
 });
 
 test("没上线或不认识的 area 回首页，不进图鉴", () => {
-  assert.equal(area("area=damage"), "home");
+  assert.equal(area("area=tryOn"), "home");
   assert.equal(area("area=nonsense"), "home");
   assert.equal(area("area="), "home");
 });
@@ -41,7 +41,12 @@ test("全部功能：只列已上线功能，没有功能的分组不画", () =>
   assert.deepEqual(listed, onlineFeatures().map((feature) => feature.id));
   assert.ok(groups.every((group) => group.features.length > 0));
   assert.ok(listed.includes("bond"), "羁绊已上线，在「成长」组");
-  assert.ok(!listed.includes("damage"), "装扮单上线前不出入口");
+  const outfit = groups.find((group) => group.id === "outfit");
+  assert.deepEqual(
+    outfit?.features.map((feature) => feature.id),
+    ["beauty", "damage", "card", "mount", "motion", "weaponSkin", "footEffect"],
+    "装扮七类按固定顺序在「装扮」组",
+  );
 });
 
 test("功能 id 唯一，且就是 ?area= 的值", () => {

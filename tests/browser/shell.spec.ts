@@ -80,9 +80,9 @@ test.describe("首页", () => {
     await expect(page.locator("#home-card-bond")).toContainText(
       `${count(new Set(bond.collections.diplomacySupports.map((row) => row.personType)).size)} 位支援者`,
     );
-    // 装扮另外六类还没上线：没有入口，没有空分组。
-    for (const name of ["伤害数字", "个人名片", "坐骑", "动作美化", "武器皮肤", "脚底特效"])
-      await expect(page.getByRole("link", { name })).toHaveCount(0);
+    // 装扮七类都已上线：首页各一张卡（条数见 fashion.spec.ts）。
+    for (const id of ["beauty", "damage", "card", "mount", "motion", "weaponSkin", "footEffect"])
+      await expect(page.locator(`#home-card-${id}`)).toHaveCount(1);
     await expect(page.getByRole("heading", { name: "成长" })).toBeVisible();
     await expect(page.locator(".side-nav,.preview-toolbar")).toHaveCount(0);
     await expect(page.getByText("页面预览")).toHaveCount(0);
@@ -93,7 +93,7 @@ test.describe("首页", () => {
     await configureRoot(page);
     await page.goto("/");
     await expect(page.locator("#data-status")).toHaveText("—");
-    for (const id of ["items", "quests", "bond", "beauty"])
+    for (const id of ["items", "quests", "bond", "beauty", "damage", "card", "mount", "motion", "weaponSkin", "footEffect"])
       await expect(page.locator(`#home-card-${id} .feature-count`)).toHaveText("—");
     await expect(page.getByText("资料未接入")).toHaveCount(0);
   });
@@ -162,7 +162,7 @@ test.describe("路由", () => {
 
   test("没上线的 area 回首页；品牌回首页", async ({ page }) => {
     await mount(page);
-    await page.goto("/?area=damage");
+    await page.goto("/?area=tryOn");
     await expect(page.getByRole("heading", { name: "彩虹岛手札", level: 1 })).toBeVisible();
     await page.goto("/?area=items");
     await page.locator("#shell-brand").click();
