@@ -85,6 +85,16 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await open(page, BATTLE, "set");
     await expect(panel(page)).toHaveAttribute("data-tab", "set");
     await expect(page.getByTestId("set-name")).toHaveText("<套装名占位>");
+    // 上面是套名和成员，下面是件数｜效果
+    const [nameY, membersY, tableY] = await Promise.all([
+      page.getByTestId("set-name").boundingBox(),
+      page.locator(".set-members").boundingBox(),
+      page.locator(".set-table").boundingBox(),
+    ]);
+    expect(nameY!.y).toBeLessThan(membersY!.y);
+    expect(membersY!.y).toBeLessThan(tableY!.y);
+    await expect(panel(page)).not.toContainText("不相加");
+    await expect(panel(page)).not.toContainText("个位置");
     const pieces = await page
       .locator(".set-table tbody tr")
       .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.pieces));
@@ -141,6 +151,9 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     // 类型 54 的取消槽不列，表下写一句（标推断）
     await expect(page.locator('tr[data-effect="2"]')).toHaveCount(0);
     await expect(panel(page)).toContainText("用于取消");
+    // 没有使用后锁住的组：同组道具整块不画；表里没有说明句
+    await expect(page.getByTestId("cooldown-group")).toHaveCount(0);
+    await expect(panel(page)).not.toContainText("概率是效果槽");
   });
 
   test("强化：每条强化配方一张配方块，标题是目标道具；主件与材料分行，空项写「—」；下面有各级详情与试算入口", async ({ page }) => {
@@ -207,19 +220,34 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(page.locator(".special-upgrades").first()).not.toContainText("15000");
   });
 
-  test("获取方式：每类先列 3 条，其余「等 N 条」展开；读法待证标明", async ({ page }) => {
+  test("获取方式：组头是折叠按钮（标题｜N 项｜箭头），键盘可折叠展开；每类先列 3 条；行有图标；没有说明句和证据标签", async ({ page }) => {
     await mount(page, rules);
     await open(page, BATTLE, "sources");
     await expect(page.locator('[data-how="strengthen"] .source-row')).toHaveCount(1);
+    await expect(page.locator('[data-how="strengthen"] .recipe-block')).toHaveCount(1);
     await expect(page.locator('[data-how="openBox"] .source-row')).toHaveCount(3);
     await page.getByRole("button", { name: /开包等 1 条/ }).click();
     await expect(page.locator('[data-how="openBox"] .source-row')).toHaveCount(4);
-    await expect(page.locator('[data-how="mallShop"]')).toContainText("读法待证");
-    // 顺序：强化 → 开包 → 商城
-    const order = await page
-      .locator(".source-groups .rule-section h3")
-      .allTextContents();
-    expect(order).toEqual(["由上一阶强化", "开包", "商城"]);
+    // 顺序：强化 → 开包 → 商城；组头写「N 项」
+    expect(await page.locator(".source-group-title").allTextContents()).toEqual(["由上一阶强化", "开包", "商城"]);
+    expect(await page.locator(".source-group-count").allTextContents()).toEqual(["1 项", "4 项", "1 项"]);
+    // 开包行：「开启」后接带图标的礼包链接
+    const open0 = page.locator('[data-how="openBox"] .source-row').first();
+    await expect(open0).toContainText("开启");
+    await expect(open0.locator(".material-row .material-icon")).toHaveCount(1);
+    await expect(open0.locator("a[data-item-ref]")).toHaveCount(1);
+    // 组头 44 高；Enter 折叠、空格展开
+    const trigger = page.locator('[data-group="openBox"] .source-group-trigger');
+    expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator('[data-how="openBox"]')).toBeHidden();
+    await page.keyboard.press("Space");
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator('[data-how="openBox"]')).toBeVisible();
+    for (const word of ["待证", "读法", "只列得到", "不表示"]) await expect(panel(page)).not.toContainText(word);
   });
 
   test("材料：用材料行写「主件 → 成品」，数量跟在后面；主件不算材料；没有说明句和证据标签", async ({ page }) => {
@@ -274,4 +302,22 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(panel(page)).toContainText("没有记录；这不表示游戏里没有");
     await expect(page.locator(".set-members li")).toHaveCount(3);
   });
+});
+
+// 验收截图：J60_SHOTS=<目录> npx playwright test tests/browser/equip-tabs.spec.ts -g 截图
+test.describe("截图", () => {
+  test.skip(!process.env.J60_SHOTS, "只在需要截图时运行");
+  const dir = process.env.J60_SHOTS;
+  for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["mobile", { width: 390, height: 844 }]] as const) {
+    test(label, async ({ page }) => {
+      await page.setViewportSize(size);
+      await mount(page, buildEquipPackage(databaseSha256));
+      await open(page, BATTLE, "sources");
+      await expect(page.locator(".source-group")).not.toHaveCount(0);
+      await page.screenshot({ path: `${dir}/${label}-1-sources.png`, fullPage: true });
+      await open(page, BATTLE, "set");
+      await expect(page.getByTestId("set-name")).toBeVisible();
+      await page.screenshot({ path: `${dir}/${label}-2-set.png`, fullPage: true });
+    });
+  }
 });
