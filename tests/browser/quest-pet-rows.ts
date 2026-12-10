@@ -247,7 +247,7 @@ export const questPetRows: Rows = {
   ],
   spiritPetForms: [{ id: SPIRIT_ITEM, initialSpirit: 1500 }],
   itemUseEffects: [
-    { id: SPIRIT_ITEM, cooldownTenthsOfSecond: null, validityHours: 720, grantedSkills: [], effects: [], statedDurations: [] },
+    { id: SPIRIT_ITEM, cooldownTenthsOfSecond: null, cooldownGroupId: null, cooldownApplyGroupId: null, validityHours: 720, grantedSkills: [], effects: [], statedDurations: [] },
   ],
   spiritFood: [
     { id: PLAIN[0], spiritPerEffectiveFeeding: 1 },

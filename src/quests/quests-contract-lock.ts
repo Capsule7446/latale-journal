@@ -2,6 +2,6 @@
 // scripts/check-quests-contract.mjs fails CI when this file, contracts/quests-v1/LOCK.md and
 // contracts/quests-v1 drift apart.
 export const QUESTS_CONTRACT = {
-  sourceCommit: "af17074f53fa1def873dde7a7cfb671831253717",
-  sha256: "7094e14391d85f3ee5a5b0e8ea25f7260b7157406d0ef58fd4b4facd5f7d1429",
+  sourceCommit: "fd88f4c7c33239bdb20f6f8e473f81ec0747751a",
+  sha256: "ef467af3c3955e4c098e3c1bd7769b9558e5e11232f45fd8d0a3cd87dbb20e3b",
 } as const;

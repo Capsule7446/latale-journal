@@ -44,7 +44,15 @@ export const Text = define('Text', union(tag('present', { value: NonEmpty }), ta
 export const ItemRef = define('ItemRef', union(tag('resolved', { id: pos }), tag('missing', { id: pos }), tag('excluded', { id: Null }), tag('unknown', { id: Null })));
 export const ResolvedItem = define('ResolvedItem', tag('resolved', { id: pos }));
 export const QuestRefState = enm('resolved', 'missing');
-export const LevelBand = define('LevelBand', obj({ minLv: nonneg, maxLv: nonneg, isUlvRaw: nonneg }));
+// 活跃等级段的尺度（wiki-data#66，`_IsULV`，169 行 0 反例，证据 inferred）：0＝角色等级段（60～300），
+// 1＝超越等级段（0～10000，10000 表示不封顶）。原值之外的取值读不出，写 unknown／null；校验器核对与 isUlvRaw 一致。
+export const ULV_SCALE = { 0: 'level', 1: 'transcend' };
+export const LevelScale = define('LevelScale', union(
+  obj({ status: enm('inferred'), value: enm('level', 'transcend') }),
+  obj({ status: enm('unknown'), value: Null }),
+));
+// 同一任务可在两个尺度各有一行（如 24710123，共 22 个任务）：(minLv, maxLv) 在任务内不唯一，须连同 scale 一起看。
+export const LevelBand = define('LevelBand', obj({ minLv: nonneg, maxLv: nonneg, isUlvRaw: nonneg, scale: LevelScale }));
 
 // ---- 目标（R3：只放已证的 8 类；其余槽记入 unparsedSlots）--------------------------------------------------
 const slot4 = between(1, 4);

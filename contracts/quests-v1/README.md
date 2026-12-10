@@ -8,7 +8,7 @@
 2. **未知、缺失、零值分开。** 见下“状态词”。没有可靠资料的分区在包里是空集合或 `none`／`unconfigured`，页面整块隐藏，不显示“-”或“无限制”。
 3. **原文不改写。** 任务名、说明、地点文字、NPC 名原样保存；Wiki 定名只出现在大类标签与活跃种类标签，并带 `wiki-named` 来源。
 4. **任务与点数任务身份分开。** 觉醒1／觉醒2／超能点数是 `pointMissions`（AWAKEN_MISSION、ULTRA_MISSION 行），不是 QUEST，不与同名普通任务合并。
-5. **不暴露原表结构。** 字段按页面含义命名；少数原值（`isUlvRaw`、`activityValueRaw`、`randomWeightRaw`、`remoteFlag`、`cityNameRaw`、`probability`）标明“原值”，单位或语义未证，不换算。
+5. **不暴露原表结构。** 字段按页面含义命名；少数原值（`isUlvRaw`〔尺度另由 `scale` 给出〕、`activityValueRaw`、`randomWeightRaw`、`remoteFlag`、`cityNameRaw`、`probability`）标明“原值”，单位或语义未证，不换算。
 
 ## 文件与地址
 
@@ -73,11 +73,23 @@
 | --- | --- |
 | `number` | 章号／节号／活跃 `_Quest_Type`（16、17、18）等原值，没有则 `null` |
 | `label` | `text`（`source` 为 `game-text` 或 `wiki-named`）；`chapter_row_missing`；`unnamed`。职业等无名称的分组用 `classIds`，名称由其他资料包解析 |
-| `levelBand` | 活跃等级段：`minLv`、`maxLv`、`isUlvRaw`（`_IsULV` 语义未证，只给原值，不标“普通／超越”） |
+| `levelBand` | 活跃等级段：`minLv`、`maxLv`、`isUlvRaw`（`_IsULV` 原值，保留）、`scale`（尺度，见下“等级段尺度”） |
 | `members` | 阅读／链序的有序成员；同一分组内任务唯一，跨分组（如各职业共用的传奇任务）可重复 |
 | `members[].role` | `member`；二转直接后续 `followUp` |
 | `members[].activity` | 仅活跃：`title` 短标题（与任务名不同，两者都保留）、`activityValueRaw`、`randomWeightRaw`（权重只显示原值，不换算概率） |
 | `unresolvedQuestIds` | 目录断引用编号，升序 |
+
+**等级段尺度 `levelBand.scale`（J#73）**：`{ status, value }`，出现在目录的 `levelBand` 分组和 `activeChests` 的等级段，读法来自 wiki-data#66（`_IsULV`，169 行 0 反例，证据 `inferred`）。
+
+| `isUlvRaw` | `scale` | 含义 |
+| --- | --- | --- |
+| 0 | `{ "status": "inferred", "value": "level" }` | 角色等级段（60～300） |
+| 1 | `{ "status": "inferred", "value": "transcend" }` | 超越等级段（0～10000，10000 表示不封顶，原值） |
+| 其他 | `{ "status": "unknown", "value": null }` | 读不出，不猜 |
+
+- 校验器核对 `scale` 与 `isUlvRaw` 一致，不能自相矛盾；`minLv` 不超过 `maxLv`。
+- 协调裁决（2026-12-10）：`inferred` 且全量无反例，视同「证实」，页面可以写「超越」。`status` 只用来区分读出与读不出，页面不展示证据等级。
+- **同一任务可在两个尺度各有一行**（如 24710123，共 22 个任务）：`(minLv, maxLv)` 在任务内不唯一，成员与分组须连同 `scale` 一起区分，读取方不得以 `(minLv, maxLv)` 作键。
 
 支线「天衍来客」：节存在、章行缺失，分组 `kind=chapter`、`number=3`、`label.state=chapter_row_missing`，节挂在其下；不挂相邻章，不编章名。
 
