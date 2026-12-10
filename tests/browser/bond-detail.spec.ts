@@ -195,7 +195,8 @@ test.describe("羁绊支援者详情", () => {
     await expect(link).toHaveAttribute("href", /^\/\?item=\d+$/);
     await link.click();
     await expect(page).toHaveURL(/\/\?item=\d+$/);
-    await expect(dialog(page)).toHaveCount(0);
+    // J#57 起 ?item= 打开道具详情卡（也是对话框），所以只断言羁绊详情卡已关。
+    await expect(dialog(page).getByRole("heading", { name: "拉达特", level: 2 })).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/supporter=27/);
     await expect(dialog(page).getByRole("heading", { name: "拉达特", level: 2 })).toBeVisible();
