@@ -37,11 +37,22 @@ export type Row = {
   /** Fixed interface wording for the row. */
   label: string;
   pieces: Piece[];
-  /** Muted explanation beside the value (a reading that is not proven, a pairing, …). */
-  note?: string;
 };
 
-export type Section = { key: string; title: string; rows: Row[]; footnote?: string };
+export type Section = { key: string; title: string; rows: Row[] };
+
+/** Missing value in the template (epic #68 ruling 2): the dash, never prose. */
+export const DASH = "—";
+
+/** Whole numbers with thousands separators (经验、Ely); anything else stays as written. */
+export const thousands = (value: number | string) => {
+  const number = typeof value === "number" ? value : /^\d+$/.test(value.trim()) ? Number(value) : NaN;
+  return Number.isSafeInteger(number) ? number.toLocaleString("en-US") : String(value);
+};
+
+/** 「(x, y)」 of an NPC; an empty list (the NPC is known, its position is not) is 「—」. */
+export const positionsText = (positions: ReadonlyArray<{ x: number; y: number }>) =>
+  positions.length ? positions.map((at) => `(${at.x}, ${at.y})`).join("、") : DASH;
 
 const present = (text: Text | undefined) =>
   text?.state === "present" && text.value.trim() !== "" ? text.value : null;
@@ -87,7 +98,6 @@ export function basicSection(
           `${place.kind} · ${levelBandText(place.levelBand)} · 活跃值 ${place.activityValueRaw} · 随机权重 ${place.randomWeightRaw}`,
         ),
       ],
-      note: "权重是原值，不换算成概率",
     });
     if (place.title !== quest.name)
       rows.push({ label: "活跃短标题", pieces: [plain(place.title)] });
@@ -112,11 +122,7 @@ export function conditionRows(conditions: Conditions, lookup: Lookup): Row[] {
   if (conditions.rank.state === "range") {
     const text = range(conditions.rank.min, conditions.rank.max, "");
     if (text)
-      rows.push({
-        label: "级别",
-        pieces: [plain(text)],
-        note: "读法待证，与等级分开",
-      });
+      rows.push({ label: "级别", pieces: [plain(text)] });
   }
   if (conditions.transcend1.state === "required")
     rows.push({ label: "超越Ⅰ等级", pieces: [plain(String(conditions.transcend1.value))] });
@@ -128,12 +134,7 @@ export function conditionRows(conditions: Conditions, lookup: Lookup): Row[] {
       const ids = group.classIds.join("、");
       return name ? `${name}（职业编号 ${ids}）` : `职业编号 ${ids}`;
     });
-    if (groups.length)
-      rows.push({
-        label: "职业",
-        pieces: groups.map(plain),
-        note: groups.length > 1 ? "满足其中任一组" : undefined,
-      });
+    if (groups.length) rows.push({ label: "职业", pieces: groups.map(plain) });
   }
   if (conditions.familyLevel.state === "range") {
     const text = range(conditions.familyLevel.min, conditions.familyLevel.max, "Lv");
@@ -168,13 +169,19 @@ export function giverRows(giver: QuestsRow["giver"]): Row[] {
   if (place) rows.push({ label: "领取地点", pieces: [plain(place)] });
   // Candidate NPCs are listed one by one (never merged by name); a name equal to the printed
   // text adds nothing but its number, a different name is shown next to the text.
-  if (giver.candidates.length)
+  if (giver.candidates.length) {
     rows.push({
       label: "领取 NPC",
       pieces: giver.candidates.map((npc) =>
         plain(npc.name ? `${npc.name}（NPC #${npc.npcId}）` : `NPC #${npc.npcId}`),
       ),
     });
+    // 评审记录第三十四节：坐标紧跟在 NPC 行后；候选 NPC 一一对应，没有坐标写「—」。
+    rows.push({
+      label: "领取坐标",
+      pieces: giver.candidates.map((npc) => plain(positionsText(npc.positions))),
+    });
+  }
   return rows;
 }
 
@@ -233,15 +240,8 @@ export function goalsSection(quest: QuestsRow, lookup: Lookup): Section | null {
   const rows: Row[] = goals.items.map((goal) => ({
     label: GOAL_LABEL[goal.kind],
     pieces: [goalText(goal, lookup)],
-    note: goal.kind === "completeQuest" ? "完成该任务" : undefined,
   }));
-  return {
-    key: "goals",
-    title: "完成目标",
-    rows,
-    footnote:
-      goals.completeness === "partial" ? "部分目标暂无法完整解析，上面只列出已解析的目标。" : undefined,
-  };
+  return { key: "goals", title: "完成目标", rows };
 }
 
 /* ---------------- 提交消耗 ---------------- */
@@ -251,31 +251,18 @@ export function consumptionSection(quest: QuestsRow, lookup: Lookup): Section | 
   for (const entry of quest.consumption) {
     const piece = itemPiece(entry.item, entry.count, lookup);
     if (!piece) continue;
-    rows.push({
-      label: "提交",
-      pieces: [piece],
-      note:
-        entry.pairedGoalSlot !== null
-          ? `与完成目标第 ${entry.pairedGoalSlot} 项是同一道具、同数量`
-          : undefined,
-    });
+    rows.push({ label: "提交", pieces: [piece] });
   }
   return rows.length ? { key: "consumption", title: "提交消耗", rows } : null;
 }
 
 /* ---------------- 相关副本 ---------------- */
 
-const BASIS_TEXT = {
-  targetMonsterConfigured: "目标怪物在该副本刷怪里",
-  requiredItemKnownDrop: "所需道具是该副本怪物的任务掉落",
-} as const;
-
 export function dungeonsSection(quest: QuestsRow): Section | null {
   // An empty list only means no evidence path: it is not "unrelated to dungeons".
   const rows: Row[] = quest.dungeons.map((dungeon) => ({
     label: "副本",
     pieces: [plain(dungeon.name)],
-    note: dungeon.basis.map((basis) => BASIS_TEXT[basis]).join("；"),
   }));
   return rows.length ? { key: "dungeons", title: "相关副本", rows } : null;
 }
@@ -289,7 +276,7 @@ export function submissionSection(quest: QuestsRow): Section | null {
   if (text) rows.push({ label: "提交", pieces: [plain(text)] });
   const place = present(submission.place);
   if (place) rows.push({ label: "提交地点", pieces: [plain(place)] });
-  if (submission.npc.state === "resolved")
+  if (submission.npc.state === "resolved") {
     rows.push({
       label: "提交 NPC",
       pieces: [
@@ -300,19 +287,16 @@ export function submissionSection(quest: QuestsRow): Section | null {
         ),
       ],
     });
-  else if (submission.npc.state === "missing")
+    rows.push({ label: "提交坐标", pieces: [plain(positionsText(submission.npc.positions))] });
+  } else if (submission.npc.state === "missing")
+    // The NPC is named by number only; there is no definition, hence no coordinates to show.
     rows.push({
       label: "提交 NPC",
       pieces: [plain(`NPC #${submission.npc.id}`)],
-      note: "资料里没有该 NPC 的定义",
     });
-  // `_Complete_Remote` only proves a configuration flag, not how the game executes it.
+  // `_Complete_Remote` only proves a configuration flag: shown as the raw value.
   if (submission.remoteFlag === 1)
-    rows.push({
-      label: "远程提交标记",
-      pieces: [plain("1")],
-      note: "资料中的配置原值，不代表游戏端的执行方式",
-    });
+    rows.push({ label: "远程提交标记", pieces: [plain("1")] });
   return rows.length ? { key: "submission", title: "提交方式", rows } : null;
 }
 
@@ -334,38 +318,30 @@ export function rewardTiers(quest: QuestsRow, lookup: Lookup): TierView[] {
       return { rank: tier.rank, rewardId: tier.rewardId, state: "missing", rows: [] };
     const rows: Row[] = [];
     if (tier.experience !== null)
-      rows.push({ label: "经验", pieces: [plain(tier.experience)] });
-    if (tier.ely !== null)
-      rows.push({ label: "Ely", pieces: [plain(tier.ely.toLocaleString("zh-CN"))] });
+      rows.push({ label: "经验", pieces: [plain(thousands(tier.experience))] });
+    if (tier.ely !== null) rows.push({ label: "Ely", pieces: [plain(thousands(tier.ely))] });
     const items = tier.items.flatMap((entry) => itemPiece(entry.item, entry.count, lookup) ?? []);
     if (items.length) rows.push({ label: "道具", pieces: items });
     if (tier.probability !== null)
-      rows.push({
-        label: "机率原值",
-        pieces: [plain(String(tier.probability))],
-        note: "单位未证，不换算成百分比",
-      });
+      rows.push({ label: "机率原值", pieces: [plain(String(tier.probability))] });
     return { rank: tier.rank, rewardId: tier.rewardId, state: "resolved", rows };
   });
 }
 
 /* ---------------- 直接后续 ---------------- */
 
+/** 直接后续只写名称和编号，不写来源（来源属于证据说明）。 */
 export type SuccessorView = {
   questId: number;
   name: string | null;
   linkable: boolean;
-  sources: string[];
 };
-
-const SOURCE_TEXT = { prerequisite: "前置关系", explicitNext: "显式后续" } as const;
 
 export function successorViews(quest: QuestsRow, lookup: Lookup): SuccessorView[] {
   return quest.successors.map((next) => ({
     questId: next.questId,
     name: next.state === "resolved" ? (lookup.questName(next.questId) ?? null) : null,
     linkable: next.state === "resolved" && lookup.questName(next.questId) !== undefined,
-    sources: next.sources.map((source) => SOURCE_TEXT[source]),
   }));
 }
 
