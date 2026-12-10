@@ -1,10 +1,10 @@
 # reading-rules-v1 契约锁
 
-供 `latale-wiki-data` 锁版本（wiki-data#42、#43、#46、#50、#51、#57 的统一重导；J#50 起另有 wiki-data#61～#65）。身份算法与文件清单见 [README](README.md)「R3 修订」的「契约身份」：13 个文件，不含 `samples.mjs`，也不含本文件（记录身份本身，含它会自引用）。
+供 `latale-wiki-data` 锁版本（wiki-data#42、#43、#46、#50、#51、#57 的统一重导；J#50 起另有 wiki-data#61～#65，J#95 起另有清单计数导出）。身份算法与文件清单见 [README](README.md)「R3 修订」的「契约身份」：13 个文件，不含 `samples.mjs`，也不含本文件（记录身份本身，含它会自引用）。
 
 - 格式入口：`reading-rules-v1`
-- 契约内容身份：`8c898be90ac4e95291c159146aa1dff3b4f967f49e9bc1cf3de97f09a39cd827`
-- 契约提交：`212767b611befde44db3281b7797ea14bdd46d90`
+- 契约内容身份：`0efbe0b3def86167042bb4fc5867e09c61b2935fcde4bab6a8e639b3059a993b`
+- 契约提交：`a3918c6d46994838871203dddfd7510d7cdbeed2`
 
 ## 使用方式
 
@@ -14,4 +14,4 @@
 
 ## 状态
 
-本锁对应 journal#87（README 计数与样本说明修正：冷却组无组计数 612、第二冷却槽 `_CoolTimeApplyID2` 的 1 件非零、180190104 样本的 1／365 要求行、要求槽 `_Value2` 空串按 0 读），在 J#72 锁（提交 `b38a1be`、身份 `3f4914a7…ed2`）之上**只改说明文字与描述符注释，schema 与类型不变**，内容身份因此变化。提交来自分支 `feature/static-items/j87-contract-notes`；合并用快进，提交号不会变。若合入 `epic/static-items` 时改成 squash 或变基，或契约文件再有任何改动，须重新锁定。wiki-data 的重锁另派。
+本锁对应 journal#95（资料包清单新增装扮六类「列出款数」`listedCounts`，口径见 README「J#95 修订」），在 J#87 锁（提交 `212767b`、身份 `8c898be9…827`）之上**改了清单结构与 `versionInput`**：旧清单缺该字段过不了校验，`dataVersion` 计算也变，wiki-data 须重锁后重导（与 wiki-data#78 合并为一次）。提交来自分支 `feature/static-items/j95-manifest-counts-contract`；合并用快进，提交号不会变。若合入 `epic/static-items` 时改成 squash 或变基，或契约文件再有任何改动，须重新锁定。若 J#97（`panelStrings` 三个标签）先合入，本分支须先合并最新 epic、解决 README／LOCK 冲突并重新锁定。
