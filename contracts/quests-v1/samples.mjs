@@ -85,12 +85,12 @@ const catalogs = [
   { id: 4, groups: [group({ kind: 'chain', members: [member(128201050), member(128201051), member(128201052, { role: 'followUp' })] })] },
   { id: 7, groups: [group({ kind: 'class', classIds: [82], children: [leaf({ kind: 'legendChapter', number: 1, label: label('样例·章节'), members: [member(154001001)], unresolvedQuestIds: [154001035] })] })] },
   { id: 15, groups: [group({ kind: 'activityKind', number: 16, label: { state: 'text', value: '样例·活跃种类', source: 'wiki-named' }, children: [
-    leaf({ kind: 'levelBand', levelBand: { minLv: 60, maxLv: 100, isUlvRaw: 0 }, members: [member(241001045, { activity: { title: '样例·短标题', activityValueRaw: 200, randomWeightRaw: 20 } })] })] })] },
+    leaf({ kind: 'levelBand', levelBand: { minLv: 60, maxLv: 100, isUlvRaw: 0, scale: { status: 'inferred', value: 'level' } }, members: [member(241001045, { activity: { title: '样例·短标题', activityValueRaw: 200, randomWeightRaw: 20 } })] })] })] },
 ];
 const chains = [{ id: 1, nodes: [128201050, 128201051, 128201052], edges: [
   { from: 128201050, to: 128201051, sources: ['prerequisite'] }, { from: 128201051, to: 128201052, sources: ['prerequisite', 'explicitNext'] }] }];
 const items = [{ id: 1001, name: '样例·道具甲' }, { id: 1002, name: '样例·道具乙' }, { id: 1003, name: '样例·道具丙' }];
-const activeChests = [{ id: 1, levelBand: { minLv: 60, maxLv: 100, isUlvRaw: 0 }, boxes: [50, 100, 150, 200].map(threshold => ({
+const activeChests = [{ id: 1, levelBand: { minLv: 60, maxLv: 100, isUlvRaw: 0, scale: { status: 'inferred', value: 'level' } }, boxes: [50, 100, 150, 200].map(threshold => ({
   threshold, items: threshold === 150 ? [{ slot: 1, item: resolved(1002), count: 1 }, { slot: 2, item: resolved(1003), count: 5 }] : [],
   experience: threshold === 150 ? '13500000' : null, ely: threshold === 150 ? 375000 : null, familyPoints: threshold === 150 ? 20000 : null })) }];
 
@@ -124,6 +124,14 @@ export const validVariants = [
   { collection: 'quests', why: '经验为 0 与经验为空分开', row: withQuest(q => { q.rewards.tiers[0].experience = '0'; q.rewards.tiers[0].ely = 0; }) },
   { collection: 'quests', why: '道具槽未知（编号 0 却有数量）', row: withQuest(q => { q.acquisition = [{ slot: 1, item: { state: 'unknown', id: null }, count: 1 }]; }) },
   { collection: 'quests', why: '概率原值缺省为 null（0 不展示）', row: withQuest(q => { q.rewards.tiers[0].probability = null; }) },
+  { collection: 'catalogs', why: '同一任务在两个尺度各有一行：(minLv, maxLv) 相同、scale 不同的等级段并存，成员不假定等级范围唯一', row: { ...clone(catalogs.find(c => c.id === 15)), groups: [group({ kind: 'activityKind', number: 16, label: { state: 'text', value: '样例·活跃种类', source: 'wiki-named' }, children: [
+    leaf({ kind: 'levelBand', levelBand: { minLv: 60, maxLv: 100, isUlvRaw: 0, scale: { status: 'inferred', value: 'level' } }, members: [member(241001045, { activity: { title: '样例·短标题', activityValueRaw: 200, randomWeightRaw: 20 } })] }),
+    leaf({ kind: 'levelBand', levelBand: { minLv: 60, maxLv: 100, isUlvRaw: 1, scale: { status: 'inferred', value: 'transcend' } }, members: [member(241001045, { activity: { title: '样例·短标题', activityValueRaw: 200, randomWeightRaw: 20 } })] })] })] } },
+  { collection: 'catalogs', why: '超越等级段不封顶：maxLv 10000（原值）', row: { ...clone(catalogs.find(c => c.id === 15)), groups: [group({ kind: 'activityKind', number: 16, label: { state: 'text', value: '样例·活跃种类', source: 'wiki-named' }, children: [
+    leaf({ kind: 'levelBand', levelBand: { minLv: 0, maxLv: 10000, isUlvRaw: 1, scale: { status: 'inferred', value: 'transcend' } }, members: [member(241001045, { activity: { title: '样例·短标题', activityValueRaw: 200, randomWeightRaw: 20 } })] })] })] } },
+  { collection: 'catalogs', why: 'isUlvRaw 读不出（0／1 之外）：scale 为 unknown／null，不猜', row: { ...clone(catalogs.find(c => c.id === 15)), groups: [group({ kind: 'activityKind', number: 16, label: { state: 'text', value: '样例·活跃种类', source: 'wiki-named' }, children: [
+    leaf({ kind: 'levelBand', levelBand: { minLv: 60, maxLv: 100, isUlvRaw: 2, scale: { status: 'unknown', value: null } }, members: [member(241001045, { activity: { title: '样例·短标题', activityValueRaw: 200, randomWeightRaw: 20 } })] })] })] } },
+  { collection: 'activeChests', why: '超越等级段的宝箱：scale 为 transcend', row: { ...clone(activeChests[0]), id: 2, levelBand: { minLv: 0, maxLv: 10000, isUlvRaw: 1, scale: { status: 'inferred', value: 'transcend' } } } },
   { collection: 'quests', why: '提交 NPC 已解析、一处摆放', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 194001050, name: '样例·NPC乙', positions: [{ x: 640, y: 1355 }] }; }) },
   { collection: 'quests', why: '提交 NPC 已解析、没有摆放：空数组（页面写“—”）', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 24710002, name: null, positions: [] }; }) },
   { collection: 'quests', why: '提交 NPC 已解析、多处摆放', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 103, name: '样例·NPC', positions: [{ x: 120, y: 480 }, { x: 2210, y: 365 }] }; }) },
@@ -150,6 +158,15 @@ export const invalidSamples = [
   { collection: 'quests', why: '地点只放原文字，不含地图名', row: withQuest(q => { q.giver.place = { state: 'present', value: '样例', mapName: '样例·地图' }; }) },
   { collection: 'quests', why: '领取候选 NPC 按编号升序、不合并', row: withQuest(q => { q.giver.candidates.reverse(); }) },
   { collection: 'quests', why: '候选 NPC 字段是 npcId／name，不是原表列', row: withQuest(q => { q.giver.candidates[0] = { npc_id: 103, name: 'x' }; }) },
+  { collection: 'activeChests', why: '等级段必须带 scale', row: (() => { const r = clone(activeChests[0]); delete r.levelBand.scale; return r; })() },
+  { collection: 'activeChests', why: 'scale 的 inferred 必须有取值，不能是 null', row: (() => { const r = clone(activeChests[0]); r.levelBand.scale = { status: 'inferred', value: null }; return r; })() },
+  { collection: 'activeChests', why: 'scale 的 unknown 不带取值', row: (() => { const r = clone(activeChests[0]); r.levelBand.scale = { status: 'unknown', value: 'level' }; return r; })() },
+  { collection: 'activeChests', why: 'scale 取值只有 level／transcend，不写“普通”', row: (() => { const r = clone(activeChests[0]); r.levelBand.scale = { status: 'inferred', value: 'normal' }; return r; })() },
+  { collection: 'activeChests', why: 'scale 必须与 isUlvRaw 一致：0 是 level，不能标 transcend', row: (() => { const r = clone(activeChests[0]); r.levelBand.scale = { status: 'inferred', value: 'transcend' }; return r; })() },
+  { collection: 'activeChests', why: 'isUlvRaw 为 1 却标 unknown：已能读出就不写未知', row: (() => { const r = clone(activeChests[0]); r.levelBand.isUlvRaw = 1; r.levelBand.scale = { status: 'unknown', value: null }; return r; })() },
+  { collection: 'activeChests', why: 'isUlvRaw 为 2 读不出，不能猜成 level', row: (() => { const r = clone(activeChests[0]); r.levelBand.isUlvRaw = 2; return r; })() },
+  { collection: 'activeChests', why: '等级段下限不超过上限', row: (() => { const r = clone(activeChests[0]); r.levelBand.minLv = 101; return r; })() },
+  { collection: 'catalogs', why: '目录等级段同样必须与 isUlvRaw 一致', row: { ...clone(catalogs.find(c => c.id === 15)), groups: [group({ kind: 'activityKind', number: 16, label: { state: 'text', value: '样例·活跃种类', source: 'wiki-named' }, children: [leaf({ kind: 'levelBand', levelBand: { minLv: 60, maxLv: 100, isUlvRaw: 1, scale: { status: 'inferred', value: 'level' } }, members: [member(241001045, { activity: { title: 'x', activityValueRaw: 1, randomWeightRaw: 1 } })] })] })] } },
   { collection: 'quests', why: '领取候选必须带 positions（没有摆放写空数组，不省略）', row: withQuest(q => { delete q.giver.candidates[0].positions; }) },
   { collection: 'quests', why: '领取候选摆放不带地图名（只有 x／y）', row: withQuest(q => { q.giver.candidates[0].positions[0].mapName = '样例·地图'; }) },
   { collection: 'quests', why: '坐标未知不写 null：没有摆放用空数组', row: withQuest(q => { q.giver.candidates[0].positions = [{ x: null, y: null }]; }) },

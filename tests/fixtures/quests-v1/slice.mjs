@@ -5,6 +5,8 @@
 // J#49 transition: the rows now in rows.json predate the producer's NPC `positions` export (wiki-data#60), so
 // every candidate and resolved submission NPC carries `positions: []` as a mechanical placeholder, NOT a real
 // "no placement" fact; source.contractSha256/contractCommit were moved to the J#49 lock by hand for the same reason.
+// J#73 transition: every levelBand in rows.json gained `scale`, derived mechanically from its own `isUlvRaw`
+// (0 → inferred/level, 1 → inferred/transcend) per the contract rule; no new game fact was added.
 // Re-run this program on a package exported after wiki-data#60 to replace them.
 // The subset is NOT a producer package: package.ts repackages it with scope producer-test-subset.
 import assert from "node:assert/strict";
