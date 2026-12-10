@@ -8,9 +8,11 @@ import {
   qualityColorCss,
   stateColorCss,
   qualityText,
-  requirementLines,
+  infoRows,
+  limitText,
+  requirementText,
   setLine,
-  stateParts,
+  stateLines,
   tierPieces,
   typeKindLabel,
 } from "../src/item-show/format.ts";
@@ -20,6 +22,7 @@ import {
   display,
   displayRow,
 } from "./fixtures/reading-rules-v1/display.ts";
+import type { RequirementRow } from "../src/item-show/format.ts";
 import { RULES_PREFIX, contractSha256 } from "./fixtures/reading-rules-v1/package.ts";
 
 const template = (type: number) =>
@@ -89,51 +92,145 @@ test("未识别的套装效果类型保留原值，不当成属性", () => {
   });
 });
 
-test("要求：有要求写值，没有要求不出现，未知单独写未知", () => {
-  const umbrella = displayRow("itemDisplayPanels", 84905009)!;
-  assert.deepEqual(requirementLines(umbrella.requirements), [
-    { key: "classes", label: "职业", state: "required", classIds: [75] },
-    { key: "level", label: "等级", state: "required", text: "300" },
-    { key: "transcendII", label: "超越Ⅱ", state: "required", text: "0.01" },
+const panelStrings = () => displayRow("panelStrings", 1)!;
+const panel = (id: number) => displayRow("itemDisplayPanels", id)!;
+/** Requirement rows of a panel as the page draws them: slot order, null rows dropped. */
+const drawn = (id: number) => {
+  const { requirements } = panel(id);
+  return requirements.rows.flatMap((row) => {
+    const text = requirementText(row, {
+      strings: panelStrings(),
+      classIds: requirements.classes.state === "required" ? requirements.classes.value : null,
+      paragonName:
+        requirements.transcendII.state === "required" ? requirements.transcendII.value : null,
+    });
+    return text ? [text] : [];
+  });
+};
+const row = (
+  type: number,
+  code: number,
+  label: RequirementRow["label"],
+  value: Partial<RequirementRow["value"]> = {},
+): RequirementRow => ({
+  slot: 1,
+  type,
+  code,
+  label,
+  value: { value1: 0, value2: 0, range: null, ...value },
+});
+const context = { strings: undefined as ReturnType<typeof panelStrings> | undefined, classIds: null, paragonName: null };
+
+test("要求行按槽序、用客户端原文模板：84905009 类型、限制级别 ▲、超越2 等级名称 ▲", () => {
+  assert.deepEqual(drawn(84905009), [
+    { kind: "classes", before: "类型：", after: "", classIds: [75] },
+    { kind: "text", text: "限制级别：300 ▲" },
+    { kind: "text", text: "所需超越2等级：SLv.0.01 ▲" },
   ]);
-  const none = { state: "none", value: null } as const;
-  const unknown = { state: "unknown", value: null } as const;
+});
+
+test("限制级别有上限：22224061 写「40 ▲ ~ 60 ▼」；只有下限只写 ▲；只有上限只写 ▼", () => {
+  assert.deepEqual(drawn(22224061), [{ kind: "text", text: "限制级别：40 ▲ ~ 60 ▼" }]);
+  const limits = panelStrings().limits;
+  assert.equal(limitText({ min: 1, max: null }, limits), "1 ▲");
+  assert.equal(limitText({ min: 0, max: 5 }, limits), "5 ▼");
+  assert.equal(limitText({ min: 40, max: 60 }, limits), "40 ▲ ~ 60 ▼");
+  // 字串读不出就写「—」，不自拟。
+  assert.equal(limitText({ min: 1, max: null }, undefined), "—");
+  assert.equal(limitText({ min: 1, max: 2 }, { ...limits, between: null }), "—");
+});
+
+test("超越等级：小于 10000 写「所需超越等级: Lv.N ▲」；10000 起是超越2，取名称，没有名称写「—」", () => {
+  const ok = (value: string) => ({ status: "ok", value }) as const;
+  const strings = panelStrings();
   assert.deepEqual(
-    requirementLines({ classes: none, level: unknown, transcendI: none, transcendII: none, rows: [] }),
-    [{ key: "level", label: "等级", state: "unknown" }],
+    requirementText(row(1, 578, ok("所需超越等级: Lv.%s"), { value1: 1500, range: { min: 1500, max: null } }), { ...context, strings }),
+    { kind: "text", text: "所需超越等级: Lv.1500 ▲" },
+  );
+  const paragon = row(1, 578, ok("所需超越2等级：SLv.%s"), { value1: 13000, range: { min: 13000, max: null } });
+  assert.deepEqual(requirementText(paragon, { ...context, strings, paragonName: "12.50" }), {
+    kind: "text",
+    text: "所需超越2等级：SLv.12.50 ▲", // 名称原样，不去尾零
+  });
+  assert.deepEqual(requirementText(paragon, { ...context, strings }), {
+    kind: "text",
+    text: "所需超越2等级：SLv.—",
+  });
+});
+
+test("不画的行与缺资料：notDrawn、unknown、noText 不画；含义未证的占位写「—」", () => {
+  const strings = panelStrings();
+  const withStrings = { ...context, strings };
+  assert.equal(requirementText(row(14, 1, { status: "notDrawn", value: null }), withStrings), null);
+  assert.equal(requirementText(row(1, 1, { status: "unknown", value: null }), withStrings), null);
+  // 游戏会画、名称表没文字：只有「—」没有标签的行没有信息，不画。
+  assert.equal(requirementText(row(5, 2, { status: "noText", value: null }), withStrings), null);
+  // 技能等级、任务完成数、性别：占位含义没有证实，不从数字推名称。
+  assert.deepEqual(
+    requirementText(row(3, 2, { status: "ok", value: "所需技能等级：%s %d级" }, { value1: 9791103 }), withStrings),
+    { kind: "text", text: "所需技能等级：— —级" },
+  );
+  assert.deepEqual(
+    requirementText(row(1, 2, { status: "ok", value: "性别限制：%s" }, { value1: 1 }), withStrings),
+    { kind: "text", text: "性别限制：—" },
+  );
+  // 类型行没有职业资料：写「—」。
+  assert.deepEqual(
+    requirementText(row(1, 1, { status: "ok", value: "类型：%s" }, { value1: 75 }), withStrings),
+    { kind: "text", text: "类型：—" },
   );
 });
 
-test("四状态灰字一行：可拍卖写分类，否则写不能拍卖，未知不写成否", () => {
-  assert.deepEqual(
-    stateParts(
-      { trade: "forbidden", storage: "forbidden", breakdown: "forbidden", auction: "forbidden" },
-      null,
-    ),
-    ["不可交易", "不可存仓", "不可破坏", "不能拍卖"],
+test("耐久度写范围、属性强化最高等级、可封印次数；不画已觉醒与时限；未证的行不画", () => {
+  assert.deepEqual(infoRows(panel(84905009), panelStrings()), [
+    { key: "durability", text: "强化耐久度：200 ~ 250" },
+    { key: "enhanceMax", text: "属性强化最高等级：22" },
+    { key: "seal", text: "可封印次数：2次" },
+  ]);
+  // 画耐久度行但记录没有范围：写「—」；notDrawn 的最高等级、noRecord 的封印不画。
+  assert.deepEqual(infoRows(panel(162300006), panelStrings()), [
+    { key: "durability", text: "强化耐久度：—" },
+    { key: "enhanceMax", text: "属性强化最高等级：6" },
+  ]);
+  assert.deepEqual(infoRows(panel(51000644), panelStrings()), []);
+  const unknown = { ...panel(84905009), durability: { row: "unknown", range: { status: "unknown", value: null } } } as ReturnType<typeof panel>;
+  assert.equal(infoRows(unknown, panelStrings()).some((entry) => entry.key === "durability"), false);
+  // 定值：不写成「n ~ n」。
+  const fixed = { ...panel(84905009), durability: { row: "drawn", range: { status: "inferred", value: { min: 200, max: 200 } } } } as ReturnType<typeof panel>;
+  assert.equal(infoRows(fixed, panelStrings())[0]!.text, "强化耐久度：200");
+});
+
+test("四状态两行：交易、破坏、存仓一行，拍卖一行（只写大类）；措辞取 panelStrings", () => {
+  const strings = panelStrings();
+  const lines = (id: number) => {
+    const row = panel(id);
+    const { permissions, auction } = stateLines(row.statuses, row.auctionCategory, strings);
+    return { permissions: permissions.map((slot) => slot.text), auction: auction?.text };
+  };
+  assert.deepEqual(lines(84905009), {
+    permissions: ["不能交易", "可以破坏", "不能存仓"],
+    auction: "不能拍卖",
+  });
+  // 180190104：可拍卖，只写大类「综合」，不带小类。
+  assert.deepEqual(lines(180190104), {
+    permissions: ["可以交易", "可以破坏", "可以存仓"],
+    auction: "拍卖分类：综合",
+  });
+  // 未知的状态不画，不写成「否」；字串读不出写「—」。
+  const unknown = stateLines(
+    { trade: "unknown", storage: "allowed", breakdown: "unknown", auction: "unknown" },
+    null,
+    strings,
   );
-  assert.deepEqual(
-    stateParts(
-      { trade: "allowed", storage: "allowed", breakdown: "allowed", auction: "allowed" },
-      { majorId: 1, majorName: "大类名", minorId: 2, minorName: "小类名" },
-    ),
-    ["可以交易", "可以存仓", "可以破坏", "拍卖分类：大类名 > 小类名"],
+  assert.deepEqual(unknown.permissions.map((slot) => slot.text), ["可以存仓"]);
+  assert.equal(unknown.auction, null);
+  const noStrings = stateLines(
+    { trade: "allowed", storage: "forbidden", breakdown: "allowed", auction: "allowed" },
+    { majorId: 7, majorName: null, minorId: 9, minorName: null },
+    undefined,
   );
-  assert.deepEqual(
-    stateParts(
-      { trade: "unknown", storage: "allowed", breakdown: "unknown", auction: "unknown" },
-      null,
-    ),
-    ["交易未知", "可以存仓", "破坏未知", "拍卖未知"],
-  );
-  // Names missing from the package stay visible as ids.
-  assert.equal(
-    stateParts(
-      { trade: "allowed", storage: "allowed", breakdown: "allowed", auction: "allowed" },
-      { majorId: 7, majorName: null, minorId: 9, minorName: null },
-    ).at(-1),
-    "拍卖分类：大类 7 > 小类 9",
-  );
+  assert.deepEqual(noStrings.permissions.map((slot) => slot.text), ["—", "—", "—"]);
+  assert.equal(noStrings.auction!.text, "—");
 });
 
 test("名称颜色、[类型 - 种类]、品质", () => {
