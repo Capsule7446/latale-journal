@@ -23,7 +23,10 @@ assert(root && database, "usage: --wiki-data <repo root> --database <sqlite> [--
 const out = path.resolve(
   option("--out") ?? fileURLToPath(new URL("display-rows.json", import.meta.url)),
 );
-const PANEL_ITEM = 51000644;
+// Acceptance items that are not in the items-v1 fixture: 51000644 (set), 22224061 (限制级别
+// 40～60), 180190104 (无要求行，品质 1). Only their rule rows are copied; tests key them to
+// fixture items where the page needs an item record.
+const PANEL_ITEMS = [51000644, 22224061, 180190104];
 const fixtureDocument = new URL("../items-v1/", import.meta.url);
 const current = JSON.parse(readFileSync(new URL("current.json", fixtureDocument), "utf8"));
 const manifestUrl = new URL(current.manifest.path, fixtureDocument);
@@ -31,7 +34,7 @@ const manifest = JSON.parse(readFileSync(manifestUrl, "utf8"));
 const itemsDocument = JSON.parse(
   readFileSync(new URL(manifest.items.path, manifestUrl), "utf8"),
 );
-const ids = [...new Set([...itemsDocument.items.map((item) => Number(item.id)), PANEL_ITEM])];
+const ids = [...new Set([...itemsDocument.items.map((item) => Number(item.id)), ...PANEL_ITEMS])];
 
 const projector = (name) =>
   import(pathToFileURL(path.join(root, "src", "reading-export", name)).href);
@@ -51,6 +54,9 @@ const collections = {
   equipmentStatFormats: [],
   growthEffects: [],
   classes: [],
+  // Global rows (id is always 1): fixed panel colours and client strings (J#53).
+  panelColors: [],
+  panelStrings: [],
 };
 const taken = Object.fromEntries(Object.keys(collections).map((name) => [name, new Set()]));
 const take = (name, id) => {
@@ -60,6 +66,8 @@ const take = (name, id) => {
   taken[name].add(id);
   collections[name].push(row);
 };
+take("panelColors", 1);
+take("panelStrings", 1);
 for (const id of ids) {
   const panel = find("itemDisplayPanels", id);
   assert(panel, `item ${id} has no display panel`);
@@ -111,7 +119,7 @@ writeFileSync(
       databaseSha256: hash,
       producer: "latale-wiki-data epic/static-items src/reading-export display-panels, economy, growth projectors, run directly",
     },
-    scope: `subset: rows for ${ids.length} items (the items-v1 fixture items and ${PANEL_ITEM}) and the effect, stat-format, class and set rows they reference`,
+    scope: `subset: rows for ${ids.length} items (the items-v1 fixture items and ${PANEL_ITEMS.join("、")}), the global panelColors／panelStrings rows, and the effect, stat-format, class and set rows they reference`,
     items: ids,
     collections,
   }) + "\n",
