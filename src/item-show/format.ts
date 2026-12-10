@@ -166,34 +166,36 @@ export function requirementText(
 
 /**
  * Info rows under the requirements, in the client's order: 强化耐久度, 属性强化最高等级,
- * 可封印次数. Their wording is the client's (#42 gives it; `panelStrings` does not export these
- * three yet, so they are fixed here and should move to the package when it carries them).
+ * 可封印次数. The whole line is the client template of `panelStrings.info` ("强化耐久度：%d",
+ * "可封印次数: %d次"; punctuation is the client's, not unified), with `%d` replaced by the value.
+ * A template the package could not read (`null`, or no `panelStrings` row) → the line is "—".
  * 耐久度 is the generated RANGE (the item instance's current value is not data). 已觉醒 and the time
  * limit are instance state: never drawn. `unknown` / not drawn → no row.
  */
-export const INFO_LABELS = {
-  durability: "强化耐久度：",
-  enhanceMax: "属性强化最高等级：",
-  seal: "可封印次数：",
-} as const;
-export type InfoRow = { key: keyof typeof INFO_LABELS; text: string };
+export type InfoRow = { key: "durability" | "enhanceMax" | "seal"; text: string };
+
+/** One info line: the template with its single `%d` replaced; no template → "—". */
+function infoText(template: string | null | undefined, value: string | number) {
+  return template ? template.replace("%d", String(value)) : MISSING;
+}
 
 export function infoRows(panel: Panel, strings: Strings | undefined): InfoRow[] {
+  const info = strings?.info;
   const rows: InfoRow[] = [];
   if (panel.durability.row === "drawn") {
     const range = panel.durability.range;
-    const text =
+    const value =
       range.status === "inferred"
         ? range.value.min === range.value.max
           ? String(range.value.min)
           : `${range.value.min}${strings?.limits.between ?? " ~ "}${range.value.max}`
         : MISSING;
-    rows.push({ key: "durability", text: INFO_LABELS.durability + text });
+    rows.push({ key: "durability", text: infoText(info?.durability, value) });
   }
   if (panel.maxEnchantLevel.status === "ok")
-    rows.push({ key: "enhanceMax", text: INFO_LABELS.enhanceMax + panel.maxEnchantLevel.value });
+    rows.push({ key: "enhanceMax", text: infoText(info?.enhanceMax, panel.maxEnchantLevel.value) });
   if (panel.sealBaseCount.status === "ok")
-    rows.push({ key: "seal", text: `${INFO_LABELS.seal}${panel.sealBaseCount.value}次` });
+    rows.push({ key: "seal", text: infoText(info?.sealCount, panel.sealBaseCount.value) });
   return rows;
 }
 

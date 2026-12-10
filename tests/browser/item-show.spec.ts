@@ -104,7 +104,7 @@ test("装备面板：名称色｜[类型 - 种类]｜品质｜红字要求｜属
     "所需超越2等级：SLv.0.01 ▲",
     "强化耐久度：200 ~ 250",
     "属性强化最高等级：22",
-    "可封印次数：2次",
+    "可封印次数: 2次",
   ]);
   // panelColors.requirement.met (180, 43, 69) = #b42b45; the info rows are black (rows.*).
   await expect(page.locator(".show-requirement").first()).toHaveCSS("color", "rgb(180, 43, 69)");

@@ -185,7 +185,8 @@ test("耐久度写范围、属性强化最高等级、可封印次数；不画�
   assert.deepEqual(infoRows(panel(84905009), panelStrings()), [
     { key: "durability", text: "强化耐久度：200 ~ 250" },
     { key: "enhanceMax", text: "属性强化最高等级：22" },
-    { key: "seal", text: "可封印次数：2次" },
+    // 标点照客户端原文：可封印次数是半角冒号加空格，另两条是全角冒号。
+    { key: "seal", text: "可封印次数: 2次" },
   ]);
   // 画耐久度行但记录没有范围：写「—」；notDrawn 的最高等级、noRecord 的封印不画。
   assert.deepEqual(infoRows(panel(162300006), panelStrings()), [
@@ -198,6 +199,30 @@ test("耐久度写范围、属性强化最高等级、可封印次数；不画�
   // 定值：不写成「n ~ n」。
   const fixed = { ...panel(84905009), durability: { row: "drawn", range: { status: "inferred", value: { min: 200, max: 200 } } } } as ReturnType<typeof panel>;
   assert.equal(infoRows(fixed, panelStrings())[0]!.text, "强化耐久度：200");
+});
+
+test("信息行字样来自 panelStrings.info 模板；模板读不到或没有 panelStrings 行，整行写「—」", () => {
+  const strings = panelStrings();
+  assert.deepEqual(strings.info, {
+    durability: "强化耐久度：%d",
+    enhanceMax: "属性强化最高等级：%d",
+    sealCount: "可封印次数: %d次",
+  });
+  // 模板换成别的字样，行跟着变：证明字样不是写在代码里。
+  const other = { ...strings, info: { durability: "D<%d>", enhanceMax: "E<%d>", sealCount: "S<%d>" } };
+  assert.deepEqual(
+    infoRows(panel(84905009), other).map((row) => row.text),
+    ["D<200 ~ 250>", "E<22>", "S<2>"],
+  );
+  // 一条读不到（null）只影响那一行；行仍画，值不单独露出。
+  const partial = { ...strings, info: { ...strings.info, sealCount: null } };
+  assert.deepEqual(infoRows(panel(84905009), partial).map((row) => row.text), [
+    "强化耐久度：200 ~ 250",
+    "属性强化最高等级：22",
+    "—",
+  ]);
+  // 整个 panelStrings 行没有：三行都是「—」，不退回写死的字样。
+  assert.deepEqual(infoRows(panel(84905009), undefined).map((row) => row.text), ["—", "—", "—"]);
 });
 
 test("四状态两行：交易、破坏、存仓一行，拍卖一行（只写大类）；措辞取 panelStrings", () => {
