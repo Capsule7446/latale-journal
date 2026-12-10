@@ -44,7 +44,19 @@ export default {
     // losses（J#40，wiki-data#50）：失败损失位 hintCode 按位拆成语义字段（位 1 原件、位 2 材料、位 4 晶石），value＝该位是否置位（失败时损失）。
     // 位语义的证据等级由生产者按核验结果写 ok／inferred；读不出写 unknown，不写 false。hintCode 原值仍保留。
     failure: obj({ hintCode: I, hint: opt(S), result: opt(item), extra: opt(obj({ item, count: I })),
-      losses: obj({ mainItem: graded(B, { inferred: true }), materials: graded(B, { inferred: true }), crystals: graded(B, { inferred: true }) }) }) }),
+      losses: obj({ mainItem: graded(B, { inferred: true }), materials: graded(B, { inferred: true }), crystals: graded(B, { inferred: true }) }) }),
+    // J#72（wiki-data#65，读法见 wiki-data docs/forge-condition-evidence.md，证据等级 inferred）：requirements＝从 conditions 读出的角色等级与超越等级，
+    // conditions 原值照留。读法：条件 1／365＝角色等级（Value1＞0、Value2＝0）；1／578＝超越等级，Value1＜10000 为超越Ⅰ（整数），≥10000 为超越Ⅱ，
+    // 取 LIMIT_EXP2 的 _SLv_String 原文（与 itemDisplayPanels.requirements.transcendII 同口径，原样写、不去尾零）。客户端没有读这两列的代码，
+    // 读法来自与道具要求共用写法加全量互证，所以只有 inferred，没有 ok。
+    // status：inferred＝读出；none＝配方没有该条件槽（不是 0）；unknown＝歧义或读不出（如角色等级槽 Value1＝0，11.2.1.1 里 202 条），**不写 0、不补值**。
+    // 非 inferred 时 value（及 stage）一律为 null。其他条件槽（如 4／1）不读，只在 conditions 里保留。
+    requirements: obj({
+      characterLevel: graded({ ...I, minimum: 1 }, { ok: false, inferred: true, absent: ['none'] }),
+      transcend: { anyOf: [
+        obj({ status: enm('inferred'), stage: enm('I'), value: Dec }),
+        obj({ status: enm('inferred'), stage: enm('II'), value: Dec2 }),
+        obj({ status: enm('none', 'unknown'), stage: { type: 'null' }, value: { type: 'null' } })] } }) }),
   abyssRefiningRecipes: row({ mainItem: item, result: opt(item), materials, feeEly: Dec,
     basePercent: I, crystalCheck: I, failureHintCode: I }),
   abyssGear: row({ quality: I, mainOptions: slots({ optionId: I }), washPoolId: opt(I),
@@ -89,13 +101,22 @@ export default {
   itemDisplayPanels: row({
     nameColor: opt(obj({ red: I, green: I, blue: I })),
     typeCode: I, subtypeCode: I, kindLabel: opt(S),
+    // J#53（wiki-data#64）：**每件道具**都导出 quality（ITEM._RareLimit 原值，11.2.1.1 只有 1～5；游戏对 [其它] 道具也写「品质：普通」，
+    // 非装备类是推定）。不再只限装备栏。null＝_RareLimit 读不出（不是「不显示」，更不是 0），界面写「—」。qualityLabel 是品质名（如「普通」），
+    // 完整行文字「品质：普通」取 panelStrings.quality。
     quality: opt(I), qualityLabel: opt(S),
     // J#40（wiki-data#42）：rows＝游戏**按槽序**绘制的全部要求行（没有固定的「职业→等级→超越」顺序，同类重复照实保留），数组顺序即槽序；
     // 含上面四项契约已表达的类型，也含契约未表达但面板仍会画的类型（type／code 是要求类型与要求值原值）。label 是要求原文标签：
     // ok＝名称表有原文（value 为文字）；noText＝名称表缺（面板会画这一行但表里没有文字）；notDrawn＝该类型面板不绘制；unknown＝未读出。
     // transcendII 是 LIMIT_EXP2 的原文（两位小数），**原样写，不去尾零**（"12.50" 不得写成 "12.5"）。
     requirements: obj({ classes: requirement(list(I)), level: requirement(I), transcendI: requirement(I), transcendII: requirement(Dec2),
-      rows: slots({ type: I, code: I, label: graded(S, { absent: ['noText', 'notDrawn'] }) }) }),
+      // J#53（wiki-data#64）：每行带 value＝ITEM._RequireN_Value1／Value2 **原值**（任何类型都有，类型 1／3 等契约四项没覆盖的行也有）。
+      // range 只给「值是等级区间」的行：1／3 与 1／365（限制级别）、1／578（所需超越等级）——客户端对这几类按下限▲、上限▼拼写（评审记录第二十一节，已证）；
+      // min＝Value1，max＝Value2（Value2 为 0＝没有上限，写 null，**不是上限 0**）。其他类型（职业、道具、技能……）的 Value1／Value2 含义因类型而异，
+      // 契约不解释，range 写 null，界面只能按 label 原文标签显示，取值不明时写「—」。value1／value2 照实保留原值（含 0），不因 range 缺席而丢。
+      // 例：22224061 限制级别 40～60 → { value1: 40, value2: 60, range: { min: 40, max: 60 } }，由 panelStrings.limits 拼出「40 ▲ ~ 60 ▼」。
+      rows: slots({ type: I, code: I, label: graded(S, { absent: ['noText', 'notDrawn'] }),
+        value: obj({ value1: I, value2: I, range: opt(obj({ min: I, max: opt({ ...I, minimum: 1 }) })) }) }) }),
     statuses: obj({ trade: permission, breakdown: permission, storage: permission, auction: permission }),
     auctionCategory: opt(obj({ majorId: I, majorName: opt(S), minorId: I, minorName: opt(S) })),
     equipmentEffects: slots({ effectId: I }),
@@ -131,6 +152,17 @@ export default {
     // 套装面板：name 随道具名称色（不是常量）；header＝「全套装属性」标题；tier／effect 的 active／inactive 是选中／未选中色，激活条件只读到形式（inferred）。
     set: obj({ name: obj({ status: enm('ok'), follows: enm('itemNameColor') }), header: colorEntry,
       tierActive: colorEntry, tierInactive: colorEntry, effectActive: colorEntry, effectInactive: colorEntry }) }),
+  // J#53（wiki-data#64）：展示面板里的**固定客户端字串**，取自 GLOBAL_STRING，全局一份：id 恒为 1。导出，不写死在前端：字串随客户端版本变，
+  // 且两处措辞以数据为准——交易／破坏／存仓是「不能」不是「不可」（15500031～36），拍卖是「不能拍卖」（1000119）。读不到的串写 null，界面写「—」，不自拟。
+  // limits：lower＝1200010「%I64d ▲」，upper＝1200011「%I64d ▼」，between＝1200012「 ~ 」（含前后空格，原样保留）；paragonLower／paragonUpper＝28000013／14「%s ▲／▼」
+  // （超越2 等级按名称拼）。拼法：只有下限＝lower；上下限＝lower＋between＋upper；只有上限＝upper。%I64d／%s 是占位符，由界面代入数值或名称。
+  // quality：20206420～24 的完整串「品质：普通」…「品质：传说」，quality 为 _RareLimit 1～5。statuses：15500031～36（不能／可以 × 交易／破坏／存仓）。
+  // auction：forbidden＝1000119「不能拍卖」，categoryTemplate＝1000120「拍卖分类：%s」。
+  panelStrings: row({ id: enm(1),
+    limits: obj({ lower: opt(S), upper: opt(S), between: opt(S), paragonLower: opt(S), paragonUpper: opt(S) }),
+    quality: list(obj({ quality: { ...I, minimum: 1, maximum: 5 }, text: opt(S) })),
+    statuses: obj({ trade: obj({ allowed: opt(S), forbidden: opt(S) }), breakdown: obj({ allowed: opt(S), forbidden: opt(S) }), storage: obj({ allowed: opt(S), forbidden: opt(S) }) }),
+    auction: obj({ forbidden: opt(S), categoryTemplate: opt(S) }) }),
   // id 为 SETITEM（itemEconomyDetails.setId）；成员按套装顺序，保留来源槽位。
   equipmentSetMembers: row({ members: slots({ item }) }),
   // 普通候选词条与 85% 参考值（wiki-data#3）。奈落专属走 abyssGear.mainOptions，随机候选走 abyssGear.washPoolId → abyssWashPools。

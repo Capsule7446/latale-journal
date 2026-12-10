@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { BeautyPage } from "./BeautyPage";
+import { BondPage } from "./bond/BondPage";
 import { Empty, Loading, Retry } from "./components";
 import { HomePage } from "./HomePage";
 import { ItemsPage } from "./ItemsPage";
@@ -63,6 +64,13 @@ export function App() {
         <HomePage items={data} />
       ) : area === "quests" ? (
         <QuestsPage params={params} update={update} hasItem={hasItem} />
+      ) : area === "bond" ? (
+        <BondPage
+          manifest={data.release?.manifest}
+          params={params}
+          update={update}
+          itemsUnavailable={unavailable}
+        />
       ) : area === "beauty" ? (
         <BeautyPage
           items={items}

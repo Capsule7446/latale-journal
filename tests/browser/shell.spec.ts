@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { DATA_PREFIX, readFixture } from "../fixture-package";
 import { RULES_PREFIX } from "../fixtures/reading-rules-v1/package";
-import { beauty, buildBeautyPackage } from "../fixtures/reading-rules-v1/beauty";
+import { beauty } from "../fixtures/reading-rules-v1/beauty";
+import { bond, buildBondPackage } from "../fixtures/reading-rules-v1/bond";
 import { QUESTS_PREFIX, buildQuestsPackage, slice } from "../fixtures/quests-v1/package";
 import { configureRoot, mountFixture } from "./data-fixture";
 
@@ -16,7 +17,7 @@ async function mount(page: Page, all = false) {
   const state = await mountFixture(page, fixture);
   if (!all) return state;
   const quests = buildQuestsPackage();
-  const rules = buildBeautyPackage(fixture.manifest.databaseSha256);
+  const rules = buildBondPackage(fixture.manifest.databaseSha256, () => {}, beauty.collections);
   await page.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document") return route.fallback();
     const response = await route.fetch();
@@ -76,10 +77,13 @@ test.describe("首页", () => {
     await expect(page.locator("#home-card-beauty")).toContainText(
       `${count(beauty.collections.beautyStyles.length)} 款`,
     );
-    // 羁绊和装扮另外六类还没上线：没有入口，没有空分组。
-    for (const name of ["羁绊", "伤害数字", "个人名片", "坐骑", "动作美化", "武器皮肤", "脚底特效"])
+    await expect(page.locator("#home-card-bond")).toContainText(
+      `${count(new Set(bond.collections.diplomacySupports.map((row) => row.personType)).size)} 位支援者`,
+    );
+    // 装扮另外六类还没上线：没有入口，没有空分组。
+    for (const name of ["伤害数字", "个人名片", "坐骑", "动作美化", "武器皮肤", "脚底特效"])
       await expect(page.getByRole("link", { name })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "成长" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "成长" })).toBeVisible();
     await expect(page.locator(".side-nav,.preview-toolbar")).toHaveCount(0);
     await expect(page.getByText("页面预览")).toHaveCount(0);
     expect(transport.apiCalls).toEqual([]);
@@ -89,7 +93,7 @@ test.describe("首页", () => {
     await configureRoot(page);
     await page.goto("/");
     await expect(page.locator("#data-status")).toHaveText("—");
-    for (const id of ["items", "quests", "beauty"])
+    for (const id of ["items", "quests", "bond", "beauty"])
       await expect(page.locator(`#home-card-${id} .feature-count`)).toHaveText("—");
     await expect(page.getByText("资料未接入")).toHaveCount(0);
   });
@@ -158,7 +162,7 @@ test.describe("路由", () => {
 
   test("没上线的 area 回首页；品牌回首页", async ({ page }) => {
     await mount(page);
-    await page.goto("/?area=bond");
+    await page.goto("/?area=damage");
     await expect(page.getByRole("heading", { name: "彩虹岛手札", level: 1 })).toBeVisible();
     await page.goto("/?area=items");
     await page.locator("#shell-brand").click();
@@ -186,11 +190,14 @@ test.describe("桌面顶栏与全部功能", () => {
     await expect(page.locator(".site-header").getByRole("button", { name: /主题|深色|浅色/ })).toHaveCount(0);
   });
 
-  test("分资料、装扮两组（成长没有上线功能不画）；所在功能打勾；条数按清单", async ({ page }) => {
+  test("分资料、成长、装扮三组；所在功能打勾；条数按清单", async ({ page }) => {
     await mount(page, true);
     await page.goto("/?area=beauty");
     await trigger(page).click();
-    await expect(menu(page).getByRole("heading", { level: 3 })).toHaveText(["资料", "装扮"]);
+    await expect(menu(page).getByRole("heading", { level: 3 })).toHaveText(["资料", "成长", "装扮"]);
+    await expect(menu(page).locator("#shell-menu-bond")).toContainText(
+      `${count(new Set(bond.collections.diplomacySupports.map((row) => row.personType)).size)} 位支援者`,
+    );
     await expect(menu(page).locator("#shell-menu-items")).toContainText(`${count(coverage.count)} 条`);
     await expect(menu(page).locator("#shell-menu-beauty")).toHaveAttribute("aria-current", "page");
     await expect(menu(page).locator("#shell-menu-beauty .feature-check")).toHaveCount(1);

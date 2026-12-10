@@ -341,7 +341,7 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 | `noItem` | **没有道具奖励**（组 999999 的约定：评审记录第十七节「物品组 999999 表示没有道具」） | `entries`、`itemShares` 为空数组，`totalWeight` 写 0；**不导出原表占位行**（20200401 × 1、权重 100，不然巴尔特、玛丽等 61 行会显示「羁绊之石 × 1　100%」） |
 | `unknown` | 含义未核验 | 同样不带道具行，界面写「—」 |
 
-11.2.1.1 里 `DIPLOMACY_REWARD` 共 252 行，209 行带效果，61 行只引用 999999（另有 5 行同时引用 999999 与别的组，共 66 行用到它；没有任何引用 999999 的行没有效果）。**以 wiki-data#62 的核验结果为准**：核验为「没有道具」写 `noItem`，没核验写 `unknown`，不写成 `items`。`diplomacyRewards.groups` 照旧保留 `groupId: 999999`，由界面按 `meaning` 决定画不画。`noItem`／`unknown` 的「为空、为 0」结构上不拦（顶层不能放 `anyOf`），由生产者保证，样本与 `tests/diplomacy-contract.test.mjs` 守住。
+11.2.1.1 里 `DIPLOMACY_REWARD` 共 252 行，209 行带效果，61 行只引用 999999（另有 6 行同时引用 999999 与别的组（爱因斯特 800201～800205 与莉萝·艾 600501），共 67 行用到它；原写 5／66 漏了 600501，已按 wiki-data#62 的 PR #72 更正；没有任何引用 999999 的行没有效果）。**以 wiki-data#62 的核验结果为准**：核验为「没有道具」写 `noItem`，没核验写 `unknown`，不写成 `items`。`diplomacyRewards.groups` 照旧保留 `groupId: 999999`，由界面按 `meaning` 决定画不画。`noItem`／`unknown` 的「为空、为 0」结构上不拦（顶层不能放 `anyOf`），由生产者保证，样本与 `tests/diplomacy-contract.test.mjs` 守住。
 
 外交档位行（`successRateBonusSources` 的 `diplomacySupport`）的 `evidence` 仍是 `unverified`，是否改为 `verified` 由 wiki-data#62 核验决定，不在本契约单内。
 
@@ -375,3 +375,49 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 - 只给被某个道具作为 `cooldownGroupId` 引用的组出行；只被 `cooldownApplyGroupId` 引用、没有成员的组不出行，界面见查不到行按「没有同组道具」处理。
 
 样例（评审记录第十九节）：170195401 普通恢复药水，`cooldownTenthsOfSecond` 100（10 秒）、组 10001、锁组 10001，同组 125 件，其中冷却时间小于本件的 33 件。`samples.mjs` 的 `validSamples.cooldownGroups` 只放 3 件示意；`validVariants` 有普通药水、有冷却无组、只锁别的组三种 `itemUseEffects`；`invalidSamples` 覆盖组编号 0、字符串、省略字段，成员缺冷却时间或写成裸数字。页面不改。
+
+### J#53 「展示」面板全部品质与要求取值（journal#53，wiki-data#64）
+
+改 `itemDisplayPanels`（`requirements.rows[]` 增加必填 `value`，`quality` 语义变宽）并新增全局集合 `panelStrings`，不升格式版本，理由见上。`rows[].value` 是既有集合新增必填字段，旧分片过不了新校验，须重导。来源：`ITEM._RequireN_Type／_ID／_Value1／_Value2`、`_RareLimit`、`GLOBAL_STRING`；评审记录第二十、二十一节。
+
+**`requirements.rows[].value`**（必填；任何类型都有，含契约四项没覆盖的类型）：
+
+| 字段 | 取值 | 边界 |
+|---|---|---|
+| `value1`、`value2` | `_RequireN_Value1`、`_Value2` **原值**，整数 | 照实保留，含 0；不解释。其他类型（职业、道具、技能……）两个值的含义因类型而异，界面只按 `label` 原文显示 |
+| `range` | 区间类：`{ min, max }`；其他类型 `null` | 只给「值是等级区间」的行：`1／3` 与 `1／365`（限制级别）、`1／578`（所需超越等级），客户端对这几类按下限▲、上限▼拼写（评审记录第二十一节，已证）。`min`＝`value1`；`max`＝`value2`，**`value2` 为 0＝没有上限，写 `null`**，不是上限 0（校验拒绝 `max: 0`） |
+
+- 「限制级别」有上限的道具共 142 件（`1／365` 且 `value2`＞0）。`requirements.level` 形状不改，仍只有下限；上限只在 `rows[].value.range`。界面拼等级要求行以 `rows` 为准。
+- 超越等级 `1／578` 的值≥10000 时是超越2（`所需超越2等级：SLv.%s`），值按超越2 等级表（`SPParagonLevelManager`，第「值−1」条）取名称，这张表**不在本契约**；界面取不到名称时写「—」。`range` 照常给 `{ min: value1, max: null }`（此时 `min` 是超越2 等级表的键，不是等级数，界面不得把它当等级拼「N ▲」）。
+- 11.2.1.1 里 `1／1`（类型）、`3／3`、`8／1` 等的取值不是区间：`range` 一律 `null`，`value1`／`value2` 原值保留，不得为凑区间而写成 min／max。
+
+**`quality`**（既有字段，语义变宽）：**每件道具**都导出（`ITEM._RareLimit` 原值，11.2.1.1 只有 1～5），不再只限装备栏；游戏对 [其它] 道具也写「品质：普通」，非装备类是推定。`null`＝`_RareLimit` 读不出，界面写「—」，不是不显示，更不是 0。`qualityLabel` 是品质名；完整行文字取 `panelStrings.quality`。
+
+**`panelStrings`**（新全局集合，`id` 恒为 1）：展示面板的固定客户端字串，取自 `GLOBAL_STRING`，**导出而不写死在前端**（字串随客户端版本变；措辞以数据为准）。读不到的串写 `null`，界面写「—」，不自拟。
+
+| 字段 | `GLOBAL_STRING` | 11.2.1.1 原文 |
+|---|---|---|
+| `limits.lower`／`upper`／`between` | 1200010／1200011／1200012 | `%I64d ▲`／`%I64d ▼`／` ~ `（含前后空格，原样保留） |
+| `limits.paragonLower`／`paragonUpper` | 28000013／28000014 | `%s ▲`／`%s ▼`（超越2 按名称拼） |
+| `quality[]`（`quality` 1～5） | 20206420～24 | `品质：普通`、优秀、精良、史诗、传说 |
+| `statuses.trade／breakdown／storage` 的 `allowed`／`forbidden` | 15500031～36 | `可以交易／不能交易`、`可以破坏／不能破坏`、`可以存仓／不能存仓` |
+| `auction.forbidden`／`categoryTemplate` | 1000119／1000120 | `不能拍卖`／`拍卖分类：%s` |
+
+- 拼法：只有下限＝`lower`；上下限＝`lower`＋`between`＋`upper`；只有上限＝`upper`。`%I64d`、`%s` 是占位符，由界面代入。例：22224061 限制级别 40～60 → 「40 ▲ ~ 60 ▼」。
+- **「不能」还是「不可」**：数据里是「不能」（15500031～36、1000119），评审记录和原型里混用的「不可」不是客户端字串；界面以 `panelStrings` 为准。这是已定的口径，不再逐处追查。
+- 要求行的标签（`限制级别：%s`、`所需超越等级: Lv.%s`、`所需超越2等级：SLv.%s`）仍由 `rows[].label` 与既有要求原文给出，不进 `panelStrings`。
+
+样例（评审记录第二十一节）：`22224061` 拉尔希的每日修行计划（限制级别 40～60，品质 1）；`180190104` 金（其它 3/0，无要求行，品质 1）；只有下限（`value2` 0、`max` 为 `null`）、非区间类型 `1／1`、品质读不出写 `null` 各一行。`84905009`（品质 5、三条要求、耐久范围 200～250）展示字段齐。`invalidSamples` 覆盖缺 `value`、拼好的字符串、`max: 0`、缺 `range`、品质写成名称、`panelStrings` 品质 0／缺 `auction`／`id` 非 1。测试：`tests/panel-requirements-contract.test.mjs`。页面不改（界面要显示「—」与新拼法，由展示面板的前端单实现）。
+
+### J#72 强化配方条件：角色等级、超越等级（journal#72，wiki-data#65）
+
+`forgeRecipes[]` 新增必填 `requirements`，不升格式版本，理由见上；既有集合新增必填字段，旧分片过不了新校验，须重导。读法与证据见 wiki-data `docs/forge-condition-evidence.md`（N 节），来源 `ITEM_UPGRADE._RequireN_*`。`conditions` 原值照留，`requirements` 是从它读出的结果。
+
+| 字段 | 取值 | 缺值表示 |
+|---|---|---|
+| `requirements.characterLevel` | `{ status, value }`：`inferred`＝读出，`value` 为正整数｜`none`＝配方没有该条件槽｜`unknown`＝歧义或读不出 | `none`／`unknown` 时 `value` 为 `null`；**不写 0**。没有 `ok`：客户端没有读条件列的代码，读法只能是推定 |
+| `requirements.transcend` | `{ status, stage, value }`：`inferred` 且 `stage`＝`I`（超越Ⅰ，`value` 为整数文本）｜`inferred` 且 `stage`＝`II`（超越Ⅱ，`value` 为 `LIMIT_EXP2._SLv_String` 原文）｜`none`｜`unknown` | `none`／`unknown` 时 `stage`、`value` 都是 `null`；超越Ⅱ的 `value` **原样写、不去尾零**（`"0.01"`、`"12.50"`），与 `itemDisplayPanels.requirements.transcendII` 同口径 |
+
+读法（wiki-data#65，`inferred`）：条件 1／365＝角色等级，要求 `Value1`＞0 且 `Value2`＝0；`Value1`＝0 是歧义（11.2.1.1 共 202 条），写 `unknown`。条件 1／578＝超越等级：`Value1`＜10000 为超越Ⅰ（整数），≥10000 为超越Ⅱ，取 `LIMIT_EXP2[Value1]._SLv_String` 原文。没有该轴的槽写 `none`。其他条件槽（如 4／1）不读，只在 `conditions` 保留。
+
+样例：配方 27671（主件 84905009）→ 角色等级 300、超越Ⅱ `"0.01"`；配方 30027（主件 51000644）→ 角色等级 295、超越 `none`。`samples.mjs` 另有超越Ⅰ（`"125"`）加角色等级 `unknown`、超越 `unknown` 两行；`invalidSamples` 覆盖缺 `requirements`、角色等级 0、`ok` 状态、`none` 带值、超越缺阶段、值写成数字、超越Ⅰ带小数、`unknown` 带阶段。测试：`tests/forge-requirements-contract.test.mjs`。页面不改（强化试算和配方块由前端 #58 实现）。

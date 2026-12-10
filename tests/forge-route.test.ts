@@ -133,6 +133,7 @@ const dragonRecipe = (index: number, percent: number): Forge => ({
   id: 12130 + index,
   mainItem: ref(chainIds[index]),
   mainQualityCheck: 1,
+  requirements: { characterLevel: { status: "none", value: null }, transcend: { status: "none", stage: null, value: null } },
   result: ref(chainIds[index + 1]),
   materials: [
     { slot: 1, item: ref(HELM), count: 1, quality: 0 },
