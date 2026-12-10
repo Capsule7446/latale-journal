@@ -214,8 +214,8 @@ test("desktop and 320px show producer text and preserve navigation and display s
     ).toHaveValue(anchor.id);
   }
   await page.getByRole("button", { name: "设置", exact: true }).click();
-  await page.getByRole("button", { name: "深色", exact: true }).click();
-  await page.getByRole("button", { name: "紧凑", exact: true }).click();
+  await page.getByRole("radio", { name: "深色", exact: true }).click();
+  await page.getByRole("radio", { name: "紧凑", exact: true }).click();
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.locator("html")).toHaveClass("dark compact");

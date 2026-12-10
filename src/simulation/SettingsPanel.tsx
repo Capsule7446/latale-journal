@@ -83,6 +83,12 @@ export function SettingsPanel({
 
       <fieldset className="sim-settings-group">
         <legend>成功率加成</legend>
+        {scene !== "awakening" && (
+          <p className="bonus-diplomacy" data-testid="sim-diplomacy">
+            外交 · {scene === "forge" ? "巴尔特" : "玛丽"} Lv{settings.diplomacy[scene === "forge" ? "balt" : "mary"]}
+            <span className="bonus-value"> —</span>
+          </p>
+        )}
         {bonuses.length === 0 ? (
           <p className="muted">
             {scene === "awakening" ? "装备觉醒" : "此模拟"}的成功率加成：{NOT_CONNECTED}
