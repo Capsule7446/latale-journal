@@ -1,42 +1,14 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { DATA_PREFIX, readFixture } from "../fixture-package";
+import { DATA_PREFIX } from "../fixture-package";
 import { RULES_PREFIX } from "../fixtures/reading-rules-v1/package";
 import type { RulesPackage } from "../fixtures/reading-rules-v1/package";
 import { bond, buildBondPackage } from "../fixtures/reading-rules-v1/bond";
 import { mountFixture } from "./data-fixture";
+import { fixture, mount } from "./bond-mount";
 
-// Real producer rows (all 56 supporters of 11.2.1.1) behind the real item fixture.
-const fixture = readFixture();
 const { diplomacyAreas } = bond.collections;
 const area = (name: string) => diplomacyAreas.find((entry) => entry.name === name)!;
-
-async function mount(page: Page, rules: RulesPackage) {
-  const transport = await mountFixture(page, fixture);
-  await page.route("**/*", async (route) => {
-    if (route.request().resourceType() !== "document") return route.fallback();
-    const response = await route.fetch();
-    const html = (await response.text())
-      .replace(
-        /<meta\b[^>]*name="items-data-root"[^>]*>/,
-        `<meta name="items-data-root" content="${DATA_PREFIX}">`,
-      )
-      .replace(
-        /<meta\b[^>]*name="rules-data-root"[^>]*>/,
-        `<meta name="rules-data-root" content="${RULES_PREFIX}">`,
-      );
-    await route.fulfill({ response, body: html });
-  });
-  await page.route(`**${RULES_PREFIX}**`, async (route) => {
-    const bytes = rules.files.get(new URL(route.request().url()).pathname);
-    await route.fulfill(
-      bytes
-        ? { status: 200, contentType: "application/json; charset=utf-8", body: bytes }
-        : { status: 404, body: "Missing static file" },
-    );
-  });
-  return transport;
-}
 
 const cells = (page: Page) => page.locator(".bond-cell");
 const names = (page: Page) => page.locator(".bond-cell .bond-name").allTextContents();

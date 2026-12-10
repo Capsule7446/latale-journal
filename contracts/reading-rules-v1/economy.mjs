@@ -112,7 +112,7 @@ export default {
     requirements: obj({ classes: requirement(list(I)), level: requirement(I), transcendI: requirement(I), transcendII: requirement(Dec2),
       // J#53（wiki-data#64）：每行带 value＝ITEM._RequireN_Value1／Value2 **原值**（任何类型都有，类型 1／3 等契约四项没覆盖的行也有）。
       // range 只给「值是等级区间」的行：1／3 与 1／365（限制级别）、1／578（所需超越等级）——客户端对这几类按下限▲、上限▼拼写（评审记录第二十一节，已证）；
-      // min＝Value1，max＝Value2（Value2 为 0＝没有上限，写 null，**不是上限 0**）。其他类型（职业、道具、技能……）的 Value1／Value2 含义因类型而异，
+      // min＝Value1，max＝Value2（Value2 为 0＝没有上限，写 null，**不是上限 0**；库里 47 个要求槽的 _Value2 是空串，按 0 读，推定）。其他类型（职业、道具、技能……）的 Value1／Value2 含义因类型而异，
       // 契约不解释，range 写 null，界面只能按 label 原文标签显示，取值不明时写「—」。value1／value2 照实保留原值（含 0），不因 range 缺席而丢。
       // 例：22224061 限制级别 40～60 → { value1: 40, value2: 60, range: { min: 40, max: 60 } }，由 panelStrings.limits 拼出「40 ▲ ~ 60 ▼」。
       rows: slots({ type: I, code: I, label: graded(S, { absent: ['noText', 'notDrawn'] }),

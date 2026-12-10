@@ -75,7 +75,7 @@ export const regionChips = (areas: readonly AreaRow[]) =>
 /* ---- 网址里的筛选 ------------------------------------------------------------------------ */
 
 /** 本页用到的网址参数；离开本页时都要清掉（`viewPatch` 会清掉全部参数）。 */
-export const BOND_KEYS = ["bq", "bregion", "supporter", "lv", "tab"] as const;
+export const BOND_KEYS = ["bq", "bregion", "supporter", "lv", "tab", "gq", "gpage", "gsize"] as const;
 
 /** `bregion=1,5` → [1, 5]；只认已有地区，去重，其余忽略。 */
 export function parseRegions(value: string | null, known: readonly number[]) {

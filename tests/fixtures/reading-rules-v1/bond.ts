@@ -8,11 +8,8 @@ type Rows = { [K in keyof RuleRows]?: RuleRows[K][] };
  * rows, 178 reward groups, 5,487 gifts; 11.2.1.1) plus the `publicItems` rows they resolve, copied by
  * slice-bond.mjs from the producer's own projector (never edited by hand).
  *
- * J#51 exception: the producer does not emit the two J#51 fields yet (wiki-data#62), so `load` below fills
- * placeholders the contract requires: `diplomacyRewards.effects` is `[]` (no effect rows yet) and
- * `diplomacyRewardGroups.meaning` is `items`, except group 999999 which the contract defines as `noItem`
- * (no entries, no shares, totalWeight 0). Re-run slice-bond.mjs after the re-export to replace the file;
- * this adapter is then deleted.
+ * J#51 / wiki-data#62: the rows carry the producer's real `diplomacyRewards.effects` (214 slots) and
+ * `diplomacyRewardGroups.meaning` (group 999999 is `noItem`).
  */
 export const bond: {
   source: { gameVersion: string; databaseSha256: string };
@@ -28,17 +25,7 @@ export const bond: {
       | "publicItems"
     >
   >;
-} = load();
-
-function load() {
-  const file = JSON.parse(readFileSync(new URL("bond-rows.json", import.meta.url), "utf8"));
-  for (const row of file.collections.diplomacyRewards) row.effects ??= [];
-  for (const row of file.collections.diplomacyRewardGroups) {
-    row.meaning ??= row.id === 999999 ? "noItem" : "items";
-    if (row.meaning === "noItem") Object.assign(row, { entries: [], itemShares: [], totalWeight: 0 });
-  }
-  return file;
-}
+} = JSON.parse(readFileSync(new URL("bond-rows.json", import.meta.url), "utf8"));
 
 /**
  * A reading-rules package holding the producer rows above, paired with the items fixture by

@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { BeautyPage } from "./BeautyPage";
 import { BondPage } from "./bond/BondPage";
 import { Empty, Loading, Retry } from "./components";
+import { KIND_BY_AREA } from "./fashion/categories";
+import { FashionPage } from "./FashionPage";
 import { HomePage } from "./HomePage";
 import { ItemsPage } from "./ItemsPage";
 import type { Item } from "./item-data";
@@ -73,6 +75,17 @@ export function App() {
         />
       ) : area === "beauty" ? (
         <BeautyPage
+          items={items}
+          manifest={data.release?.manifest}
+          params={params}
+          update={update}
+          statusText={statusText}
+          itemsUnavailable={unavailable}
+        />
+      ) : area in KIND_BY_AREA ? (
+        <FashionPage
+          key={area}
+          kind={KIND_BY_AREA[area]!}
           items={items}
           manifest={data.release?.manifest}
           params={params}

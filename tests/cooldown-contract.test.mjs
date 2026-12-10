@@ -16,7 +16,7 @@ test('J#52 itemUseEffects 带冷却组与使用后锁住的组，组编号是正
   assert.equal(potion.cooldownTenthsOfSecond / 10, 10, '原值 ÷10＝秒');
 });
 
-test('J#52 没有组写 null：586 件有冷却无组、8 件只锁别的组都合法，0 与字符串被拒绝', () => {
+test('J#52 没有组写 null：612 件有冷却无组、8 件只锁别的组都合法，0 与字符串被拒绝', () => {
   assert.equal(noGroup.cooldownTenthsOfSecond, 600);
   assert.deepEqual([noGroup.cooldownGroupId, noGroup.cooldownApplyGroupId], [null, null]);
   assert.deepEqual([lockOnly.cooldownGroupId, lockOnly.cooldownApplyGroupId], [null, 13003]);
