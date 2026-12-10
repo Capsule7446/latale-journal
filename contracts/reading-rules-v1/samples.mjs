@@ -144,7 +144,9 @@ export const validSamples = {
     limits: { lower: '%I64d ▲', upper: '%I64d ▼', between: ' ~ ', paragonLower: '%s ▲', paragonUpper: null },
     quality: [{ quality: 1, text: '<品质串占位>' }, { quality: 2, text: null }, { quality: 3, text: null }, { quality: 4, text: null }, { quality: 5, text: null }],
     statuses: { trade: { allowed: '<可以交易占位>', forbidden: '<不能交易占位>' }, breakdown: { allowed: null, forbidden: null }, storage: { allowed: null, forbidden: null } },
-    auction: { forbidden: '<不能拍卖占位>', categoryTemplate: '<拍卖分类：%s 占位>' } },
+    auction: { forbidden: '<不能拍卖占位>', categoryTemplate: '<拍卖分类：%s 占位>' },
+    // J#97：信息行标签模板含 %d 占位符；读不到写 null（sealCount 示意读不到）。
+    info: { durability: '<强化耐久度：%d 占位>', enhanceMax: '<属性强化最高等级：%d 占位>', sealCount: null } },
   // J#52：冷却组 10001（普通恢复药水所在组，11.2.1.1 共 125 件，样本只放 3 件）；成员按道具编号升序；成员自己没有冷却时间写 null，不写 0。
   cooldownGroups: { id: 10001, members: [{ item: ref(170195401), cooldownTenthsOfSecond: 100 }, { item: ref(170195402), cooldownTenthsOfSecond: 1800 },
     { item: ref(170195499), cooldownTenthsOfSecond: null }] },
@@ -739,6 +741,12 @@ export const invalidSamples = [
     row: { ...validSamples.panelStrings, quality: [{ quality: 0, text: null }] } },
   { collection: 'panelStrings', why: 'J#53：拍卖字串缺失（省略字段；读不到写 null）',
     row: (({ auction, ...rest }) => rest)(validSamples.panelStrings) },
+  { collection: 'panelStrings', why: 'J#97：信息行标签缺失（省略 info；读不到的串写 null）',
+    row: (({ info, ...rest }) => rest)(validSamples.panelStrings) },
+  { collection: 'panelStrings', why: 'J#97：信息行三项缺一项（省略字段，不能少写 sealCount）',
+    row: { ...validSamples.panelStrings, info: { durability: null, enhanceMax: null } } },
+  { collection: 'panelStrings', why: 'J#97：信息行标签是文字模板，不能写成数字',
+    row: { ...validSamples.panelStrings, info: { durability: 0, enhanceMax: null, sealCount: null } } },
   { collection: 'panelStrings', why: 'J#53：全局一份，id 恒为 1',
     row: { ...validSamples.panelStrings, id: 2 } },
   // —— J#52 ——

@@ -162,7 +162,12 @@ export default {
     limits: obj({ lower: opt(S), upper: opt(S), between: opt(S), paragonLower: opt(S), paragonUpper: opt(S) }),
     quality: list(obj({ quality: { ...I, minimum: 1, maximum: 5 }, text: opt(S) })),
     statuses: obj({ trade: obj({ allowed: opt(S), forbidden: opt(S) }), breakdown: obj({ allowed: opt(S), forbidden: opt(S) }), storage: obj({ allowed: opt(S), forbidden: opt(S) }) }),
-    auction: obj({ forbidden: opt(S), categoryTemplate: opt(S) }) }),
+    auction: obj({ forbidden: opt(S), categoryTemplate: opt(S) }),
+    // J#97（wiki-data#97 第 2 步导出）：「展示」面板信息行的三个标签模板，原样取自 GLOBAL_STRING，含占位符，由界面代入数值；读不到写 null，界面写「—」，不自拟。
+    // durability＝1030001「强化耐久度：%d」；enhanceMax＝1030002「属性强化最高等级：%d」；sealCount＝13004005「可封印次数: %d次」。
+    // 11.2.1.1 里 sealCount 的冒号是**半角冒号加空格**，与另两条的全角冒号不同，照原文，不统一标点。16020001「强化耐久度: %d ~ %d」是耐久范围写法，
+    // 范围本身只有推定（durability.range），不导出这条。13004002「可封印次数：」只是前缀，不用；哪一条是面板实际使用的以 wiki-data 核验为准，核验不了写 null。
+    info: obj({ durability: opt(S), enhanceMax: opt(S), sealCount: opt(S) }) }),
   // id 为 SETITEM（itemEconomyDetails.setId）；成员按套装顺序，保留来源槽位。
   equipmentSetMembers: row({ members: slots({ item }) }),
   // 普通候选词条与 85% 参考值（wiki-data#3）。奈落专属走 abyssGear.mainOptions，随机候选走 abyssGear.washPoolId → abyssWashPools。
