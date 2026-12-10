@@ -4899,6 +4899,170 @@ section.quest-tier {
   }
 }
 
+/* ───────── J#60 获取方式、使用效果（同组道具）、套装（评审第十二、十九节） ───────── */
+.source-group {
+  border-bottom: 1px solid var(--border);
+}
+.source-group-heading {
+  margin: 0;
+  font-size: inherit;
+}
+.source-group-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 4px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.source-group-trigger[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.source-group-title {
+  flex: 1;
+}
+.source-group-count {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+}
+.source-group-chevron {
+  width: 18px;
+  height: 18px;
+  color: var(--muted-foreground);
+  transition: transform 0.15s;
+}
+.source-group-trigger[aria-expanded="true"] .source-group-chevron {
+  transform: rotate(180deg);
+}
+.source-group-panel {
+  padding-bottom: 8px;
+}
+.source-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.source-row .recipe-block {
+  flex: 1 1 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .source-group-chevron {
+    transition: none;
+  }
+}
+
+.cooldown-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.cooldown-group-count {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.cooldown-group-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 8px 0;
+}
+.cooldown-group-filter .segment-item[data-selected] {
+  background: #ebf3fc;
+}
+.cooldown-group-search {
+  display: flex;
+  flex: 1 1 220px;
+  gap: 8px;
+}
+.cooldown-group-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  font-size: 14px;
+}
+.cooldown-group-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground, #fff);
+  cursor: pointer;
+}
+.cooldown-group-submit svg {
+  width: 18px;
+  height: 18px;
+}
+.cooldown-group-table th[scope="row"] {
+  width: 70%;
+}
+.cooldown-group-table .material-rows {
+  margin: 0;
+}
+.cooldown-group-empty {
+  margin: 12px 0;
+  color: var(--muted-foreground);
+}
+.cooldown-group-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+@media (max-width: 719px) {
+  /* 手机：筛选单独一行，输入框和搜索按钮一行；每件分两行（名称一行，冷却时间一行）。 */
+  .cooldown-group-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cooldown-group-search {
+    flex: none;
+  }
+  .cooldown-group-table thead {
+    display: none;
+  }
+  .cooldown-group-table tr {
+    display: block;
+    border-bottom: 1px solid var(--border);
+    padding: 4px 0;
+  }
+  .cooldown-group-table th,
+  .cooldown-group-table td {
+    display: block;
+    width: auto !important;
+    border-bottom: 0;
+    padding: 2px 6px;
+  }
+  .cooldown-group-table td::before {
+    content: "冷却时间　";
+    color: var(--muted-foreground);
+  }
+  /* 套装：首列宽 104。 */
+  .set-table th:first-child,
+  .set-table td:first-child {
+    width: 104px;
+  }
+}
+.cooldown-group-table th,
+.cooldown-group-table td {
+  vertical-align: middle;
+}
 /* ---- 道具详情弹出卡／手机整页，道具格悬停与浮窗（J#57） ----
    尺寸取自评审记录第十、十四、二十一节：卡宽 960，遮罩 #20232a61 模糊 4；手机整页顶栏高 44。 */
 :root {

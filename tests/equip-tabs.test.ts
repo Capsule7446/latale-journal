@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   fillRange,
+  formatCooldown,
   formatCount,
   formatDuration,
   formatEffectDuration,
@@ -23,12 +24,21 @@ import type { Operation, SeriesRow } from "../src/tabs/equip/enchant-rules.ts";
 import { walkChain } from "../src/tabs/equip/growth-chain.ts";
 import { TAB_EVIDENCE } from "../src/detail-tabs.ts";
 
-test("时间读法：原值÷10，满 60 秒写分，瞬间生效写 —", () => {
+test("时间读法：原值÷10，自动进位到分钟、小时，瞬间生效写 —，冷却为 0 写 —", () => {
   assert.equal(formatDuration(1205), "2 分 0.5 秒");
-  assert.equal(formatDuration(600), "1 分");
-  assert.equal(formatDuration(1200), "2 分");
+  assert.equal(formatDuration(100), "10 秒");
+  assert.equal(formatDuration(600), "1 分钟");
+  assert.equal(formatDuration(1200), "2 分钟");
   assert.equal(formatDuration(25), "2.5 秒");
   assert.equal(formatDuration(12345), "20 分 34.5 秒");
+  assert.equal(formatDuration(1800), "3 分钟");
+  assert.equal(formatDuration(36000), "1 小时");
+  assert.equal(formatDuration(54000), "1 小时 30 分");
+  assert.equal(formatDuration(36600), "1 小时 1 分");
+  assert.equal(formatDuration(36010), "1 小时 1 秒");
+  assert.equal(formatCooldown(0), "—");
+  assert.equal(formatCooldown(null), "—");
+  assert.equal(formatCooldown(100), "10 秒");
   assert.equal(formatEffectDuration(1), "—");
   assert.equal(formatEffectDuration(50), "5 秒");
 });
