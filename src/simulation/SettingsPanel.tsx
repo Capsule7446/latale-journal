@@ -44,11 +44,11 @@ const numberText = (value: number) => value.toLocaleString("zh-CN", { maximumFra
 
 /**
  * 未证的加成（外交、人品爆发、补石）：证实前置灰写「—」，不计入合计（epic #68 裁决 3）。
- * 外交只显示对应的一位：强化是巴尔特，镶嵌是玛丽。
+ * 外交单独一行（带设置里的等级，强化是巴尔特、镶嵌是玛丽）；这里是另外两项。
  */
 const UNPROVEN_BONUSES: Record<SimScene, readonly string[]> = {
-  forge: ["外交 · 巴尔特", "人品爆发", "补石"],
-  enchant: ["外交 · 玛丽", "人品爆发", "补石"],
+  forge: ["人品爆发", "补石"],
+  enchant: ["人品爆发", "补石"],
   awakening: [],
 };
 
@@ -87,6 +87,12 @@ export function SettingsPanel({
     <section className="sim-settings" aria-label="模拟共用设置">
       <fieldset className="sim-settings-group">
         <legend>成功率加成</legend>
+        {scene !== "awakening" && (
+          <p className="bonus-diplomacy" data-testid="sim-diplomacy">
+            外交 · {scene === "forge" ? "巴尔特" : "玛丽"} Lv{settings.diplomacy[scene === "forge" ? "balt" : "mary"]}
+            <span className="bonus-value"> —</span>
+          </p>
+        )}
         {bonuses.length > 0 && (
           <>
             <ul className="bonus-list">

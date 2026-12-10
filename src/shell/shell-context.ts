@@ -8,7 +8,7 @@ export type ShellApi = {
   counts: FeatureCounts;
   /** 资料的游戏版本（如 11.2.1.1）；资料没读到时为空。 */
   gameVersion: string | undefined;
-  /** 打开设置。`#55` 起可带分区名，如 `data-version` 直达「资料版本」。 */
+  /** 打开设置。不带参数是「本机配置」页签；`data-version` 直达「资料版本」。 */
   openSettings: (section?: "data-version") => void;
 };
 

@@ -164,8 +164,7 @@ legend {
   color: var(--background);
   border-color: var(--primary);
 }
-.button[aria-pressed="true"],
-.segmented [aria-pressed="true"] {
+.button[aria-pressed="true"] {
   color: var(--primary);
   border-color: var(--primary);
   background: var(--accent);
@@ -1148,59 +1147,6 @@ legend {
   border-top: 1px solid var(--border);
   line-height: 1.8;
 }
-.settings-dialog {
-  background: var(--background);
-  color: var(--foreground);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  max-width: 440px;
-  width: calc(100% - 32px);
-  padding: 24px;
-  box-shadow: 0 16px 80px #0002;
-}
-.settings-dialog::backdrop {
-  background: #0007;
-}
-.settings-dialog header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 22px;
-}
-.settings-dialog h2 {
-  font-size: 19px;
-}
-.settings-dialog fieldset {
-  margin-bottom: 24px;
-}
-.settings-dialog legend {
-  font-size: 12px;
-  margin-bottom: 10px;
-}
-.segmented {
-  display: flex;
-  gap: 8px;
-}
-.segmented button {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  min-width: 44px;
-  flex: 1;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 12px;
-}
-.settings-dialog > .muted {
-  font-size: 11px;
-  margin-bottom: 22px;
-}
-.settings-dialog > .primary {
-  width: 100%;
-}
 .compact .item-result {
   padding-block: 8px;
   min-height: 68px;
@@ -1348,16 +1294,6 @@ legend {
   .category-tree .category-tree {
     margin-left: 7px;
     padding-left: 2px;
-  }
-}
-@media (max-width: 767px) {
-  .settings-dialog {
-    margin: auto 0 0;
-    width: 100%;
-    max-width: none;
-    border-bottom: 0;
-    border-radius: 16px 16px 0 0;
-    padding-bottom: max(24px, env(safe-area-inset-bottom));
   }
 }
 .skip-link {
@@ -1738,6 +1674,9 @@ legend {
   color: var(--primary);
   font-weight: 600;
   white-space: nowrap;
+}
+.sim-settings .bonus-diplomacy {
+  margin: 0 0 8px;
 }
 .sim-settings .bonus-total {
   margin: 0;

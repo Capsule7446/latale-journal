@@ -242,11 +242,12 @@ test.describe("强化试算：目标阶、路线与随机模拟（结构测试�
   test("未证加成（外交·巴尔特、人品爆发、补石）置灰写「—」，不计入合计", async ({ page }) => {
     await mountForge(page, rules);
     await open(page, "&forge-plan=9001&forge-target=1");
+    // 外交一行带设置里的等级（默认 Lv1），只有巴尔特；人品爆发、补石是置灰的勾选项
+    await expect(page.getByTestId("sim-diplomacy")).toHaveText(/外交 · 巴尔特 Lv1\s*—/);
+    await expect(page.getByTestId("sim-diplomacy")).not.toContainText("玛丽");
     const unproven = page.getByTestId("bonus-unproven");
-    await expect(unproven).toContainText("外交 · 巴尔特 · —");
     await expect(unproven).toContainText("人品爆发 · —");
     await expect(unproven).toContainText("补石 · —");
-    await expect(unproven).not.toContainText("玛丽");
     for (const box of await unproven.getByRole("checkbox").all()) await expect(box).toBeDisabled();
   });
 
