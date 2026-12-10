@@ -3,8 +3,8 @@
 供 `latale-wiki-data`（wiki-data#60 任务包导出 NPC 坐标）锁版本。身份算法与文件清单见 [README](README.md)「生成与契约内容身份」：九个文件，不含本文件（记录身份本身，含它会自引用）。
 
 - 格式入口：`quests-v1`
-- 契约内容身份：`7094e14391d85f3ee5a5b0e8ea25f7260b7157406d0ef58fd4b4facd5f7d1429`
-- 契约提交：`af17074f53fa1def873dde7a7cfb671831253717`
+- 契约内容身份：`ef467af3c3955e4c098e3c1bd7769b9558e5e11232f45fd8d0a3cd87dbb20e3b`
+- 契约提交：`fd88f4c7c33239bdb20f6f8e473f81ec0747751a`
 
 ## 使用方式
 
@@ -14,4 +14,4 @@
 
 ## 状态
 
-本锁对应 journal#49（领取候选与提交 NPC 补坐标：`positions`），在此前 `src/quests/quests-contract-lock.ts` 记录的身份 `d775a59c…`（提交 `2d5fb6c`）之上只增加必填字段。提交来自分支 `feature/static-items/j49-quest-coords`；合并用快进，提交号不会变。若合入 `epic/static-items` 时改成 squash 或变基，或契约文件再有任何改动，须重新锁定，并通知 wiki-data#60。
+本锁对应 journal#73（`levelBand.scale`，区分角色等级段与超越等级段），在 J#49 锁（提交 `af17074`、身份 `7094e143…`）之上给 `levelBand` 增加必填字段 `scale`，`isUlvRaw` 保留。提交来自分支 `feature/static-items/j73-levelband-scale`；合并用快进，提交号不会变。若合入 `epic/static-items` 时改成 squash 或变基，或契约文件再有任何改动，须重新锁定，并通知 wiki-data（wiki-data#66 的导出）。
