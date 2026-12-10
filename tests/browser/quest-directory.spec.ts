@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { QUESTS_PREFIX, buildQuestsPackage, slice } from "../fixtures/quests-v1/package";
 import { cardsOf, leavesOf, stopsOf } from "../../src/quests/directory-model";
 import { searchCategory } from "../../src/quests/quest-catalog";
+import { levelBandText } from "../../src/quests/quest-display-model";
 
 const { categories, catalogs, questIndex, items, chains, pointMissions, activeChests } =
   slice.collections;
@@ -91,7 +92,7 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     }
     for (const key of ["awakenPoint1", "awakenPoint2", "ultraPoint"]) {
       await open(page, `&qcat=${key}`);
-      await expect(page.locator(".quest-point").first(), key).toBeVisible();
+      await expect(page.locator(".quest-point-card").first(), key).toBeVisible();
       await expect(search(page), key).toBeEnabled();
     }
     expect(state.apiCalls).toEqual([]);
@@ -351,47 +352,112 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     const kind = catalog.groups[0];
     await expect(page.getByRole("group", { name: "活跃种类", exact: true }).getByRole("button")).toHaveCount(catalog.groups.length);
     await expect(page.locator("#quest-group-0")).toContainText(kind.label.value!);
-    await expect(card(page, "0.0")).toContainText(`等级 ${kind.children[0].levelBand!.minLv}–${kind.children[0].levelBand!.maxLv}`);
+    await expect(card(page, "0.0")).toContainText(levelBandText(kind.children[0].levelBand));
     // 原值（IsULV）只在资料里，不在卡头
     await expect(card(page, "0.0")).not.toContainText("IsULV");
+    // 「超越」只写在 scale 为 transcend 的等级段上
+    const transcend = kind.children.findIndex((child) => child.levelBand?.scale.value === "transcend");
+    await expect(card(page, `0.${transcend}`)).toContainText(/^超越 Lv\d+–\d+/);
+    await expect(card(page, "0.0")).not.toContainText("超越");
     const first = kind.children[0].members[0];
     const row = stopEl(page, "0.0", first.questId);
     await expect(row).toContainText(`活跃值 ${first.activity!.activityValueRaw}`);
     await expect(row).toContainText(`随机权重 ${first.activity!.randomWeightRaw}`);
     await expect(row).toContainText(`#${first.questId}`);
     await expect(row).not.toContainText("%");
-    const chests = page.getByRole("region", { name: "活跃宝箱" });
-    await expect(chests.locator(".quest-chest")).toHaveCount(activeChests.length);
-    // chests belong to the browse view; a search shows only quests
+    // 第四个芯片「活跃度宝箱」：三个任务池页上没有宝箱
+    const chip = page.locator("#quest-group-chests");
+    await expect(chip).toContainText("活跃度宝箱");
+    await expect(chip).toContainText(String(activeChests.length));
+    await expect(page.locator(".quest-chests")).toHaveCount(0);
+    // 搜索只列任务，不带芯片和宝箱
     await search(page).fill(nameOf(first.questId));
     await expect(page.locator(".quest-hits").first()).toBeVisible();
-    await expect(chests).toHaveCount(0);
+    await expect(page.locator(".quest-chests, #quest-group-chests")).toHaveCount(0);
+    await search(page).fill("");
+    await expect(chip).toBeVisible();
     await open(page, "&qcat=main");
-    await expect(page.getByRole("region", { name: "活跃宝箱" })).toHaveCount(0);
+    await expect(page.locator("#quest-group-chests")).toHaveCount(0);
     expect(state.errors).toEqual([]);
   });
 
-  test("点数任务：觉醒1／觉醒2／超能点数列出奖励点数，按名称搜索，分页，与普通任务分开", async ({ page }) => {
+  test("活跃度宝箱：独立一屏，每个等级段一张折叠卡，卡内 50／100／150／200 四个宝箱写经验、Ely、G 点、道具", async ({ page }) => {
+    const state = await mount(page);
+    await open(page, "&qcat=activity");
+    await page.locator("#quest-group-chests").click();
+    await expect(page).toHaveURL(/qg=chests/);
+    await expect(page.locator(".quest-directory")).toHaveAttribute("data-screen", "chests");
+    // 任务池的行和卡片都不在这一屏
+    await expect(page.locator(".quest-stop")).toHaveCount(0);
+    const cards = page.locator(".quest-chests .quest-card");
+    await expect(cards).toHaveCount(activeChests.length);
+    // 与任务池同一套折叠规则：默认展开前两张
+    await expect(cards.nth(0)).toHaveAttribute("data-expanded", "true");
+    await expect(cards.nth(1)).toHaveAttribute("data-expanded", "true");
+    await expect(cards.nth(2)).not.toHaveAttribute("data-expanded", "true");
+    for (const chest of activeChests.slice(0, 2)) {
+      const chestCard = page.locator(`[data-chest="${chest.id}"]`);
+      await expect(chestCard.locator(".quest-card-title")).toHaveText(levelBandText(chest.levelBand));
+      const boxes = chestCard.locator(".quest-chest-box");
+      await expect(boxes).toHaveCount(4);
+      expect(await boxes.evaluateAll((list) => list.map((el) => (el as HTMLElement).dataset.threshold))).toEqual(["50", "100", "150", "200"]);
+      for (const [at, box] of chest.boxes.entries()) {
+        const view = boxes.nth(at);
+        await expect(view.locator("dt")).toHaveText(["经验", "Ely", "G 点", "道具"]);
+        const value = (label: string) => view.locator("div.quest-row", { has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) }).locator("dd");
+        await expect(value("Ely")).toHaveText(box.ely === null ? "—" : box.ely.toLocaleString("en-US"));
+        await expect(value("G 点")).toHaveText(box.familyPoints === null ? "—" : box.familyPoints.toLocaleString("en-US"));
+        await expect(value("经验")).toHaveText(box.experience === null ? "—" : BigInt(box.experience).toLocaleString("en-US"));
+        if (!box.items.length) await expect(value("道具")).toHaveText("—");
+        else await expect(value("道具").locator("span")).toHaveCount(box.items.length);
+      }
+    }
+    // 折叠第三张再展开：状态写进 qopen，刷新后保留
+    await cards.nth(2).locator(".quest-card-trigger").click();
+    await expect(cards.nth(2)).toHaveAttribute("data-expanded", "true");
+    await expect(page).toHaveURL(/qopen=/);
+    await page.reload();
+    await expect(page.locator(".quest-chests .quest-card").nth(2)).toHaveAttribute("data-expanded", "true");
+    // 回到任务池再回来，宝箱屏不改变任务池的选中
+    await page.locator("#quest-group-0").click();
+    await expect(page.locator(".quest-directory")).not.toHaveAttribute("data-screen", "chests");
+    await expect(stops(page).first()).toBeVisible();
+    expect(state.errors).toEqual([]);
+  });
+
+  test("点数任务：觉醒1／觉醒2／超能点数各列全部卡片（名称、说明、目标、奖励点数），不分页、没有详情页，按名称搜索", async ({ page }) => {
     await mount(page);
     await open(page, "&qcat=awakenPoint1");
     const own = pointMissions.filter((row) => row.category === category("awakenPoint1").id);
-    await expect(page.locator(".quest-point")).toHaveCount(10);
+    // 一页看完：卡片数就是成员数，没有分页器
+    await expect(page.locator(".quest-point-card")).toHaveCount(own.length);
     await expect(page.getByRole("heading", { name: /觉醒1/ })).toContainText(`成员 ${own.length}`);
-    await expect(page.locator(".pager")).toContainText(`1–10 / ${own.length}`);
-    const firstRow = page.locator(".quest-point").first();
-    await expect(firstRow.locator(".game-name")).toHaveText(own[0].name);
-    await expect(firstRow.locator(".quest-points")).toHaveText(`奖励点数 ${own[0].rewardPoints}`);
+    await expect(page.locator(".pager")).toHaveCount(0);
+    const firstCard = page.locator(".quest-point-card").first();
+    await expect(firstCard.locator(".game-name")).toHaveText(own[0].name);
+    await expect(firstCard.locator("div.quest-row", { has: page.locator("dt", { hasText: /^奖励点数$/ }) }).locator("dd")).toHaveText(String(own[0].rewardPoints));
+    // 有目标的任务写「目标」，目标写法与目录一致；没有说明的任务不写空的「说明」
+    const withGoal = own.find((row) => row.goals.length)!;
+    const goalCard = page.locator(`#quest-point-${withGoal.id}`);
+    await expect(goalCard.locator("dt", { hasText: /^目标$/ })).toHaveCount(1);
+    await expect(goalCard.locator("div.quest-row", { has: page.locator("dt", { hasText: /^目标$/ }) }).locator("dd span")).toHaveCount(withGoal.goals.length);
+    // 卡片不是链接：没有详情页，旧的 qpoint 参数也不再打开任何东西
+    await expect(page.locator(".quest-point-card a")).toHaveCount(0);
     await expect(page.locator(".quest-stop")).toHaveCount(0);
+    await page.goto(`/?area=quests&qcat=awakenPoint1&qpoint=${own[0].id}`);
+    await expect(page.locator(".quest-point-card").first()).toBeVisible();
+    await expect(page.locator("article.quest-detail")).toHaveCount(0);
     await search(page).fill(own[3].name);
     await expect(page.locator(`#quest-point-${own[3].id}`)).toBeVisible();
     await expect(page.getByRole("heading", { name: /觉醒1/ })).toContainText("命中");
     await search(page).fill("绝对没有这样的点数任务");
     await expect(page.getByText("没有匹配的点数任务")).toBeVisible();
-    await open(page, "&qcat=ultraPoint");
-    const ultra = pointMissions.filter((row) => row.category === category("ultraPoint").id);
-    await expect(page.locator(".pager")).toContainText(`1–10 / ${ultra.length}`);
-    await page.getByLabel("任务每页条数").selectOption("40");
-    await expect(page.locator(".quest-point")).toHaveCount(40);
+    for (const key of ["awakenPoint2", "ultraPoint"]) {
+      await open(page, `&qcat=${key}`);
+      const rows = pointMissions.filter((row) => row.category === category(key).id);
+      await expect(page.locator(".quest-point-card"), key).toHaveCount(rows.length);
+      await expect(page.locator(".pager"), key).toHaveCount(0);
+    }
   });
 
   test("手机 390：章芯片和大类栏横向滑动；折叠卡、任务行不横向溢出，点按区域不小于 44px", async ({ page }) => {

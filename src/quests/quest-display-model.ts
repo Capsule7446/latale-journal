@@ -80,27 +80,19 @@ function itemPiece(ref: ItemRef, count: number, lookup: Lookup): Piece | null {
 
 /* ---------------- 基础说明 ---------------- */
 
-/** Original purpose and note; an 活跃 quest adds its level band, activity value and raw weight. */
+/** Original purpose and note; an 活跃 quest adds the level band it was entered from and its 活跃值. */
 export function basicSection(
   quest: Pick<QuestsRow, "name" | "purpose" | "note">,
-  placements: ActivityPlacement[],
+  placement: ActivityPlacement | null = null,
 ): Section | null {
   const rows: Row[] = [];
   const purpose = prose(quest.purpose);
   if (purpose) rows.push({ label: "说明", pieces: [plain(purpose)] });
   const note = prose(quest.note);
   if (note) rows.push({ label: "补充说明", pieces: [plain(note)] });
-  for (const place of placements) {
-    rows.push({
-      label: "活跃",
-      pieces: [
-        plain(
-          `${place.kind} · ${levelBandText(place.levelBand)} · 活跃值 ${place.activityValueRaw} · 随机权重 ${place.randomWeightRaw}`,
-        ),
-      ],
-    });
-    if (place.title !== quest.name)
-      rows.push({ label: "活跃短标题", pieces: [plain(place.title)] });
+  if (placement) {
+    rows.push({ label: "等级段", pieces: [plain(levelBandText(placement.levelBand))] });
+    rows.push({ label: "活跃值", pieces: [plain(String(placement.activityValueRaw))] });
   }
   return rows.length ? { key: "basic", title: "基础说明", rows } : null;
 }
@@ -403,41 +395,25 @@ export function chainLayers(chain: ChainsRow, currentId: number, lookup: Lookup)
 
 /* 上一项／下一项使用 #4 的目录模型（directory-model.ts），这里不另建阅读顺序。 */
 
-const labelText = (label: Group["label"] | Leaf["label"]) =>
-  label.state === "text" ? label.value : label.state === "chapter_row_missing" ? "章缺失" : "未命名";
-
 /* ---------------- 活跃任务 ---------------- */
 
+/** The level band an 活跃 quest was entered from and its activity value there (one per band). */
 export type ActivityPlacement = {
-  kind: string;
   levelBand: LevelBand | null;
-  title: string;
   activityValueRaw: number;
-  randomWeightRaw: number;
 };
 
-/** Where an 活跃 quest sits in the catalog: kind → level band, with its raw value and weight. */
-export function activityPlacements(
-  catalog: CatalogsRow | undefined,
-  questId: number,
-): ActivityPlacement[] {
-  const found: ActivityPlacement[] = [];
-  for (const kind of catalog?.groups ?? [])
-    for (const band of kind.children)
-      for (const member of band.members)
-        if (member.questId === questId && member.activity)
-          found.push({
-            kind: labelText(kind.label),
-            levelBand: band.levelBand,
-            title: member.activity.title,
-            activityValueRaw: member.activity.activityValueRaw,
-            randomWeightRaw: member.activity.randomWeightRaw,
-          });
-  return found;
-}
-
-export const levelBandText = (band: LevelBand | null) =>
-  band ? `Lv${band.minLv}–${band.maxLv}` : "等级段未标注";
+/**
+ * 「Lv60–80」; a band whose scale is `transcend` reads 「超越 Lv0–500」. The scale is the
+ * producer's verified reading of `_IsULV` (wiki-data#66): `level` and `unknown` both stay plain
+ * Lv, only `transcend` adds the word. No band → the dash.
+ */
+export const levelBandText = (
+  band: { minLv: number; maxLv: number; scale?: LevelBand["scale"] } | null,
+) =>
+  band
+    ? `${band.scale?.status === "inferred" && band.scale.value === "transcend" ? "超越 " : ""}Lv${band.minLv}–${band.maxLv}`
+    : DASH;
 
 /* ---------------- 所属大类 ---------------- */
 

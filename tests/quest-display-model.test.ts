@@ -4,7 +4,6 @@ import {
   DASH,
   positionsText,
   thousands,
-  activityPlacements,
   basicSection,
   chainLayers,
   conditionRows,
@@ -47,7 +46,7 @@ const rowsText = (rows: Row[]) =>
 const allSections = (id: number): Section[] => {
   const quest = questById.get(id)!;
   return [
-    basicSection(quest, []),
+    basicSection(quest),
     conditionsSection(quest, lookup),
     goalsSection(quest, lookup),
     consumptionSection(quest, lookup),
@@ -301,22 +300,27 @@ test("chain layers: a merge names every predecessor and appears once", () => {
   assert.equal(layers[0].nodes[0].to.length, 2);
 });
 
-test("活跃: level band, activity value and raw weight come from the catalog, weight stays raw", () => {
-  const catalog = catalogOf("activity");
-  const activeId = catalog!.groups[0].children[0].members[0].questId;
-  const placements = activityPlacements(catalog, activeId);
-  assert.ok(placements.length >= 1);
-  const [first] = placements;
-  assert.ok(first.levelBand);
-  const quest = questById.get(activeId)!;
-  const section = basicSection(quest, placements)!;
-  const text = rowsText(section.rows);
-  assert.match(text, new RegExp(`活跃值 ${first.activityValueRaw}`));
-  assert.match(text, new RegExp(`随机权重 ${first.randomWeightRaw}`));
-  assert.doesNotMatch(text, /%|概率 ?\d/);
-  // a quest that is not in the activity catalog gets nothing
-  assert.deepEqual(activityPlacements(catalog, 987654321), []);
-  assert.deepEqual(activityPlacements(undefined, activeId), []);
+test("活跃: the detail writes the band it was entered from and that position's 活跃值, nothing else", () => {
+  const catalog = catalogOf("activity")!;
+  const band = catalog.groups[0].children[0];
+  const member = band.members[0];
+  const quest = questById.get(member.questId)!;
+  const placement = { levelBand: band.levelBand, activityValueRaw: member.activity!.activityValueRaw };
+  const text = rowsText(basicSection(quest, placement)!.rows);
+  assert.match(text, new RegExp(`等级段\\nLv${band.levelBand!.minLv}–${band.levelBand!.maxLv}\\n活跃值\\n${placement.activityValueRaw}$`));
+  // weight and the short title are list-row facts, not detail rows; no probability is invented
+  assert.doesNotMatch(text, /随机权重|%|概率/);
+  // 「超越」 only when the band's scale says transcend
+  const transcend = catalog.groups[0].children.find((child) => child.levelBand?.scale.value === "transcend")!;
+  const transcendText = rowsText(
+    basicSection(quest, { levelBand: transcend.levelBand, activityValueRaw: 1 })!.rows,
+  );
+  assert.match(transcendText, /超越 Lv\d+–\d+/);
+  assert.doesNotMatch(text, /超越/);
+  // without a placement the rows are the quest's own only
+  assert.doesNotMatch(rowsText(basicSection(quest)?.rows ?? []), /等级段|活跃值/);
+  // a band that is unknown reads as the dash, never a guessed range
+  assert.match(rowsText(basicSection(quest, { levelBand: null, activityValueRaw: 5 })!.rows), /等级段\n—/);
 });
 
 test("detail category: the URL one when owned, else the first in table order", () => {
@@ -331,7 +335,7 @@ test("descriptions restore the game's literal \\n as a line break; names and pla
   const noted = quests.find(
     (quest) => quest.note.state === "present" && quest.note.value.includes("\\n"),
   )!;
-  const shown = basicSection(noted, [])!.rows.find((row) => row.label === "补充说明")!;
+  const shown = basicSection(noted)!.rows.find((row) => row.label === "补充说明")!;
   const text = shown.pieces[0].kind === "text" ? shown.pieces[0].text : "";
   assert.ok(!text.includes("\\n"), "no literal backslash-n is shown");
   assert.equal(text, text.trimEnd(), "no trailing break");
