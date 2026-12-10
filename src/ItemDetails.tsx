@@ -1,20 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { ComponentType } from "react";
-import {
-  ArrowLeft,
-  ChevronDown,
-  ChevronRight,
-  Link2,
-  Maximize2,
-  Minimize2,
-  PackageOpen,
-} from "lucide-react";
-import { shareUrl, useDetailExpanded } from "./detail-layout";
+import { ChevronDown, ChevronRight, Link2, PackageOpen } from "lucide-react";
+import { shareUrl } from "./detail-layout";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
-import { categoryLabel } from "./item-data";
+import { categoryPath } from "./item-data";
 import type { Item } from "./item-data";
 import type { ItemView, Reference, Relation } from "./display-model";
-import { originOf } from "./navigation";
+import { DetailBar } from "./ItemDetailCard";
 import type { Update } from "./navigation";
 import { ItemShow } from "./item-show/ItemShow";
 import { PreviewLink } from "./ItemPreview";
@@ -662,32 +654,11 @@ export function ItemDetails(props: ItemDetailsProps) {
   const { item, manifest, params, update, back } = props;
   const detail = useDetailTabs(item, manifest, params.get(TAB_PARAM));
   const { active } = detail;
-  const [expanded, setExpanded] = useDetailExpanded();
   return (
     <div className="detail-inner">
-      <div className="detail-toolbar">
-        <button className="button back-button" onClick={back}>
-          <ArrowLeft />
-          {originOf() === "quest"
-            ? "返回任务"
-            : history.state?.journal?.fromItem
-              ? "返回上一页"
-              : "返回列表"}
-        </button>
-        <span className="detail-toolbar-actions">
-          <CopyLink params={params} />
-          {/* 窄屏本来就是全宽：样式把它隐藏（容器宽度 < 1024px）。 */}
-          <button
-            type="button"
-            className="button expand-button"
-            data-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
-            {expanded ? "收起" : "展开"}
-          </button>
-        </span>
-      </div>
+      <DetailBar onClose={back}>
+        <CopyLink params={params} />
+      </DetailBar>
       <header className="detail-heading">
         <GameIcon
           target={{ kind: "item", id: Number(item.id) }}
@@ -703,7 +674,7 @@ export function ItemDetails(props: ItemDetailsProps) {
             className="category-path"
             data-category-status={item.category.status}
           >
-            {categoryLabel(item)}
+            {categoryPath(item)}
           </p>
         </div>
       </header>

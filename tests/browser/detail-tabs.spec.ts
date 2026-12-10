@@ -193,11 +193,13 @@ test("rules connected: only tabs with a record appear; the tab lives in the URL 
   // Back restores the tab: open sources, go to another item, come back.
   await page.goto(`/?item=${battle.id}&tab=sources`);
   await expect(selected(page)).toHaveText("获取方式");
+  // 详情是盖在列表上的弹出卡，列表被遮住：换一件道具走网址（整页导航），再用浏览器后退。
   const other = page
     .locator(`.item-cell:not([data-item-id="${battle.id}"])`)
     .first();
+  const otherId = (await other.getAttribute("data-item-id"))!;
   const otherName = await other.locator(".game-name").textContent();
-  await other.click();
+  await page.goto(`/?item=${otherId}`);
   await expect(page.locator("#detail-title")).toHaveText(otherName!);
   await expect(selected(page)).toHaveText("展示");
   await page.goBack();
