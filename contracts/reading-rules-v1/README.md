@@ -317,3 +317,61 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 2. 验收样例逐值对上 `samples.mjs`：薄樱 11504（`styleDraw` 1／2084，款数 404，时尚值 70）、名片背景 1 号（`draw` 2／726，池 92 款，时尚值 50）、黑月公主 100090（时尚值 19、焕新值 200）、蝙蝠 50001（页签 1、品质 0、时尚值 5、焕新值 100）、武器皮肤 102040（时尚值 51、焕新值 500）。样本里的 `listOrder`、图标、副本与 NPC 编号是占位。
 3. 夹具 `tests/fixtures/reading-rules-v1/beauty-rows.json` 里的新字段是占位（`fashionScore` 取 `shiningHairDisplayScore`，其余 `null`／`false`），待重导后用 `slice-beauty.mjs` 整体替换。
 4. 前端 `BeautyPage` 里现有的「推算、非公告」说明文字由装扮页前端单去掉，本契约单不改页面。
+
+### J#51 羁绊支援效果与 999999 组（journal#51，wiki-data#62）
+
+只改 `diplomacyRewards`、`diplomacyRewardGroups`（既有集合增加必填字段，旧分片过不了新校验，须重导），不升格式版本，理由见上。来源：`DIPLOMACY_REWARD._Reward_EffectID1～4` → `EFFECT`；评审记录第十七节。
+
+**`diplomacyRewards.effects[]`**（必填，没有效果写 `[]`；`slot` 为 1～4，空槽不出）：
+
+| 字段 | 取值 | 边界 |
+|---|---|---|
+| `effectId` | `EFFECT._RowId` | 玛丽 500205 → 20200450；巴尔特 100201～05 → 20200416～20；拉达特 600205 → 20201415 |
+| `kind` | `buff`（增益，如「羁绊·玛丽Lv.N」）｜`rewardHint`（奖励提示，如「奖励提示：拉达特」，**不是增益**） | 必带，缺失拒绝。11.2.1.1 里怎样区分未证（`_ApplyTime` 36000 对 1、名称前缀都只是旁证），由生产者按核验结果写，界面不猜 |
+| `name` | `EFFECT._Name` 原文或 `null` | 空串写 `null` |
+| `parameterRaw` | 整数：`_EffectParameter1` **原值** | **不换算成百分比**（也不接受 `"5%"`、小数、`parameterPercent` 之类字段）。提示效果的原值是 0，照写；旁证是「8周年活动-强化成功率增加(5%)」的参数也是 5，1536 类型模板写「镶嵌&强化」，单位仍未证 |
+| `durationTenthsOfSecond` | 整数或 `null`：`_ApplyTime`，单位 0.1 秒（36000＝60 分钟） | 不换算；读不出写 `null`，不写 0。提示效果原值是 1，照写 |
+| `evidence` | `verified`｜`unverified` | kind 与参数单位的证据。`unverified` 时界面参数写「—」（epic 裁决 7）；全部核验后才写 `verified` |
+
+**组 999999 的表示法**：`diplomacyRewardGroups` 增加必填 `meaning`：
+
+| `meaning` | 含义 | 内容 |
+|---|---|---|
+| `items` | 有道具奖励 | `entries`、`itemShares`、`totalWeight` 照旧 |
+| `noItem` | **没有道具奖励**（组 999999 的约定：评审记录第十七节「物品组 999999 表示没有道具」） | `entries`、`itemShares` 为空数组，`totalWeight` 写 0；**不导出原表占位行**（20200401 × 1、权重 100，不然巴尔特、玛丽等 61 行会显示「羁绊之石 × 1　100%」） |
+| `unknown` | 含义未核验 | 同样不带道具行，界面写「—」 |
+
+11.2.1.1 里 `DIPLOMACY_REWARD` 共 252 行，209 行带效果，61 行只引用 999999（另有 5 行同时引用 999999 与别的组，共 66 行用到它；没有任何引用 999999 的行没有效果）。**以 wiki-data#62 的核验结果为准**：核验为「没有道具」写 `noItem`，没核验写 `unknown`，不写成 `items`。`diplomacyRewards.groups` 照旧保留 `groupId: 999999`，由界面按 `meaning` 决定画不画。`noItem`／`unknown` 的「为空、为 0」结构上不拦（顶层不能放 `anyOf`），由生产者保证，样本与 `tests/diplomacy-contract.test.mjs` 守住。
+
+外交档位行（`successRateBonusSources` 的 `diplomacySupport`）的 `evidence` 仍是 `unverified`，是否改为 `verified` 由 wiki-data#62 核验决定，不在本契约单内。
+
+样本：`samples.mjs` 的 `validVariants` 有玛丽 500205（1 组 999999 加 1 个增益）、拉达特 600205（2 组加 1 个提示）、无效果行、`noItem`／`unknown`／`items` 三种组；`invalidSamples` 有缺 `kind`、`kind` 自造、参数写成百分比、多余百分比字段、缺 `evidence`／`effects`／`meaning`。页面不改（支援效果屏由羁绊前端单实现）。
+
+### J#52 使用效果冷却组与同组成员（journal#52，wiki-data#63）
+
+只改 `itemUseEffects` 并新增 `cooldownGroups`，不升格式版本，理由见上。`itemUseEffects` 增加必填字段，旧分片过不了新校验，须重导。来源：`ITEM._ItemCoolTimeID`、`_CoolTimeApplyID1`、`_CoolTime1`；评审记录第十九节。
+
+**`itemUseEffects`** 新增（紧跟 `cooldownTenthsOfSecond`）：
+
+| 字段 | 取值 | 缺值表示 |
+|---|---|---|
+| `cooldownGroupId` | `_ItemCoolTimeID`：本件所在的冷却组，正整数 | 原表 0＝没有组，写 `null` |
+| `cooldownApplyGroupId` | `_CoolTimeApplyID1`：使用本件后锁住的组，正整数 | 原表 0＝没有，写 `null` |
+
+- 这里的 `null` 是「读到了没有组」，不是未读出：`itemUseEffects` 行只在读到道具行时才出。所以不会把「没读到」写成 0，也不会把 0 当组编号（校验拒绝 0）。
+- 同组＝一件的 `cooldownApplyGroupId` 等于另一件的 `cooldownGroupId`。用了本件，`cooldownGroups[cooldownApplyGroupId].members` 里的道具都进入冷却。**界面取的是本件的 `cooldownApplyGroupId`**，不是 `cooldownGroupId`。
+- 两种情况界面按「没有同组道具」处理（评审记录第十九节，评审时再定）：586 件消耗品有冷却时间但两个组都是 `null`；8 件只有 `cooldownApplyGroupId`、自己不在任何组（例：原味棒棒糖使用后锁 13003；13003 仍照常有 `cooldownGroups` 行，成员由 `cooldownGroupId`＝13003 的道具组成）。
+- 第二冷却槽 `_CoolTime2`／`_CoolTimeApplyID2` 在 11.2.1.1 道具表里全空，不导出。冷却单位 0.1 秒，不换算。
+
+**`cooldownGroups`**（新集合，`id`＝冷却组编号）：
+
+| 字段 | 取值 | 缺值表示 |
+|---|---|---|
+| `members[].item` | 道具引用（本包公开道具字典） | — |
+| `members[].cooldownTenthsOfSecond` | 成员自己的 `_CoolTime1`，0.1 秒 | 没有或为 0 写 `null`，界面写「—」，不写 0 |
+
+- `members`＝`_ItemCoolTimeID`＝本组编号的全部道具，按道具编号升序。搜索（道具名称）、分页（每页 10 条）和「冷却时间小于本件」筛选都在前端对 `members` 做，不扫全表；「共 N 件」＝`members.length`。
+- 组可能很大（组 10012 有 630 件）；单行过大时按本包的分片规则拆分，不在契约里限制成员数。
+- 只给被某个道具作为 `cooldownGroupId` 引用的组出行；只被 `cooldownApplyGroupId` 引用、没有成员的组不出行，界面见查不到行按「没有同组道具」处理。
+
+样例（评审记录第十九节）：170195401 普通恢复药水，`cooldownTenthsOfSecond` 100（10 秒）、组 10001、锁组 10001，同组 125 件，其中冷却时间小于本件的 33 件。`samples.mjs` 的 `validSamples.cooldownGroups` 只放 3 件示意；`validVariants` 有普通药水、有冷却无组、只锁别的组三种 `itemUseEffects`；`invalidSamples` 覆盖组编号 0、字符串、省略字段，成员缺冷却时间或写成裸数字。页面不改。

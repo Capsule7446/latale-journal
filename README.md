@@ -59,7 +59,7 @@ npm run preview
 
 `npm run ci` 检查契约生成文件、冻结提交与内容哈希、工程规则、真实夹具查询与拒绝用例、途径分组、TypeScript，并构建静态应用。CI 获取完整 Git 历史以核对冻结契约提交。
 
-浏览器检查使用资料出口生成的真实测试包原字节；配置拦截仅切换静态地址，非法用例仅破坏原包结构／身份／字节。测试不手填游戏名称或说明。测试服务固定使用空闲端口 4175，启动和退出均由 Playwright 管理。截图与失败 trace 位于忽略的 `test-results/`；代表截图及资料身份见 [真实资料验收记录](docs/page-style-preview.md)。
+浏览器检查使用资料出口生成的真实测试包原字节；配置拦截仅切换静态地址，非法用例仅破坏原包结构／身份／字节。测试不手填游戏名称或说明。测试服务默认使用端口 4175，可用环境变量 `PLAYWRIGHT_PORT` 改端口（多个会话同时跑时各用一个），启动和退出均由 Playwright 管理。截图与失败 trace 位于忽略的 `test-results/`；代表截图及资料身份见 [真实资料验收记录](docs/page-style-preview.md)。
 
 提交的 12／16 条夹具由同一资料出口生成，经 `node scripts/import-items-fixture.mjs "<producer-release-directory>" items-v1` 原字节导入；第二份使用名称 `items-v1-b`。导入器先运行同一加载校验，拒绝将全量包作为测试夹具提交。当前验收为 33 项规则／查询／加载检查及 9 项浏览器检查。
 

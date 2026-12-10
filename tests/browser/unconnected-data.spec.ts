@@ -89,8 +89,8 @@ test("desktop and mobile preserve layout and working display settings without ga
     });
   }
   await page.getByRole("button", { name: "设置", exact: true }).click();
-  await page.getByRole("button", { name: "深色", exact: true }).click();
-  await page.getByRole("button", { name: "紧凑", exact: true }).click();
+  await page.getByRole("radio", { name: "深色", exact: true }).click();
+  await page.getByRole("radio", { name: "紧凑", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "设置", exact: true })).toBeFocused();
   await expect(page.locator("html")).toHaveClass("dark compact");

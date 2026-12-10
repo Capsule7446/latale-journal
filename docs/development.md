@@ -37,7 +37,11 @@
 2. **页面与网址**：首页是 `/`；各功能是 `/?area=<功能 id>`（道具图鉴 `items`、任务 `quests`、美容美发 `beauty`）。没有 `area` 但带了别的参数的旧链接（`?item=`、`?q=`…）仍进道具图鉴；`area` 是未上线或不认识的值回首页。解析在 `src/shell/features.ts` 的 `resolveArea`，`src/App.tsx` 按结果分发页面。
 3. **功能注册表**：`src/shell/features.ts` 的 `FEATURES` 同时生成桌面「全部功能」下拉、手机底部弹层和首页卡片。新功能上线只做三件事：把它的 `online` 改成 `true`；在 `src/shell/use-feature-counts.ts` 补条数来源（读资料包清单里的计数，没资料就不返回，界面写「—」）；在 `App.tsx` 接上页面。没上线的功能不出入口，整组都没上线则分组不画。`id` 就是网址里的 `area`，上线后不改。
 4. **外壳**：`src/shell/Shell.tsx`（顶栏、全部功能、手机底栏、页脚、设置入口）包住页面；页面自己输出 `<main id="main-content">`。样式在 `src/shell/shell.css`（在 `styles.css` 之后载入），页面样式仍在 `styles.css`。各页面不再自带顶栏、侧栏。
-5. **设置入口**：顶栏「设置」和首页、页脚的版本号都经 `useShell().openSettings()` 打开；设置内容在 `src/shell/Settings.tsx`。
+5. **设置**（J#55）：顶栏「设置」和首页、页脚的版本号都经 `useShell().openSettings()` 打开，页脚版本号带 `"data-version"` 直达「资料版本」页签。桌面是右侧抽屉、手机是底部弹层（顶部留 44、圆角 22），React Aria `Modal` + `Tabs`；关闭后焦点回到打开它的控件。
+   - **本机配置**：外观（主题、密度，存 `journal-theme`／`journal-density`）＋模拟共用设置（`src/simulation/settings.ts`，存 `journal-sim-settings-v1`，数据版本 2）。导出、导入、清空以这两部分为一份（`src/shell/local-config.ts`）；导入严格校验，坏文件整份拒绝、不动原配置。
+   - **成功率加成**：称号单选、妙药组、神药组各是一个单选组（来源和分组取自规则包 `successRateBonusSources` 的 `exclusiveGroup`，只列 `verified` 的）；外交只存巴尔特、玛丽各 Lv1～5（默认 Lv1），强化试算只显示巴尔特、镶嵌试算只显示玛丽。外交、面具、时尚值、补石、人品爆发证实前整行置灰、值写「—」，不计入合计；合计分「强化」「镶嵌」两行。
+   - **材料单价不存**：只在本次页面的内存里（试算里当场填），不写本机、不进导出文件；旧的 1 版本机数据读到时丢掉单价。
+   - **资料版本**：「当前使用」＋资料包表（道具、规则、任务、图标）和合计，大小、文件数取自各包清单（`src/shell/data-packages.ts`）；某个包没读到整行「—」，合计要四个包都读到才给。清单里没有日期，所以日期写「—」。下载、切换、移除属离线功能，不在这里。
 6. **站内跳转**：用 React Aria 的 `Link`（`href` 写 `areaHref(id)` 或具体网址），外壳的 `RouterProvider` 负责 `pushState`，后退回到原处；同一功能内再点同一入口不动。离开一个页面要清掉它的参数，用 `viewPatch`。
 7. **全部功能的收起**：Esc、点遮罩、再点按钮都收起，收起后焦点回到按钮；焦点走出菜单也收起。
 
