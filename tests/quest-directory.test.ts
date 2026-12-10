@@ -5,8 +5,8 @@ import {
   NONE_OPEN,
   browsePosition,
   cardsOf,
-  chestLines,
-  itemRefText,
+  chestRows,
+  itemRefName,
   kindWord,
   leavesOf,
   membersTotal,
@@ -21,6 +21,7 @@ import {
   stopsOf,
   toggleCard,
 } from "../src/quests/directory-model.ts";
+import { levelBandText } from "../src/quests/quest-display-model.ts";
 import { isDirectory, isPointList, questsOf, searchCategory } from "../src/quests/quest-catalog.ts";
 import { slice } from "./fixtures/quests-v1/package.ts";
 
@@ -217,11 +218,26 @@ test("group labels: game text as is, 章缺失 on its own, unnamed ones by what 
   assert.equal(nodeName(activity, 1).wikiNamed, true);
   const band = activity.children[0];
   assert.deepEqual(nodeName(band, 1), {
-    text: `等级 ${band.levelBand!.minLv}–${band.levelBand!.maxLv}`,
+    text: `Lv${band.levelBand!.minLv}–${band.levelBand!.maxLv}`,
     wikiNamed: false,
     // the raw IsULV flag is evidence, not界面 text: it stays out of the label
     detail: null,
   });
+  // 「超越」 only where the contract's scale says transcend (inferred from _IsULV), never from the numbers
+  const transcend = activity.children.find((child) => child.levelBand?.scale.value === "transcend")!;
+  assert.equal(
+    nodeName(transcend, 1).text,
+    `超越 Lv${transcend.levelBand!.minLv}–${transcend.levelBand!.maxLv}`,
+  );
+  assert.equal(
+    levelBandText({ minLv: 0, maxLv: 500, scale: { status: "unknown", value: null } }),
+    "Lv0–500",
+  );
+  assert.equal(
+    levelBandText({ minLv: 0, maxLv: 500, scale: { status: "inferred", value: "transcend" } }),
+    "超越 Lv0–500",
+  );
+  assert.equal(levelBandText(null), "—");
   // legend classes and awakening routes: class ids, never an invented class name
   const legend = catalogOf("legend1").groups[0];
   assert.equal(nodeName(legend, 1).text, `职业 #${legend.classIds.join("、")}`);
@@ -254,23 +270,65 @@ test("活跃 rows carry the title and both raw values, unchanged", () => {
   assert.equal(activityLine(stopsOf(catalogOf("main"))[0].member), null);
 });
 
-test("chest boxes: items by name, null fields left out and never printed as 0", () => {
+test("chest boxes: four rows, thousands separators, null fields read 「—」 and never 0", () => {
   const box = activeChests[0].boxes[0];
-  const lines = chestLines(box, itemNames);
-  assert.equal(lines.length, box.items.length + 3);
-  assert.ok(lines.includes(`经验 ${box.experience}`));
-  const bare = chestLines({ threshold: 50, items: [], experience: null, ely: null, familyPoints: null }, itemNames);
-  assert.deepEqual(bare, []);
+  const rows = chestRows(box, itemNames);
+  assert.deepEqual(rows.map((row) => row.label), ["经验", "Ely", "G 点", "道具"]);
+  assert.equal(rows[0].values[0], box.experience === null ? "—" : Number(box.experience).toLocaleString("en-US"));
+  assert.equal(rows[3].values.length, Math.max(1, box.items.length));
   assert.deepEqual(
-    chestLines({ threshold: 50, items: [], experience: null, ely: 0, familyPoints: null }, itemNames),
-    ["Ely 0"],
+    chestRows({ threshold: 50, items: [], experience: null, ely: null, familyPoints: null }, itemNames),
+    [
+      { label: "经验", values: ["—"] },
+      { label: "Ely", values: ["—"] },
+      { label: "G 点", values: ["—"] },
+      { label: "道具", values: ["—"] },
+    ],
   );
-  assert.equal(itemRefText({ state: "resolved", id: 80999211 }, itemNames), "希丽斯之弓");
-  assert.equal(itemRefText({ state: "missing", id: 5 }, itemNames), "道具 #5（资料包没有此道具）");
-  assert.equal(itemRefText({ state: "excluded", id: null }, itemNames), "未公开的道具");
-  assert.equal(itemRefText({ state: "unknown", id: null }, itemNames), "来源不明的道具");
+  // a real zero stays a zero; a big number gets separators, 经验 arrives as an exact decimal string
+  const zero = chestRows({ threshold: 50, items: [], experience: "13500000", ely: 0, familyPoints: 20000 }, itemNames);
+  assert.deepEqual(zero.slice(0, 3).map((row) => row.values[0]), ["13,500,000", "0", "20,000"]);
+  // items: name and count, a bare number when the dictionary lacks it, the dash when there is no reference
+  const entry = (item: Parameters<typeof itemRefName>[0], count: number) => ({ slot: 1, item, count });
+  const withItems = chestRows(
+    {
+      threshold: 50,
+      items: [entry({ state: "resolved", id: 80999211 }, 1500), entry({ state: "missing", id: 5 }, 2)],
+      experience: null,
+      ely: null,
+      familyPoints: null,
+    },
+    itemNames,
+  );
+  assert.deepEqual(withItems[3].values, ["希丽斯之弓 ×1,500", "#5 ×2"]);
+  assert.equal(itemRefName({ state: "excluded", id: null }, itemNames), "—");
+  assert.equal(itemRefName({ state: "unknown", id: null }, itemNames), "—");
   assert.equal(activeChests.length, 7);
   for (const chest of activeChests) assert.deepEqual(chest.boxes.map((b) => b.threshold), [50, 100, 150, 200]);
+});
+
+test("活跃 walk: previous/next stay inside the level band; elsewhere the whole directory is one walk", () => {
+  const stops = stopsOf(catalogOf("activity"));
+  const band = (path: string) => stops.filter((stop) => stop.path === path);
+  const firstBand = band(stops[0].path);
+  // the first quest of a band has no previous even when another band precedes it
+  const second = stops.find((stop) => stop.path !== stops[0].path)!;
+  assert.equal(neighbours(stops, second.key, true)!.previous, undefined);
+  assert.notEqual(neighbours(stops, second.key)!.previous, undefined);
+  // the last quest of a band has no next
+  const last = firstBand.at(-1)!;
+  assert.equal(neighbours(stops, last.key, true)!.next, undefined);
+  // inside a band both ways follow the band's own order
+  const wide = [...new Set(stops.map((stop) => stop.path))].map(band).find((list) => list.length >= 3)!;
+  const around = neighbours(stops, wide[1].key, true)!;
+  assert.equal(around.previous, wide[0]);
+  assert.equal(around.next, wide[2]);
+  // a quest listed in two bands is two positions with their own 活跃值 and neighbours
+  const shared = stops.find((stop) => stops.filter((other) => other.questId === stop.questId).length > 1);
+  if (shared) {
+    const copies = stops.filter((stop) => stop.questId === shared.questId);
+    assert.equal(new Set(copies.map((stop) => stop.path)).size, copies.length);
+  }
 });
 
 test("point missions: own identity, searched by name inside their category only", () => {

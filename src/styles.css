@@ -1620,50 +1620,50 @@ legend {
   margin: 0;
   padding: 0;
 }
-.quest-points {
-  font-size: 12px;
-}
-.quest-goals {
+/* 觉醒1／觉醒2／超能点数：一张卡一个点数任务，不分页，没有详情页 */
+.quest-point-cards {
+  display: grid;
+  gap: 10px;
   margin: 0;
-  padding-left: 18px;
-  font-size: 12px;
-  line-height: 1.7;
+  padding: 0;
+  list-style: none;
+}
+.quest-point-card {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+}
+.quest-point-card h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
+/* 活跃度宝箱：每个等级段一张折叠卡，卡内四个宝箱（50／100／150／200）各占一格 */
 .quest-chests {
-  margin-top: 24px;
+  min-width: 0;
 }
-.quest-chest-bands {
+.quest-chest-boxes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 12px;
+  padding: 12px 14px;
 }
-.quest-chest {
+.quest-chest-box {
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
 }
-.quest-chest h4 {
+.quest-chest-box h4 {
   margin: 0 0 6px;
   font-size: 13px;
 }
-.quest-chest dl {
-  display: grid;
-  gap: 6px;
-  margin: 0;
+.quest-chest-box .quest-row {
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 8px;
   font-size: 12px;
-}
-.quest-chest dt {
-  font-weight: 600;
-}
-.quest-chest dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.quest-chest ul {
-  margin: 0;
-  padding-left: 18px;
 }
 @media (prefers-reduced-motion: reduce) {
   * {
