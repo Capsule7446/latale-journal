@@ -92,7 +92,7 @@ export const consumeRows: Rows = {
   itemUseEffects: [
     {
       id: CONSUME,
-      cooldownTenthsOfSecond: 300,
+      cooldownTenthsOfSecond: 300, cooldownGroupId: null, cooldownApplyGroupId: null,
       validityHours: 24,
       grantedSkills: [],
       effects: [
