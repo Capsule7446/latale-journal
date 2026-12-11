@@ -1580,14 +1580,15 @@ legend {
   .quest-stops-head,
   .quest-stop-item[data-activity] .quest-stop {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 96px 96px 96px;
+    grid-template-columns: minmax(0, 1fr) 80px 104px 116px;
     align-items: center;
-    gap: 0 12px;
+    gap: 0;
   }
   .quest-stops-head {
-    padding: 8px 14px;
+    padding: 10px 24px;
     border-bottom: 1px solid var(--border);
-    font-size: 12px;
+    background: var(--muted);
+    font-size: 13px;
     color: var(--muted-foreground);
   }
   .quest-stops-head > :not(:first-child),
@@ -1599,9 +1600,12 @@ legend {
     display: none;
   }
   .quest-stop-item[data-activity] .quest-activity-value b {
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 400;
     color: var(--foreground);
+  }
+  .quest-stop-item[data-activity] .quest-stop-id {
+    font-size: 13px;
   }
 }
 @media (max-width: 767px) {
@@ -1624,6 +1628,25 @@ legend {
   }
   .quest-stop {
     padding-inline: 16px;
+  }
+  .quest-stop-item[data-activity] .quest-stop {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 4px 16px;
+  }
+  .quest-stop-item[data-activity] .quest-stop .game-name {
+    grid-column: 1 / -1;
+  }
+  .quest-stop-item[data-activity] .quest-activity-value {
+    font-size: 13px;
+  }
+  .quest-stop-item[data-activity] .quest-activity-value b {
+    font-size: 14px;
+  }
+  .quest-stop-item[data-activity] .quest-stop-id {
+    justify-self: end;
+    font-size: 13px;
   }
 }
 .quest-directory-note {
@@ -1668,10 +1691,17 @@ legend {
   display: grid;
   gap: 8px;
   min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 24px;
+  border-radius: 20px;
   background: var(--background);
+}
+@media (max-width: 767px) {
+  .quest-point-cards {
+    gap: 12px;
+  }
+  .quest-point-card {
+    padding: 16px;
+  }
 }
 .quest-point-head {
   display: flex;
@@ -1681,7 +1711,7 @@ legend {
 }
 .quest-point-head h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -1697,15 +1727,20 @@ legend {
   font-weight: 700;
 }
 .quest-point-description {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--muted-foreground);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 .quest-point-card .quest-row {
-  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-columns: 88px minmax(0, 1fr);
   gap: 8px;
+}
+@media (max-width: 767px) {
+  .quest-point-card .quest-row {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
 }
 @media (max-width: 767px) {
   .quest-point-card .quest-item,
@@ -1738,10 +1773,17 @@ legend {
   margin: 0 0 6px;
   font-size: 13px;
 }
+.quest-chest-box .quest-rows,
+.quest-point-card .quest-rows {
+  gap: 6px;
+}
 .quest-chest-box .quest-row {
   grid-template-columns: 56px minmax(0, 1fr);
   gap: 8px;
-  font-size: 12px;
+  font-size: 14px;
+}
+.quest-chest-box .quest-row > dt {
+  font-size: 13px;
 }
 .quest-chest-box .quest-row:not(.quest-chest-items) > dd {
   text-align: right;
@@ -1752,6 +1794,10 @@ legend {
 }
 .quest-chest-box .quest-item {
   display: flex;
+}
+/* 桌面：道具一行一个撑满箱宽，数量才能靠右（C29，原型 A2ltDa） */
+.quest-chest-box .quest-pieces {
+  align-items: stretch;
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -3228,7 +3274,8 @@ legend {
 }
 .quest-block > h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
+  font-weight: 600;
 }
 /* 「查看任务链」是灰底上的胶囊按钮（C25），不是一节白卡；展开后的任务链才是白卡。 */
 .quest-chain-toggle {
@@ -3236,17 +3283,18 @@ legend {
 }
 .quest-rows {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   margin: 0;
 }
 .quest-row {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
   gap: 16px;
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: 15px;
+  line-height: 25px;
 }
 .quest-row > dt {
+  font-size: 14px;
   color: var(--muted-foreground);
 }
 /* 带图标的道具行：标签和第一个道具的图标行同高 */
@@ -3297,7 +3345,7 @@ legend {
 }
 .quest-dash {
   margin: 0;
-  font-size: 13px;
+  font-size: inherit;
   color: var(--muted-foreground);
 }
 .quest-tier {
@@ -3313,7 +3361,7 @@ section.quest-tier {
 }
 .quest-tier > h4 {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 .quest-successors {
   display: grid;
@@ -3321,7 +3369,7 @@ section.quest-tier {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: 15px;
 }
 .quest-successors a,
 .quest-row a,
@@ -3462,7 +3510,15 @@ section.quest-tier {
     grid-column: 1;
   }
   .quest-chain-node {
-    padding: 6px 12px;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 12px;
+  }
+  .quest-block > h3 {
+    font-size: 16px;
   }
 }
 

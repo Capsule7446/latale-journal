@@ -368,6 +368,23 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(row.locator(".quest-stop-id")).toHaveText(String(first.questId));
     await expect(page.locator('[data-section="0.0"] .quest-stops-head span')).toHaveText(["任务", "活跃值", "随机权重", "编号"]);
     await expect(row).not.toContainText("%");
+    // 表头与数据列对齐（C27）：表头有浅灰底、左缘与任务名一致，数值 15px 深色
+    const head = page.locator('[data-section="0.0"] .quest-stops-head');
+    const columns = await head.evaluate((el, id) => {
+      const rowEl = document.querySelector(`[data-section="0.0"] .quest-stop-id`)!.closest(".quest-stop")!;
+      const cells = [...el.children].map((cell) => cell.getBoundingClientRect().right);
+      const cols = [...rowEl.querySelectorAll(".quest-activity-value, .quest-stop-id")].map((cell) => cell.getBoundingClientRect().right);
+      return {
+        background: getComputedStyle(el).backgroundColor,
+        nameLeft: el.children[0].getBoundingClientRect().left - rowEl.querySelector(".game-name")!.getBoundingClientRect().left,
+        rights: cells.slice(1).map((v, at) => Math.round(v - cols[at])),
+        valueSize: getComputedStyle(rowEl.querySelector(".quest-activity-value b")!).fontSize,
+      };
+    }, first.questId);
+    expect(columns.background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(Math.abs(columns.nameLeft)).toBeLessThanOrEqual(1);
+    expect(columns.rights.every((delta) => Math.abs(delta) <= 1)).toBe(true);
+    expect(columns.valueSize).toBe("15px");
     // 第四个芯片「活跃度宝箱」：三个任务池页上没有宝箱
     const chip = page.locator("#quest-group-chests");
     await expect(chip).toContainText("活跃度宝箱");
@@ -425,6 +442,13 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
     const ely = page.locator(`[data-chest="${activeChests[0].id}"] .quest-chest-box`).first().locator("div.quest-row", { has: page.locator("dt", { hasText: /^Ely$/ }) }).locator("dd");
     await expect(ely).toHaveCSS("text-align", "right");
+    // 道具数量靠箱右缘（C29）：数量右缘与箱内容右缘一致，而不是紧跟名称
+    const qty = await page.locator(`[data-chest="${activeChests[0].id}"] .quest-chest-box .quest-count`).first().evaluate((el) => {
+      const box = el.closest(".quest-chest-box")!;
+      const pad = parseFloat(getComputedStyle(box).paddingRight);
+      return box.getBoundingClientRect().right - pad - el.getBoundingClientRect().right;
+    });
+    expect(Math.abs(qty)).toBeLessThanOrEqual(1);
     // 折叠第三张再展开：状态写进 qopen，刷新后保留
     await cards.nth(2).locator(".quest-card-trigger").click();
     await expect(cards.nth(2)).toHaveAttribute("data-expanded", "true");
@@ -447,6 +471,11 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(page.locator(".items-count")).toHaveText(`共 ${own.length} 条`);
     await expect(page.locator(".pager")).toHaveCount(0);
     const firstCard = page.locator(".quest-point-card").first();
+    // 卡片外壳（C-N2）：无描边、20px 圆角、内边距 24
+    await expect(firstCard).toHaveCSS("border-top-width", "0px");
+    await expect(firstCard).toHaveCSS("border-top-left-radius", "20px");
+    await expect(firstCard).toHaveCSS("padding-left", "24px");
+    await expect(firstCard.locator("h3.game-name")).toHaveCSS("font-size", "17px");
     await expect(firstCard.locator("h3.game-name")).toHaveText(own[0].name);
     // 「奖励点数」在卡片右上，和名称同一行
     await expect(firstCard.locator(".quest-point-head .quest-point-reward")).toHaveText(`奖励点数 ${own[0].rewardPoints}`);
