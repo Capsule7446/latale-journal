@@ -178,21 +178,31 @@ test("薄樱 11504：卡片「闪耀 · 0.048%」、时尚值 70、染色 7 色�
   );
 });
 
-test("获取方式：永久激活、暂时激活各一行一张券；暂时激活行带款式概率；染色券一行不带概率", () => {
+test("获取方式：抽取 → 永久激活 → 换色；抽取行带款式概率；换色券一行不带概率", () => {
   const style = beautyRow(11504);
   const rows = ticketRows(style);
   assert.deepEqual(
     rows.map((row) => row.method),
-    [...style.pItems.map(() => "永久激活"), ...style.dItems.map(() => "暂时激活"), "染色"],
+    [...style.dItems.map(() => "抽取"), ...style.pItems.map(() => "永久激活"), "换色"],
   );
   for (const row of rows) {
-    if (row.method === "暂时激活") assert.equal(row.chance?.text, "0.048%");
+    if (row.method === "抽取") assert.equal(row.chance?.text, "0.048%");
     else assert.equal(row.chance, undefined);
   }
   assert.equal(rows.at(-1)!.count, null);
   assert.deepEqual(rows.at(-1)!.item, style.randomColorItem);
   const plain = styles.find((s) => s.styleDraw.state === "noWeight" && !s.randomColorItem)!;
-  assert.ok(ticketRows(plain).every((row) => row.chance === undefined && row.method !== "染色"));
+  assert.ok(ticketRows(plain).every((row) => row.chance === undefined && row.method !== "换色"));
+});
+
+test("获取方式：没有款式概率的暂时激活券原型没画，写「暂时激活」，排在永久激活后面", () => {
+  const plain = styles.find(
+    (s) => s.styleDraw.state === "noWeight" && s.pItems.length > 0 && s.dItems.length > 0,
+  );
+  if (!plain) return;
+  const methods = ticketRows(plain).map((row) => row.method);
+  assert.ok(!methods.includes("抽取"));
+  assert.ok(methods.lastIndexOf("永久激活") < methods.indexOf("暂时激活"));
 });
 
 test("炯炯有神的眼 31101：8 色，前 7 种无公开道具，且不含任何测试名；没有换色概率", () => {

@@ -363,7 +363,9 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     const row = stopEl(page, "0.0", first.questId);
     await expect(row).toContainText(`活跃值 ${first.activity!.activityValueRaw}`);
     await expect(row).toContainText(`随机权重 ${first.activity!.randomWeightRaw}`);
-    await expect(row).toContainText(`#${first.questId}`);
+    // 编号不带 #（和表头「编号」一列对应）；桌面有表头「任务｜活跃值｜随机权重｜编号」
+    await expect(row.locator(".quest-stop-id")).toHaveText(String(first.questId));
+    await expect(page.locator('[data-section="0.0"] .quest-stops-head span')).toHaveText(["任务", "活跃值", "随机权重", "编号"]);
     await expect(row).not.toContainText("%");
     // 第四个芯片「活跃度宝箱」：三个任务池页上没有宝箱
     const chip = page.locator("#quest-group-chests");
@@ -409,9 +411,19 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
         await expect(value("G 点")).toHaveText(box.familyPoints === null ? "—" : box.familyPoints.toLocaleString("en-US"));
         await expect(value("经验")).toHaveText(box.experience === null ? "—" : BigInt(box.experience).toLocaleString("en-US"));
         if (!box.items.length) await expect(value("道具")).toHaveText("—");
-        else await expect(value("道具").locator("span")).toHaveCount(box.items.length);
+        else {
+          // 一行一个道具；每个都是带图标的道具项
+          await expect(value("道具").locator(".quest-piece")).toHaveCount(box.items.length);
+          await expect(value("道具").locator(".quest-item")).toHaveCount(box.items.length);
+        }
       }
     }
+    // 桌面：四个宝箱平分卡宽，数值右对齐（C30）
+    const widths = await page.locator(`[data-chest="${activeChests[0].id}"] .quest-chest-box`).evaluateAll((list) => list.map((el) => Math.round(el.getBoundingClientRect().width)));
+    expect(widths).toHaveLength(4);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+    const ely = page.locator(`[data-chest="${activeChests[0].id}"] .quest-chest-box`).first().locator("div.quest-row", { has: page.locator("dt", { hasText: /^Ely$/ }) }).locator("dd");
+    await expect(ely).toHaveCSS("text-align", "right");
     // 折叠第三张再展开：状态写进 qopen，刷新后保留
     await cards.nth(2).locator(".quest-card-trigger").click();
     await expect(cards.nth(2)).toHaveAttribute("data-expanded", "true");
@@ -434,15 +446,17 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(page.getByRole("heading", { name: /觉醒1/ })).toContainText(`成员 ${own.length}`);
     await expect(page.locator(".pager")).toHaveCount(0);
     const firstCard = page.locator(".quest-point-card").first();
-    await expect(firstCard.locator(".game-name")).toHaveText(own[0].name);
-    await expect(firstCard.locator("div.quest-row", { has: page.locator("dt", { hasText: /^奖励点数$/ }) }).locator("dd")).toHaveText(String(own[0].rewardPoints));
-    // 有目标的任务写「目标」，目标写法与目录一致；没有说明的任务不写空的「说明」
+    await expect(firstCard.locator("h3.game-name")).toHaveText(own[0].name);
+    // 「奖励点数」在卡片右上，和名称同一行
+    await expect(firstCard.locator(".quest-point-head .quest-point-reward")).toHaveText(`奖励点数 ${own[0].rewardPoints}`);
+    // 说明不带「说明」标签；每个目标一行（击败／所需道具），没有「目标」标签
     const withGoal = own.find((row) => row.goals.length)!;
     const goalCard = page.locator(`#quest-point-${withGoal.id}`);
-    await expect(goalCard.locator("dt", { hasText: /^目标$/ })).toHaveCount(1);
-    await expect(goalCard.locator("div.quest-row", { has: page.locator("dt", { hasText: /^目标$/ }) }).locator("dd span")).toHaveCount(withGoal.goals.length);
-    // 卡片不是链接：没有详情页，旧的 qpoint 参数也不再打开任何东西
-    await expect(page.locator(".quest-point-card a")).toHaveCount(0);
+    await expect(goalCard.locator("dt", { hasText: /^(说明|目标|奖励点数)$/ })).toHaveCount(0);
+    await expect(goalCard.locator("div.quest-row")).toHaveCount(withGoal.goals.length);
+    await expect(goalCard.locator("dt")).toHaveText(withGoal.goals.map((goal) => (goal.kind === "kill" ? "击败" : "所需道具")));
+    // 卡片没有详情页：除了道具链接，不含任何链接，旧的 qpoint 参数也不再打开任何东西
+    await expect(page.locator(".quest-point-card a:not(.quest-item-link)")).toHaveCount(0);
     await expect(page.locator(".quest-stop")).toHaveCount(0);
     await page.goto(`/?area=quests&qcat=awakenPoint1&qpoint=${own[0].id}`);
     await expect(page.locator(".quest-point-card").first()).toBeVisible();

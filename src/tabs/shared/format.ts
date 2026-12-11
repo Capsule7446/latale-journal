@@ -110,7 +110,7 @@ export function fillRange(
 export function templateName(template: string | null): string | null {
   if (!template) return null;
   const name = template
-    .replace(/\s*[+\-－]?\s*(?:%(?:\d+\$)?\+?[dsfi]|\{\d+\})\s*(?:%%|[%‰])?\s*$/u, "")
+    .replace(/\s*[+\-－]?\s*(?:%(?:\d+\$)?\+?[dsfi]|\{\d+\})\s*(?:%%|[%％‰])?\s*$/u, "")
     .trim();
   return name || template;
 }

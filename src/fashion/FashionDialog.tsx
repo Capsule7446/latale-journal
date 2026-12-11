@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Dialog, Heading, Link, Modal, ModalOverlay, TabPanel, Tabs } from "react-aria-components";
+import { PackageOpen } from "lucide-react";
 import type { RefView } from "../beauty";
+import { GameIcon } from "../icons/GameIcon";
 import { ModalClose, ModalHead, SheetGrip } from "../modal-shell";
 import { SegmentedTab, SegmentedTabList } from "../SegmentedTabs";
 
@@ -87,23 +89,105 @@ export function FashionDialog({
   );
 }
 
-/** 道具引用：公开且查得到名称的写成道具详情链接，其余写「—」或编号（不猜名称）。 */
-export function ItemRefText({ view }: { view: RefView }) {
+/** 道具图标位：查得到编号的画游戏图标，其余留一个灰色空位，让各行的名称对齐。 */
+function ItemIcon({ id }: { id: number | null }) {
+  return id === null ? (
+    <span className="fashion-item-icon" aria-hidden="true" />
+  ) : (
+    <GameIcon
+      target={{ kind: "item", id }}
+      placeholder={<PackageOpen />}
+      unconnectedText="—"
+      className="fashion-item-icon"
+      decorative
+    />
+  );
+}
+
+/**
+ * 道具引用：图标位＋名称。公开且查得到名称的写成道具详情链接，其余写「—」或编号（不猜名称）。
+ * `suffix`（手机并进链接的「×1」）写在链接里面，和名称一样是蓝色粗体；不是链接时跟在文字后面。
+ */
+export function ItemRefText({ view, suffix }: { view: RefView; suffix?: ReactNode }) {
   switch (view.kind) {
     case "hidden":
     case "unset":
-      return <span className="muted">—</span>;
+      return (
+        <span className="fashion-item">
+          <ItemIcon id={null} />
+          <span className="muted">—</span>
+        </span>
+      );
     case "missing":
-      return <span>道具 #{view.id}</span>;
+      return (
+        <span className="fashion-item">
+          <ItemIcon id={null} />
+          <span>道具 #{view.id}</span>
+          {suffix}
+        </span>
+      );
     case "item":
-      return view.name === null ? (
-        <span>道具 #{view.id}</span>
-      ) : (
-        <Link className="fashion-item-link" href={`/?item=${view.id}`}>
-          {view.name}
-        </Link>
+      return (
+        <span className="fashion-item">
+          <ItemIcon id={view.id} />
+          {view.name === null ? (
+            <span>
+              道具 #{view.id}
+              {suffix}
+            </span>
+          ) : (
+            <Link className="fashion-item-link" href={`/?item=${view.id}`}>
+              {view.name}
+              {suffix}
+            </Link>
+          )}
+        </span>
       );
   }
+}
+
+/**
+ * 「展示」标签：照游戏提示框画（评审记录第二十七节第 20 条），版式同道具展示面板（`.game-panel`）。
+ * 灰底上居中一个 204 宽的框：名称居中，下面是说明原文，再是衬线字的数值行（`lines`）；
+ * `outside` 的行放在框外，白底一行，值靠右。
+ */
+export function ShowPanel({
+  name,
+  description,
+  lines,
+  outside,
+}: {
+  name: string | null;
+  description?: string | null;
+  lines: { label: string; value: string }[];
+  outside?: { label: string; value: string }[];
+}) {
+  return (
+    <div className="fashion-show">
+      <div className="fashion-show-stage">
+        <div className="game-panel">
+          {/* 名称已是弹窗标题，框里的名称不再是标题层级，免得读屏重复。 */}
+          {name !== null && <p className="game-name">{name}</p>}
+          {description && <p className="fashion-show-desc">{description}</p>}
+          {lines.map((line) => (
+            <p key={line.label}>
+              {line.label}：{line.value}
+            </p>
+          ))}
+        </div>
+      </div>
+      {outside && outside.length > 0 && (
+        <dl className="fashion-show-outside">
+          {outside.map((line) => (
+            <div key={line.label}>
+              <dt>{line.label}</dt>
+              <dd>{line.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
 }
 
 /** 缺值写「—」。 */

@@ -1,6 +1,5 @@
 import { createContext, useContext, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
 import type {
   ItemRef,
   RuleRows,
@@ -104,7 +103,11 @@ export function Gate<T>({
     case "loading":
       return <Loading />;
     case "unconnected":
-      return <Empty title="资料未接入">此标签的资料来源尚未接入。</Empty>;
+      return (
+        <p className="muted" data-rule-status="unconnected">
+          —
+        </p>
+      );
     case "error":
       return (
         <Empty
@@ -116,10 +119,11 @@ export function Gate<T>({
         </Empty>
       );
     case "absent":
+      // 手札是模板：没有这一项的记录写「—」，不写说明句（#68 裁决 2）。
       return (
-        <Empty title="无记录">
-          {what}没有记录；这不表示游戏里没有。
-        </Empty>
+        <p className="muted" data-rule-status="absent" data-what={what}>
+          —
+        </p>
       );
     case "ready":
       return <>{children(result.value)}</>;
@@ -260,7 +264,6 @@ function ResolvedItem({ id }: { id: number }) {
       }}
     >
       {name ?? `道具 #${id}`}
-      <ChevronRight aria-hidden="true" />
     </PreviewLink>
   );
 }

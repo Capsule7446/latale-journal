@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, PackageOpen } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, PackageOpen } from "lucide-react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
-import { useCardScroll } from "../card-scroll";
+import { useCardScroll, usePageScroll } from "../card-scroll";
 import { ModalClose } from "../modal-shell";
 import { GameIcon } from "../icons/GameIcon";
 import type { QuestIndexRow } from "../../contracts/quests-v1/types.d.ts";
@@ -13,7 +13,7 @@ import { viewPatch } from "../beauty";
 import { CategoryName } from "./CategoryName";
 import { isDirectory } from "./quest-catalog";
 import type { Category } from "./quest-catalog";
-import { leavesOf, neighbours, parseStopKey, stopKey, stopsOf } from "./directory-model";
+import { leavesOf, neighbours, nodeName, parseStopKey, stopKey, stopsOf } from "./directory-model";
 import type { Stop } from "./directory-model";
 import {
   DASH,
@@ -130,7 +130,7 @@ export function QuestLink({
 
 /* ---------------- shared rendering ---------------- */
 
-type Links = {
+export type Links = {
   /** Link target of a quest piece: where it opens and with which category. */
   quest(id: number): { categoryKey: string } | null;
   /** Whether the items package has this item, i.e. whether its detail can be opened. */
@@ -170,7 +170,7 @@ function ItemOpen({
   );
 }
 
-function PieceView({ piece, links }: { piece: Piece; links: Links }) {
+export function PieceView({ piece, links }: { piece: Piece; links: Links }) {
   if (piece.kind === "text") return <span className="game-text">{piece.text}</span>;
   if (piece.kind === "item")
     // A link only when both packages know the item; a missing target stays plain text.
@@ -200,14 +200,17 @@ function PieceView({ piece, links }: { piece: Piece; links: Links }) {
   const target = piece.name !== null ? links.quest(piece.id) : null;
   if (target && piece.name !== null)
     return (
-      <QuestLink id={piece.id} categoryKey={target.categoryKey} update={links.update}>
-        <span className="game-name">{piece.name}</span>
-      </QuestLink>
+      <>
+        <QuestLink id={piece.id} categoryKey={target.categoryKey} update={links.update}>
+          <span className="game-name">{piece.name}</span>
+        </QuestLink>
+        {piece.showId && <small className="quest-piece-id">#{piece.id}</small>}
+      </>
     );
   return <span className="muted">{DASH} #{piece.id}</span>;
 }
 
-function RowList({ rows, links }: { rows: Row[]; links: Links }) {
+export function RowList({ rows, links }: { rows: Row[]; links: Links }) {
   return (
     <dl className="quest-rows">
       {rows.map((row, at) => (
@@ -271,7 +274,6 @@ export function DetailModal({
 }) {
   const card = useRef<HTMLElement>(null);
   useCardScroll(card, scrollKey);
-  const fromItem = originOf() === "item";
   return (
     <ModalOverlay
       className="quest-modal-overlay"
@@ -283,23 +285,90 @@ export function DetailModal({
     >
       <Modal className="quest-modal">
         <Dialog className="quest-dialog" aria-label="任务详情" ref={card}>
-          {/* 桌面：右上角圆形「×」，和名称同一行；手机：顶栏左上「‹ 返回」（整页改版归任务单）。 */}
+          {/* 桌面：右上角圆形「×」，和名称同一行；手机整页另走 DetailPage。 */}
           <ModalClose className="quest-close" onClick={() => leaveDetail(category, update)} />
-          <div className="quest-dialog-bar">
-            <button
-              type="button"
-              className="button quest-back"
-              id="quest-back"
-              onClick={() => leaveDetail(category, update)}
-            >
-              <ArrowLeft aria-hidden="true" />
-              {fromItem ? "返回道具" : "返回"}
-            </button>
-          </div>
           {children}
         </Dialog>
       </Modal>
     </ModalOverlay>
+  );
+}
+
+const NARROW = "(max-width: 767px)";
+const subscribeNarrow = (notify: () => void) => {
+  const query = matchMedia(NARROW);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+};
+/** Phone width: the detail is a page of its own there (C14), a card over the list on desktop. */
+export const useNarrow = () =>
+  useSyncExternalStore(
+    subscribeNarrow,
+    () => matchMedia(NARROW).matches,
+    () => false,
+  );
+
+/**
+ * The phone's detail: a page inside the shell (top bar, footer and bottom bar stay), 「‹ 返回」 as
+ * text at its top-left. The list is not shown while the page is up; the scroll position it had is
+ * put back when the reader returns to it.
+ */
+export function DetailPage({
+  category,
+  update,
+  scrollKey,
+  children,
+}: {
+  category: Category | undefined;
+  update: Update;
+  scrollKey: string;
+  children: ReactNode;
+}) {
+  const fromItem = originOf() === "item";
+  // Where the list was scrolled when this page took its place; kept with the history entry so
+  // coming back to the page (from an item, say) still knows.
+  const listScroll = useRef<number | null>(null);
+  if (listScroll.current === null)
+    listScroll.current = history.state?.journal?.listScroll ?? window.scrollY;
+  useLayoutEffect(() => {
+    const saved = listScroll.current ?? 0;
+    if (history.state?.journal?.listScroll === undefined)
+      history.replaceState(
+        { ...history.state, journal: { ...history.state?.journal, listScroll: saved } },
+        "",
+        location.href,
+      );
+    return () => {
+      // Back on the list of this page: its scroll comes back. Leaving the area (an item opens)
+      // is somebody else's scroll.
+      const search = new URLSearchParams(location.search);
+      if (search.get("area") === "quests" && !search.has("quest"))
+        requestAnimationFrame(() => window.scrollTo(0, saved));
+    };
+  }, []);
+  usePageScroll(scrollKey);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) leaveDetail(category, update);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [category, update]);
+  return (
+    <div className="quest-page" role="region" aria-label="任务详情">
+      <div className="quest-page-bar">
+        <button
+          type="button"
+          className="quest-page-back"
+          id="quest-back"
+          onClick={() => leaveDetail(category, update)}
+        >
+          <ChevronLeft aria-hidden="true" />
+          {fromItem ? "返回道具" : "返回"}
+        </button>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -448,6 +517,11 @@ export function QuestDetails({
             leavesOf(browseCatalog).find((leaf) => leaf.path === currentStop.path)?.node.levelBand ??
             null,
           activityValueRaw: currentStop.member.activity.activityValueRaw,
+          randomWeightRaw: currentStop.member.activity.randomWeightRaw,
+          kind: browseCatalog.groups[currentStop.groupIndex]
+            ? nodeName(browseCatalog.groups[currentStop.groupIndex], currentStop.groupIndex + 1).text
+            : null,
+          title: currentStop.member.activity.title,
         }
       : null;
   const around = currentStop ? neighbours(stops, currentStop.key, activity) : undefined;
@@ -469,7 +543,7 @@ export function QuestDetails({
   const stopLink = (stop: Stop | null | undefined, direction: "previous" | "next") => {
     if (!stop || !category) return null;
     const name = lookup.questName(stop.questId);
-    const Icon = direction === "previous" ? ArrowLeft : ArrowRight;
+    const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
     const label = direction === "previous" ? "上一项" : "下一项";
     return (
       <li className={`quest-neighbor quest-neighbor-${direction}`}>
@@ -520,7 +594,7 @@ export function QuestDetails({
           data-section="rewards"
           aria-labelledby="quest-section-rewards"
         >
-          <h3 id="quest-section-rewards">奖励</h3>
+          <h3 id="quest-section-rewards">分档奖励</h3>
           {tiers.length === 1 ? (
             <div className="quest-tier" data-rank={tiers[0].rank} data-reward-id={tiers[0].rewardId}>
               <TierBody tier={tiers[0]} links={links} />
@@ -561,7 +635,7 @@ export function QuestDetails({
                   ) : (
                     <span className="muted">{DASH}</span>
                   )}
-                  <small className="muted"> #{next.questId}</small>
+                  <small className="muted quest-piece-id">#{next.questId}</small>
                 </li>
               );
             })}
@@ -569,14 +643,7 @@ export function QuestDetails({
         </section>
       )}
       {chain && (
-        <section
-          className="quest-block"
-          data-section="chain"
-          aria-labelledby="quest-section-chain"
-        >
-          <h3 id="quest-section-chain" className="visually-hidden">
-            任务链
-          </h3>
+        <section className="quest-chain-section" data-section="chain" aria-label="任务链">
           <button
             type="button"
             id="quest-chain-toggle"
@@ -585,18 +652,21 @@ export function QuestDetails({
             aria-controls="quest-chain-panel"
             onClick={() => setChain(!chainOpen)}
           >
-            {chainOpen ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
             查看任务链（{chain.nodes.length} 项）
+            {chainOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           </button>
           {chainOpen && (
             <div
               id="quest-chain-panel"
-              className="quest-chain"
+              className="quest-chain quest-block"
+              aria-labelledby="quest-section-chain"
+              role="group"
               onClickCapture={(event) => {
                 if (plainClick(event) && (event.target as HTMLElement).closest("a"))
                   reveal.current = true;
               }}
             >
+              <h3 id="quest-section-chain">任务链</h3>
               <QuestChain
                 layers={layers}
                 renderName={(node) => {

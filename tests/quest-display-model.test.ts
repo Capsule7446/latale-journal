@@ -76,7 +76,9 @@ test("level: withheld (原值下限 999) and none hide the row; a range shows, m
     (quest) => quest.conditions.level.state === "range" && quest.conditions.level.max === null,
   )!;
   const level = conditionRows(open.conditions, lookup).find((row) => row.label === "等级")!;
-  assert.match(rowsText([level]), /Lv\d+ 以上/);
+  // 等级值不带「Lv」前缀（C18）
+  assert.match(rowsText([level]), /\n\d+ 以上$/);
+  assert.doesNotMatch(rowsText([level]), /Lv/);
   const closed = quests.find(
     (quest) =>
       quest.conditions.level.state === "range" &&
@@ -86,7 +88,7 @@ test("level: withheld (原值下限 999) and none hide the row; a range shows, m
   if (closed && closed.conditions.level.state === "range")
     assert.match(
       rowsText(conditionRows(closed.conditions, lookup).filter((row) => row.label === "等级")),
-      new RegExp(`Lv${closed.conditions.level.min}–${closed.conditions.level.max}`),
+      new RegExp(`\\n${closed.conditions.level.min}–${closed.conditions.level.max}$`),
     );
 });
 
@@ -105,6 +107,8 @@ test("prerequisites: resolved ones carry the name, completion limits are not sho
     withPre.conditions.prerequisites.map((pre) => pre.questId),
   );
   assert.ok(row.pieces.every((piece) => piece.kind === "quest" && piece.name !== null));
+  // 名称后面带编号（C17）
+  assert.ok(row.pieces.every((piece) => piece.kind === "quest" && piece.showId === true));
   // 4/2 completionLimits exist on most quests but must never surface as 可重复／每日／终身
   const wording = quests
     .flatMap((quest) => conditionRows(quest.conditions, lookup))
@@ -150,7 +154,8 @@ test("every goal kind of the real subset renders from its own fields", () => {
       const section = goalsSection({ ...quest, goals: { ...quest.goals, items: [goal] } }, lookup)!;
       const piece = section.rows[0].pieces[0];
       if (goal.kind === "kill")
-        assert.deepEqual(piece, { kind: "text", text: `击败 ${goal.mobName} ×${goal.count}` });
+        // 标签写「击败」，值只写「名 ×数量」（C22）
+        assert.deepEqual(piece, { kind: "text", text: `${goal.mobName} ×${goal.count}` });
       if (goal.kind === "event") assert.deepEqual(piece, { kind: "text", text: goal.text });
       if (goal.kind === "holdItem" || goal.kind === "useItem")
         assert.deepEqual(piece, {
@@ -300,27 +305,47 @@ test("chain layers: a merge names every predecessor and appears once", () => {
   assert.equal(layers[0].nodes[0].to.length, 2);
 });
 
-test("活跃: the detail writes the band it was entered from and that position's 活跃值, nothing else", () => {
+test("活跃: the detail writes 种类 · 等级段 · 活跃值 · 随机权重 in one line, plus the short title (C28)", () => {
   const catalog = catalogOf("activity")!;
   const band = catalog.groups[0].children[0];
   const member = band.members[0];
   const quest = questById.get(member.questId)!;
-  const placement = { levelBand: band.levelBand, activityValueRaw: member.activity!.activityValueRaw };
-  const text = rowsText(basicSection(quest, placement)!.rows);
-  assert.match(text, new RegExp(`等级段\\nLv${band.levelBand!.minLv}–${band.levelBand!.maxLv}\\n活跃值\\n${placement.activityValueRaw}$`));
-  // weight and the short title are list-row facts, not detail rows; no probability is invented
-  assert.doesNotMatch(text, /随机权重|%|概率/);
+  const placement = {
+    levelBand: band.levelBand,
+    activityValueRaw: member.activity!.activityValueRaw,
+    randomWeightRaw: member.activity!.randomWeightRaw,
+    kind: "副本／野外讨伐",
+    title: member.activity!.title,
+  };
+  const rows = basicSection(quest, placement)!.rows;
+  const text = rowsText(rows);
+  assert.deepEqual(rows.find((row) => row.label === "活跃")!.pieces, [
+    {
+      kind: "text",
+      text: `副本／野外讨伐 · Lv${band.levelBand!.minLv}–${band.levelBand!.maxLv} · 活跃值 ${placement.activityValueRaw} · 随机权重 ${placement.randomWeightRaw}`,
+    },
+  ]);
+  assert.deepEqual(rows.find((row) => row.label === "活跃短标题")!.pieces, [
+    { kind: "text", text: placement.title.trim() ? placement.title : "—" },
+  ]);
+  // no probability is invented
+  assert.doesNotMatch(text, /%|概率/);
   // 「超越」 only when the band's scale says transcend
   const transcend = catalog.groups[0].children.find((child) => child.levelBand?.scale.value === "transcend")!;
   const transcendText = rowsText(
-    basicSection(quest, { levelBand: transcend.levelBand, activityValueRaw: 1 })!.rows,
+    basicSection(quest, { ...placement, levelBand: transcend.levelBand })!.rows,
   );
   assert.match(transcendText, /超越 Lv\d+–\d+/);
   assert.doesNotMatch(text, /超越/);
   // without a placement the rows are the quest's own only
-  assert.doesNotMatch(rowsText(basicSection(quest)?.rows ?? []), /等级段|活跃值/);
-  // a band that is unknown reads as the dash, never a guessed range
-  assert.match(rowsText(basicSection(quest, { levelBand: null, activityValueRaw: 5 })!.rows), /等级段\n—/);
+  assert.doesNotMatch(rowsText(basicSection(quest)?.rows ?? []), /活跃值|活跃短标题/);
+  // a band that is unknown reads as the dash, never a guessed range; no kind or title → the dash
+  assert.match(
+    rowsText(
+      basicSection(quest, { levelBand: null, activityValueRaw: 5, randomWeightRaw: 6, kind: null, title: null })!.rows,
+    ),
+    /活跃\n— · — · 活跃值 5 · 随机权重 6\n活跃短标题\n—/,
+  );
 });
 
 test("detail category: the URL one when owned, else the first in table order", () => {
