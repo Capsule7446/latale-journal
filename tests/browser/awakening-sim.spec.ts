@@ -228,12 +228,14 @@ test.describe("觉醒洗练试算（结构测试行）", () => {
     const mean = Number((await page.getByTestId("sim-average-attempts").locator("strong").textContent())!.replace(/,/g, ""));
     expect(mean).toBeGreaterThanOrEqual(1);
     await expect(table.locator('[data-row="ely"]')).toBeVisible();
-    // 没填单价：总值与人民币写「—」，不按 0 计；填了就折算
+    // 没填单价：总值只含 Ely（未定价的材料不计入、不按 0 当作有价），表下注「未定价 1 种」；填了就把材料加进总值
     const totalMean = table.locator('[data-row="total"] td[data-label="平均"]');
-    await expect(totalMean).toHaveText("—");
+    const elyMean = table.locator('[data-row="ely"] td[data-label="平均"]');
     await expect(table).toContainText("未定价 1 种");
-    await table.locator(`input[data-material="${MATERIAL_B}"]`).fill("10");
     await expect(totalMean).not.toHaveText("—");
+    await expect(totalMean).toHaveText((await elyMean.textContent())!);
+    await table.locator(`input[data-material="${MATERIAL_B}"]`).fill("10");
+    await expect(totalMean).not.toHaveText((await elyMean.textContent())!);
     await expect(table).not.toContainText("未定价");
     expect(transport.apiCalls).toEqual([]);
     expect(errors).toEqual([]);
@@ -289,14 +291,15 @@ test.describe("觉醒洗练试算（结构测试行）", () => {
 });
 
 test.describe("觉醒洗练试算：边跑边更新与停止（慢池）", () => {
-  test("跑的时候进度写「第 N 阶段 · 词条 · 已跑 / 总轮数 · 本轮 N 次」，KPI 与分布边跑边更新；停止后保留已跑的轮次", async ({ page }) => {
+  test("跑的时候进度写「第 N 阶段 · 词条 · 已跑 / 总轮数 · 本轮 N 次」（不再另起一行重复阶段），KPI 与分布边跑边更新；停止后保留已跑的轮次", async ({ page }) => {
     await mountForge(page, buildEquipPackage(databaseSha256, slowRows));
     await open(page, "&awaken-stage=189");
     await sim(page).getByTestId("awakening-attribute").selectOption({ label: "<慢词条1>" });
     await sim(page).getByTestId("awakening-min").fill("2000");
     await sim(page).getByRole("button", { name: "开始计算" }).click();
     const progress = page.getByTestId("sim-progress-text");
-    await expect(progress).toContainText("第 1 阶段 · <慢词条1> · 已跑");
+    await expect(progress).toContainText(/第 1 阶段 · <慢词条1> · [\d,]+ \/ [\d,]+ 轮/);
+    await expect(page.getByTestId("sim-caption")).toHaveCount(0);
     await expect(progress).toContainText("/ 100 轮 · 本轮", { timeout: 20_000 });
     // 还没跑完就已经有 KPI 与分布
     await expect(page.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });

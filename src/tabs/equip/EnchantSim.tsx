@@ -32,7 +32,8 @@ import type { TableRow } from "../../simulation/SimParts";
 import { chooseBonus, elyToRmb, priceTable, useSimSettings } from "../../simulation/settings.ts";
 import { SOCKET_TOTAL_BUDGET } from "../../simulation/socket.ts";
 import { useMultiRun } from "../../simulation/use-multi-run.ts";
-import { formatCount, templateName } from "../shared/format";
+import { formatCount } from "../shared/format";
+import { plainName } from "./affix-format";
 import { MaterialRow, keyRef } from "../shared/RecipeBlock";
 import { useRuleRowsByIds, useTabEnv } from "../shared/rule-data";
 import type { Operation, SeriesRow } from "./enchant-rules";
@@ -145,15 +146,14 @@ function EnchantResults({
   const keys = Object.keys(stats.materials);
   const used = keys.filter((key) => stats.materials[key]!.max > 0);
   const allPriced = used.every((key) => prices[key] !== undefined);
-  const liveMean = allPriced
-    ? used.reduce((sum, key) => sum + stats.materials[key]!.mean * prices[key]!, 0) + stats.ely.mean
-    : null;
+  // 总值＝Ely ＋ 已定价材料；没定价的材料不计入，表下注「未定价 N 种」（原型 P65FsS）。
+  const liveMean =
+    used.reduce((sum, key) => sum + (prices[key] === undefined ? 0 : stats.materials[key]!.mean * prices[key]!), 0) +
+    stats.ely.mean;
   const fresh = stats.cost !== null && used.every((key) => runPrices[key] === prices[key]);
   const totalStats = fresh
     ? stats.cost
-    : liveMean === null
-      ? null
-      : { min: NaN, median: NaN, p90: NaN, max: NaN, mean: liveMean };
+    : { min: NaN, median: NaN, p90: NaN, max: NaN, mean: liveMean };
   const rows: TableRow[] = keys.map((key) => {
     const summary = stats.materials[key]!;
     const price = prices[key];
@@ -172,7 +172,7 @@ function EnchantResults({
     strong: true,
     stats: totalStats,
     price: "—",
-    value: liveMean === null ? "—" : tableNumber(liveMean),
+    value: tableNumber(liveMean),
   });
   const rmbOf = (value: number) => elyToRmb(value, elyPerRmb);
   const scaled =
@@ -324,7 +324,7 @@ export function EnchantSim({
       </section>
     );
 
-  const affix = templateName(chain.option.nameTemplate) ?? "—";
+  const affix = plainName(chain.option.nameTemplate) ?? "—";
   const starts = startLevels(chain);
   const start = startPick !== null && starts.includes(startPick) ? startPick : starts[0]!;
   const targets = reachableTargets(chain, start, rulePick);
@@ -436,7 +436,7 @@ export function EnchantSim({
               label="词条"
               testId="enchant-group"
               value={String(chain.group)}
-              options={chains.map((entry) => ({ value: String(entry.group), label: templateName(entry.option.nameTemplate) ?? "—" }))}
+              options={chains.map((entry) => ({ value: String(entry.group), label: plainName(entry.option.nameTemplate) ?? "—" }))}
               onChange={(value) =>
                 update({
                   [ENCHANT_PARAMS.group]: value,

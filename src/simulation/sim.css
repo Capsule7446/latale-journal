@@ -590,8 +590,8 @@
   font-variant-numeric: tabular-nums;
 }
 .sx-histogram {
-  width: 100%;
-  height: auto;
+  /* 宽度由组件按容器量好（width 属性）；不再按 viewBox 等比缩放，轴字才能固定。 */
+  max-width: none;
   display: block;
 }
 .sx-hist-bar {
@@ -604,7 +604,7 @@
 .sx-axis-title,
 .sx-legend text {
   fill: var(--muted-foreground);
-  font-size: 10px;
+  font-size: 12px;
 }
 .sx-mark {
   stroke: var(--foreground);
@@ -618,7 +618,7 @@
 }
 .sx-mark-text {
   fill: var(--foreground);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 /* 表格 */

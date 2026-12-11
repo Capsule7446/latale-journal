@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import type { ItemRef } from "../../contracts/reading-rules-v1/types.d.ts";
@@ -324,7 +324,9 @@ export function BarsCard({ title, rows, testId }: { title: string; rows: readonl
   );
 }
 
-const W = 520;
+/** 分布图的绘图宽度跟容器走（轴字固定 12px，不随宽度缩放）；量不到时用这个宽度。 */
+const DEFAULT_W = 520;
+const MIN_W = 260;
 const H = 300;
 const LEFT = 44;
 const RIGHT = 12;
@@ -352,6 +354,23 @@ export function HistogramCard({
   xLabel: string;
   testId?: string;
 }) {
+  const holder = useRef<HTMLElement>(null);
+  const [measured, setMeasured] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const element = holder.current;
+    if (!element) return;
+    const update = () => {
+      const style = getComputedStyle(element);
+      const width = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      if (width > 0) setMeasured(Math.round(width));
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const W = Math.max(MIN_W, measured ?? DEFAULT_W);
   const min = buckets[0]?.from ?? 0;
   const max = buckets[buckets.length - 1]?.to ?? 0;
   const span = max > min ? max - min : 1;
@@ -368,9 +387,9 @@ export function HistogramCard({
   const label = `${title}：平均 ${kpiNumber(mean)}，中位 ${kpiNumber(median)}`;
   const xTicks = niceTicks(min, max);
   return (
-    <figure className="sx-chart" data-testid={testId}>
+    <figure className="sx-chart" data-testid={testId} ref={holder}>
       <figcaption>{title}</figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="sx-histogram">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="sx-histogram">
         <text className="sx-axis-title" x={4} y={TOP - 14}>
           占比
         </text>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ItemRef, RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import type { RoutePlan } from "../../display-model.ts";
 import { pickRecipe, readSimParams, simParamNames, writeRates } from "../../routes.ts";
-import type { FailChoice, SimGroup } from "../../routes.ts";
+import type { SimGroup } from "../../routes.ts";
 import { BonusFields, bonusFraction, useBonusModel } from "../../simulation/BonusFields";
 import { PriceInput, usePrefersReducedMotion } from "../../simulation/PriceInput";
 import { DEFAULT_SIM_ROUNDS, AverageGrid, BarsCard, HistogramCard, KpiRow, MaterialHead, ResultCaption, ResultHeading, ResultTable, RoundsCard, SimCard, SimField, SimFold, SimHead, SimProgress, SimSelect } from "../../simulation/SimParts";
@@ -102,10 +102,11 @@ function ForgeResults({
   const mean = stats.attempts.mean;
   const used = materialKeys.filter((key) => (stats.materials[key]?.max ?? 0) > 0);
   const allPriced = used.every((key) => prices[key] !== undefined);
-  const liveMean = allPriced
-    ? used.reduce((sum, key) => sum + stats.materials[key]!.mean * prices[key]!, 0) + (hasEly ? stats.ely.mean : 0)
-    : null;
-  const fresh = stats.value !== null && stats.valueComplete && used.every((key) => runPrices[key] === prices[key]);
+  // 总值＝Ely ＋ 已定价材料；没定价的材料不计入，表下注「未定价 N 种」（原型 e3SF1）。
+  const liveMean =
+    used.reduce((sum, key) => sum + (prices[key] === undefined ? 0 : stats.materials[key]!.mean * prices[key]!), 0) +
+    (hasEly ? stats.ely.mean : 0);
+  const fresh = stats.value !== null && used.every((key) => runPrices[key] === prices[key]);
   const rows: TableRow[] = materialKeys
     .filter((key) => stats.materials[key])
     .map((key) => {
@@ -124,9 +125,9 @@ function ForgeResults({
     key: "total",
     head: "总值",
     strong: true,
-    stats: fresh ? stats.value : liveMean === null ? null : { min: NaN, median: NaN, p90: NaN, max: NaN, mean: liveMean },
+    stats: fresh ? stats.value : { min: NaN, median: NaN, p90: NaN, max: NaN, mean: liveMean },
     price: "—",
-    value: liveMean === null ? "—" : tableNumber(liveMean),
+    value: tableNumber(liveMean),
   });
   const unfinished = [
     { label: "到达上限", count: stats.status.limit },
@@ -205,8 +206,8 @@ function SimGroupView({
   const { settings } = useSimSettings();
   const reducedMotion = usePrefersReducedMotion();
   const paramNames = simParamNames(group);
-  // 起点、目标阶、所选方案、失败选择、区间内取值都在 URL 里：分享链接与返回都能还原。
-  const { target: requested, start: requestedStart, picks, fail, percents } = readSimParams(params, group);
+  // 起点、目标阶、所选方案、区间内取值都在 URL 里：分享链接与返回都能还原。
+  const { target: requested, start: requestedStart, picks, percents } = readSimParams(params, group);
   const [outcome, setOutcome] = useRestoredResult<Outcome>(`${item.id}:${group}`);
   const [rounds, setRounds] = useState<number>(DEFAULT_SIM_ROUNDS);
   const multi = useMultiRun();
@@ -218,7 +219,7 @@ function SimGroupView({
   const optionOf = (stage: SimStage) => stage.options.find((o) => o.recipeId === stage.pickedId);
   const route = target === null ? [] : picked.slice(start, target);
   const inputs = route.map((stage) => optionOf(stage)!.input);
-  const build = target === null ? null : buildSimulation(inputs, inputs.length, { unset: fail, percents, bonus });
+  const build = target === null ? null : buildSimulation(inputs, inputs.length, { unset: "stay", percents, bonus });
   // 加成属于设置，不进签名：改了加成，结果仍在，按运行时的设置算。
   const sig = build?.ok ? JSON.stringify([group, start, { ...build.config, bonus: 0 }]) : "";
   const more = plan.end === "choose" || plan.end === "limit";
@@ -324,23 +325,6 @@ function SimGroupView({
               </SimField>
             );
           })}
-          {build?.ok && build.unsetStages.length > 0 && (
-            <SimField label={`第 ${build.unsetStages.map((n) => n + start).join("、")} 阶失败后`} wide>
-              <div className="sx-radios" role="radiogroup" aria-label="失败后">
-                {(["stay", "restart"] as const).map((choice) => (
-                  <label key={choice}>
-                    <input
-                      type="radio"
-                      name={`${group}-fail`}
-                      checked={fail === (choice as FailChoice)}
-                      onChange={() => update({ [paramNames.fail]: choice === "stay" ? null : choice })}
-                    />
-                    {choice === "stay" ? "留在本阶" : "主件消失、从头再来"}
-                  </label>
-                ))}
-              </div>
-            </SimField>
-          )}
         </div>
         {more && (
           <p className="sx-foot" data-testid={`${group}-stage-count`}>

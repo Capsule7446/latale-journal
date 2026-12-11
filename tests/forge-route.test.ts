@@ -85,20 +85,18 @@ test("路线：成品缺失、成环、到上限各有终止原因", async () =>
 
 /* ---- URL 参数 ---- */
 
-test("URL：目标阶、所选方案与失败选择；坏值回到默认", () => {
+test("URL：目标阶与所选方案；坏值回到默认，旧链接里的失败选择被忽略", () => {
   const params = new URLSearchParams("forge-target=4&forge-plan=9001,9004,9001,x,0&forge-fail=restart");
   assert.deepEqual(readSimParams(params, "forge"), {
     target: 4,
     start: 0,
     picks: [9001, 9004],
-    fail: "restart",
     percents: {},
   });
   assert.deepEqual(readSimParams(new URLSearchParams("refine-target=0&refine-fail=boom"), "refine"), {
     target: null,
     start: 0,
     picks: [],
-    fail: "stay",
     percents: {},
   });
   // 两组互不串
@@ -109,8 +107,8 @@ test("URL：目标阶、所选方案与失败选择；坏值回到默认", () =>
     "awaken-targets", "awaken-value",
     "enchant-burst", "enchant-dur", "enchant-fail", "enchant-group", "enchant-ign", "enchant-rate", "enchant-rules",
     "enchant-scheme", "enchant-start", "enchant-sval", "enchant-target", "enchant-tval",
-    "forge-fail", "forge-plan", "forge-rate", "forge-start", "forge-target",
-    "refine-fail", "refine-plan", "refine-rate", "refine-start", "refine-target", "sub",
+    "forge-plan", "forge-rate", "forge-start", "forge-target",
+    "refine-plan", "refine-rate", "refine-start", "refine-target", "sub",
     "wash-targets",
   ]);
 });

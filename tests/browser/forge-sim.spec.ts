@@ -182,20 +182,15 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
     await expect(page.getByTestId("sim-mean")).toHaveText(/^1平均$/, { timeout: 20_000 });
   });
 
-  test("没配失败结果的阶：默认留在本阶，可改成从头再来；选择写进 URL，改选后旧结果作废", async ({ page }) => {
+  test("没配失败结果的阶：不画失败后单选，一律留在本阶；旧链接里的 forge-fail 被忽略", async ({ page }) => {
     await mountForge(page, rules);
-    await open(page, "&forge-plan=9001&forge-target=2");
-    const fail = page.getByTestId("forge-route");
-    await expect(fail).toContainText("第 1 阶失败后");
-    await expect(fail.getByLabel("留在本阶")).toBeChecked();
-    await fail.getByLabel("主件消失、从头再来").check();
-    expect(params(page).get("forge-fail")).toBe("restart");
+    await open(page, "&forge-plan=9001&forge-target=2&forge-fail=restart");
+    const route = page.getByTestId("forge-route");
+    await expect(route).not.toContainText("失败后");
+    await expect(route.getByRole("radio")).toHaveCount(0);
     await chip(page, 10).click();
     await start(page).click();
     await expect(page.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });
-    await fail.getByLabel("留在本阶").check();
-    await expect(page.getByTestId("sim-kpis")).toHaveCount(0);
-    expect(params(page).get("forge-fail")).toBeNull();
   });
 
   test("计算次数：10／100／300 或自定 1～1000；超出范围不能开始", async ({ page }) => {
@@ -404,10 +399,7 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
     await open(page, "&forge-plan=9001&refine-target=3");
     const refine = page.getByTestId("refine-group");
     await expect(refine.getByTestId("refine-target")).toHaveValue("3");
-    await expect(refine.getByTestId("refine-route")).toContainText("第 1、2、3 阶失败后");
-    await refine.getByLabel("主件消失、从头再来").check();
-    expect(params(page).get("refine-fail")).toBe("restart");
-    expect(params(page).get("forge-fail")).toBeNull();
+    await expect(refine.getByTestId("refine-route")).not.toContainText("失败后");
     await refine.getByRole("radio", { name: "10 次" }).click();
     await refine.getByRole("button", { name: "开始计算" }).click();
     await expect(refine.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });

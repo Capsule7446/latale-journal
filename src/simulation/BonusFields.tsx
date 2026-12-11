@@ -79,7 +79,16 @@ export function useBonusModel(scene: "forge" | "enchant", manifest: Manifest | u
     }
     for (const group of Object.keys(named) as BonusGroupKey[]) {
       const members = named[group];
-      const nameOf = (row: BonusRow) => members.find((entry) => entry.row === row)!.name;
+      // 称号可能同名（两个「幸运之术」），同名的都带上 ID，和设置页同一写法。
+      const sameName = new Set(
+        group === "title" ? members.map((entry) => entry.name).filter((name, index, all) => all.indexOf(name) !== index) : [],
+      );
+      const nameOf = (row: BonusRow) => {
+        const entry = members.find((member) => member.row === row)!;
+        return row.source.kind === "title" && sameName.has(entry.name)
+          ? `${entry.name} 同名称号 · ID ${row.source.sourceId}`
+          : entry.name;
+      };
       // 称号与「其他」不合并；妙药、神药同增益的合成一项（与设置面板同一套 bonusOptions）。
       const merged = group === "title" || group === "other" ? members.map((entry) => ({ key: bonusKey(entry.row), keys: [bonusKey(entry.row)], rows: [entry.row] })) : bonusOptions(members.map((entry) => entry.row));
       for (const option of merged) {

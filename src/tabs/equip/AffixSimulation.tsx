@@ -274,6 +274,5 @@ function emptyRows(material: ItemRef | null): TableRow[] {
     ...(material ? [{ key: "material", head: <MaterialHead item={material} />, ...blank }] : []),
     { key: "ely", head: "Ely", ...blank },
     { key: "total", head: "总值", strong: true, ...blank },
-    { key: "rmb", head: "折合人民币", ...blank },
   ];
 }

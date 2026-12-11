@@ -302,7 +302,7 @@ export interface EnchantStats {
   /** 各阶每轮平均尝试次数。 */
   stageAttempts: number[];
   materials: Record<string, Summary>;
-  /** 折算总值（Ely + Σ 材料 × 单价）的统计；用到的材料有一种没定价就是 null，不按 0 计。 */
+  /** 折算总值（Ely + Σ 已定价材料 × 单价）的统计；没定价的材料不计入（界面注「未定价 N 种」）。 */
   cost: Summary | null;
 }
 
@@ -325,17 +325,14 @@ export function summarizeEnchant(
     for (let i = 0; i < n; i += 1) column[i] = series.materials[i * materialCount + m]!;
     materials[key] = summarize(column);
   });
-  let cost: Summary | null = null;
   const used = model.materialKeys.filter((key) => materials[key]!.max > 0);
-  if (used.every((key) => typeof prices[key] === "number" && Number.isFinite(prices[key]))) {
-    const total = Float64Array.from(series.ely.subarray(0, n));
-    model.materialKeys.forEach((key, m) => {
-      const price = prices[key];
-      if (typeof price !== "number" || !used.includes(key)) return;
-      for (let i = 0; i < n; i += 1) total[i]! += series.materials[i * materialCount + m]! * price;
-    });
-    cost = summarize(total);
-  }
+  const total = Float64Array.from(series.ely.subarray(0, n));
+  model.materialKeys.forEach((key, m) => {
+    const price = prices[key];
+    if (typeof price !== "number" || !Number.isFinite(price) || !used.includes(key)) return;
+    for (let i = 0; i < n; i += 1) total[i]! += series.materials[i * materialCount + m]! * price;
+  });
+  const cost: Summary | null = summarize(total);
   const values: number[] = [];
   let limit = 0;
   let direct = 0;
