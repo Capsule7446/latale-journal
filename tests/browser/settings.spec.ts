@@ -329,9 +329,10 @@ test.describe("设置 · 试算只显示对应的外交", () => {
 
     await page.goto(`/?item=${BATTLE}&tab=strengthen&sub=sim&forge-target=1`);
     await expect(page.getByTestId("forge-sim-page")).toBeVisible();
-    const forge = page.getByTestId("sim-diplomacy");
-    await expect(forge).toHaveText(/外交 · 巴尔特 Lv4\s*—/);
-    await expect(forge).not.toContainText("玛丽");
+    const forge = page.getByTestId("bonus-diplomacy");
+    await expect(forge).toHaveAccessibleName("外交 · 巴尔特");
+    await expect(forge.getByRole("radio", { name: "Lv4" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("radiogroup", { name: /玛丽/ })).toHaveCount(0);
 
     await page.goto(`/?item=${BATTLE}&tab=enchant&sub=sim&enchant-group=100`);
     await expect(page.getByTestId("enchant-sim-page")).toBeVisible();

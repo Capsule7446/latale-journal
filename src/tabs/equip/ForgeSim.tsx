@@ -1,47 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import type { ItemRef, RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import type { RoutePlan } from "../../display-model.ts";
 import { pickRecipe, readSimParams, simParamNames, writeRates } from "../../routes.ts";
 import type { FailChoice, SimGroup } from "../../routes.ts";
-import { SettingsPanel } from "../../simulation/SettingsPanel";
+import { BonusFields, bonusFraction, useBonusModel } from "../../simulation/BonusFields";
 import { PriceInput, usePrefersReducedMotion } from "../../simulation/PriceInput";
-import { elyToRmb, priceTable, totalBonus, useSimSettings } from "../../simulation/settings.ts";
-import type { BonusRow } from "../../simulation/settings.ts";
-import { ENHANCE_ATTEMPT_LIMIT, effectiveChance } from "../../simulation/engine.ts";
+import { DEFAULT_SIM_ROUNDS, AverageGrid, BarsCard, HistogramCard, KpiRow, MaterialHead, ResultCaption, ResultHeading, ResultTable, RoundsCard, SimCard, SimField, SimFold, SimHead, SimProgress, SimSelect } from "../../simulation/SimParts";
+import type { TableRow } from "../../simulation/SimParts";
+import { kpiNumber, tableNumber } from "../../simulation/sim-format.ts";
+import { priceTable, useSimSettings } from "../../simulation/settings.ts";
 import { runEngineInWorker } from "../../simulation/client.ts";
-import { SimHistory } from "../../simulation/History";
-import { sharedHistoryStore } from "../../simulation/history-store.ts";
-import { MultiResult } from "../../simulation/MultiResult";
-import { bonusText, multiSummary, settingsSignature } from "../../simulation/record.ts";
 import { useRestoredResult } from "../../simulation/result-cache.ts";
 import type { Seed } from "../../simulation/rng.ts";
-import { SimRunBar } from "../../simulation/SimRunBar";
 import type { SeriesStats } from "../../simulation/stats.ts";
 import { theoreticalAverage } from "../../simulation/theory.ts";
-import { DEFAULT_ROUNDS, useMultiRun } from "../../simulation/use-multi-run.ts";
+import { useMultiRun } from "../../simulation/use-multi-run.ts";
 import { formatCount } from "../shared/format";
 import { MaterialRow, keyRef, recipeRateText } from "../shared/RecipeBlock";
-import {
-  Gate,
-  useAllRuleRows,
-  useRuleRowsByIds,
-  useTabEnv,
-} from "../shared/rule-data";
+import { Gate, useRuleRowsByIds, useTabEnv } from "../shared/rule-data";
 import { useForgeRoute, useRefineRoute } from "./growth";
 import type { AbyssCandidate, ForgeCandidate } from "./growth";
-import {
-  buildSimulation,
-  forgeStageInput,
-  refineStageInput,
-  runSimulation,
-  targetLabel,
-  valueOfUsage,
-} from "./forge-sim";
+import { buildSimulation, forgeStageInput, refineStageInput } from "./forge-sim";
 import type { StageInput } from "./forge-sim";
-import { SubBack } from "./sub-pages";
 
-/* ---- 试算子页：目标阶、各阶成功率、单价、结果（评审第八、九、十七节；J#58） ---- */
+/* ---- 强化／升阶试算（原型 e3SF1；J#58、design-fixes#114）：①路线 ②成功率 ③强化晶石 ④计算次数，下面是结果 ---- */
 
 type SimOption = { recipeId: number; result: ItemRef | null; rate: string | null; input: StageInput };
 type SimStage = { fromId: number; options: SimOption[]; pickedId: number | null };
@@ -70,90 +52,132 @@ function simStages<T>(plan: RoutePlan<T>, toOption: (data: T, fromId: number) =>
   }));
 }
 
-const END_LABEL = {
-  completed: "到达目标阶",
-  destroyed: "失败后得到路线外的道具，本次结束",
-  limit: `到达 ${formatCount(ENHANCE_ATTEMPT_LIMIT)} 次上限，已停止`,
-} as const;
+/** 本次结果；sig 是路线与选择（不含加成、单价），换了路线结果就不再显示。 */
+type Outcome = {
+  sig: string;
+  seed: Seed;
+  stats: SeriesStats;
+  requested: number;
+  stopped: boolean;
+  /** 本次跑的各阶标签（从起点到目标）。 */
+  labels: string[];
+  routeText: string;
+  /** 跑的时候填的单价。 */
+  prices: Record<string, number>;
+};
 
-type SingleRound = ReturnType<typeof runSimulation>;
-/** 本次结果；sig 是路线与选择（不含加成、单价），settingsSig 是当时的加成与单价。 */
-type Outcome =
-  | { kind: "single"; sig: string; settingsSig: string; round: SingleRound }
-  | {
-      kind: "multi";
-      sig: string;
-      settingsSig: string;
-      seed: Seed;
-      stats: SeriesStats;
-      requested: number;
-      stopped: boolean;
-    };
+const nameFrom = (names: ReadonlyMap<number, string>, id: number | null | undefined) =>
+  (id != null ? names.get(id) : undefined) ?? "—";
 
-const materialName = (names: ReadonlyMap<number, string>, key: string) =>
-  names.get(Number(key)) ?? (/^\d+$/.test(key) ? `道具 #${key}` : "非公开道具");
-
-function SingleResult({
-  round,
-  materialKeys,
-  names,
-  hasEly,
-}: {
-  round: SingleRound;
-  materialKeys: readonly string[];
-  names: ReadonlyMap<number, string>;
-  hasEly: boolean;
-}) {
-  const { settings } = useSimSettings();
-  const usage = round.materials;
-  const value = valueOfUsage(usage, settings.prices);
-  const total = value.priced + (hasEly ? round.ely : 0);
-  const rmb = value.complete ? elyToRmb(total, settings.elyPerRmb) : null;
-  const usedKeys = materialKeys.filter((key) => (usage[key] ?? 0) > 0);
-  return (
-    <div className="sim-result" data-testid="sim-result" data-status={round.status}>
-      <dl className="fact-list">
-        <div><dt>总次数</dt><dd data-testid="sim-attempts">{formatCount(round.attempts)}</dd></div>
-        <div><dt>成功</dt><dd data-testid="sim-successes">{formatCount(round.successes)}</dd></div>
-        <div><dt>失败</dt><dd data-testid="sim-failures">{formatCount(round.failures)}</dd></div>
-        <div><dt>结束</dt><dd>{END_LABEL[round.status]}</dd></div>
-        <div>
-          <dt>Ely</dt>
-          <dd data-testid="sim-ely">{hasEly ? formatCount(round.ely) : "—"}</dd>
-        </div>
-      </dl>
-      {usedKeys.length > 0 && (
-        <ul className="material-rows" data-testid="sim-materials">
-          {usedKeys.map((key) => (
-            <li key={key} data-material={key} className="material-row">
-              <MaterialRows1 itemKey={key} count={usage[key]!} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <dl className="fact-list" data-testid="sim-total">
-        <div>
-          <dt>折算总值</dt>
-          <dd>{value.complete ? `${formatCount(total)} Ely` : "—"}</dd>
-        </div>
-        <div>
-          <dt>折合人民币</dt>
-          <dd>{rmb !== null ? `¥${rmb.toFixed(2)}` : "—"}</dd>
-        </div>
-      </dl>
-      {!value.complete && (
-        <p className="muted">未定价：{value.unpriced.map((key) => materialName(names, key)).join("、")}</p>
-      )}
-    </div>
-  );
+/** 路线上的简称：保留「[觉醒]」这类前缀，后面只写和起点名字不同的部分（☆、★★…）。 */
+function shortLabel(name: string, base: string): string {
+  const tag = /^\[[^\]]+\]/.exec(name)?.[0] ?? "";
+  if (base && name === base && tag) return tag;
+  const stripped = base && name.startsWith(base) ? name.slice(base.length).trim() : "";
+  if (stripped) return tag ? `${tag} ${stripped}` : stripped;
+  return name;
 }
 
-/** 一行材料（图标、名称链接、× N）的内联写法，用在 `li` 里。 */
-function MaterialRows1({ itemKey, count }: { itemKey: string; count: number }) {
+function ForgeResults({
+  stats,
+  hasEly,
+  theory,
+  labels,
+  materialKeys,
+  caption,
+  prices,
+  runPrices,
+}: {
+  stats: SeriesStats;
+  hasEly: boolean;
+  theory: number | null;
+  labels: readonly string[];
+  materialKeys: readonly string[];
+  caption: string;
+  /** 现在填的单价。 */
+  prices: Readonly<Record<string, number>>;
+  /** 跑这一批时的单价：和现在不同，总值只给平均（其余分位要重新计算）。 */
+  runPrices: Readonly<Record<string, number>>;
+}) {
+  const mean = stats.attempts.mean;
+  const used = materialKeys.filter((key) => (stats.materials[key]?.max ?? 0) > 0);
+  const allPriced = used.every((key) => prices[key] !== undefined);
+  const liveMean = allPriced
+    ? used.reduce((sum, key) => sum + stats.materials[key]!.mean * prices[key]!, 0) + (hasEly ? stats.ely.mean : 0)
+    : null;
+  const fresh = stats.value !== null && stats.valueComplete && used.every((key) => runPrices[key] === prices[key]);
+  const rows: TableRow[] = materialKeys
+    .filter((key) => stats.materials[key])
+    .map((key) => {
+      const summary = stats.materials[key]!;
+      const price = prices[key];
+      return {
+        key: `material-${key}`,
+        head: <MaterialHead item={keyRef(key)} />,
+        stats: summary,
+        price: <PriceInput id={key} label={key} />,
+        value: price === undefined ? "—" : tableNumber(summary.mean * price),
+      };
+    });
+  if (hasEly) rows.push({ key: "ely", head: "Ely", stats: stats.ely, price: "—", value: tableNumber(stats.ely.mean) });
+  rows.push({
+    key: "total",
+    head: "总值",
+    strong: true,
+    stats: fresh ? stats.value : liveMean === null ? null : { min: NaN, median: NaN, p90: NaN, max: NaN, mean: liveMean },
+    price: "—",
+    value: liveMean === null ? "—" : tableNumber(liveMean),
+  });
+  const unfinished = [
+    { label: "到达上限", count: stats.status.limit },
+    { label: "中途结束", count: stats.status.destroyed },
+  ].filter((entry) => entry.count > 0);
   return (
-    <ul className="material-rows material-rows-inline">
-      <MaterialRow item={keyRef(itemKey)} count={count} />
-    </ul>
+    <>
+      <ResultCaption>{caption}</ResultCaption>
+      <KpiRow
+        title="总尝试次数"
+        testId="sim-kpis"
+        items={[
+          { value: kpiNumber(mean), label: "平均", testId: "sim-mean" },
+          { value: kpiNumber(stats.attempts.median), label: "中位数" },
+          { value: kpiNumber(stats.attempts.min), label: "下限" },
+          { value: kpiNumber(stats.attempts.max), label: "上限" },
+          { value: theory === null ? "—" : kpiNumber(theory), label: "理论平均", testId: "sim-theory-attempts" },
+        ]}
+      />
+      <AverageGrid
+        testId="sim-averages"
+        items={[
+          { value: `${kpiNumber(stats.successes.mean)} 次`, label: "成功" },
+          { value: `${kpiNumber(mean - stats.successes.mean)} 次`, label: "失败" },
+          { value: `${kpiNumber(stats.downgrades.mean)} 次`, label: "降级" },
+          ...unfinished.map((entry) => ({ value: `${formatCount(entry.count)} 轮`, label: entry.label })),
+        ]}
+      />
+      <div className="sx-charts">
+        <BarsCard
+          title="各阶平均尝试次数"
+          testId="sim-stage-bars"
+          rows={labels.map((label, index) => ({ label, value: stats.stageAttempts[index] ?? 0 }))}
+        />
+        <HistogramCard
+          title="总次数分布"
+          testId="sim-distribution"
+          buckets={stats.attemptBuckets}
+          rounds={stats.rounds}
+          mean={mean}
+          median={stats.attempts.median}
+          xLabel="总尝试次数"
+        />
+      </div>
+      <ResultTable
+        title="材料"
+        testId="sim-material-table"
+        rows={rows}
+        foot={used.length > 0 && !allPriced ? `未定价 ${used.filter((key) => prices[key] === undefined).length} 种` : undefined}
+      />
+    </>
   );
 }
 
@@ -164,6 +188,8 @@ function SimGroupView({
   names,
   bonus,
   hasEly,
+  other,
+  setOther,
 }: {
   group: SimGroup;
   plan: RoutePlan<unknown>;
@@ -172,58 +198,38 @@ function SimGroupView({
   /** 成功率加成（0～1 小数）；燃练没有证实的加成，传 0。 */
   bonus: number;
   hasEly: boolean;
+  other: string;
+  setOther: (text: string) => void;
 }) {
   const { params, update, item } = useTabEnv();
   const { settings } = useSimSettings();
   const reducedMotion = usePrefersReducedMotion();
   const paramNames = simParamNames(group);
-  // 目标阶、所选方案、失败选择、区间内取值都在 URL 里：分享链接与返回都能还原。
-  const { target: requested, picks, fail, percents } = readSimParams(params, group);
+  // 起点、目标阶、所选方案、失败选择、区间内取值都在 URL 里：分享链接与返回都能还原。
+  const { target: requested, start: requestedStart, picks, fail, percents } = readSimParams(params, group);
   const [outcome, setOutcome] = useRestoredResult<Outcome>(`${item.id}:${group}`);
-  const [rounds, setRounds] = useState<number>(DEFAULT_ROUNDS);
+  const [rounds, setRounds] = useState<number>(DEFAULT_SIM_ROUNDS);
   const multi = useMultiRun();
 
   const picked = stages.filter((stage) => stage.pickedId !== null);
-  const targetInvalid = requested !== null && requested > picked.length;
-  const target = requested !== null && !targetInvalid ? requested : null;
+  // 目标默认最高阶；链接里的目标超出路线时按最高阶算。
+  const target = picked.length === 0 ? null : Math.min(requested ?? picked.length, picked.length);
+  const start = target === null ? 0 : Math.min(requestedStart, target - 1);
   const optionOf = (stage: SimStage) => stage.options.find((o) => o.recipeId === stage.pickedId);
-  const inputs = picked.map((stage) => optionOf(stage)!.input);
-  const build = target ? buildSimulation(inputs, target, { unset: fail, percents, bonus }) : null;
-  // 加成属于设置，不进签名：改了加成，结果仍在，只提示它按运行时的设置算。
-  const sig = build?.ok ? JSON.stringify([group, { ...build.config, bonus: 0 }]) : "";
-  const settingsSig = settingsSignature(settings);
+  const route = target === null ? [] : picked.slice(start, target);
+  const inputs = route.map((stage) => optionOf(stage)!.input);
+  const build = target === null ? null : buildSimulation(inputs, inputs.length, { unset: fail, percents, bonus });
+  // 加成属于设置，不进签名：改了加成，结果仍在，按运行时的设置算。
+  const sig = build?.ok ? JSON.stringify([group, start, { ...build.config, bonus: 0 }]) : "";
   const more = plan.end === "choose" || plan.end === "limit";
   const theory = useMemo(() => (build?.ok ? theoreticalAverage(build.config) : null), [build]);
-  const certain = build?.ok === true && build.percents.every((p) => effectiveChance(p / 100, bonus) >= 1);
+  const nameOfStage = (stage: SimStage) => nameFrom(names, optionOf(stage)?.result?.id);
+  const baseName = names.get(picked[0]?.fromId ?? -1) ?? "";
+  const labels = route.map((stage) => shortLabel(nameOfStage(stage), baseName));
+  const startName = nameFrom(names, route[0]?.fromId);
+  const targetName = route.length ? nameOfStage(route[route.length - 1]!) : "—";
+  const routeText = `${shortLabel(startName, baseName)} → ${shortLabel(targetName, baseName)}`;
 
-  const record = (mode: "single" | "multi", count: number, summary: string) => {
-    if (!target) return;
-    sharedHistoryStore().add(String(item.id), {
-      scene: group,
-      mode,
-      rounds: count,
-      target: `+${target}`,
-      bonus: bonusText(bonus * 100),
-      plan: `配方 ${picked.slice(0, target).map((stage) => `#${stage.pickedId}`).join("、")}`,
-      summary,
-    });
-  };
-  const runOnce = () => {
-    if (!build?.ok) return;
-    multi.reset();
-    const round = runSimulation(build.config);
-    setOutcome({ kind: "single", sig, settingsSig, round });
-    const value = valueOfUsage(round.materials, settings.prices);
-    record(
-      "single",
-      1,
-      `${formatCount(round.attempts)} 次（成功 ${formatCount(round.successes)}／失败 ${formatCount(round.failures)}）` +
-        (hasEly ? ` · ${formatCount(round.ely)} Ely` : "") +
-        (value.complete
-          ? ` · 折算总值 ${formatCount(value.priced + (hasEly ? round.ely : 0))} Ely`
-          : " · 折算总值：有材料未定价"),
-    );
-  };
   const runMany = async () => {
     if (!build?.ok) return;
     const { config } = build;
@@ -231,292 +237,290 @@ function SimGroupView({
     const count = rounds;
     const done = await multi.start((progress) => runEngineInWorker({ config, rounds: count, prices }, progress));
     if (!done) return;
-    setOutcome({
-      kind: "multi",
-      sig,
-      settingsSig,
-      seed: done.seed,
-      stats: done.stats,
-      requested: count,
-      stopped: done.stopped === true,
-    });
-    record("multi", done.stats.rounds, multiSummary(done.stats, hasEly));
+    setOutcome({ sig, seed: done.seed, stats: done.stats, requested: count, stopped: done.stopped === true, labels, routeText, prices });
   };
 
   const running = multi.state.status === "running";
   const live = multi.state.status === "running" && !reducedMotion ? multi.state.partial : undefined;
-  const nameOf = (key: string) => materialName(names, key);
   const shown = outcome?.sig === sig ? outcome : null;
+  const caption = (count: number, stopped: boolean, requestedRounds: number, text: string) =>
+    stopped ? `${text} · ${formatCount(count)} 轮 · 已停止 · 已跑 ${formatCount(count)} / ${formatCount(requestedRounds)} 轮` : `${text} · ${formatCount(count)} 轮`;
 
-  const renderMulti = (stats: SeriesStats, stopped: boolean, requestedRounds: number, seed?: Seed) => (
-    <MultiResult
-      stats={stats}
-      hasEly={hasEly}
-      elyPerRmb={settings.elyPerRmb}
-      nameOf={nameOf}
-      statusLine={
-        <>
-          {stopped ? `已停止 · 已跑 ${formatCount(stats.rounds)} / ${formatCount(requestedRounds)} 轮` : `共 ${formatCount(stats.rounds)} 轮`}
-          {`：${END_LABEL.completed} ${formatCount(stats.status.completed)}、${END_LABEL.destroyed} ${formatCount(stats.status.destroyed)}${stats.status.limit > 0 ? `、${END_LABEL.limit} ${formatCount(stats.status.limit)}` : ""}`}
-          {seed !== undefined && `。种子 ${String(seed)}`}
-        </>
-      }
-      limitNote={`有 ${formatCount(stats.status.limit)} 轮达到 ${formatCount(ENHANCE_ATTEMPT_LIMIT)} 次上限后停止，这些轮没有完成。`}
-    />
-  );
+  const materialKeys = build?.ok ? build.materialKeys : [];
+  const ruleRows = route.map((stage, index) => ({ stage, index: start + index, option: optionOf(stage)! }));
+  // 配置区间里可取不同值的阶：由玩家取值（默认下限）。
+  const ruledRanges = ruleRows.flatMap(({ index, option }) => {
+    const range = option.input.range;
+    if (!range || range.min >= range.max) return [];
+    const percent = Math.min(range.max, Math.max(range.min, percents[option.recipeId] ?? range.min));
+    return [{ index, option, range, percent }];
+  });
+  const chosenRates = build?.ok ? build.percents : [];
+  const rateSummary =
+    chosenRates.length > 0
+      ? `${Math.min(...chosenRates)}%～${Math.max(...chosenRates)}%`
+      : "—";
+  const forked = stages.filter((stage) => stage.options.length > 1);
+
+  const targetOptions = picked.slice(start).map((stage, offset) => ({
+    value: String(start + offset + 1),
+    label: nameOfStage(stage),
+  }));
+  const startOptions = picked.slice(0, target ?? 0).map((stage, index) => ({
+    value: String(index),
+    label: nameFrom(names, stage.fromId),
+  }));
 
   return (
-    <div className="sim-page" data-group={group}>
-      <div className="sim-target">
-        <label htmlFor={`${group}-target`}>目标阶</label>
-        <select
-          id={`${group}-target`}
-          value={target ?? ""}
-          onChange={(event) => update({ [paramNames.target]: event.target.value || null })}
-        >
-          <option value="">—</option>
-          {picked.map((stage, index) => (
-            <option key={stage.fromId} value={index + 1}>
-              {targetLabel(index + 1, picked.length)} · {names.get(optionOf(stage)?.result?.id ?? -1) ?? "—"}
-            </option>
-          ))}
-        </select>
-        <span className="muted" data-testid={`${group}-stage-count`}>
-          共 {picked.length} 阶{more ? "以上" : ""}
-        </span>
-      </div>
-      {targetInvalid && (
-        <p className="sim-warning" role="alert" data-testid="sim-target-error">
-          目标阶须在 1～{picked.length} 之间
+    <div className="sx-page" data-group={group}>
+      <SimCard step={1} title="路线" testId={`${group}-route`}>
+        <div className="sx-grid">
+          <SimField label="起点">
+            <SimSelect
+              label="起点"
+              testId={`${group}-start`}
+              value={String(start)}
+              disabled={startOptions.length === 0}
+              options={startOptions.length ? startOptions : [{ value: "0", label: "—" }]}
+              onChange={(value) => update({ [paramNames.start]: value === "0" ? null : value })}
+            />
+          </SimField>
+          <SimField label="目标">
+            <SimSelect
+              label="目标"
+              testId={`${group}-target`}
+              value={String(target ?? "")}
+              disabled={targetOptions.length === 0}
+              options={targetOptions.length ? targetOptions : [{ value: "", label: "—" }]}
+              onChange={(value) => update({ [paramNames.target]: Number(value) === picked.length ? null : value })}
+            />
+          </SimField>
+          {forked.map((stage) => {
+            const index = stages.indexOf(stage);
+            return (
+              <SimField key={stage.fromId} label={`第 ${index + 1} 阶方案`} wide>
+                <SimSelect
+                  label={`第 ${index + 1} 阶方案`}
+                  testId={`${group}-plan-${index + 1}`}
+                  value={String(stage.pickedId ?? "")}
+                  options={[
+                    ...(stage.pickedId === null ? [{ value: "", label: "—" }] : []),
+                    ...stage.options.map((option) => ({
+                      value: String(option.recipeId),
+                      label: `${nameFrom(names, option.result?.id)} · ${option.rate ?? "—"}`,
+                    })),
+                  ]}
+                  onChange={(value) =>
+                    value &&
+                    update({
+                      [paramNames.plan]: pickRecipe(
+                        picks,
+                        stage.options.map((o) => o.recipeId),
+                        Number(value),
+                      ),
+                    })
+                  }
+                />
+              </SimField>
+            );
+          })}
+          {build?.ok && build.unsetStages.length > 0 && (
+            <SimField label={`第 ${build.unsetStages.map((n) => n + start).join("、")} 阶失败后`} wide>
+              <div className="sx-radios" role="radiogroup" aria-label="失败后">
+                {(["stay", "restart"] as const).map((choice) => (
+                  <label key={choice}>
+                    <input
+                      type="radio"
+                      name={`${group}-fail`}
+                      checked={fail === (choice as FailChoice)}
+                      onChange={() => update({ [paramNames.fail]: choice === "stay" ? null : choice })}
+                    />
+                    {choice === "stay" ? "留在本阶" : "主件消失、从头再来"}
+                  </label>
+                ))}
+              </div>
+            </SimField>
+          )}
+        </div>
+        {more && (
+          <p className="sx-foot" data-testid={`${group}-stage-count`}>
+            共 {stages.length} 阶以上
+          </p>
+        )}
+      </SimCard>
+
+      <SimCard step={2} title="成功率" testId={`${group}-rate`}>
+        {ruledRanges.length > 0 && (
+          <div className="sx-grid" data-testid={`${group}-ranges`}>
+            {ruledRanges.map(({ index, option, range, percent }) => (
+              <SimField key={option.recipeId} label={`第 ${index + 1} 阶（${range.min}～${range.max}%）`}>
+                <input
+                  aria-label={`第 ${index + 1} 阶取值（${range.min}～${range.max}%）`}
+                  type="number"
+                  min={range.min}
+                  max={range.max}
+                  step="any"
+                  value={percent}
+                  onChange={(event) => {
+                    const value = event.target.valueAsNumber;
+                    update({
+                      [paramNames.rate]: writeRates({
+                        ...percents,
+                        [option.recipeId]: Number.isFinite(value) ? value : range.min,
+                      }),
+                    });
+                  }}
+                />
+              </SimField>
+            ))}
+          </div>
+        )}
+        {group === "forge" ? (
+          <BonusSection other={other} setOther={setOther} />
+        ) : (
+          <div className="sx-total">
+            <span>加成合计</span>
+            <span>+0%</span>
+          </div>
+        )}
+      </SimCard>
+
+      <SimCard step={3} title="强化晶石" testId={`${group}-crystal`}>
+        <div className="sx-radios" role="radiogroup" aria-label="强化晶石">
+          <label>
+            <input type="radio" name={`${group}-crystal`} checked readOnly />
+            不用
+          </label>
+          <label data-disabled>
+            <input type="radio" name={`${group}-crystal`} disabled />
+            保证 100%
+          </label>
+          <label data-disabled>
+            <input type="radio" name={`${group}-crystal`} disabled />
+            每阶固定放
+          </label>
+        </div>
+      </SimCard>
+
+      <RoundsCard
+        step={4}
+        rounds={rounds}
+        onRounds={setRounds}
+        running={running}
+        canStart={build?.ok === true}
+        onStart={() => void runMany()}
+        onStop={multi.stop}
+      />
+      {build && !build.ok && (
+        <p className="sx-foot" role="status" data-testid="sim-blocked">
+          第 {build.stage + start} 阶 · {build.reason}
         </p>
       )}
 
-      <table className="rule-table sim-stage-table" data-kind={group}>
-        <thead>
-          <tr>
-            <th scope="col">阶</th>
-            <th scope="col">目标道具</th>
-            <th scope="col">成功率</th>
-            {theory && <th scope="col">平均尝试次数</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {stages.map((stage, index) => {
-            const inRoute = target === null || index < target;
-            return (
-              <tr key={stage.fromId} data-stage={index + 1} data-in-route={inRoute}>
-                <th scope="row">{index + 1}</th>
-                <td>
-                  <div className="sim-options">
-                    {stage.options.map((option, ordinal) => {
-                      const chosen = option.recipeId === stage.pickedId;
-                      const range = option.input.range;
-                      const percent = range
-                        ? Math.min(range.max, Math.max(range.min, percents[option.recipeId] ?? range.min))
-                        : null;
-                      return (
-                        <div className="sim-option" key={option.recipeId} data-recipe={option.recipeId} data-chosen={chosen}>
-                          {stage.options.length > 1 && (
-                            <label className="check-label">
-                              <input
-                                type="radio"
-                                name={`${group}-stage-${index + 1}`}
-                                checked={chosen}
-                                onChange={() =>
-                                  update({
-                                    [paramNames.plan]: pickRecipe(
-                                      picks,
-                                      stage.options.map((o) => o.recipeId),
-                                      option.recipeId,
-                                    ),
-                                  })
-                                }
-                              />
-                              <span>方案 {ordinal + 1}</span>
-                            </label>
-                          )}
-                          <ul className="material-rows">
-                            <MaterialRow item={option.result} />
-                          </ul>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </td>
-                <td>
-                  {stage.options.map((option) => {
-                    const chosen = option.recipeId === stage.pickedId;
-                    const range = option.input.range;
-                    const percent = range
-                      ? Math.min(range.max, Math.max(range.min, percents[option.recipeId] ?? range.min))
-                      : null;
-                    return (
-                      <div className="sim-rate" key={option.recipeId} data-recipe={option.recipeId}>
-                        <span data-probability={range ? "open" : "closed"}>{option.rate ?? "—"}</span>
-                        {chosen && range && range.min < range.max && percent !== null && (
-                          <input
-                            aria-label={`取值（${range.min}～${range.max}%）`}
-                            type="number"
-                            min={range.min}
-                            max={range.max}
-                            step="any"
-                            value={percent}
-                            onChange={(event) => {
-                              const value = event.target.valueAsNumber;
-                              update({
-                                [paramNames.rate]: writeRates({
-                                  ...percents,
-                                  [option.recipeId]: Number.isFinite(value) ? value : range.min,
-                                }),
-                              });
-                            }}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </td>
-                {theory && (
-                  <td data-testid="stage-attempts">
-                    {inRoute && target !== null && index < target
-                      ? formatCount(Math.round((theory.attemptsPerStage[index] ?? 0) * 100) / 100)
-                      : "—"}
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {plan.end === "choose" && <p className="muted">—</p>}
-
-      {target !== null && build && (
-        <div className="sim-run" data-testid={`${group}-sim`} aria-live="polite">
-          {!build.ok ? (
-            <p className="sim-warning" role="status" data-testid="sim-blocked">
-              第 {build.stage} 阶{build.reason}
-            </p>
-          ) : (
-            <>
-              {build.unsetStages.length > 0 && (
-                <fieldset className="sim-fail">
-                  <legend>第 {build.unsetStages.join("、")} 阶失败后</legend>
-                  {(["stay", "restart"] as const).map((choice) => (
-                    <label key={choice} className="check-label">
-                      <input
-                        type="radio"
-                        name={`${group}-fail`}
-                        checked={fail === (choice as FailChoice)}
-                        onChange={() => update({ [paramNames.fail]: choice === "stay" ? null : choice })}
-                      />
-                      <span>{choice === "stay" ? "留在本阶" : "主件消失、从头再来"}</span>
-                    </label>
-                  ))}
-                </fieldset>
-              )}
-
-              <table className="rule-table sim-material-table" data-testid="sim-material-table">
-                <thead>
-                  <tr>
-                    <th scope="col">材料</th>
-                    <th scope="col">{certain ? "数量" : "单价"}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {build.materialKeys.map((key) => {
-                    const total = build.config.stages.reduce((sum, stage) => sum + (stage.materials?.[key] ?? 0), 0);
-                    return (
-                      <tr key={key} data-material={key}>
-                        <th scope="row">
-                          <ul className="material-rows">
-                            <MaterialRow item={keyRef(key)} count={certain ? total : null} />
-                          </ul>
-                        </th>
-                        <td>{certain ? "—" : <PriceInput id={key} label={nameOf(key)} />}</td>
-                      </tr>
-                    );
-                  })}
-                  {!certain && (
-                    <tr data-testid="sim-rmb-row">
-                      <th scope="row">折合人民币</th>
+      {(running || shown) && (
+        <section className="sx-results" data-testid={`${group}-sim`} aria-live="polite">
+          <ResultHeading />
+          <SimFold
+            title="逐阶规则"
+            testId="sim-rules"
+            summary={`${routeText} · ${rateSummary} · ${route.length} 阶`}
+          >
+            <table className="sx-rules">
+              <thead>
+                <tr>
+                  <th scope="col">阶</th>
+                  <th scope="col">目标道具</th>
+                  <th scope="col">成功率</th>
+                  <th scope="col">平均尝试次数</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ruleRows.map(({ stage, index, option }, offset) => {
+                  const range = option.input.range;
+                  return (
+                    <tr key={stage.fromId} data-stage={index + 1}>
+                      <th scope="row">{index + 1}</th>
                       <td>
-                        {theory && theory.materials && valueOfUsage(theory.materials, settings.prices).complete
-                          ? (() => {
-                              const value = valueOfUsage(theory.materials, settings.prices);
-                              const rmb = elyToRmb(value.priced + theory.ely, settings.elyPerRmb);
-                              return rmb === null ? "—" : `¥${rmb.toFixed(2)}`;
-                            })()
-                          : "—"}
+                        <ul className="material-rows">
+                          <MaterialRow item={option.result} />
+                        </ul>
+                      </td>
+                      <td>
+                        <span data-probability={range ? "open" : "closed"}>{option.rate ?? "—"}</span>
+                      </td>
+                      <td data-testid="stage-attempts">
+                        {theory ? kpiNumber(Math.round((theory.attemptsPerStage[offset] ?? 0) * 100) / 100) : "—"}
                       </td>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-
-              {certain ? (
-                <p className="muted" data-testid="sim-certain">
-                  每阶都是 100%，不用计算
-                </p>
-              ) : (
-                <>
-                  {theory && (
-                    <dl className="fact-list" data-testid="sim-theory">
-                      <div>
-                        <dt>理论平均</dt>
-                        <dd data-testid="sim-theory-attempts">
-                          {formatCount(Math.round(theory.attempts * 100) / 100)} 次
-                        </dd>
-                      </div>
-                    </dl>
-                  )}
-                  <SimRunBar
-                    canRun
-                    rounds={rounds}
-                    onRounds={setRounds}
-                    run={multi.state}
-                    onSingle={runOnce}
-                    onMulti={() => void runMany()}
-                    onCancel={multi.cancel}
-                    onStop={multi.stop}
-                    multiLabel="开始计算"
-                  />
-                  {shown && outcome && outcome.settingsSig !== settingsSig && (
-                    <p className="muted" role="status" data-testid="sim-stale">
-                      —
-                    </p>
-                  )}
-                  {live && (
-                    <div data-testid="sim-live">
-                      {renderMulti(live, false, rounds)}
-                    </div>
-                  )}
-                  {!running && shown?.kind === "single" && (
-                    <SingleResult round={shown.round} materialKeys={build.materialKeys} names={names} hasEly={hasEly} />
-                  )}
-                  {!running && shown?.kind === "multi" &&
-                    renderMulti(shown.stats, shown.stopped, shown.requested, shown.seed)}
-                </>
-              )}
-            </>
+                  );
+                })}
+              </tbody>
+            </table>
+          </SimFold>
+          {running && (
+            <SimProgress
+              done={multi.state.status === "running" ? multi.state.done : 0}
+              total={multi.state.status === "running" ? multi.state.total : 0}
+              text={`已跑 ${formatCount(multi.state.status === "running" ? multi.state.done : 0)} / ${formatCount(multi.state.status === "running" ? multi.state.total : 0)} 轮`}
+            />
           )}
-        </div>
+          {live && (
+            <ForgeResults
+              stats={live}
+              hasEly={hasEly}
+              theory={theory?.attempts ?? null}
+              labels={labels}
+              materialKeys={materialKeys}
+              caption={caption(live.rounds, false, rounds, routeText)}
+              prices={settings.prices}
+              runPrices={settings.prices}
+            />
+          )}
+          {!running && shown && (
+            <ForgeResults
+              stats={shown.stats}
+              hasEly={hasEly}
+              theory={theory?.attempts ?? null}
+              labels={shown.labels}
+              materialKeys={materialKeys}
+              caption={caption(shown.stats.rounds, shown.stopped, shown.requested, shown.routeText)}
+              prices={settings.prices}
+              runPrices={shown.prices}
+            />
+          )}
+        </section>
       )}
     </div>
   );
 }
 
-/** 试算：一页里放强化／升阶路线（普通）与奈落燃练两组。 */
-export function ForgeSim({ id, links }: { id: number; links: RuleRows["itemGrowthLinks"] }) {
+/** 强化的成功率加成：读设置里勾选的来源，「其他 %」只在本页。 */
+function BonusSection({ other, setOther }: { other: string; setOther: (text: string) => void }) {
+  const { manifest } = useTabEnv();
+  const model = useBonusModel("forge", manifest);
+  return <BonusFields scene="forge" model={model} other={other} onOther={setOther} />;
+}
+
+/** 试算：一页里放强化／升阶路线（普通）与奈落燃练两组。`kind` 是页面标题里的名字。 */
+export function ForgeSim({
+  id,
+  links,
+  kind = "强化",
+}: {
+  id: number;
+  links: RuleRows["itemGrowthLinks"];
+  kind?: "强化" | "升阶";
+}) {
   const { manifest, params } = useTabEnv();
-  const { settings, store } = useSimSettings();
+  const { store } = useSimSettings();
+  const [other, setOther] = useState("0");
   // 单价当场填、不保存：进入试算（或换道具）时从空白开始。
   useEffect(() => store.clearPrices(), [id, store]);
   const forgeParams = readSimParams(params, "forge");
   const refineParams = readSimParams(params, "refine");
   const forge = useForgeRoute(id, forgeParams.picks, manifest);
   const refine = useRefineRoute(id, refineParams.picks, manifest);
-  const bonusRows = useAllRuleRows("successRateBonusSources", manifest);
-  const rows: BonusRow[] = bonusRows.status === "ready" ? bonusRows.value : [];
+  const bonusModel = useBonusModel("forge", manifest);
 
   const forgeStages = useMemo(
     () => (forge.status === "ready" ? simStages(forge.value, forgeOption) : []),
@@ -527,17 +531,18 @@ export function ForgeSim({ id, links }: { id: number; links: RuleRows["itemGrowt
     [refine],
   );
 
-  // 名称：成品与材料都来自 publicItems；没有记录的保留编号。
+  // 名称：路线上的道具与材料都来自 publicItems。
   const wanted = useMemo(() => {
-    const ids = new Set<number>();
+    const ids = new Set<number>([id]);
     for (const stage of [...forgeStages, ...refineStages]) {
+      ids.add(stage.fromId);
       for (const option of stage.options) {
         if (option.result?.id != null) ids.add(option.result.id);
         for (const { key } of option.input.materials) if (/^\d+$/.test(key)) ids.add(Number(key));
       }
     }
     return [...ids].sort((a, b) => a - b);
-  }, [forgeStages, refineStages]);
+  }, [forgeStages, refineStages, id]);
   const nameRows = useRuleRowsByIds("publicItems", wanted, manifest);
   const names = useMemo(() => {
     const map = new Map<number, string>();
@@ -545,29 +550,26 @@ export function ForgeSim({ id, links }: { id: number; links: RuleRows["itemGrowt
     return map;
   }, [nameRows]);
 
-  const bonus = totalBonus(rows, "forge", settings.bonuses);
+  const bonus = bonusFraction(bonusModel, other);
   const hasForge = links.routes.length > 0;
   const hasRefining = links.refiningRecipeIds.length > 0;
 
-  const heading = (title: string): ReactNode => <h4 className="sim-group-title">{title}</h4>;
   return (
-    <section className="sub-page" data-testid="forge-sim-page">
-      <div className="sub-head">
-        <SubBack />
-        <h3>试算</h3>
-      </div>
+    <section className="sx-page" data-testid="forge-sim-page">
+      <SimHead title={`${kind} · 试算`} />
       {hasForge && (
         <Gate result={forge} what="强化路线">
           {(plan) => (
             <section className="sim-group" data-testid="forge-group">
-              {hasRefining && heading("强化与升阶")}
               <SimGroupView
                 group="forge"
                 plan={plan}
                 stages={forgeStages}
                 names={names}
-                bonus={bonus.fraction}
+                bonus={bonus}
                 hasEly={false}
+                other={other}
+                setOther={setOther}
               />
             </section>
           )}
@@ -577,16 +579,21 @@ export function ForgeSim({ id, links }: { id: number; links: RuleRows["itemGrowt
         <Gate result={refine} what="奈落燃练路线">
           {(plan) => (
             <section className="sim-group" data-testid="refine-group">
-              {heading("奈落燃练")}
-              <SimGroupView group="refine" plan={plan} stages={refineStages} names={names} bonus={0} hasEly />
+              {hasForge && <h4 className="sx-group-title">奈落燃练</h4>}
+              <SimGroupView
+                group="refine"
+                plan={plan}
+                stages={refineStages}
+                names={names}
+                bonus={0}
+                hasEly
+                other={other}
+                setOther={setOther}
+              />
             </section>
           )}
         </Gate>
       )}
-      {(hasForge || hasRefining) && (
-        <SettingsPanel scene="forge" bonusSources={rows} />
-      )}
-      {(hasForge || hasRefining) && <SimHistory itemId={String(id)} />}
     </section>
   );
 }

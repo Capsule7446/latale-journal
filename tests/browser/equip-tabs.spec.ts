@@ -189,7 +189,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(page).toHaveURL(/sub=sim/);
     await expect(page).toHaveURL(/forge-plan=9001/);
     await expect(page.getByTestId("forge-sim-page")).toBeVisible();
-    await expect(page.locator('.sim-option[data-recipe="9001"] input[type="radio"]')).toBeChecked();
+    await expect(page.getByTestId("forge-plan-1")).toHaveValue("9001");
     await page.getByTestId("sub-back").click();
     await expect(page.locator(".recipe-card")).toHaveCount(1);
     expect(new URL(page.url()).searchParams.get("sub")).toBeNull();
@@ -207,7 +207,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(page.getByTestId("entry-stages")).toHaveCount(0); // 升阶没有各级详情
     await page.getByTestId("entry-sim").click();
     await expect(page).toHaveURL(/forge-plan=9005/);
-    await expect(page.locator('.sim-option[data-recipe="9005"] input[type="radio"]')).toBeChecked();
+    await expect(page.getByTestId("forge-plan-1")).toHaveValue("9005");
     await page.getByTestId("sub-back").click();
     // 两张来源表分开列出，各自一张表；概率只给配置原值，不合并、不取大、不相加。
     const tables = page.locator(".special-upgrades");
