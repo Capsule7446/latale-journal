@@ -712,6 +712,13 @@
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
   }
+  /* 觉醒：词条整行，下面一行是最低数值与删除 */
+  .sx-target-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+  }
+  .sx-target-row > :first-child {
+    grid-column: 1 / -1;
+  }
   .sx-primary {
     justify-self: stretch;
   }
