@@ -182,14 +182,10 @@ function infoText(template: string | null | undefined, value: string | number) {
 export function infoRows(panel: Panel, strings: Strings | undefined): InfoRow[] {
   const info = strings?.info;
   const rows: InfoRow[] = [];
-  if (panel.durability.row === "drawn") {
-    const range = panel.durability.range;
-    const value =
-      range.status === "inferred"
-        ? range.value.min === range.value.max
-          ? String(range.value.min)
-          : `${range.value.min}${strings?.limits.between ?? " ~ "}${range.value.max}`
-        : MISSING;
+  // 没有范围资料时整行不画（原型 fYxkg 的时装没有这一行），不写「强化耐久度：—」。
+  if (panel.durability.row === "drawn" && panel.durability.range.status === "inferred") {
+    const { min, max } = panel.durability.range.value;
+    const value = min === max ? String(min) : `${min}${strings?.limits.between ?? " ~ "}${max}`;
     rows.push({ key: "durability", text: infoText(info?.durability, value) });
   }
   if (panel.maxEnchantLevel.status === "ok")

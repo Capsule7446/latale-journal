@@ -5535,10 +5535,22 @@ section.quest-tier {
   padding: 28px 32px 20px;
 }
 .item-dialog .detail-heading {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
+}
+/* df142 B17／C13：名称 35／600、行高 1.35，编号行、名称、路径行紧挨（原型 s3l7Yl：编号 20 高，名称下 2，路径上 4）。 */
+.item-dialog .detail-heading .eyebrow {
+  display: block;
+  line-height: 1.55;
 }
 .item-dialog .detail-heading h2 {
-  font-size: 32px;
+  margin: 2px 0 4px;
+  font-size: 35px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+.item-dialog .detail-heading .category-path {
+  line-height: 1.55;
 }
 /* 交易状态行的插槽（#113 填内容）：空着不占位；有内容时与标签栏隔 20px。 */
 .item-dialog .detail-status:empty {
@@ -5639,7 +5651,7 @@ section.quest-tier {
     margin-bottom: 16px;
   }
   .item-dialog .detail-heading h2 {
-    font-size: 26px;
+    font-size: 25px;
   }
   .item-dialog .detail-body {
     padding: 16px;
@@ -6751,11 +6763,11 @@ section.quest-tier {
   }
   .affix-tiers tbody tr {
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-columns: 40px max-content minmax(0, 1fr) auto;
     grid-template-areas:
-      "name name name"
-      "tier range share"
-      ". ref spawn";
+      "name name name name"
+      "tier range range share"
+      ". ref spawn spawn";
     column-gap: 8px;
     padding: 8px 0;
   }
@@ -6794,7 +6806,67 @@ section.quest-tier {
     color: var(--muted-foreground);
     font-size: 12px;
   }
+  /* 原型 EYwH5：「占比」13 在右上；范围下一行左对齐「85% 参考 3 · 刷出 ≈3.08%」12。 */
+  .affix-tiers .affix-share {
+    font-size: 13px;
+  }
+  .affix-tiers .affix-ref,
+  .affix-tiers .affix-spawn {
+    text-align: left;
+  }
   .affix-tiers td[data-label]::before {
     content: attr(data-label) " ";
+  }
+  .affix-tiers .affix-spawn[data-label]::before {
+    content: "· " attr(data-label) " ";
+  }
+}
+
+/* df142 B-N8、B3：套装、使用效果、候选词条的小节标题 18／600，表格正文 15（原型 Wk578、ksiZU、EYwH5：桌面手机同字号） */
+.item-dialog .detail-body[data-tab="set"] h3,
+.item-dialog .detail-body[data-tab="effects"] h3,
+.item-dialog .detail-body[data-tab="candidates"] h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.38;
+  margin-bottom: 10px;
+}
+.item-dialog .detail-body[data-tab="set"] .section-heading h3,
+.item-dialog .detail-body[data-tab="effects"] .section-heading h3,
+.item-dialog .detail-body[data-tab="candidates"] .section-heading h3 {
+  margin-bottom: 0;
+}
+.item-dialog .detail-body[data-tab="set"] .rule-table,
+.item-dialog .detail-body[data-tab="effects"] .rule-table {
+  font-size: 15px;
+}
+.item-dialog .detail-body[data-tab="set"] .rule-table th,
+.item-dialog .detail-body[data-tab="set"] .rule-table td,
+.item-dialog .detail-body[data-tab="effects"] .rule-table th,
+.item-dialog .detail-body[data-tab="effects"] .rule-table td {
+  padding: 8px 10px;
+}
+.item-dialog .detail-body[data-tab="set"] .set-members,
+.item-dialog .detail-body[data-tab="effects"] .fact-list {
+  font-size: 16px;
+}
+.item-dialog .detail-body[data-tab="effects"] .cooldown-group-select-button,
+.item-dialog .detail-body[data-tab="effects"] .cooldown-group-option {
+  font-size: 14px;
+}
+.item-dialog .detail-body[data-tab="effects"] .cooldown-group-count {
+  font-size: 13px;
+}
+
+/* df142 C13：任务详情标题桌面 28／600、手机 22／600（原型 nwLHK、iMuK6） */
+.quest-detail-header h2,
+.quest-page .quest-detail-header h2 {
+  font-size: 28px;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .quest-detail-header h2,
+  .quest-page .quest-detail-header h2 {
+    font-size: 22px;
   }
 }

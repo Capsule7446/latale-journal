@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { auctionYesText } from "../../src/item-show/auction-text";
 import { DATA_PREFIX, readFixture } from "../fixture-package";
 import type { Fixture } from "../fixture-package";
 import { mountFixture } from "./data-fixture";
@@ -428,14 +429,17 @@ test("头部交易状态行：交易、存仓、拍卖三项取道具包，能�
   const wording = {
     trade: { yes: "可交易", no: "不可交易", unknown: "交易 —" },
     storage: { yes: "可存仓", no: "不可存仓", unknown: "存仓 —" },
-    auction: { yes: "可拍卖", no: "不能拍卖", unknown: "拍卖 —" },
+    // 可拍卖：写「拍卖分类：大类 > 小类」（见下面按道具计算的期望值）
+    auction: { yes: "", no: "不能拍卖", unknown: "拍卖 —" },
   } as const;
   for (const item of [umbrella, potion]) {
     await page.goto(`/?item=${item.id}`);
     const chips = page.locator(".trade-status .trade-status-chip");
     await expect(chips).toHaveCount(3);
-    const expected = (["trade", "storage", "auction"] as const).map(
-      (key) => wording[key][item.states[key]],
+    const expected = (["trade", "storage", "auction"] as const).map((key) =>
+      key === "auction" && item.states.auction === "yes"
+        ? auctionYesText(item.auctionCategory)
+        : wording[key][item.states[key]],
     );
     expect((await chips.allTextContents()).map((text) => text.trim())).toEqual(expected);
     // 状态行在名称下面、标签条上面
