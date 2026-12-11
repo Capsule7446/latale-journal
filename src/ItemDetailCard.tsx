@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import type { ReactNode } from "react";
-import { ChevronLeft, X } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useCardScroll } from "./card-scroll";
 import { originOf } from "./navigation";
@@ -43,16 +43,10 @@ export function ItemDetailCard({
 }
 
 /**
- * 卡片顶栏：桌面只有右上角「复制链接」「关闭」；手机是 44 高的顶栏，左上「‹ 返回」，右边是同样的操作。
- * 两个按钮由样式按宽度显示一个。从任务来的详情，返回写「返回任务」。
+ * 手机顶栏：44 高，只有左上「‹ 返回」；从任务来的详情写「返回任务」。桌面没有这条顶栏，
+ * 关闭用头部右上角的圆形「×」（`ModalClose`）。
  */
-export function DetailBar({
-  onClose,
-  children,
-}: {
-  onClose: () => void;
-  children?: ReactNode;
-}) {
+export function DetailBar({ onClose }: { onClose: () => void }) {
   return (
     <div className="detail-toolbar">
       <button
@@ -64,17 +58,6 @@ export function DetailBar({
         <ChevronLeft aria-hidden="true" />
         {originOf() === "quest" ? "返回任务" : "返回"}
       </button>
-      <span className="detail-toolbar-actions">
-        {children}
-        <button
-          type="button"
-          className="button close-button"
-          aria-label="关闭"
-          onClick={onClose}
-        >
-          <X aria-hidden="true" />
-        </button>
-      </span>
     </div>
   );
 }

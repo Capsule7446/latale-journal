@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { ItemRef } from "../../contracts/reading-rules-v1/types.d.ts";
+import { shareUrl } from "../../src/detail-layout";
 import { DATA_PREFIX, readFixture } from "../fixture-package";
 import { RULES_PREFIX } from "../fixtures/reading-rules-v1/package";
 import type { RulesPackage } from "../fixtures/reading-rules-v1/package";
@@ -302,8 +303,9 @@ test.describe("道具详情整体交互（桌面）", () => {
     await expect(page.getByTestId("sim-multi-result")).toBeVisible();
     await expect(historyCount(page)).toHaveText("1 / 50");
 
-    // 链接里只有道具、标签、目标阶、所选方案（不带轮数、结果、展开状态）
-    const link = (await page.locator("[data-share-url]").getAttribute("data-share-url"))!;
+    // 「复制链接」按钮已按原型去掉（待定项）；分享链接仍由 shareUrl 从当前网址取出：
+    // 只有道具、标签、目标阶、所选方案（不带轮数、结果、展开状态）
+    const link = shareUrl(new URLSearchParams(new URL(page.url()).search), page.url());
     const shared = new URL(link);
     expect(Object.fromEntries(shared.searchParams)).toEqual({
       item: String(BATTLE),
