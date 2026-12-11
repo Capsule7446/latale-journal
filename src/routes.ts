@@ -150,10 +150,9 @@ export const AWAKEN_PARAMS = {
   /** 指定词条（可多条）：`属性=最低数值` 用 `;` 连接，数值可空。 */
   targets: "awaken-targets",
 } as const;
-/** 普通候选词条洗练试算：指定词条（`列表:最低档:最低数值`，`;` 连接，后两项可空）与条数。 */
+/** 普通候选词条洗练试算：指定词条（`候选行:最低档:最低数值`，`;` 连接，后两项可空）。 */
 export const WASH_PARAMS = {
   targets: "wash-targets",
-  lines: "wash-lines",
 } as const;
 
 /** 换道具时要清掉的参数：别的道具的方案没有意义。也是分享链接里保留的模拟参数。 */

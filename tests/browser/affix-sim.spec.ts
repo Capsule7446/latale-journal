@@ -7,8 +7,8 @@ import { databaseSha256, mountForge } from "./forge-mount";
 
 /**
  * 普通候选词条 · 洗练试算（原型 c1IYiH；design-fixes#114 第 4 批）。结构测试行（占位文字）：
- * 组 90001 有四张列表——力量（Lv1 权重 100、2～9；Lv2 权重 100、10～19）和体力、幸运、魔力（各一档）；
- * 费档 90006 的材料 × 20。
+ * 候选集 90001 有两行——力量（Lv1 2～9、占比 60%；Lv2 10～19、占比 40%）和体力（一档）；
+ * 费档 90006 的材料 × 20。抽取方式未证：命中率、平均次数、分布、品质、条数、每次 Ely 都写「—」，开始计算置灰。
  */
 const MATERIAL = 180190113;
 const ref = (id: number): ItemRef => ({ id, state: "resolved" });
@@ -23,16 +23,36 @@ const option = (id: number, name: string, level: number, min: number, max: numbe
   operationRange: { min: 1, max: 2 },
   enchantLimit: 10,
 });
-const list = (id: number, tiers: [number, number][]) => ({
-  id,
-  tiers: tiers.map(([optionId, weight], index) => ({
-    slot: index + 1,
-    optionId,
-    state: "resolved" as const,
-    weight,
-    listSharePercent: null,
-  })),
+const line = (slot: number, name: string, tiers: [number, number][]) => ({
+  slot,
+  group: "initial" as const,
+  optionIds: tiers.map(([optionId]) => optionId),
+  nameTemplate: `${name} +%d`,
+  rangeTemplate: "%d～%d",
+  range: null,
+  hammerRange: null,
+  rerollRange: null,
+  reference85: null,
+  tiers: tiers.map(([optionId, share]) => ({ optionId, reference85: null, listSharePercent: share, spawnPercent: null })),
 });
+
+const rows = {
+  enchantOptions: [
+    option(90101, "<力量占位>", 1, 2, 9),
+    option(90102, "<力量占位>", 2, 10, 19),
+    option(90201, "<体力占位>", 1, 1, 1),
+  ],
+  itemAffixCandidates: [{ id: BATTLE, setId: 90001 }],
+  affixCandidateSets: [
+    {
+      id: 90001,
+      statedMaxLines: null,
+      pools: [],
+      lines: [line(1, "<力量占位>", [[90101, 60], [90102, 40]]), line(2, "<体力占位>", [[90201, 100]])],
+    },
+  ],
+  puzzleResetFeeBands: [{ id: 90006, levels: { min: 300, max: 300 }, material: ref(MATERIAL), count: 20, elyFactor: 350000 }],
+};
 const candidate = (eligibility: "listedByText" | "disabledByText" | "unverified") => ({
   id: BATTLE,
   definitionLevel: 300,
@@ -42,38 +62,18 @@ const candidate = (eligibility: "listedByText" | "disabledByText" | "unverified"
   fixedLevel: null,
 });
 
-const baseRows = {
-  enchantOptions: [
-    option(90101, "<力量占位>", 1, 2, 9),
-    option(90102, "<力量占位>", 2, 10, 19),
-    option(90201, "<体力占位>", 1, 1, 1),
-    option(90301, "<幸运占位>", 1, 1, 4),
-    option(90401, "<魔力占位>", 1, 1, 4),
-  ],
-  puzzleResetLists: [
-    list(90011, [[90101, 100], [90102, 100]]),
-    list(90012, [[90201, 1]]),
-    list(90013, [[90301, 1]]),
-    list(90014, [[90401, 1]]),
-  ],
-  puzzleResetGroups: [{ id: 90001, lists: [90011, 90012, 90013, 90014].map((listId, index) => ({ slot: index + 1, listId })) }],
-  puzzleResetFeeBands: [{ id: 90006, levels: { min: 300, max: 300 }, material: ref(MATERIAL), count: 20, elyFactor: 350000 }],
-};
-
 const open = async (page: Page, query = "") => {
   await page.goto(`/?item=${BATTLE}&tab=candidates&sub=sim${query}`);
   await expect(page.getByTestId("affix-sim-page")).toBeVisible();
 };
 const sim = (page: Page) => page.getByTestId("affix-sim-page");
-const start = (page: Page) => sim(page).getByRole("button", { name: "开始计算" });
-const chips = (page: Page, count: number) => page.getByTestId("sim-rounds").getByRole("radio", { name: `${count} 次` });
 
 test.describe("普通候选词条 · 洗练试算（结构测试行）", () => {
   let rules: RulesPackage;
   let disabled: RulesPackage;
   test.beforeAll(() => {
-    rules = buildEquipPackage(databaseSha256, { ...baseRows, puzzleResetCandidates: [candidate("listedByText")] });
-    disabled = buildEquipPackage(databaseSha256, { ...baseRows, puzzleResetCandidates: [candidate("disabledByText")] });
+    rules = buildEquipPackage(databaseSha256, { ...rows, puzzleResetCandidates: [candidate("listedByText")] });
+    disabled = buildEquipPackage(databaseSha256, { ...rows, puzzleResetCandidates: [candidate("disabledByText")] });
   });
 
   test("原说明禁用拼图重置的装备：标签里没有「洗练试算」入口", async ({ page }) => {
@@ -96,107 +96,79 @@ test.describe("普通候选词条 · 洗练试算（结构测试行）", () => {
     expect(new URL(page.url()).searchParams.get("sub")).toBeNull();
   });
 
-  test("页面：① 指定词条 ② 品质 ③ 计算次数；品质没有资料写「—」，每次材料取费档，每次 Ely 写「—」；没有说明句", async ({ page }) => {
+  test("版式：① 指定词条 ② 品质 ③ 计算次数 ④ 结果；只显示已证的值，其余写「—」，开始计算置灰", async ({ page }) => {
     await mountForge(page, rules);
     await open(page);
     await expect(page.getByTestId("affix-targets")).toContainText("指定词条");
     await expect(page.getByTestId("affix-quality")).toContainText("品质");
     await expect(page.getByTestId("sim-rounds")).toContainText("计算次数");
-    await expect(page.getByTestId("affix-attribute").locator("option")).toHaveText([
-      "<力量占位>",
-      "<体力占位>",
-      "<幸运占位>",
-      "<魔力占位>",
-    ]);
+    await expect(page.getByTestId("affix-result")).toContainText("结果");
+    await expect(page.getByTestId("affix-attribute").locator("option")).toHaveText(["<力量占位>", "<体力占位>"]);
     await expect(page.getByTestId("affix-level").locator("option")).toHaveText(["不限", "Lv1", "Lv2"]);
     await expect(page.getByTestId("affix-min")).toHaveValue("");
     await expect(page.getByTestId("affix-min")).toHaveAttribute("placeholder", "2～19");
-    await expect(page.getByTestId("affix-quality-select")).toBeDisabled();
-    await expect(page.getByTestId("affix-quality-select").locator("option")).toHaveText(["—"]);
-    await expect(page.getByTestId("affix-lines")).toHaveValue("1");
+    // 已证：目标词条各档的初始范围与档内占比（与普通候选词条标签同一来源）
+    const tiers = page.getByTestId("affix-tiers").first().locator("tbody tr");
+    await expect(tiers).toHaveCount(2);
+    await expect(tiers.nth(0)).toContainText("Lv1");
+    await expect(tiers.nth(0)).toContainText("2 ~ 9");
+    await expect(tiers.nth(0)).toContainText("60");
+    await expect(tiers.nth(1)).toContainText("Lv2");
+    await expect(tiers.nth(1)).toContainText("10 ~ 19");
+    await expect(tiers.nth(1)).toContainText("40");
+    // 已证：每次材料与数量（费档）；没有证据的：品质、条数、每次 Ely
     const material = page.locator('[data-fact="material"]');
     await expect(material).toContainText("× 20");
     await expect(material.locator("[data-item-ref]")).toHaveAttribute("data-item-ref", String(MATERIAL));
+    await expect(page.getByTestId("affix-quality-select")).toBeDisabled();
+    await expect(page.getByTestId("affix-quality-select").locator("option")).toHaveText(["—"]);
+    await expect(page.locator('[data-fact="lines"] dd')).toHaveText("—");
     await expect(page.locator('[data-fact="ely"] dd')).toHaveText("—");
-    await expect(chips(page, 100)).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByTestId("affix-result")).toHaveCount(0);
+    // 结果区：统计与分布全部「—」
+    const kpis = page.getByTestId("sim-kpis");
+    for (const label of ["平均", "中位数", "下限", "上限", "单次概率"]) await expect(kpis).toContainText(label);
+    await expect(kpis.locator("strong")).toHaveText(["—", "—", "—", "—", "—"]);
+    await expect(page.getByTestId("sim-distribution")).toContainText("—");
+    const table = page.getByTestId("sim-material-table");
+    await expect(table.locator("[data-item-ref]")).toHaveAttribute("data-item-ref", String(MATERIAL));
+    for (const row of ["material", "ely", "total", "rmb"]) {
+      await expect(table.locator(`[data-row="${row}"] td[data-label="平均"]`)).toHaveText("—");
+    }
+    // 开始计算置灰，点不动
+    await expect(page.getByTestId("sim-rounds").getByRole("button", { name: "开始计算" })).toBeDisabled();
     const text = (await sim(page).textContent()) ?? "";
-    for (const word of ["推算，非官方", "命中率", "模拟一次", "种子", "历史", "人民币兑", "清空本机设置", "说明"]) {
+    for (const word of ["推算", "命中率", "模拟一次", "种子", "历史", "人民币兑", "清空本机设置", "说明"]) {
       expect(text).not.toContain(word);
     }
   });
 
-  test("开始计算：单次概率按模型精确给出；KPI、分布、材料与 Ely；Ely、总值、人民币写「—」，材料价填了就折算", async ({ page }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
+  test("添加词条／删除：已选的词条不再出现在别的行；选择写进网址", async ({ page }) => {
     await mountForge(page, rules);
     await open(page);
-    await start(page).click();
-    // 四张列表挑 1 条，力量不设下限：1/4
-    await expect(page.getByTestId("sim-caption")).toHaveText("<力量占位> · 100 轮");
-    await expect(page.getByTestId("sim-single-chance")).toContainText("25%");
-    const kpis = page.getByTestId("sim-kpis");
-    for (const label of ["平均", "中位数", "下限", "上限", "单次概率"]) await expect(kpis).toContainText(label);
-    await expect(page.getByTestId("sim-distribution")).toContainText("洗练次数");
-    const table = page.getByTestId("sim-material-table");
-    await expect(table.locator("[data-item-ref]")).toHaveAttribute("data-item-ref", String(MATERIAL));
-    const mean = Number((await page.getByTestId("sim-average-attempts").locator("strong").textContent())!.replace(/,/g, ""));
-    expect(mean).toBeGreaterThanOrEqual(1);
-    for (const row of ["ely", "total", "rmb"]) {
-      await expect(table.locator(`[data-row="${row}"] td[data-label="平均"]`)).toHaveText("—");
-    }
-    await expect(table).toContainText("未定价 1 种");
-    await table.getByRole("textbox").first().fill("1000");
-    await expect(table.locator('[data-row="material"] td[data-label="折算 Ely"]')).not.toHaveText("—");
-    expect(errors).toEqual([]);
+    const add = page.getByTestId("affix-add");
+    await add.click();
+    const selects = page.getByTestId("affix-attribute");
+    await expect(selects).toHaveCount(2);
+    await expect(selects.nth(0).locator("option")).toHaveText(["<力量占位>"]);
+    await expect(selects.nth(1).locator("option")).toHaveText(["<体力占位>"]);
+    await expect(add).toBeDisabled(); // 只有两行候选
+    expect(new URL(page.url()).searchParams.get("wash-targets")).toBe("1::;2::");
+    await expect(page.getByTestId("affix-result")).toContainText("<力量占位>、<体力占位>");
+    await page.getByRole("button", { name: "删除词条 1" }).click();
+    await expect(selects).toHaveCount(1);
+    await expect(selects.first()).toHaveValue("2");
+    await expect(add).toBeEnabled();
   });
 
-  test("最低档与最低数值改变单次概率；选择变了旧结果不留", async ({ page }) => {
+  test("链接直接还原指定词条、最低档与最低数值；换词条时清掉档与数值", async ({ page }) => {
     await mountForge(page, rules);
-    await open(page);
-    await chips(page, 10).click();
-    await page.getByTestId("affix-level").selectOption("2");
-    await start(page).click();
-    // 1/4 × (Lv2 权重 100 / 200) = 12.5%
-    await expect(page.getByTestId("sim-single-chance")).toContainText("12.5%");
-    await page.getByTestId("affix-min").fill("15");
-    await expect(page.getByTestId("affix-result")).toHaveCount(0);
-    await start(page).click();
-    // Lv2 里 ≥ 15 的占 5/10：1/4 × 0.5 × 0.5 = 6.25% → 6.3%（一位小数）
-    await expect(page.getByTestId("sim-single-chance")).toContainText(/6\.[23]%/);
-  });
-
-  test("校验：数值超过可抽上限、条数超范围、条数不足时不能开始；多条词条要同时出现", async ({ page }) => {
-    await mountForge(page, rules);
-    await open(page);
-    await page.getByTestId("affix-min").fill("20");
-    await expect(page.getByTestId("sim-blocked")).toHaveText("超过可抽上限 19");
-    await expect(start(page)).toBeDisabled();
-    await page.getByTestId("affix-min").fill("");
-    await page.getByTestId("affix-lines").fill("5");
-    await expect(page.getByTestId("sim-blocked")).toHaveText("条数 1～4");
-    await page.getByTestId("affix-lines").fill("1");
-    await page.getByTestId("affix-add").click();
-    await expect(page.getByTestId("affix-attribute")).toHaveCount(2);
-    await expect(page.getByTestId("sim-blocked")).toHaveText("至少 2 条");
-    await page.getByTestId("affix-lines").fill("2");
-    await expect(page.getByTestId("sim-blocked")).toHaveCount(0);
-    await chips(page, 10).click();
-    await start(page).click();
-    // 力量与体力都要在 2 条里：C(2,0)/C(4,2) = 1/6 ≈ 16.7%
-    await expect(page.getByTestId("sim-single-chance")).toContainText("16.7%");
-    await expect(page.getByTestId("sim-caption")).toHaveText("<力量占位>、<体力占位> · 10 轮");
-  });
-
-  test("链接直接还原指定词条、最低档与条数", async ({ page }) => {
-    await mountForge(page, rules);
-    await open(page, `&wash-targets=90012%3A1%3A&wash-lines=2`);
-    await expect(page.getByTestId("affix-attribute")).toHaveValue("90012");
-    await expect(page.getByTestId("affix-level")).toHaveValue("1");
-    await expect(page.getByTestId("affix-lines")).toHaveValue("2");
-    await chips(page, 10).click();
-    await start(page).click();
-    // 体力一档、Lv1 达标：2/4 = 50%
-    await expect(page.getByTestId("sim-single-chance")).toContainText("50%");
+    await open(page, "&wash-targets=1%3A2%3A12");
+    await expect(page.getByTestId("affix-attribute")).toHaveValue("1");
+    await expect(page.getByTestId("affix-level")).toHaveValue("2");
+    await expect(page.getByTestId("affix-min")).toHaveValue("12");
+    await page.getByTestId("affix-attribute").selectOption("2");
+    await expect(page.getByTestId("affix-level")).toHaveValue("");
+    await expect(page.getByTestId("affix-min")).toHaveValue("");
+    await expect(page.getByTestId("affix-tiers").locator("tbody tr")).toHaveCount(1);
   });
 });

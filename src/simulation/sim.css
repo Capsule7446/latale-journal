@@ -268,6 +268,7 @@
   flex-wrap: wrap;
   gap: 8px 32px;
   margin: 16px 0 0;
+  align-items: flex-start;
 }
 .sx-facts > div {
   display: grid;
@@ -282,20 +283,39 @@
   display: inline;
   font-size: inherit;
 }
-.sx-facts dd:has(> .sx-facts-input) {
-  align-self: end;
-}
 .sx-card[data-narrow-field] > .sx-field {
   max-width: 190px;
 }
 .sx-facts dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
   font-size: 14px;
   white-space: nowrap;
 }
-.sx-facts-input {
-  width: 64px;
-  min-height: 32px;
+/* 指定词条行下面的档表：档｜初始范围｜档内占比，只读 */
+.sx-tier-table {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.sx-tier-table th,
+.sx-tier-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.sx-tier-table thead th {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.sx-tier-table td:nth-child(n + 2),
+.sx-tier-table thead th:nth-child(n + 2) {
+  text-align: right;
 }
 .sx-icon-button {
   display: grid;

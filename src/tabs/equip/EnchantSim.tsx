@@ -314,12 +314,6 @@ export function EnchantSim({
     return row?.name ?? key;
   };
 
-  // 镶嵌材料只取星级拼图块（一星／二星／三星）：二选一的槽里取名字以「X星」开头的那个。
-  const isStarBlock = (material: Operation["materials"][number]) => {
-    const row = material.item.id !== null && names.status === "ready" ? names.value.get(material.item.id) : undefined;
-    return row !== undefined && /^[一二三]星/.test(row.name);
-  };
-
   if (!chain)
     return (
       <section className="sx-page" data-testid="enchant-sim-page">
@@ -358,7 +352,6 @@ export function EnchantSim({
                 target,
                 pick: rulePick,
                 scheme,
-                prefer: isStarBlock,
                 failure,
                 startValue: startParsed.kind === "value" ? startParsed.value : null,
                 durability: durabilityParsed.value,
