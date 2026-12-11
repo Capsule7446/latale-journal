@@ -652,6 +652,8 @@ export function ItemDetails(props: ItemDetailsProps) {
           </div>
           <ModalClose onClick={back} />
         </header>
+        {/* 交易状态行的位置（#113 第 21 条填「× 不可交易」等标签）：头部下方、标签栏上方；空着不占高度。 */}
+        <div className="detail-status" data-slot="trade-status" />
         <DetailTabBar
           tabs={detail.shown}
           active={active}
