@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo } from "react";
 import { PackageOpen } from "lucide-react";
 import { Button } from "react-aria-components";
-import { filterItems, pageState } from "./catalog";
+import { PAGE_SIZES, filterItems, pageState } from "./catalog";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import { Empty, Loading, Retry } from "./components";
 import { FilterPanel, FilterToggle, SearchBar } from "./Filters";
@@ -62,13 +62,10 @@ function StatusRow({ data }: { data: Data }) {
         )}
       </p>
       {data.release && data.error && <p role="alert">{data.error}</p>}
-      {data.release && data.status !== "unconnected" && (
-        <Button
-          className="status-action"
-          isDisabled={data.status === "loading"}
-          onPress={data.retry}
-        >
-          {data.status === "error" ? "重试" : "检查资料更新"}
+      {/* 检查更新在设置的「资料版本」里；这里只留失败后的重试。 */}
+      {data.release && data.status === "error" && (
+        <Button className="status-action" onPress={data.retry}>
+          重试
         </Button>
       )}
     </div>
@@ -143,7 +140,7 @@ function GridSkeleton() {
 
 /**
  * 道具图鉴列表（#56）：搜索、H24 筛选面板、道具格、分页。详情（#57）是盖在列表上的弹出卡，手机是整页。
- * 长度由分页封顶（每页最多 40 格），不需要虚拟滚动。
+ * 长度由分页封顶（每页最多 96 格），不需要虚拟滚动。
  */
 export function ItemsPage({
   data,
@@ -169,7 +166,7 @@ export function ItemsPage({
   const search = useDeferredValue(params.toString());
   const listParams = useMemo(() => new URLSearchParams(search), [search]);
   const filtered = useMemo(() => filterItems(items, listParams), [items, listParams]);
-  const page = pageState(listParams, filtered.length);
+  const page = pageState(listParams, filtered.length, "", PAGE_SIZES);
   // 面板开合记在网址里：刷新、后退都能还原。
   const panelOpen = params.get("filters") === "1";
   useEffect(() => {

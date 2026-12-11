@@ -29,7 +29,9 @@ import { useQuestsQuery } from "../quests/use-quests";
 import {
   DIPLOMACY_LEVELS,
   bonusKey,
+  bonusOptions,
   chooseBonus,
+  chosenOption,
   hundredths,
   parsePriceInput,
   setDiplomacy,
@@ -366,7 +368,10 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
               })}
             </Card>
           );
-        const chosen = keys.find((candidate) => settings.bonuses.includes(candidate));
+        // 同一互斥组里同增益（合并效果和加成都相同）的来源合成一项；旧配置里选的单个药算选中合并项。
+        const options = bonusOptions(members);
+        const chosen = chosenOption(options, settings.bonuses)?.key;
+        const valueFirst = key === "enchantTonic" || key === "enchantElixir";
         return (
           <Card key={key} group={key}>
             <RadioGroup
@@ -380,9 +385,17 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
                 <Radio value="none" className="set-radio">
                   <span className="set-radio-name">{none}</span>
                 </Radio>
-                {members.map((row) => (
-                  <Radio key={bonusKey(row)} value={bonusKey(row)} className="set-radio">
-                    <OptionText row={row} name={nameOf(row)} />
+                {options.map((option) => (
+                  <Radio key={option.key} value={option.key} className="set-radio">
+                    <OptionText
+                      row={option.rows[0]!}
+                      name={
+                        option.rows.length > 1
+                          ? `${label}类（${option.rows.map(nameOf).join("、")}）`
+                          : nameOf(option.rows[0]!)
+                      }
+                      valueFirst={valueFirst}
+                    />
                   </Radio>
                 ))}
               </div>
@@ -402,11 +415,20 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
 }
 
 /** 一个选项的两行：名称加成数；下面一行小灰字（原文写了加成就用原文，没有就写适用的场景）。 */
-function OptionText({ row, name }: { row: BonusRow; name: string }) {
+function OptionText({ row, name, valueFirst }: { row: BonusRow; name: string; valueFirst?: boolean }) {
+  const value = <span className="set-radio-value">{percentText(Number(row.addedPercent))}</span>;
   return (
     <span className="set-radio-name">
       <span className="set-radio-line">
-        {name} <span className="set-radio-value">{percentText(Number(row.addedPercent))}</span>
+        {valueFirst ? (
+          <>
+            {value} {name}
+          </>
+        ) : (
+          <>
+            {name} {value}
+          </>
+        )}
       </span>
       <span className="set-radio-sub">{row.statedText ?? SCOPE_TEXT[row.appliesTo]}</span>
     </span>

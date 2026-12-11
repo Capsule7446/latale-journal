@@ -93,3 +93,26 @@ export function invalidPackage(
     [`${DATA_PREFIX}versions/${manifest.dataVersion}/items.json`, itemsBytes],
   ]);
 }
+
+/**
+ * 把夹具里的道具整体复制若干份（新编号接在最大编号后面，仍按编号升序），凑出够翻页的条数。
+ * 只给分页这类只看条数的测试用；内容仍是资料程序的原样字段，数量写进清单的覆盖范围。
+ */
+export function enlargedFixture(source: Fixture, copies: number): Fixture {
+  const files = invalidPackage(source, (document, manifest) => {
+    const original = structuredClone(document.items);
+    const last = Math.max(...original.map((item) => Number(item.id)));
+    for (let copy = 0; copy < copies; copy += 1)
+      original.forEach((item, index) =>
+        document.items.push({
+          ...structuredClone(item),
+          id: String(last + copy * original.length + index + 1),
+        }),
+      );
+    if (manifest.coverage.kind === "producer-test-subset") {
+      manifest.coverage.count = document.items.length;
+      manifest.coverage.selection = document.items.map((item) => item.id);
+    }
+  });
+  return { ...source, files };
+}

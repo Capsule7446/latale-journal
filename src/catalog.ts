@@ -375,6 +375,9 @@ export function toggleCategory(
   return next;
 }
 
+/** 道具图鉴每页条数：都是 6 列网格的整行数，默认 24。旧链接里的 10／20／40 一律按 24 处理。 */
+export const PAGE_SIZES = [24, 48, 96];
+
 export function pageState(
   params: URLSearchParams,
   total: number,

@@ -285,6 +285,72 @@ test.describe("设置 · 桌面抽屉", () => {
     await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+2%");
   });
 
+  test("妙药、神药：数值写前面；同互斥组里同效果同加成的合成一项，旧配置里的单个药映射到合并项", async ({ page }) => {
+    const tonic = (id: number, item: number, over: Partial<Bonus> = {}) =>
+      bonus({
+        id,
+        source: { kind: "item", item: ref(item), mergedEffectId: 13005701 },
+        appliesTo: "enchant",
+        addedPercent: "2",
+        exclusiveGroup: { status: "ok", value: "enchantTonic" },
+        ...over,
+      });
+    await mount(page, {
+      successRateBonusSources: [
+        tonic(1, 40101901),
+        tonic(2, 40101902),
+        tonic(3, 40101903),
+        // 加成不同，不合并
+        tonic(4, 40101904, {
+          source: { kind: "item", item: ref(40101904), mergedEffectId: 13005703 },
+          addedPercent: "3",
+        }),
+        bonus({
+          id: 5,
+          source: { kind: "item", item: ref(GEM), mergedEffectId: 13005701 },
+          appliesTo: "enchant",
+          addedPercent: "1",
+          exclusiveGroup: { status: "ok", value: "enchantElixir" },
+        }),
+      ],
+    } as never);
+    // 旧本机配置：当时选的是三种 +2% 里的第二种
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("journal-sim-settings-v1"))
+        localStorage.setItem(
+          "journal-sim-settings-v1",
+          JSON.stringify({ version: 2, bonuses: ["item:40101902"], diplomacy: { balt: 1, mary: 1 }, fashionValue: null, elyPerRmb: null }),
+        );
+    });
+    await page.goto("/?area=items");
+    await page.locator("#shell-settings").click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+2%");
+
+    const tonics = card(page, "enchantTonic").locator("label.set-radio");
+    await expect(tonics).toHaveCount(3); // 不使用、合并项、+3%
+    const merged = tonics.nth(1);
+    await expect(merged).toContainText(/^\+2% 妙药类（.+、.+、.+）/);
+    await expect(merged).toHaveAttribute("data-selected", "true"); // 旧配置里的单个药 → 合并项
+    await expect(tonics.nth(2)).toContainText(/^\+3% /);
+    await expect(tonics.nth(2)).not.toContainText("妙药类");
+    const elixirs = card(page, "enchantElixir").locator("label.set-radio");
+    await expect(elixirs.nth(1)).toContainText(/^\+1% /);
+
+    await tonics.nth(2).click(); // 换成 +3%：合并项取消，旧键不留
+    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+3%");
+    await expect(merged).not.toHaveAttribute("data-selected");
+    await merged.click(); // 再选合并项：只算一次
+    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+2%");
+    await expect(merged).toHaveAttribute("data-selected", "true");
+    await elixirs.nth(1).click(); // 与神药叠加
+    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+3%");
+    await tonics.first().click(); // 不使用
+    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+1%");
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("journal-sim-settings-v1")!).bonuses);
+    expect(stored).toEqual(["item:" + GEM]);
+  });
+
   test("没接规则资料：加成行写「—」，合计也是「—」，不写 0", async ({ page }) => {
     await mount(page, {}, false);
     await page.goto("/?area=items");
