@@ -151,3 +151,22 @@ test("觉醒：取消后没有结果", async () => {
   assert.equal(await handle.result, null);
   assert.equal(log.terminated, true);
 });
+
+test("觉醒：多个指定词条要同时出现，同一种子与直接模拟一致", async () => {
+  const targets = [
+    { attribute: "1:1", value: 3 },
+    { attribute: "1:2", value: 2 },
+  ];
+  const handle = runAwakeningInWorker(
+    { candidates, thresholds: [100, 50], target: targets, rounds: 30, seed: "awake-multi" },
+    undefined,
+    inProcess(fresh()),
+  );
+  const done = await handle.result;
+  assert.ok(done);
+  const compiled = compileAwakening(candidates, [100, 50]);
+  assert.ok(compiled.ok);
+  const rng = createRng("awake-multi");
+  const expected = Array.from({ length: 30 }, () => simulateAwakening(compiled.model, targets, rng).attempts);
+  assert.deepEqual([...done.attempts], expected);
+});

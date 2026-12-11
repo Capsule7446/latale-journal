@@ -244,6 +244,60 @@
   font-size: 13px;
 }
 
+/* 觉醒：指定词条一行 = 词条下拉 + 最低数值 + 删除；「添加词条」白底描边胶囊 */
+.sx-target-list {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.sx-target-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 32px;
+  align-items: end;
+  gap: 12px;
+}
+.sx-icon-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.sx-icon-button svg {
+  width: 16px;
+  height: 16px;
+}
+.sx-icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.sx-icon-button:focus-visible,
+.sx-pill:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.sx-pill {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sx-pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* 计算次数 */
 .sx-rounds {
   display: grid;

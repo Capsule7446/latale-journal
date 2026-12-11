@@ -64,9 +64,18 @@ export interface AwakeningRunRequest {
   id: number;
   candidates: PoolCandidate[];
   thresholds: number[];
-  target: AwakeningTarget;
+  /** 一个或多个指定词条：一次洗练里同时满足才算命中。 */
+  target: AwakeningTarget | AwakeningTarget[];
   rounds: number;
   seed?: Seed;
+}
+
+/** 觉醒：已跑轮次的洗练次数（每 100 ms 带一份），界面据此更新 KPI 与分布。 */
+export interface AwakeningPartial {
+  attempts: Float64Array;
+  limited: number;
+  /** 最近跑完的一轮的洗练次数。 */
+  last: number;
 }
 
 /** 镶嵌（耐久度、人品爆发、失败后果）：见 enchant.ts。 */
@@ -103,6 +112,8 @@ export type WorkerResponse =
       partial?: SeriesStats;
       /** 镶嵌：已跑轮次的统计。 */
       partialEnchant?: EnchantStats;
+      /** 觉醒：已跑轮次的洗练次数。 */
+      partialAwakening?: AwakeningPartial;
     }
   | {
       type: "done-enchant";
@@ -241,6 +252,7 @@ export function createSimulationController(
       const attempts = new Float64Array(request.rounds);
       let finished = 0;
       let limited = 0;
+      let lastPartial = now();
 
       post({ type: "progress", id: request.id, done: 0, total: request.rounds });
       while (finished < request.rounds) {
@@ -252,7 +264,17 @@ export function createSimulationController(
           finished += 1;
         } while (finished < request.rounds && now() < sliceEnd);
 
-        post({ type: "progress", id: request.id, done: finished, total: request.rounds });
+        const sendPartial = finished < request.rounds && now() - lastPartial >= PARTIAL_MS;
+        if (sendPartial) lastPartial = now();
+        post({
+          type: "progress",
+          id: request.id,
+          done: finished,
+          total: request.rounds,
+          ...(sendPartial
+            ? { partialAwakening: { attempts: attempts.slice(0, finished), limited, last: attempts[finished - 1]! } }
+            : {}),
+        });
         await yieldToMessages();
         if (token.cancelled) {
           post({ type: "cancelled", id: request.id });

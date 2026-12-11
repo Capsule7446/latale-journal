@@ -6,7 +6,9 @@ import {
   drawInteger,
   rollOnce,
   simulateAwakening,
+  singleAttemptProbability,
   targetAttributes,
+  targetsReachable,
   targetReachable,
   type AwakeningModel,
   type PoolCandidate,
@@ -166,4 +168,47 @@ test("不同类型同属性号算不同属性", () => {
   const model = compile([candidate(1, 20, 7, 1, 5, 1), candidate(2, 20, 7, 1, 5, 2)], [100, 100]);
   assert.equal(rollOnce(model, createRng("types")).length, 2);
   assert.equal(targetAttributes(model).length, 2);
+});
+
+test("多个指定词条：一次洗练里要同时出现，且同属性不能重复指定", () => {
+  const model = compile([candidate(1, 10, 1, 1, 5), candidate(2, 10, 2, 1, 5), candidate(3, 10, 3, 1, 5)]);
+  const both = [
+    { attribute: "1:1", value: 3 },
+    { attribute: "1:2", value: 3 },
+  ];
+  assert.ok(targetsReachable(model, both));
+  assert.ok(!targetsReachable(model, [both[0]!, both[0]!]), "同一属性不能指定两次");
+  assert.ok(!targetsReachable(compile([candidate(1, 10, 1)], [100, 50]), both), "池里没有的属性不可达");
+  assert.ok(!targetsReachable(compile([candidate(1, 10, 1), candidate(2, 10, 2)], [100]), both), "条数超过门槛个数不可达");
+  const run = simulateAwakening(model, both, createRng(7));
+  assert.equal(run.status, "hit");
+  for (const target of both) {
+    assert.ok(run.last.some((e) => e.attribute === target.attribute && e.value >= target.value));
+  }
+});
+
+test("单次概率：只有一个必出词条时是数值达标的比例；与模拟一致", () => {
+  // 单条池、门槛 100：必出该属性，数值 1～10 等概率，≥8 的概率 3/10。
+  const single = compile([candidate(1, 10, 1, 1, 10)], [100]);
+  assert.ok(Math.abs(singleAttemptProbability(single, [{ attribute: "1:1", value: 8 }]) - 0.3) < 1e-12);
+  assert.equal(singleAttemptProbability(single, [{ attribute: "1:1", value: 11 }]), 0);
+
+  // 一般情形：精确值与大量模拟的命中率（轮数 ÷ 总洗练次数）接近。
+  const model = compile(
+    [candidate(1, 20, 1, 1, 5), candidate(2, 10, 1, 3, 9), candidate(3, 20, 2, 1, 5), candidate(4, 30, 3, 1, 5), candidate(5, 10, 4, 1, 5)],
+    [100, 60, 20],
+  );
+  for (const targets of [
+    [{ attribute: "1:1", value: 4 }],
+    [{ attribute: "1:2", value: 2 }, { attribute: "1:4", value: 1 }],
+    [{ attribute: "1:1", value: 1 }, { attribute: "1:2", value: 1 }, { attribute: "1:3", value: 1 }],
+  ]) {
+    const exact = singleAttemptProbability(model, targets);
+    const rng = createRng(20261211);
+    let rounds = 0;
+    let attempts = 0;
+    for (; rounds < 4000; rounds += 1) attempts += simulateAwakening(model, targets, rng).attempts;
+    const measured = rounds / attempts;
+    assert.ok(exact > 0 && Math.abs(measured - exact) / exact < 0.06, `精确 ${exact} 与模拟 ${measured} 相差过大`);
+  }
 });
