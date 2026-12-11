@@ -33,11 +33,11 @@ export function SeedStageTab() {
                         {level.gateIds.length > 0 ? (
                           level.gateIds.map((gate) => `#${gate}`).join("、")
                         ) : (
-                          <span className="muted">未收录</span>
+                          <span className="muted">—</span>
                         )}
                       </td>
                       <td>
-                        {level.limit ?? <span className="muted">未收录</span>}
+                        {level.limit ?? <span className="muted">—</span>}
                       </td>
                     </tr>
                   ))}

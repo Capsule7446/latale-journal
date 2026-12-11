@@ -126,7 +126,7 @@ test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     // 持有要求：任务无名称时保留编号，不并入四组
     const hold = page.locator('ul[data-role="holdRequirement"]');
     await expect(hold).toContainText("任务 #105");
-    await expect(hold).toContainText("名称未收录");
+    await expect(hold).not.toContainText("名称未收录");
     await expect(page.locator('ul[data-role="consume"]')).not.toContainText("#105");
   });
 
@@ -189,7 +189,7 @@ test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(first).toContainText("<属性乙> +40‰");
     const second = page.locator('tr[data-card-slot="2"]');
     await expect(second).toContainText("怪物 #5002");
-    await expect(second).toContainText("名称未收录");
+    await expect(second).not.toContainText("名称未收录");
     await expect(second).toContainText("不属于图鉴套装");
     await expect(panel(page)).toContainText("不是掉卡率");
   });
@@ -231,7 +231,7 @@ test.describe("宠物栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(page.getByTestId("pet-skills")).toContainText("<宠物技能甲>");
     await expect(page.getByTestId("pet-skills")).toContainText("<宠物技能甲原文>");
     // 技能 4002 在技能表里没有记录：保留编号，不写成没有技能
-    await expect(page.locator('[data-skill-id="4002"]')).toContainText("技能 #4002：原文无记录");
+    await expect(page.locator('[data-skill-id="4002"]')).toContainText("技能 #4002：—");
     const battle = page.getByTestId("battle-pet");
     await expect(battle).toContainText("等级上限（资料表）");
     await expect(battle.locator('[data-level-cap="60"]')).toBeVisible();
@@ -279,9 +279,10 @@ test.describe("宠物栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(first).toContainText("<道具84905009>");
     await expect(first).toContainText("× 2");
     const second = page.locator('[data-codex="302"]');
-    await expect(second).toContainText("图鉴 #302（名称未收录）");
-    await expect(second).toContainText("无加成记录");
-    await expect(second).toContainText("无开启条件记录");
+    await expect(second).toContainText("图鉴 #302");
+    await expect(second).not.toContainText("未收录");
+    await expect(second).not.toContainText("无加成记录");
+    await expect(second).not.toContainText("无开启条件记录");
   });
 
   test("配合的阵容：方案按来源与编号去重，每页 3 条可选 3／5／10，不列阵容成员", async ({ page }) => {

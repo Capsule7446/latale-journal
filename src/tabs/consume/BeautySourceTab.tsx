@@ -71,11 +71,7 @@ export function BeautySourceTab() {
       {(row) => {
         const styles = beautyStyleIds(row.entries);
         if (styles.length === 0)
-          return (
-            <Empty title="无美容店记录">
-              本件没有美容店激活记录；这不表示游戏里没有。
-            </Empty>
-          );
+          return <p className="muted">—</p>;
         return (
           <div className="source-groups" data-testid="beauty-sources">
             <Section title="美容店" note="按款式列出，每款两行；券的数量为资料原值。">

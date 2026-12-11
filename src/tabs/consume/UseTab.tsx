@@ -196,7 +196,6 @@ export function UseTab() {
                 </ul>
               </Section>
             ))}
-            <p className="muted">只列已证的关系；没有用途记录不表示无法使用。</p>
           </div>
         );
       }}

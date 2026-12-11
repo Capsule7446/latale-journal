@@ -55,7 +55,7 @@ export type Props = {
 };
 const descriptions = (item: ItemView) => (
   <p className="original-text">
-    {item.description || <span className="muted">-（说明暂未收录）</span>}
+    {item.description || <span className="muted">—</span>}
   </p>
 );
 
@@ -96,7 +96,6 @@ export function ItemLink({
       ) : (
         <span>
           {reference.name}
-          <small className="muted"> · 目标未收录</small>
         </span>
       )}
       {reference.quantity && <small>× {reference.quantity}</small>}
@@ -271,11 +270,7 @@ export function Relations({
           prefix={prefix}
         />
       ) : (
-        <Empty title={incoming ? "暂未收录此类来源" : "暂未收录此类用途"}>
-          {incoming
-            ? "没有收录来源，不代表无法获得。"
-            : "没有用途记录，不代表无法使用。"}
-        </Empty>
+        <p className="muted">—</p>
       )}
     </>
   );
@@ -430,7 +425,6 @@ export function Effects({ item }: { item: ItemView }) {
           </p>
           <Stats rows={item.title.stats} />
           <p className="original-text">{item.title.effect}</p>
-          <p className="muted">称号独立页面尚未接入。</p>
         </section>
       )}
       {!!item.buffs?.length && (
@@ -624,7 +618,9 @@ function Panel(props: DetailPanelProps & { detail: ReturnType<typeof useDetailTa
   return Content ? (
     <Content {...props} />
   ) : (
-    <Empty title="标签内容待接入">此标签的内容由后续任务接入。</Empty>
+    <p className="muted" data-rule-status="unconnected">
+      —
+    </p>
   );
 }
 

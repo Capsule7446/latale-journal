@@ -58,10 +58,7 @@ function QuestName({ id, target }: { id: number; target: QuestTarget | undefined
       name="quests"
       id={id}
       missing={
-        <span data-quest-id={id}>
-          任务 #{id}
-          <small className="muted"> · 任务资料无记录</small>
-        </span>
+        <span data-quest-id={id}>任务 #{id}</span>
       }
     >
       {(quest) => (
@@ -71,10 +68,7 @@ function QuestName({ id, target }: { id: number; target: QuestTarget | undefined
               {quest.name}
             </QuestOpen>
           ) : (
-            <>
-              任务 #{id}
-              <small className="muted"> · 名称未收录</small>
-            </>
+            <>任务 #{id}</>
           )}
         </span>
       )}
@@ -176,9 +170,7 @@ function QuestLinks({ row }: { row: RuleRows["itemQuestLinks"] }) {
         </Section>
       )}
       {groups.length === 0 && holds.length === 0 && (
-        <Empty title="无任务关系">
-          本件只有所属任务编号，没有已证的任务关系；这不表示游戏里没有。
-        </Empty>
+        <p className="muted">—</p>
       )}
     </div>
   );

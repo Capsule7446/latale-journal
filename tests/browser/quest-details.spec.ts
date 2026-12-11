@@ -699,7 +699,8 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await mount(page, pack);
     await page.goto("/?area=quests&quest=999999999");
     await expect(page.getByText("这个资料包里没有此任务")).toBeVisible();
-    await expect(page.getByText("不表示它在游戏里不存在或已删除")).toBeVisible();
+    await expect(page.getByText("编号 #999999999 不在当前资料包的任务里。")).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("不表示");
     await expect(detail(page)).toHaveCount(0);
     await page.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(page).not.toHaveURL(/quest=/);

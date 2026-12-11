@@ -30,7 +30,7 @@ function Attribute({
         属性类型 {code}：{value}
         <small className="muted">
           {" "}
-          · {format.status === "loading" ? "读取中…" : "文字模板无记录"}
+          · {format.status === "loading" ? "读取中…" : "—"}
         </small>
       </li>
     );
@@ -60,9 +60,6 @@ function GrantTitle({
   return (
     <>
       <strong data-title-id={grant.titleId}>{label}</strong>
-      {grant.targetPresent && title.status === "absent" && (
-        <small className="muted"> · 名称未收录</small>
-      )}
       {grant.targetPresent && title.status === "error" && (
         <small className="muted" role="alert">
           {" "}
@@ -89,7 +86,7 @@ function GrantTitle({
           )}
           {row.effects.map((effect) => (
             <p className="original-text" key={effect.slot}>
-              {effect.description ?? `特效 #${effect.id}（原说明未收录）`}
+              {effect.description ?? `特效 #${effect.id}`}
             </p>
           ))}
         </>
