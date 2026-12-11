@@ -173,7 +173,8 @@ export function ShowPanel({
     <div className="fashion-show">
       <div className="fashion-show-stage">
         <div className="game-panel">
-          {name !== null && <h3 className="game-name">{name}</h3>}
+          {/* 名称已是弹窗标题，框里的名称不再是标题层级，免得读屏重复。 */}
+          {name !== null && <p className="game-name">{name}</p>}
           {description && <p className="fashion-show-desc">{description}</p>}
           {lines.map((line) => (
             <p key={line.label}>

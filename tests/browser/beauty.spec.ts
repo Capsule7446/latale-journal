@@ -372,7 +372,7 @@ test.describe("美容", () => {
     expect(Math.round(rect!.y + rect!.height)).toBe(844);
     await dialog(page).getByRole("tab", { name: "获取方式" }).click();
     await expect(dialog(page).locator("th.fashion-col-method")).toBeHidden();
-    await expect(dialog(page).locator("tbody tr").first()).toContainText("永久激活");
+    await expect(dialog(page).locator("tbody tr").first()).toContainText("抽取");
     const tableFits = await box.evaluate((node) => node.scrollWidth <= node.clientWidth);
     expect(tableFits).toBe(true);
     expect(await overflow()).toBeLessThanOrEqual(0);

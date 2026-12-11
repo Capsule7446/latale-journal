@@ -2480,6 +2480,10 @@ legend {
 .fashion-show .game-panel > p {
   white-space: pre-line;
 }
+.fashion-show .game-panel > p.game-name {
+  font-weight: 700;
+  text-align: center;
+}
 .fashion-show .game-panel > .fashion-show-desc {
   margin-top: 15px;
 }
