@@ -480,10 +480,10 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 | `optionId` | 该档词条 ID | 不可空 |
 | `reference85` | 该档初始范围 最小＋(最大−最小)×0.85，有小数向上进一位，整数；生产者算好写入，前端不再算。不是几率 | 范围倒置或未知 |
 | `listSharePercent` | 档内占比：该档权重 ÷ **同一候选列表内**全部档权重之和 × 100，不取整（界面按两位小数显示）。只是配置权重的占比，权重是否等于服务端抽中几率未证 | 列表断链、权重为负或总和为 0 |
-| `spawnPercent` | 刷出：`{ value, basis }`，value＝`listSharePercent` ÷ 该词条组的候选列表数，不取整。`basis` 现只有 `equalChoiceAmongLists`：先在组内各列表间等概率选一个再按档权重选档，**这一前提是推定、未证**，客户端不读词条组表，抽取在服务端 | 档内占比为 `null`，或词条组有断链／空池，或没有候选列表 |
+| `spawnPercent` | 刷出：这一档在整张候选表里出现的百分比，数字。**读法未证**（它依赖「词条组内各列表等概率」，客户端不读这两张表，抽取在服务端），所以只有读法证实后才写值，**本版全部为 `null`**；证据与推定公式只写在资料仓库的文档里，不进契约和界面 | 读法未证（本版恒为 `null`）；将来有值时，档内占比为 `null` 或词条组有断链也写 `null` |
 
-界面只放数值：`listSharePercent` 显示成「36.90%」，`spawnPercent.value` 显示成「≈3.08%」；`null` 写「—」。证据等级（推定、未证）不进界面，写在本节和 wiki-data 文档里。
+界面只放数值：`listSharePercent` 显示成「36.90%」，`spawnPercent` 有值时显示成「≈3.08%」；`null` 写「—」，与外交、人品爆发等未证项同一处理（#68）。证据等级不进契约和界面。
 
-校验（`validate.mjs` 的结构校验）只检查形状；`reference85` 为整数，`basis` 为已定枚举，其余数字不做范围校验（数值正确性由 wiki-data 独立核对）。样本见 `samples.mjs` 的 `affixCandidateSets`（第 2 行带三个值，第 3 档为 `null`），错误样本见同文件。
+校验（`validate.mjs` 的结构校验）只检查形状；`reference85` 为整数，其余数字或 `null` 不做范围校验（数值正确性由 wiki-data 独立核对）。样本见 `samples.mjs` 的 `affixCandidateSets`（第 2 行带 85% 与占比，刷出为 `null`，第 3 档全为 `null`），错误样本见同文件。
 
 给 wiki-data 的导出清单：重锁契约后，`affixCandidateSets` 每行 `lines[].tiers` 按上表导出，其余集合不变。

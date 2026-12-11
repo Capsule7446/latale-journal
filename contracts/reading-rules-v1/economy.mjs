@@ -26,10 +26,8 @@ const evidence = enm('verified', 'unverified');
 //   reference85：该档初始范围「最小＋(最大−最小)×0.85，有小数进一位」，生产者算好写入；范围倒置或未知为 null。它不是几率。
 //   listSharePercent（档内占比）：该档权重 ÷ 同一候选列表内全部档权重之和 × 100，不取整；列表有断链、负权重或总和为 0 时为 null。
 //     只是配置权重的占比，客户端不读这张表，权重是否就是服务端的抽中几率未证。
-//   spawnPercent（刷出）：这一档在整张候选表里出现的百分比＝listSharePercent ÷ 该词条组的候选列表数。basis 记录前提：
-//     equalChoiceAmongLists＝先在组内各列表间等概率选一个（推定，未证），再按档权重选档。任一前提缺失（占比为 null、组有断链或空池）为 null。
-const affixTier = obj({ optionId: I, reference85: opt(I), listSharePercent: opt({ type: 'number' }),
-  spawnPercent: opt(obj({ value: { type: 'number' }, basis: enm('equalChoiceAmongLists') })) });
+//   spawnPercent（刷出）：这一档在整张候选表里出现的百分比，只有读法已证时才有值，未证写 null（本版全部为 null）。
+const affixTier = obj({ optionId: I, reference85: opt(I), listSharePercent: opt({ type: 'number' }), spawnPercent: opt({ type: 'number' }) });
 const affixLine = obj({ slot: I, group: enm('initial', 'designated'), optionIds: list(I), nameTemplate: opt(S), rangeTemplate: opt(S),
   // range 为 null：武器只给词条名，或范围未知；不写 0。锤子打出范围与重洗卷轴范围分开保存。
   range: opt(range), hammerRange: opt(range), rerollRange: opt(range),
