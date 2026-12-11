@@ -61,7 +61,12 @@ export function App() {
       <Empty title="资料未接入" />
     );
   return (
-    <Shell params={params} update={update} items={data.release}>
+    <Shell
+      params={params}
+      update={update}
+      items={data.release}
+      itemsCheck={{ status: data.status, error: data.error, retry: data.retry }}
+    >
       {area === "home" ? (
         <HomePage items={data} />
       ) : area === "quests" ? (
