@@ -124,6 +124,8 @@ test("多次摘要：折算总值齐全按总值，否则按 Ely 并注明未含
     hitLimit: false,
     attempts: summary(1, 3, 9, 20),
     successes: summary(1, 1, 1, 1),
+    downgrades: summary(0, 0, 0, 0),
+    stageAttempts: [],
     ely: summary(10, 30, 90, 200),
     materials: {},
     unpriced: [],

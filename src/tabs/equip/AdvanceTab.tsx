@@ -68,7 +68,7 @@ export function AdvanceTab() {
       {(row) => {
         const advance = row.routes.filter((route) => route.kind === "advance");
         const hasAdvance = advance.length > 0;
-        if (sub === "sim" && hasAdvance) return <ForgeSim id={id} links={row} />;
+        if (sub === "sim" && hasAdvance) return <ForgeSim id={id} links={row} kind="升阶" />;
         return (
           <>
             {hasAdvance && <RecipeCards routes={advance} />}

@@ -1,0 +1,726 @@
+/* 试算子页（强化／升阶、镶嵌、觉醒洗练、普通洗练）：按原型 e3SF1／P65FsS／Z9CeQ7／P3BFK／c1IYiH。
+   类名都以 sx- 开头；颜色取全局变量，深浅色随主题。 */
+.sx-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.sx-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sx-page .sx-head h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.sx-head-aside {
+  margin-left: auto;
+}
+.sx-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  min-width: 0;
+}
+.sx-page .sx-card-title,
+.sx-page .sx-result-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sx-page .sx-result-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+.sx-step {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 12px;
+  font-weight: 700;
+}
+.sx-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+.sx-grid[data-cols="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sx-grid[data-cols="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.sx-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+.sx-field[data-wide] {
+  grid-column: 1 / -1;
+}
+.sx-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.sx-field input:not([type="checkbox"]),
+.sx-select select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--muted);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+}
+.sx-field input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.sx-select {
+  position: relative;
+  display: block;
+}
+.sx-select select {
+  appearance: none;
+  padding-right: 36px;
+  text-overflow: ellipsis;
+}
+.sx-select svg {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--muted-foreground);
+}
+.sx-select select:disabled {
+  opacity: 0.5;
+}
+.sx-static {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted-foreground);
+}
+.sx-segmented {
+  display: flex;
+  min-height: 44px;
+  padding: 3px;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: var(--background);
+}
+.sx-segmented button {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sx-segmented button[aria-checked="true"] {
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 600;
+}
+.sx-segmented button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sx-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  min-height: 44px;
+  align-items: center;
+}
+.sx-radios label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.sx-radios label {
+  white-space: nowrap;
+}
+.sx-radios input,
+.sx-check input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--primary);
+}
+.sx-radios label[data-disabled] {
+  color: var(--muted-foreground);
+  opacity: 0.6;
+}
+.sx-total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sx-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sx-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.sx-toggle-track {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--secondary);
+  border: 1px solid var(--input);
+}
+.sx-toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--background);
+  box-shadow: 0 0 0 1px var(--input);
+  transition: transform 0.15s;
+}
+.sx-toggle input:checked + .sx-toggle-track {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.sx-toggle input:checked + .sx-toggle-track::after {
+  transform: translateX(14px);
+}
+.sx-toggle input:focus-visible + .sx-toggle-track {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.sx-toggle[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.sx-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+/* 计算次数 */
+.sx-rounds {
+  display: grid;
+  grid-template-columns: auto minmax(120px, 190px) 1fr;
+  align-items: end;
+  gap: 16px;
+}
+.sx-chips {
+  display: flex;
+  gap: 8px;
+}
+.sx-chips button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sx-chips button[aria-checked="true"] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 600;
+}
+.sx-chips button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sx-primary {
+  justify-self: end;
+  min-width: 160px;
+  min-height: 44px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sx-primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sx-primary.sx-stop {
+  background: var(--background);
+  color: var(--primary);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.sx-primary:focus-visible,
+.sx-chips button:focus-visible,
+.sx-segmented button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* 进度 */
+.sx-progress {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sx-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--primary);
+}
+
+/* 结果 */
+.sx-results {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--input);
+}
+.sx-caption {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.sx-fold {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+}
+.sx-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.sx-fold summary::-webkit-details-marker {
+  display: none;
+}
+.sx-fold summary strong {
+  font-size: 13px;
+}
+.sx-fold-summary {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.sx-fold summary svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.sx-fold[open] summary svg {
+  transform: rotate(180deg);
+}
+.sx-fold-body {
+  padding: 4px 14px 14px;
+  overflow-x: auto;
+}
+.sx-block {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.sx-block-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sx-kpis {
+  display: grid;
+  gap: 8px;
+}
+.sx-kpi {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  min-width: 0;
+}
+.sx-kpi strong {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sx-kpi span {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.sx-avg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--muted);
+}
+.sx-avg dt {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.sx-avg dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sx-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.sx-chart {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  min-width: 0;
+}
+.sx-chart figcaption {
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sx-bars {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sx-bars li {
+  display: grid;
+  grid-template-columns: minmax(48px, auto) 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.sx-bar-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--secondary);
+  overflow: hidden;
+}
+.sx-bar-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--primary);
+}
+.sx-bar-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sx-histogram {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.sx-hist-bar {
+  fill: var(--primary);
+}
+.sx-grid-line {
+  stroke: var(--border);
+}
+.sx-tick,
+.sx-axis-title,
+.sx-legend text {
+  fill: var(--muted-foreground);
+  font-size: 10px;
+}
+.sx-mark {
+  stroke: var(--foreground);
+  stroke-width: 1.2;
+}
+.sx-mark-mean {
+  stroke-dasharray: 5 3;
+}
+.sx-mark-median {
+  stroke-dasharray: 1.5 2.5;
+}
+.sx-mark-text {
+  fill: var(--foreground);
+  font-size: 10px;
+}
+
+/* 表格 */
+.sx-table-wrap {
+  overflow-x: auto;
+}
+.sx-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.sx-table th,
+.sx-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.sx-table thead th {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.sx-table th:first-child,
+.sx-table td:first-child {
+  text-align: left;
+  white-space: normal;
+}
+.sx-table tbody th {
+  font-weight: 600;
+}
+.sx-table tr[data-strong] th,
+.sx-table tr[data-strong] td {
+  font-weight: 700;
+}
+.sx-table small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+}
+.sx-material .material-row {
+  min-height: 36px;
+  font-size: 12px;
+}
+.sx-price {
+  min-width: 112px;
+}
+.sx-price .price-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.sx-price .price-input input {
+  width: 96px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--muted);
+  text-align: right;
+  font: inherit;
+  font-size: 12px;
+}
+.sx-price .price-input .muted {
+  white-space: nowrap;
+}
+.sx-foot {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.sx-rules {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.sx-rules th,
+.sx-rules td {
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: middle;
+}
+.sx-rules thead th {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.sx-rules input {
+  width: 6em;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--muted);
+  font: inherit;
+}
+.sx-log {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.sx-log ol {
+  margin: 0;
+  padding: 4px 14px 14px 34px;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+/* 手机：单列，数字不折行 */
+@media (max-width: 719px) {
+  .sx-card {
+    padding: 14px 14px 16px;
+  }
+  .sx-grid,
+  .sx-grid[data-cols="3"],
+  .sx-grid[data-cols="5"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sx-rounds {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .sx-primary {
+    justify-self: stretch;
+  }
+  /* 原型手机：KPI 三列，五个时第二行两个各占半行；平均每次三列 */
+  .sx-kpis {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+  .sx-kpis > * {
+    grid-column: span 2;
+  }
+  .sx-kpis:has(> :nth-child(5):last-child) > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .sx-avg {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* 材料与 Ely：每行一张小卡（名称｜折算，平均／中位数／下限／上限，单价） */
+  .sx-table {
+    display: block;
+    min-width: 0;
+  }
+  .sx-table thead {
+    display: none;
+  }
+  .sx-table tbody {
+    display: block;
+  }
+  .sx-table tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sx-table tr > th,
+  .sx-table tr > td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .sx-table tr > th {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+  .sx-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .sx-table td:nth-of-type(1) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .sx-table td:nth-of-type(2) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .sx-table td:nth-of-type(3) {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .sx-table td:nth-of-type(4) {
+    grid-column: 4;
+    grid-row: 2;
+  }
+  .sx-table td:nth-of-type(5) {
+    grid-column: 1 / 5;
+    grid-row: 3;
+  }
+  .sx-table td:nth-of-type(6) {
+    grid-column: 4;
+    grid-row: 1;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .sx-table td:nth-of-type(6)::before {
+    display: inline;
+    margin-right: 4px;
+  }
+  .sx-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sx-page .sx-head h3 {
+    font-size: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sx-toggle-track::after {
+    transition: none;
+  }
+}
