@@ -6,6 +6,7 @@ import { useRuleRow } from "../use-reading-rules";
 import type { RuleResult } from "../use-reading-rules";
 import { TitleBookGrants } from "../tabs/consume/TitleBookGrants";
 import { ClassName, EffectLine, Gate, StatLine } from "./parts";
+import { FormCapsules } from "./FormCapsules";
 import { SetPanel } from "./SetPanel";
 import { PetShowBelow } from "../tabs/pet/PetShowBelow";
 import {
@@ -25,6 +26,8 @@ export type ItemShowProps = {
   item: Item;
   /** Items release the record came from; rule rows are paired with it (J#28). */
   manifest: Manifest | undefined;
+  /** 给了就在顶部画强化形态胶囊，点形态时调用（换到那件道具）；预览不给。 */
+  onOpenForm?: (id: string) => void;
 };
 type Economy = RuleResult<RuleRows["itemEconomyDetails"]>;
 
@@ -36,7 +39,7 @@ type Economy = RuleResult<RuleRows["itemEconomyDetails"]>;
  * or 无记录. The mind-force (心之力) line is character state, not item data: never drawn.
  * The name-hover preview (journal#12) reuses this component.
  */
-export function ItemShow({ item, manifest }: ItemShowProps) {
+export function ItemShow({ item, manifest, onOpenForm }: ItemShowProps) {
   const id = Number(item.id);
   const panel = useRuleRow("itemDisplayPanels", id, manifest);
   const economy = useRuleRow("itemEconomyDetails", id, manifest);
@@ -48,8 +51,8 @@ export function ItemShow({ item, manifest }: ItemShowProps) {
   const setId = economy.status === "ready" ? economy.value.setId : null;
   return (
     <div className="item-show" data-item-show={item.id}>
-      {/* 强化形态切换（初始 ☆ ★ …）：契约里还没有已证的强化系列资料，没有资料整行不画；
-          有了系列资料再按原型画胶囊切换（#113 第 1 条）。 */}
+      {/* 强化形态胶囊（初始 ☆ ★ …，design-fixes#129）：只在道具详情里画（传了 onOpenForm）；名称悬浮预览不画。 */}
+      {onOpenForm && <FormCapsules id={id} manifest={manifest} onOpen={onOpenForm} />}
       <div className="show-panels" data-has-set={setId !== null}>
         <article className="game-panel item-panel" aria-label="道具面板">
           {panel.status === "ready" ? (
