@@ -63,7 +63,7 @@ test("real basic fields load through static files, ids no longer match, and reti
     await page.locator('[data-description-status="success"]').textContent(),
   ).toBe(anchor.description.value);
   await expect(
-    page.getByRole("tab", { name: "获取方式（未接入）" }),
+    page.getByRole("tab", { name: "获取方式" }),
   ).toBeDisabled();
   await expect(
     page.locator(".route-toggle,.permissions,.stat-list"),
@@ -156,9 +156,7 @@ test("a missing description stays missing in the detail", async ({ page }) => {
   await expect(page.locator("#detail-title")).toHaveText(
     missingDescription!.name,
   );
-  await expect(page.locator('[data-description-status="missing"]')).toHaveText(
-    "说明缺失",
-  );
+  await expect(page.locator('[data-description-status="missing"]')).toHaveText("—");
 });
 
 test("request failures can retry; invalid updates keep the last verified release", async ({

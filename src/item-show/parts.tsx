@@ -32,7 +32,7 @@ export function Gate<T>({
     case "unconnected":
       return (
         <span className="show-note" data-rule-status="unconnected">
-          {what}资料未接入
+          —
         </span>
       );
     case "error":
@@ -45,7 +45,7 @@ export function Gate<T>({
       return (
         absent ?? (
           <span className="show-note" data-rule-status="absent">
-            {what}无记录
+            —
           </span>
         )
       );
@@ -72,14 +72,14 @@ export function StatLine({
         what={`属性类型 ${type} 的文字模板`}
         absent={
           <span className="show-note" data-rule-status="absent">
-            属性类型 {type}：{value}（文字模板无记录）
+            —
           </span>
         }
       >
         {(row) =>
           formatStat(row.template, value) ?? (
             <span className="show-note" data-rule-status="unreadable">
-              属性类型 {type}：{value}（文字模板无法读出）
+              —
             </span>
           )
         }
@@ -104,14 +104,14 @@ export function EffectLine({
         what={`效果 ${effectId} 的原文`}
         absent={
           <span className="show-note" data-rule-status="absent">
-            效果 {effectId}：原文无记录
+            —
           </span>
         }
       >
         {(row) =>
           row.name === null && row.description === null ? (
             <span className="show-note" data-rule-status="missing-text">
-              效果 {effectId}：原文缺失
+              —
             </span>
           ) : (
             <>

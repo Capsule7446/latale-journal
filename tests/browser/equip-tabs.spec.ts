@@ -85,14 +85,14 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await open(page, BATTLE, "set");
     await expect(panel(page)).toHaveAttribute("data-tab", "set");
     await expect(page.getByTestId("set-name")).toHaveText("<套装名占位>");
-    // 上面是套名和成员，下面是件数｜效果
+    // 套名 → 件数｜效果 → 成员（2026-12-11 用户裁定，原型 Wk578）
     const [nameY, membersY, tableY] = await Promise.all([
       page.getByTestId("set-name").boundingBox(),
       page.locator(".set-members").boundingBox(),
       page.locator(".set-table").boundingBox(),
     ]);
-    expect(nameY!.y).toBeLessThan(membersY!.y);
-    expect(membersY!.y).toBeLessThan(tableY!.y);
+    expect(nameY!.y).toBeLessThan(tableY!.y);
+    expect(tableY!.y).toBeLessThan(membersY!.y);
     await expect(panel(page)).not.toContainText("不相加");
     await expect(panel(page)).not.toContainText("个位置");
     const pieces = await page
@@ -102,7 +102,9 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     // ‰ 照写；类型 2 取效果原名
     await expect(page.locator('tr[data-pieces="4"]')).toContainText("+40‰");
     await expect(page.locator('tr[data-pieces="5"]')).toContainText("<套装效果占位>");
-    await expect(page.locator('tr[data-pieces="full"]')).toContainText("全套装属性");
+    await expect(page.locator('tr[data-pieces="full"]')).toContainText("全套装属性 · ");
+    // 成员：蓝字链接无下划线（两列网格）
+    await expect(page.locator(".set-members a").first()).toHaveCSS("text-decoration-line", "none");
     await expect(page.locator('tr[data-pieces="full"]')).toContainText("+100‰");
     // 当前件高亮；成员可跳转；非公开成员不暴露编号
     await expect(page.locator('.set-members li[aria-current="true"]')).toContainText("吴刚猛男斧头");
@@ -135,7 +137,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(panel(page)).not.toContainText("不是几率");
   });
 
-  test("使用效果：时间读法、授予技能、效果概率为配置率原值、说明持续冲突并列、取消槽不列", async ({ page }) => {
+  test("使用效果：时间读法、授予技能、效果概率写百分比、说明持续冲突并列、取消槽不列", async ({ page }) => {
     await mount(page, rules);
     await open(page, BATTLE, "effects");
     await expect(page.locator(".fact-list")).toContainText("2 分 0.5 秒");
@@ -146,11 +148,12 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(effect).toContainText("<效果占位>");
     await expect(effect).toContainText("1 分");
     await expect(effect).toContainText("50%");
-    await expect(effect).toContainText("配置率原值 5000");
+    await expect(effect).not.toContainText("配置率原值");
+    await expect(page.locator(".use-effects thead")).toContainText("概率");
     await expect(effect.locator('[data-duration-conflict="true"]')).toContainText("说明另写 30 秒");
-    // 类型 54 的取消槽不列，表下写一句（标推断）
+    // 类型 54 的取消槽不列，表下不写说明句
     await expect(page.locator('tr[data-effect="2"]')).toHaveCount(0);
-    await expect(panel(page)).toContainText("用于取消");
+    await expect(panel(page)).not.toContainText("用于取消");
     // 没有使用后锁住的组：同组道具整块不画；表里没有说明句
     await expect(page.getByTestId("cooldown-group")).toHaveCount(0);
     await expect(panel(page)).not.toContainText("概率是效果槽");
@@ -177,6 +180,18 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(panel(page)).not.toContainText("资料未接入");
     await expect(page.getByTestId("entry-stages")).toBeVisible();
     await expect(page.getByTestId("entry-sim")).toBeVisible();
+    // 入口在标题行里（描边胶囊、带箭头），标题 20px，配方块无边框
+    await expect(card.locator(".recipe-card-head").getByTestId("entry-stages")).toContainText("各级详情");
+    await expect(card.locator(".recipe-card-head").getByTestId("entry-sim").locator("svg")).toHaveCount(1);
+    expect(await card.locator(".recipe-title").evaluate((node) => getComputedStyle(node).fontSize)).toBe("20px");
+    expect(await card.locator(".recipe-block").evaluate((node) => getComputedStyle(node).borderTopWidth)).toBe("0px");
+    // 材料链接：蓝字 600，无下划线，没有「›」
+    const link = card.locator(".recipe-materials a[data-item-ref]").first();
+    const style = await link.evaluate((node) => {
+      const css = getComputedStyle(node);
+      return { weight: css.fontWeight, line: css.textDecorationLine, icons: node.querySelectorAll("svg").length };
+    });
+    expect(style).toEqual({ weight: "600", line: "none", icons: 0 });
     // 各级详情、试算是子页，不再在主页里
     await expect(page.locator(".sim-stage-table")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /模拟/ })).toHaveCount(0);
@@ -203,7 +218,11 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(card.locator("[data-probability]")).toHaveText("100%");
     await expect(card.getByTestId("recipe-transcend-level")).toHaveText("—");
     await expect(page.locator('.recipe-card[data-recipe="9001"]')).toHaveCount(0);
-    await expect(card.locator("a").first()).toHaveAttribute("href", /item=/);
+    await expect(card.locator(".recipe-block a").first()).toHaveAttribute("href", /item=/);
+    // 标题「主件 → 成品」＋灰色「升阶」标记，「试算 →」在标题行里
+    await expect(card.locator(".recipe-title")).toContainText("→");
+    await expect(card.locator(".recipe-title .recipe-kind-mark")).toHaveText("升阶");
+    await expect(card.locator(".recipe-card-head").getByTestId("entry-sim")).toBeVisible();
     await expect(page.getByTestId("entry-stages")).toHaveCount(0); // 升阶没有各级详情
     await page.getByTestId("entry-sim").click();
     await expect(page).toHaveURL(/forge-plan=9005/);
@@ -235,6 +254,15 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     const open0 = page.locator('[data-how="openBox"] .source-row').first();
     await expect(open0).toContainText("开启");
     await expect(open0.locator(".material-row .material-icon")).toHaveCount(1);
+    // 「[图标] 开启 礼包名」：图标在「开启」前
+    const order = await open0.locator(".material-row").evaluate((row) =>
+      [...row.children].map((node) => (node.classList.contains("material-icon") || node.querySelector(".material-icon") ? "icon" : node.classList.contains("material-verb") ? "verb" : "name")),
+    );
+    expect(order.slice(0, 2)).toEqual(["icon", "verb"]);
+    // 组头的「N 项」紧跟标题，不在最右
+    const title = await page.locator(".source-group-title").first().boundingBox();
+    const count = await page.locator(".source-group-count").first().boundingBox();
+    expect(count!.x - (title!.x + title!.width)).toBeLessThan(24);
     await expect(open0.locator("a[data-item-ref]")).toHaveCount(1);
     // 组头 44 高；Enter 折叠、空格展开
     const trigger = page.locator('[data-group="openBox"] .source-group-trigger');
@@ -295,11 +323,12 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(page.locator(".gem-members a").nth(1)).toHaveAttribute("href", /item=40101901/);
   });
 
-  test("无记录与未接入分开：缺套装规则时该部分写无记录，成员照常显示", async ({ page }) => {
+  test("缺套装规则：效果部分写「—」，不写说明句；成员照常显示", async ({ page }) => {
     const partial = buildEquipPackage(databaseSha256, {}, ["equipmentSetRules"]);
     await mount(page, partial);
     await open(page, BATTLE, "set");
-    await expect(panel(page)).toContainText("没有记录；这不表示游戏里没有");
+    await expect(panel(page).locator("[data-rule-status=\"absent\"]").first()).toHaveText("—");
+    await expect(panel(page)).not.toContainText("没有记录");
     await expect(page.locator(".set-members li")).toHaveCount(3);
   });
 });

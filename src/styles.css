@@ -970,8 +970,8 @@ legend {
   align-items: center;
   gap: 3px;
   min-height: 44px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 600;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
 .reference a svg {
@@ -1856,8 +1856,15 @@ legend {
 .rule-table small.block {
   display: block;
 }
+/* 套装效果表：表头浅灰底；「全套装属性 · N 件」黑色粗体（B22）。 */
+.set-table thead th {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 600;
+}
 .set-full th {
-  color: #8a46c9;
+  color: var(--foreground);
+  font-weight: 700;
 }
 .set-members,
 .gem-members,
@@ -1874,7 +1881,6 @@ legend {
   padding: 5px 0;
   border-bottom: 1px solid var(--border);
 }
-.set-members li[aria-current="true"],
 .gem-members li[aria-current="true"] {
   font-weight: 600;
   background: var(--accent);
@@ -2082,11 +2088,6 @@ legend {
   flex-direction: column;
   gap: 18px;
 }
-.show-form-switch {
-  margin: 0;
-  font-size: 11px;
-  color: var(--muted-foreground);
-}
 .show-panels {
   display: flex;
   flex-wrap: wrap;
@@ -2119,7 +2120,7 @@ legend {
 }
 .game-panel h3.game-name {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 400;
   text-align: center;
   color: var(--panel-text);
 }
@@ -2157,6 +2158,11 @@ legend {
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
+}
+/* 项之间一条竖线（B16）。 */
+.show-states > p > span + span {
+  padding-left: 8px;
+  border-left: 1px solid #c4c7cc;
 }
 .game-panel .original-text {
   line-height: 15px;
@@ -3318,6 +3324,7 @@ section.quest-tier {
   font-weight: 600;
 }
 .material-row .reference a {
+  min-height: 32px;
   color: var(--primary);
 }
 .material-row .quantity {
@@ -3347,16 +3354,16 @@ section.quest-tier {
   display: grid;
   gap: 20px;
 }
-.recipe-title {
-  margin-bottom: 8px;
-  font-size: 18px;
+.recipe-card .recipe-title {
+  margin: 0;
+  font-size: 20px;
   overflow-wrap: anywhere;
 }
 .recipe-block {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px 16px;
-  background: var(--background);
+  border: 0;
+  border-radius: 16px;
+  padding: 16px 20px;
+  background: var(--muted);
 }
 .recipe-grid {
   display: grid;
@@ -3384,7 +3391,11 @@ section.quest-tier {
   overflow-wrap: anywhere;
 }
 .recipe-grid .material-row {
-  min-height: 44px;
+  min-height: 32px;
+}
+.recipe-cell dd {
+  font-size: 16px;
+  font-weight: 600;
 }
 .recipe-failure {
   margin-top: 8px;
@@ -3405,8 +3416,8 @@ section.quest-tier {
   color: var(--muted-foreground);
 }
 .recipe-mark-current {
-  background: var(--accent);
-  color: var(--primary);
+  background: var(--primary);
+  color: #fff;
 }
 .recipe-block[data-current="true"] {
   background: #faedf2;
@@ -3612,60 +3623,76 @@ section.quest-tier {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
-/* 镶嵌：属性行（名称｜增量条｜满级累计｜成功率），整行是进试算的链接。 */
+/* 镶嵌：属性行（名称｜Lv.1～10 十根竖柱｜满级累计｜成功率｜试算 →），行本身不是链接（原型 O31jj）。 */
 .enchant-counts {
   margin-bottom: 16px;
 }
 .enchant-head,
-.enchant-row-link {
+.enchant-row {
   display: grid;
-  grid-template-columns: minmax(96px, 1.2fr) minmax(120px, 2fr) minmax(96px, 1.2fr) 96px;
-  column-gap: 16px;
+  grid-template-columns: minmax(120px, 1fr) 240px 96px 96px 80px;
+  column-gap: 20px;
   align-items: center;
 }
 .enchant-head {
-  padding: 0 16px;
+  padding: 0 0 8px;
   font-size: 12px;
   color: var(--muted-foreground);
 }
+.enchant-head-total {
+  text-align: right;
+}
 .enchant-list {
   list-style: none;
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
-  display: grid;
-  gap: 4px;
 }
-.sub-link.enchant-row-link {
-  display: grid;
-  justify-content: stretch;
-  min-height: 52px;
-  padding: 4px 16px;
-  border-radius: 8px;
-  border-color: var(--border);
-  text-align: left;
-  font-weight: 400;
-  color: var(--foreground);
+.enchant-row {
+  min-height: 61px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.enchant-list > li:last-child {
+  border-bottom: 1px solid var(--border);
 }
 .enchant-name {
   font-weight: 600;
-  color: var(--primary);
+  color: var(--foreground);
   overflow-wrap: anywhere;
 }
 .enchant-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 2px;
-  height: 10px;
-  min-width: 24px;
+  height: 34px;
 }
 .enchant-bar i {
-  flex-basis: 0;
-  min-width: 2px;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 3px;
+  background: #eceef1;
+  overflow: hidden;
+}
+.enchant-bar b {
+  display: block;
+  width: 100%;
+  min-height: 2px;
   border-radius: 2px;
   background: var(--primary);
 }
 .enchant-total,
 .enchant-rate {
   font-variant-numeric: tabular-nums;
+}
+.enchant-total {
+  text-align: right;
+  color: var(--foreground);
+}
+.enchant-rate {
+  color: var(--muted-foreground);
+}
+.enchant-try {
+  justify-self: end;
 }
 .sim-log {
   margin-top: 8px;
@@ -3756,17 +3783,42 @@ section.quest-tier {
   gap: 8px;
 }
 @media (max-width: 719px) {
-  /* 手机：每行名称在上，增量条、满级累计、成功率在下一行三等分；表头隐藏。 */
+  /* 手机：名称与「试算 →」一行，竖柱、满级累计、成功率在下一行；表头与下一行三列对齐。 */
   .enchant-head {
+    grid-template-columns: minmax(0, 1fr) 88px 64px;
+    column-gap: 12px;
+  }
+  .enchant-head-name,
+  .enchant-head > span:last-child {
     display: none;
   }
-  .sub-link.enchant-row-link {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .enchant-row {
+    grid-template-columns: minmax(0, 1fr) 88px 64px;
+    grid-template-areas:
+      "name name try"
+      "bar total rate";
     row-gap: 4px;
-    padding: 8px 12px;
+    column-gap: 12px;
+    padding: 8px 0 12px;
   }
   .enchant-name {
-    grid-column: 1 / -1;
+    grid-area: name;
+  }
+  .enchant-bar {
+    grid-area: bar;
+    height: 34px;
+  }
+  .enchant-total {
+    grid-area: total;
+  }
+  .enchant-rate {
+    grid-area: rate;
+  }
+  .enchant-try {
+    grid-area: try;
+  }
+  .awakening-entry {
+    justify-content: flex-start;
   }
   .awakening-facts > div {
     align-items: flex-start;
@@ -4901,7 +4953,7 @@ section.quest-tier {
 
 /* ───────── J#60 获取方式、使用效果（同组道具）、套装（评审第十二、十九节） ───────── */
 .source-group {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
 }
 .source-group-heading {
   margin: 0;
@@ -4925,7 +4977,7 @@ section.quest-tier {
   outline-offset: -2px;
 }
 .source-group-title {
-  flex: 1;
+  flex: none;
 }
 .source-group-count {
   color: var(--muted-foreground);
@@ -4935,6 +4987,7 @@ section.quest-tier {
 .source-group-chevron {
   width: 18px;
   height: 18px;
+  margin-left: auto;
   color: var(--muted-foreground);
   transition: transform 0.15s;
 }
@@ -4974,9 +5027,6 @@ section.quest-tier {
   gap: 8px 16px;
   margin: 8px 0;
 }
-.cooldown-group-filter .segment-item[data-selected] {
-  background: #ebf3fc;
-}
 .cooldown-group-search {
   display: flex;
   flex: 1 1 220px;
@@ -4986,29 +5036,40 @@ section.quest-tier {
   flex: 1;
   min-width: 0;
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
   background: var(--background);
-  font-size: 14px;
+  font-size: 13px;
 }
 .cooldown-group-submit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
+  min-width: 64px;
   height: 44px;
-  border-radius: 999px;
+  padding: 0 16px;
+  border-radius: 8px;
   background: var(--primary);
   color: var(--primary-foreground, #fff);
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
-.cooldown-group-submit svg {
-  width: 18px;
-  height: 18px;
+.cooldown-group-submit[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.cooldown-group-table {
+  table-layout: fixed;
 }
 .cooldown-group-table th[scope="row"] {
-  width: 70%;
+  width: auto;
+}
+.cooldown-group-table th:last-child,
+.cooldown-group-table td:last-child {
+  width: 112px;
+  text-align: right;
 }
 .cooldown-group-table .material-rows {
   margin: 0;
@@ -5026,7 +5087,7 @@ section.quest-tier {
 }
 
 @media (max-width: 719px) {
-  /* 手机：筛选单独一行，输入框和搜索按钮一行；每件分两行（名称一行，冷却时间一行）。 */
+  /* 手机：筛选单独一行，输入框和搜索按钮一行；每件一行「道具｜冷却时间」，有表头，占满宽度。 */
   .cooldown-group-tools {
     flex-direction: column;
     align-items: stretch;
@@ -5034,24 +5095,9 @@ section.quest-tier {
   .cooldown-group-search {
     flex: none;
   }
-  .cooldown-group-table thead {
-    display: none;
-  }
-  .cooldown-group-table tr {
-    display: block;
-    border-bottom: 1px solid var(--border);
-    padding: 4px 0;
-  }
-  .cooldown-group-table th,
-  .cooldown-group-table td {
-    display: block;
-    width: auto !important;
-    border-bottom: 0;
-    padding: 2px 6px;
-  }
-  .cooldown-group-table td::before {
-    content: "冷却时间　";
-    color: var(--muted-foreground);
+  .cooldown-group-table th:last-child,
+  .cooldown-group-table td:last-child {
+    width: 84px;
   }
   /* 套装：首列宽 104。 */
   .set-table th:first-child,
@@ -5144,7 +5190,6 @@ section.quest-tier {
   pointer-events: none;
   filter: drop-shadow(0 8px 24px #1b222e40);
 }
-.cell-preview .show-form-switch,
 .cell-preview .show-below {
   display: none;
 }
@@ -5937,5 +5982,421 @@ section.quest-tier {
   }
   .print-only {
     display: block;
+  }
+}
+
+/* df113 组C：使用效果、同组道具（#113 第 13、14 条；原型 ksiZU、ZadK7、W93UyJ） */
+.use-effects thead th {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-weight: 600;
+  vertical-align: middle;
+}
+.use-effects th:nth-child(2),
+.use-effects td:nth-child(2) {
+  width: 22%;
+}
+.use-effects th:nth-child(3),
+.use-effects td:nth-child(3) {
+  width: 18%;
+}
+.cooldown-group.rule-section > .cooldown-group-head {
+  justify-content: flex-start;
+}
+.cooldown-group-table thead th {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-weight: 600;
+  vertical-align: middle;
+}
+.cooldown-group-filter {
+  position: relative;
+  flex: 0 0 200px;
+}
+.cooldown-group-select-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--background);
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.cooldown-group-select-button[data-focus-visible],
+.cooldown-group-select-button[data-pressed] {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
+}
+.cooldown-group-select-button svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+}
+.cooldown-group-select-button .cooldown-group-option-check {
+  display: none;
+}
+.cooldown-group-popover {
+  min-width: var(--trigger-width);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+.cooldown-group-listbox {
+  padding: 4px;
+  outline: 0;
+}
+.cooldown-group-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cooldown-group-option[data-focused],
+.cooldown-group-option[data-hovered] {
+  background: var(--muted);
+}
+.cooldown-group-option[data-selected] {
+  background: var(--accent);
+  color: var(--primary);
+  font-weight: 600;
+}
+.cooldown-group-option .cooldown-group-option-check {
+  display: none;
+  width: 16px;
+  height: 16px;
+}
+.cooldown-group-option[data-selected] .cooldown-group-option-check {
+  display: block;
+}
+@media (max-width: 719px) {
+  .cooldown-group-filter {
+    flex: none;
+  }
+}
+
+/* df113 组A：套装成员两列网格，蓝字、无下划线、无箭头（B21）；手机一列。 */
+.set-members {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+.set-members .reference {
+  display: block;
+}
+.set-members a {
+  display: inline;
+  min-height: 0;
+  color: var(--primary);
+  font-weight: 400;
+  text-decoration: none;
+}
+.set-members a svg,
+.set-members a::after {
+  display: none;
+}
+@media (max-width: 719px) {
+  .set-members {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cooldown-group-table th,
+.cooldown-group-table td {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.cooldown-group-table thead th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+@media (max-width: 760px) {
+  /* 手机：表占满宽度，不收成内容宽的横滚块。 */
+  .rule-table.use-effects,
+  .rule-table.cooldown-group-table {
+    display: table;
+    overflow: visible;
+  }
+}
+
+/* df113 组D：强化／升阶标题行与入口、各级详情、配方块、获取方式、道具链接 */
+.recipe-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.recipe-card-head .sub-entries {
+  flex: none;
+  margin-top: 0;
+}
+.recipe-arrow {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.recipe-kind-mark {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 22px;
+  vertical-align: middle;
+}
+.sub-link.sub-link-outline {
+  background: var(--background);
+  border-color: var(--muted-foreground);
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+.sub-link.sub-link-outline svg {
+  width: 14px;
+  height: 14px;
+}
+.recipe-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 48px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.recipe-route dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.recipe-target-name {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.material-verb {
+  font-weight: 400;
+}
+/* 各级详情的失败行：「失败后」「失败产物」小标签桌面也显示。 */
+.recipe-stages .recipe-block[data-staged="true"] .recipe-failure .recipe-cell dt {
+  display: block;
+}
+@media (max-width: 719px) {
+  .recipe-card-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+/* 获取方式：行内文字和正文同字号；数量 15/600 成列；组与组之间只有行间那一条线。 */
+.source-group .source-row {
+  align-items: center;
+  padding: 7px 0;
+  font-size: 15px;
+}
+.source-group .source-row small {
+  font-size: inherit;
+}
+.source-group .source-row .quantity {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.source-group .source-row[data-source="openBoxContents"] .source-open {
+  flex: 0 1 340px;
+  min-width: 0;
+}
+.source-group .source-row:has(> .recipe-block) {
+  border-bottom: 0;
+}
+/* 任务页：道具链接和全站一致，蓝字 600；数量和正文同字号。 */
+.quest-item-link,
+.quest-item-link .game-name {
+  font-weight: 600;
+  text-decoration: none;
+}
+.quest-item .quest-count {
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--foreground);
+}
+
+/* df113 组A：头部交易状态行（#113 第 21 条）：灰底胶囊，「× 不可交易」「✓ 可交易」。 */
+.trade-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -12px 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.trade-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.trade-status-chip svg {
+  width: 11px;
+  height: 11px;
+}
+.sub-page[data-testid="stage-details"] .sub-head h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+/* df113 组B：普通候选词条（档）、镶嵌、觉醒词条的表格与入口胶囊（原型 BQyZM、O31jj、znKjI） */
+.affix-tiers,
+.awakening-pool {
+  font-size: 14px;
+  margin-top: 12px;
+}
+.affix-tiers thead th,
+.awakening-pool thead th {
+  padding: 10px 8px;
+  background: var(--muted);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 400;
+}
+.affix-tiers .num,
+.awakening-pool .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.affix-tiers tbody {
+  border-bottom: 1px solid #c8ccd2;
+}
+.affix-tiers th.affix-name,
+.awakening-pool tbody th {
+  font-weight: 600;
+  vertical-align: middle;
+}
+.affix-tiers td,
+.affix-tiers th.affix-name {
+  padding: 8px;
+  vertical-align: middle;
+}
+.affix-tiers .affix-tier {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.affix-tiers tbody tr:nth-child(even) td {
+  background: var(--muted);
+}
+.awakening-pool td,
+.awakening-pool tbody th {
+  padding: 8px;
+}
+.enchant-try,
+.awakening-entry .sub-link-capsule {
+  color: var(--foreground);
+  gap: 6px;
+}
+.enchant-try {
+  min-height: 44px;
+}
+.enchant-try svg,
+.awakening-entry .sub-link-capsule svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 760px) {
+  .awakening-pool {
+    display: table;
+  }
+}
+@media (max-width: 719px) {
+  /* 普通候选词条：每个词条一张卡，占满宽度；每档两行（范围与占比、85% 参考与刷出）。 */
+  .affix-tiers,
+  .affix-tiers tbody {
+    display: block;
+    overflow: visible;
+  }
+  .affix-tiers thead {
+    display: none;
+  }
+  .affix-tiers tbody {
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--muted);
+  }
+  .affix-tiers th.affix-name {
+    grid-area: name;
+    padding: 0 0 8px;
+    border: 0;
+    font-size: 15px;
+  }
+  .affix-tiers tbody tr {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name name name"
+      "tier range share"
+      ". ref spawn";
+    column-gap: 8px;
+    padding: 8px 0;
+  }
+  .affix-tiers tbody tr + tr {
+    border-top: 1px solid var(--border);
+  }
+  .affix-tiers td {
+    padding: 0;
+    border: 0;
+    background: none !important;
+  }
+  .affix-tiers .affix-tier {
+    grid-area: tier;
+  }
+  .affix-tiers .affix-range {
+    grid-area: range;
+    text-align: left;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .affix-tiers .affix-share {
+    grid-area: share;
+  }
+  .affix-tiers .affix-ref {
+    grid-area: ref;
+  }
+  .affix-tiers .affix-spawn {
+    grid-area: spawn;
+  }
+  .affix-tiers .affix-share {
+    text-align: right;
+  }
+  .affix-tiers .affix-ref,
+  .affix-tiers .affix-share,
+  .affix-tiers .affix-spawn {
+    color: var(--muted-foreground);
+    font-size: 12px;
+  }
+  .affix-tiers td[data-label]::before {
+    content: attr(data-label) " ";
   }
 }
