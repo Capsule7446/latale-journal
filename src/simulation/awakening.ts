@@ -193,19 +193,25 @@ export interface AwakeningRun {
   last: DrawnEntry[];
 }
 
-/** 重复洗练直到出现「目标属性且数值不低于目标」，或达到上限。 */
+/** 这一次洗练是否满足全部指定词条（每个目标都出现，且数值不低于要求）。 */
+export function meetsTargets(entries: readonly DrawnEntry[], targets: readonly AwakeningTarget[]): boolean {
+  return targets.every((target) => entries.some((e) => e.attribute === target.attribute && e.value >= target.value));
+}
+
+/** 重复洗练直到一次里同时出现全部指定词条（数值都不低于目标），或达到上限。 */
 export function simulateAwakening(
   model: AwakeningModel,
-  target: AwakeningTarget,
+  target: AwakeningTarget | readonly AwakeningTarget[],
   rng: Rng,
   limit: number = AWAKENING_ATTEMPT_LIMIT,
 ): AwakeningRun {
+  const targets: readonly AwakeningTarget[] = Array.isArray(target) ? target : [target as AwakeningTarget];
   let attempts = 0;
   let last: DrawnEntry[] = [];
   while (attempts < limit) {
     attempts += 1;
     last = rollOnce(model, rng);
-    if (last.some((e) => e.attribute === target.attribute && e.value >= target.value)) {
+    if (meetsTargets(last, targets)) {
       return { status: "hit", attempts, last };
     }
   }
@@ -215,4 +221,75 @@ export function simulateAwakening(
 /** 目标是否可能被抽到：属性存在且目标不超过该属性的最大值。 */
 export function targetReachable(model: AwakeningModel, target: AwakeningTarget): boolean {
   return targetAttributes(model).some((a) => a.attribute === target.attribute && target.value <= a.max);
+}
+
+/** 一组目标能否同时抽到：每个都可达、属性不重复，且条数不超过一次洗练最多的条数。 */
+export function targetsReachable(model: AwakeningModel, targets: readonly AwakeningTarget[]): boolean {
+  return (
+    targets.length <= model.chances.length &&
+    new Set(targets.map((t) => t.attribute)).size === targets.length &&
+    targets.every((t) => targetReachable(model, t))
+  );
+}
+
+/**
+ * 单次洗练同时出现全部指定词条（数值都不低于目标）的概率：按上面的模型精确计算，不是模拟估计。
+ * 一次洗练最多 N 条（N＝门槛个数）；停在 k 条的概率 × 这 k 条（按权重不放回逐条抽）包含全部目标属性且数值达标的概率，对 k 求和。
+ */
+export function singleAttemptProbability(model: AwakeningModel, targets: readonly AwakeningTarget[]): number {
+  if (targets.length === 0 || !targetsReachable(model, targets)) return 0;
+  const attributeCount = model.attributes.length;
+  const attributeWeight = new Float64Array(attributeCount);
+  for (let i = 0; i < model.candidates.length; i += 1) attributeWeight[model.attributeIndex[i]!]! += model.weights[i]!;
+
+  // 目标属性的位标记，以及「抽到该属性后数值达标」的概率（行按权重混合，行内等概率取整数）。
+  const bit = new Int32Array(attributeCount);
+  const valueChance = new Float64Array(attributeCount).fill(1);
+  targets.forEach((target, n) => {
+    const at = model.attributes.indexOf(target.attribute);
+    bit[at] = 1 << n;
+    let hit = 0;
+    for (let i = 0; i < model.candidates.length; i += 1) {
+      if (model.attributeIndex[i] !== at) continue;
+      const { min, max } = model.candidates[i]!.range;
+      const ok = Math.max(0, max - Math.max(target.value, min) + 1);
+      hit += (model.weights[i]! * ok) / (max - min + 1);
+    }
+    valueChance[at] = hit / attributeWeight[at]!;
+  });
+  const full = (1 << targets.length) - 1;
+  const totalWeight = attributeWeight.reduce((sum, weight) => sum + weight, 0);
+  const used = new Uint8Array(attributeCount);
+
+  const contains = (draws: number, depth: number, remaining: number, mask: number, missing: number, prob: number): number => {
+    if (missing > draws - depth) return 0;
+    if (depth === draws) return mask === full ? prob : 0;
+    let sum = 0;
+    for (let a = 0; a < attributeCount; a += 1) {
+      if (used[a]) continue;
+      used[a] = 1;
+      const flag = bit[a]!;
+      sum += contains(
+        draws,
+        depth + 1,
+        remaining - attributeWeight[a]!,
+        mask | flag,
+        flag ? missing - 1 : missing,
+        prob * (attributeWeight[a]! / remaining) * valueChance[a]!,
+      );
+      used[a] = 0;
+    }
+    return sum;
+  };
+
+  const kmax = Math.min(model.chances.length, attributeCount);
+  let total = 0;
+  let reach = 1; // 前 k 条都抽出来的概率
+  for (let k = 1; k <= kmax; k += 1) {
+    reach *= model.chances[k - 1]!;
+    if (reach === 0) break;
+    const stopsHere = k < kmax ? reach * (1 - model.chances[k]!) : reach;
+    if (stopsHere > 0) total += stopsHere * contains(k, 0, totalWeight, 0, targets.length, 1);
+  }
+  return total;
 }

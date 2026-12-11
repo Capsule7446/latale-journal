@@ -7,7 +7,7 @@
 
 import type { EnchantStats } from "./enchant.ts";
 import type { SeriesStats } from "./stats.ts";
-import type { AwakeningRunRequest, EnchantRunRequest, RunRequest, WorkerResponse } from "./worker.ts";
+import type { AwakeningPartial, AwakeningRunRequest, EnchantRunRequest, RunRequest, WorkerResponse } from "./worker.ts";
 
 export type Progress<P = SeriesStats> = (done: number, total: number, partial?: P) => void;
 
@@ -65,7 +65,11 @@ function launch<T extends WorkerResponse, P = SeriesStats>(
     const message = event.data;
     if (message.id !== id) return;
     if (message.type === "progress")
-      onProgress?.(message.done, message.total, (message.partial ?? message.partialEnchant) as P | undefined);
+      onProgress?.(
+        message.done,
+        message.total,
+        (message.partial ?? message.partialEnchant ?? message.partialAwakening) as P | undefined,
+      );
     else if (message.type === doneType) {
       finish();
       settle(message as T);
@@ -116,8 +120,8 @@ export function runEnchantInWorker(
 
 export function runAwakeningInWorker(
   request: Omit<AwakeningRunRequest, "id" | "type">,
-  onProgress?: Progress,
+  onProgress?: Progress<AwakeningPartial>,
   factory: WorkerFactory = defaultWorkerFactory,
 ): RunHandle<AwakeningDone> {
-  return launch<AwakeningDone>({ type: "run-awakening", ...request }, "done-awakening", onProgress, factory);
+  return launch<AwakeningDone, AwakeningPartial>({ type: "run-awakening", ...request }, "done-awakening", onProgress, factory);
 }

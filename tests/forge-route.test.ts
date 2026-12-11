@@ -105,7 +105,8 @@ test("URL：目标阶、所选方案与失败选择；坏值回到默认", () =>
   assert.equal(readSimParams(params, "refine").target, null);
   // 强化、燃练、镶嵌、觉醒的选择都是换道具时要清掉的参数，也是分享链接保留的参数
   assert.deepEqual([...SIM_PARAMS].sort(), [
-    "awaken-attr", "awaken-stage", "awaken-value",
+    "awaken-attr", "awaken-stage",
+    "awaken-targets", "awaken-value",
     "enchant-burst", "enchant-dur", "enchant-fail", "enchant-group", "enchant-ign", "enchant-rate", "enchant-rules",
     "enchant-scheme", "enchant-start", "enchant-sval", "enchant-target", "enchant-tval",
     "forge-fail", "forge-plan", "forge-rate", "forge-start", "forge-target",

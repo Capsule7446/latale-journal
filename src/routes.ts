@@ -147,6 +147,8 @@ export const AWAKEN_PARAMS = {
   stage: "awaken-stage",
   attribute: "awaken-attr",
   value: "awaken-value",
+  /** 指定词条（可多条）：`属性=最低数值` 用 `;` 连接，数值可空。 */
+  targets: "awaken-targets",
 } as const;
 
 /** 换道具时要清掉的参数：别的道具的方案没有意义。也是分享链接里保留的模拟参数。 */
