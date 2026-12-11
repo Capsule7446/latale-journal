@@ -432,6 +432,7 @@ test.describe("装扮六类", () => {
     await expect(dialog(page).locator("th.fashion-col-method")).toBeHidden();
     const exchange = dialog(page).getByTestId("fashion-exchange");
     await expect(exchange.locator("thead")).toBeHidden();
+    await expect(exchange.locator("tbody td")).toHaveCount(4);
     const labels = await exchange
       .locator("tbody td")
       .evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell, "::before").content));
