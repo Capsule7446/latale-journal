@@ -2056,6 +2056,24 @@ legend {
   justify-content: center;
   gap: 14px;
 }
+/* 强化形态胶囊（design-fixes#129，原型 B1）：沿用分段标签样式，居中；当前形态黑底白字，下方一个蓝点。 */
+.item-show > .form-capsules {
+  align-self: center;
+}
+.form-capsules .seg-tab {
+  position: relative;
+}
+.form-capsules .seg-tab[data-current]::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--primary);
+}
 .game-panel {
   --panel-text: #000; /* 占位：原说明、属性、特效的 panelColors.rows.* 为黑或 unknown */
   --panel-muted: #5f6368; /* 界面自己的说明（资料未接入、说明缺失），不是游戏文字 */
