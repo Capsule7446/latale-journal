@@ -167,20 +167,11 @@ export function chargedMaterials(
   operation: Operation,
   choice: SeriesRow["materialChoice"] | undefined,
   scheme: number,
-  prefer?: (material: Operation["materials"][number]) => boolean,
 ): Record<string, number> {
   const alternatives = alternativeSlots(choice);
-  // 二选一：有「优先」判断（镶嵌只取星级拼图块）且某一槽满足，就取它；否则按方案序号。
-  const preferred = prefer
-    ? alternatives.find((slot) => {
-        const material = operation.materials.find((entry) => entry.slot === slot);
-        return material !== undefined && prefer(material);
-      })
-    : undefined;
+  // 二选一：按数据里的顺序，默认取排在第一的槽（方案序号 0）；不按材料名称判断。
   const chosenSlot =
-    alternatives.length === 0
-      ? null
-      : (preferred ?? alternatives[Math.min(scheme, alternatives.length - 1)]);
+    alternatives.length === 0 ? null : alternatives[Math.min(scheme, alternatives.length - 1)];
   const charged: Record<string, number> = {};
   for (const material of operation.materials) {
     if (alternatives.includes(material.slot) && material.slot !== chosenSlot) continue;
@@ -253,8 +244,6 @@ export interface EnchantPlanInput {
   pick?: RulePick;
   /** 二选一方案，从 0 起；界面不提供选择。 */
   scheme: number;
-  /** 二选一时优先取满足它的槽（镶嵌只取星级拼图块）。 */
-  prefer?: (material: Operation["materials"][number]) => boolean;
   failure: EnchantFailure;
   startValue: number | null;
   /** 强化耐久度。 */
@@ -292,7 +281,7 @@ export function buildEnchantPlan(
       banded: operation.probability.shape === "durabilityBand",
       modifier: operation.probability.modifierRaw,
       ely: operation.ely,
-      materials: chargedMaterials(operation, series.get(operation.id)?.materialChoice, input.scheme, input.prefer),
+      materials: chargedMaterials(operation, series.get(operation.id)?.materialChoice, input.scheme),
       valueRange: rule.kind === "addOption" ? option.initialRange : option.operationRange,
       valueLimit: option.enchantLimit,
       durabilityCost: cost.status === "inferred" ? cost.value : null,

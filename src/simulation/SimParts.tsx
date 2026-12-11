@@ -29,14 +29,17 @@ export function SimCard({
   title,
   children,
   testId,
+  narrowField,
 }: {
   step?: number | string;
   title: string;
   children: ReactNode;
   testId?: string;
+  /** 卡里的单个下拉不拉满整行（普通洗练的「品质」）。 */
+  narrowField?: boolean;
 }) {
   return (
-    <section className="sx-card" data-testid={testId}>
+    <section className="sx-card" data-testid={testId} data-narrow-field={narrowField || undefined}>
       <h4 className="sx-card-title">
         {step !== undefined && <span className="sx-step">{step}</span>}
         {title}

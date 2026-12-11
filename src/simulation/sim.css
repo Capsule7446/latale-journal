@@ -258,6 +258,65 @@
   align-items: end;
   gap: 12px;
 }
+/* 普通洗练：多一列「最低档」 */
+.sx-target-row[data-tier-row] {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 32px;
+}
+/* 品质卡下面的事实行：条数／每次材料／每次 Ely，小字标签在上、数值在下 */
+.sx-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 16px 0 0;
+  align-items: flex-start;
+}
+.sx-facts > div {
+  display: grid;
+  gap: 2px;
+}
+.sx-facts dt {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sx-facts dt .reference {
+  display: inline;
+  font-size: inherit;
+}
+.sx-card[data-narrow-field] > .sx-field {
+  max-width: 190px;
+}
+.sx-facts dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+/* 指定词条行下面的档表：档｜初始范围｜档内占比，只读 */
+.sx-tier-table {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.sx-tier-table th,
+.sx-tier-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.sx-tier-table thead th {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.sx-tier-table td:nth-child(n + 2),
+.sx-tier-table thead th:nth-child(n + 2) {
+  text-align: right;
+}
 .sx-icon-button {
   display: grid;
   place-items: center;
@@ -283,6 +342,8 @@
   outline-offset: 2px;
 }
 .sx-pill {
+  justify-self: start;
+  width: fit-content;
   min-height: 40px;
   padding: 0 18px;
   border: 1px solid var(--input);
@@ -715,6 +776,9 @@
   /* 觉醒：词条整行，下面一行是最低数值与删除 */
   .sx-target-row {
     grid-template-columns: minmax(0, 1fr) 32px;
+  }
+  .sx-target-row[data-tier-row] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
   }
   .sx-target-row > :first-child {
     grid-column: 1 / -1;
