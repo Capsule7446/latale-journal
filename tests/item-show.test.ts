@@ -188,9 +188,9 @@ test("耐久度写范围、属性强化最高等级、可封印次数；不画�
     // 标点照客户端原文：可封印次数是半角冒号加空格，另两条是全角冒号。
     { key: "seal", text: "可封印次数: 2次" },
   ]);
-  // 画耐久度行但记录没有范围：写「—」；notDrawn 的最高等级、noRecord 的封印不画。
+  // 画耐久度行但记录没有范围：整行不画（原型 fYxkg，df142 B-N9），不写「强化耐久度：—」；
+  // notDrawn 的最高等级、noRecord 的封印也不画。
   assert.deepEqual(infoRows(panel(162300006), panelStrings()), [
-    { key: "durability", text: "强化耐久度：—" },
     { key: "enhanceMax", text: "属性强化最高等级：6" },
   ]);
   assert.deepEqual(infoRows(panel(51000644), panelStrings()), []);

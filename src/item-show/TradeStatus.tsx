@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
 import type { Item } from "../item-data";
+import { auctionYesText } from "./auction-text";
 
 type Tri = Item["states"]["trade"];
 
@@ -24,7 +25,7 @@ export function TradeStatus({ item }: { item: Item }) {
             {state === "yes" && (
               <>
                 <Check aria-hidden="true" />
-                {yes}
+                {key === "auction" ? auctionYesText(item.auctionCategory) : yes}
               </>
             )}
             {state === "no" && (
