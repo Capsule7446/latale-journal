@@ -211,6 +211,21 @@ test('R2 词条候选按组分片：每件只存组号，载荷在 affixCandidat
   assert.deepEqual(Object.keys(collections.affixCandidateSets.properties), ['id', 'lines', 'pools', 'statedMaxLines']);
   assert.equal(validSamples.itemAffixCandidates.setId, validSamples.affixCandidateSets.id);
 });
+test('J#128 候选词条逐档三值：tiers 必填，每档四字段齐全，缺值写 null，口径是封闭枚举', () => {
+  const line = validSamples.affixCandidateSets.lines[1];
+  assert.deepEqual(Object.keys(collections.affixCandidateSets.properties.lines.items.properties).slice(-2), ['reference85', 'tiers']);
+  assert.deepEqual(line.tiers.map(tier => Object.keys(tier)), line.tiers.map(() => ['optionId', 'reference85', 'listSharePercent', 'spawnPercent']));
+  const rows = lines => [{ ...validSamples.affixCandidateSets, lines }];
+  const chunk = lines => ({ formatVersion, collection: 'affixCandidateSets', rows: rows(lines) });
+  assertChunk('affixCandidateSets', chunk([line]));
+  // 数字相互一致：占比 36.9% ÷ 12 个列表 ≈ 3.075。
+  assert.ok(Math.abs(line.tiers[0].spawnPercent.value - line.tiers[0].listSharePercent / 12) < 0.001);
+  const withTier = tier => chunk([{ ...line, tiers: [tier] }]);
+  assert.throws(() => assertChunk('affixCandidateSets', withTier({ optionId: 2, reference85: 3, listSharePercent: 36.9 })), /spawnPercent/);
+  assert.throws(() => assertChunk('affixCandidateSets', withTier({ optionId: 2, reference85: 2.5, listSharePercent: null, spawnPercent: null })));
+  assert.throws(() => assertChunk('affixCandidateSets', withTier({ optionId: 2, reference85: 3, listSharePercent: 36.9, spawnPercent: { value: 3, basis: 'weighted' } })));
+  assert.throws(() => assertChunk('affixCandidateSets', chunk([{ ...line, tiers: undefined }])));
+});
 test('R2／R3 按字节分页的集合：页不必满，但单页不超过 1 MiB；其余集合仍须除末页外满页', () => {
   // R3：petPotentials（约 10 MB）、petFormationLinks（1.4 MB）、beautyStyles（1.05 MB）加入；其余集合不动。
   assert.deepEqual([...byteBoundedCollections], ['itemUses', 'petPotentials', 'petFormationLinks', 'beautyStyles']);
