@@ -466,12 +466,14 @@ export function ResultTable({ title, rows, foot, testId }: { title: string; rows
                   {row.head}
                   {row.sub && <small>{row.sub}</small>}
                 </th>
-                <td>{cell(row, (s) => s.mean)}</td>
-                <td>{cell(row, (s) => s.median)}</td>
-                <td>{cell(row, (s) => s.min)}</td>
-                <td>{cell(row, (s) => s.max)}</td>
-                <td className="sx-price">{row.price ?? "—"}</td>
-                <td>{row.value ?? "—"}</td>
+                <td data-label="平均">{cell(row, (s) => s.mean)}</td>
+                <td data-label="中位数">{cell(row, (s) => s.median)}</td>
+                <td data-label="下限">{cell(row, (s) => s.min)}</td>
+                <td data-label="上限">{cell(row, (s) => s.max)}</td>
+                <td className="sx-price" data-label="单价 (Ely)">
+                  {row.price ?? "—"}
+                </td>
+                <td data-label="折算 Ely">{row.value ?? "—"}</td>
               </tr>
             ))}
           </tbody>

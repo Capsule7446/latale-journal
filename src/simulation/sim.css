@@ -635,8 +635,82 @@
   .sx-primary {
     justify-self: stretch;
   }
+  /* 原型手机：KPI 三列，五个时第二行两个各占半行；平均每次三列 */
   .sx-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+  .sx-kpis > * {
+    grid-column: span 2;
+  }
+  .sx-kpis:has(> :nth-child(5):last-child) > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .sx-avg {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* 材料与 Ely：每行一张小卡（名称｜折算，平均／中位数／下限／上限，单价） */
+  .sx-table {
+    display: block;
+    min-width: 0;
+  }
+  .sx-table thead {
+    display: none;
+  }
+  .sx-table tbody {
+    display: block;
+  }
+  .sx-table tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sx-table tr > th,
+  .sx-table tr > td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .sx-table tr > th {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+  .sx-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .sx-table td:nth-of-type(1) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .sx-table td:nth-of-type(2) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .sx-table td:nth-of-type(3) {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .sx-table td:nth-of-type(4) {
+    grid-column: 4;
+    grid-row: 2;
+  }
+  .sx-table td:nth-of-type(5) {
+    grid-column: 1 / 5;
+    grid-row: 3;
+  }
+  .sx-table td:nth-of-type(6) {
+    grid-column: 4;
+    grid-row: 1;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .sx-table td:nth-of-type(6)::before {
+    display: inline;
+    margin-right: 4px;
   }
   .sx-charts {
     grid-template-columns: minmax(0, 1fr);
