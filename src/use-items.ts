@@ -43,5 +43,12 @@ export function useItems() {
     );
     return () => controller.abort();
   }, [root, attempt]);
+  // 重新联网时重新读一次资料入口（设置里的「联网」胶囊只显示状态，读取出错时点它重试）。
+  useEffect(() => {
+    if (!root) return;
+    const onOnline = () => setAttempt((value) => value + 1);
+    addEventListener("online", onOnline);
+    return () => removeEventListener("online", onOnline);
+  }, [root]);
   return { ...state, retry: () => setAttempt((value) => value + 1) };
 }

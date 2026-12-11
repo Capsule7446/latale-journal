@@ -210,7 +210,7 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(hits).toHaveAttribute("data-count", String(await hits.locator(".quest-stop").count()));
     await expect(page.locator(".items-count")).toHaveText("共 1 条");
     // clearing restores the position the browse was at
-    await page.getByRole("button", { name: "清空搜索" }).click();
+    await search(page).fill("");
     await expect(page).not.toHaveURL(/qq=/);
     await expect(page).toHaveURL(/qg=1/);
     await expect(page.locator("#quest-group-1")).toHaveAttribute("aria-pressed", "true");

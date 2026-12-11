@@ -3196,6 +3196,7 @@ legend {
 }
 .quest-neighbor a .game-name {
   color: var(--primary);
+  font-weight: 600;
 }
 .quest-neighbor a > svg {
   color: var(--muted-foreground);
@@ -3326,8 +3327,13 @@ section.quest-tier {
 .quest-row a,
 .quest-chain-node a {
   color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.quest-successors a .game-name,
+.quest-row a .game-name,
+.quest-chain-node a .game-name {
+  font-weight: 600;
 }
 .quest-chain-section {
   display: grid;
@@ -4556,7 +4562,6 @@ section.quest-tier {
   color: var(--tag-fg);
   font: 13px/1 ui-monospace, Consolas, monospace;
 }
-.items-search-clear,
 .items-search-submit {
   display: grid;
   place-items: center;
@@ -4564,12 +4569,6 @@ section.quest-tier {
   width: 44px;
   height: 44px;
   border-radius: 999px;
-}
-.items-search-clear {
-  color: var(--tag-fg);
-}
-.items-search-clear:hover {
-  background: var(--tag-bg);
 }
 .items-search-submit {
   background: var(--primary);
@@ -4706,7 +4705,8 @@ section.quest-tier {
 /* 分类：桌面三列级联 */
 .cascade {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+  /* 原型三列约 220／220／708（A-N4）。 */
+  grid-template-columns: minmax(0, 220fr) minmax(0, 220fr) minmax(0, 708fr);
   border: 1px solid var(--cell-edge);
   border-radius: 14px;
   background: var(--background);
@@ -4715,13 +4715,18 @@ section.quest-tier {
 .cascade-col {
   max-height: 296px;
   overflow: auto;
-  padding: 8px 8px 12px;
+  padding: 0 8px 12px;
 }
 .cascade-col + .cascade-col {
   border-left: 1px solid var(--cell-edge);
 }
+/* 列标题钉在列顶：列表下滚时标题不滚出可视区（A-N5）。 */
 .cascade-col h3 {
-  padding: 4px 8px 6px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 12px 8px 6px;
+  background: var(--background);
   font-size: 12px;
 }
 .cascade-col ul,
