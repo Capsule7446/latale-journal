@@ -42,7 +42,7 @@ async function mount(page: Page, rules: RulesPackage) {
   return transport;
 }
 
-const heading = (page: Page) => page.locator(".results-heading h2");
+const heading = (page: Page) => page.locator(".items-count-bar > p");
 const cardIds = (page: Page) =>
   page.locator(".fashion-card").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-style-id")));
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -154,20 +154,26 @@ test.describe("美容", () => {
     await expect(page.getByRole("img", { name: /.+/ })).toHaveCount(0);
   });
 
-  test("分页同道具图鉴：每页 10／20／40、可跳页", async ({ page }) => {
+  test("分页同道具图鉴：每页 24／48／96、可跳页；旧的 10／20／40 回到 24", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=beauty");
-    await expect(page.locator(".fashion-card")).toHaveCount(10);
-    await expect(page.getByRole("combobox", { name: "款式每页条数" })).toHaveValue("10");
+    await expect(page.locator(".fashion-card")).toHaveCount(24);
+    const size = page.getByRole("radiogroup", { name: "款式每页条数" });
+    await expect(size.locator(".segment-item")).toHaveText(["24", "48", "96"]);
+    await expect(size.getByRole("radio", { name: "24" })).toBeChecked();
     const first = (await cardIds(page))[0];
-    await page.getByRole("button", { name: "款式下一页" }).click();
+    const pages = page.getByRole("navigation", { name: "款式分页" });
+    await pages.getByRole("button", { name: "下一页" }).click();
     await expect(page).toHaveURL(/bpage=2/);
     expect((await cardIds(page))[0]).not.toBe(first);
-    await page.getByRole("combobox", { name: "款式每页条数" }).selectOption("40");
-    await expect(page.locator(".fashion-card")).toHaveCount(40);
+    await size.getByText("48", { exact: true }).click();
+    await expect(page.locator(".fashion-card")).toHaveCount(48);
     await page.getByRole("textbox", { name: "款式跳转页码" }).fill("3");
-    await page.getByRole("button", { name: "前往" }).click();
-    await expect(page.getByText(/第 3 \/ 30 页/)).toBeVisible();
+    await page.getByRole("textbox", { name: "款式跳转页码" }).press("Enter");
+    await expect(page).toHaveURL(/bpage=3/);
+    await expect(pages.getByRole("button", { name: "第 3 页" })).toHaveAttribute("aria-current", "page");
+    await page.goto("/?area=beauty&bsize=10");
+    await expect(page.locator(".fashion-card")).toHaveCount(24);
   });
 
   test("只选闪耀时出现排序：默认／概率升序／概率降序；改选其他品质就消失", async ({ page }) => {
@@ -186,13 +192,13 @@ test.describe("美容", () => {
     await sort.getByRole("radio", { name: "概率升序" }).click();
     await expect(page).toHaveURL(/sort=asc/);
     const ids = await cardIds(page);
-    const asc = expected({ levels: ["3"], sort: "asc" }).slice(0, 10);
+    const asc = expected({ levels: ["3"], sort: "asc" }).slice(0, 24);
     expect(ids).toEqual(asc.map((style) => String(style.id)));
     const shares = asc.map(share);
     expect([...shares].sort((a, b) => a - b)).toEqual(shares);
     await sort.getByRole("radio", { name: "概率降序" }).click();
     expect(await cardIds(page)).toEqual(
-      expected({ levels: ["3"], sort: "desc" }).slice(0, 10).map((style) => String(style.id)),
+      expected({ levels: ["3"], sort: "desc" }).slice(0, 24).map((style) => String(style.id)),
     );
     await quality.getByRole("button", { name: "专家" }).click();
     await expect(page.getByRole("radiogroup", { name: "排序" })).toHaveCount(0);
@@ -385,10 +391,10 @@ test("资料包读取失败：显示错误并可重试，不当作没有款式",
   });
   await page.goto("/?area=beauty");
   await expect(page.getByText("资料加载失败").first()).toBeVisible();
-  await expect(page.locator(".results-heading h2")).toHaveText("共 — 款");
+  await expect(page.locator(".items-count-bar > p")).toHaveText("共 — 款");
   fail = false;
   await page.getByRole("button", { name: "重试" }).click();
-  await expect(page.locator(".results-heading h2")).toHaveText("共 1,191 款");
+  await expect(page.locator(".items-count-bar > p")).toHaveText("共 1,191 款");
 });
 
 // 验收截图：FASHION_SHOTS=<目录> npx playwright test tests/browser/beauty.spec.ts -g 截图

@@ -283,7 +283,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
   test("弹出卡：桌面 720 宽盖在列表上，列表保持原样；手机是整页；Esc 和点遮罩都返回", async ({ page }) => {
     await mount(page, pack);
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/?area=quests&qcat=normal&qsize=10");
+    await page.goto("/?area=quests&qcat=normal&qsize=24");
     const first = Number(await page.locator(".quest-result").first().getAttribute("data-quest-id"));
     const listUrl = page.url();
     await page.locator(`#quest-link-${first}`).click();
@@ -316,10 +316,10 @@ test.describe("任务详情（真实任务包测试子集）", () => {
 
   test("从列表进详情，返回恢复原大类、搜索、页码与滚动，前进后退走浏览器历史", async ({ page }) => {
     await mount(page, pack);
-    await page.goto("/?area=quests&qcat=normal&qsize=10");
+    await page.goto("/?area=quests&qcat=normal&qsize=24");
     await page.locator("#quest-search").fill("的");
     await expect(page).toHaveURL(/qq=/);
-    await page.getByRole("button", { name: "任务下一页" }).click();
+    await page.getByRole("navigation", { name: "任务分页" }).getByRole("button", { name: "下一页" }).click();
     await expect(page).toHaveURL(/qpage=2/);
     const ids = await page.locator(".quest-result").evaluateAll((list) => list.map((row) => Number((row as HTMLElement).dataset.questId)));
     await page.evaluate(() => window.scrollTo(0, 200));

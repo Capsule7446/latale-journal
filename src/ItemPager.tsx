@@ -16,20 +16,25 @@ export function ItemPager({
   total,
   update,
   label = "道具",
+  prefix = "",
+  sizes = SIZES,
 }: {
   params: URLSearchParams;
   total: number;
   update: Update;
   label?: string;
+  /** 网址参数前缀（`qpage`、`qsize`）；每页选项用 `sizes` 换。 */
+  prefix?: string;
+  sizes?: number[];
 }) {
-  const { page, size, pages, start } = pageState(params, total, "", SIZES);
+  const { page, size, pages, start } = pageState(params, total, prefix, sizes);
   const [jump, setJump] = useState("");
   const [error, setError] = useState("");
   const errorId = useId();
   const go = (next: number, count = size) => {
     setError("");
     setJump("");
-    update({ page: String(next), size: String(count) });
+    update({ [`${prefix}page`]: String(next), [`${prefix}size`]: String(count) });
   };
   const single = pages <= 1;
   return (
@@ -134,7 +139,7 @@ export function ItemPager({
         >
           <span>每页</span>
           <div className="segment">
-            {SIZES.map((count) => (
+            {sizes.map((count) => (
               <Radio key={count} value={String(count)} className="segment-item">
                 {count}
               </Radio>

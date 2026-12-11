@@ -1320,26 +1320,20 @@ legend {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.quests-page .search-area {
-  padding: 24px 28px 8px;
-}
-.quests-panel {
-  padding: 8px 28px 0;
-}
-.quests-panel .results-heading {
-  padding-inline: 0;
-}
 .quest-results {
   list-style: none;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--background);
 }
 .quest-result {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
-  padding: 14px 10px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--border);
   scroll-margin-top: 12px;
 }
@@ -1364,12 +1358,6 @@ legend {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-@media (max-width: 767px) {
-  .quests-page .search-area,
-  .quests-panel {
-    padding-inline: 16px;
-  }
-}
 /* 任务大类栏、章芯片：一行放下，窄屏横向滑动，两端渐隐 */
 .quest-scroll {
   display: flex;
@@ -1381,29 +1369,38 @@ legend {
   display: none;
 }
 .quest-categories {
-  gap: 0;
-  margin: 0 0 12px;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--secondary);
 }
 .quest-category {
   flex: none;
   min-height: 44px;
-  padding: 0 13px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: transparent;
-  color: var(--foreground);
-  font-size: 13px;
+  color: var(--muted-foreground);
+  font-size: 14px;
   white-space: nowrap;
 }
 .quest-category[data-hovered] {
-  background: var(--muted);
+  color: var(--primary);
 }
 .quest-category[aria-pressed="true"] {
   background: var(--foreground);
   color: var(--background);
+  font-weight: 600;
 }
 .quest-chips {
-  margin: 0 0 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  overflow: visible;
 }
 .quest-chip {
   flex: none;
@@ -1411,43 +1408,32 @@ legend {
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--input);
+  padding: 0 16px;
+  border: 0;
   border-radius: 999px;
   background: var(--background);
+  box-shadow: inset 0 0 0 1px var(--input);
   color: var(--foreground);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
 }
 .quest-chip[data-hovered] {
-  background: var(--muted);
-}
-.quest-chip[aria-pressed="true"] {
-  border-color: var(--primary);
-  background: var(--accent);
   color: var(--primary);
 }
-.quest-chip-count {
-  font-size: 10px;
-  color: var(--muted-foreground);
-}
-.quest-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-.quest-toolbar .search-box {
-  flex: 1 1 280px;
-  min-width: 0;
+.quest-chip[aria-pressed="true"] {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--primary);
+  font-weight: 600;
 }
 .quest-switch {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 44px;
-  margin-left: auto;
+  color: var(--tag-fg);
   font-size: 13px;
 }
 .quest-switch-track {
@@ -1487,7 +1473,9 @@ legend {
   gap: 4px 10px;
 }
 .quest-result-head .quest-link {
-  font-size: 13px;
+  color: var(--foreground);
+  font-size: 15px;
+  font-weight: 600;
 }
 .quest-tags {
   display: inline-flex;
@@ -1495,16 +1483,17 @@ legend {
   gap: 4px;
 }
 .quest-tag {
-  padding: 1px 8px;
+  padding: 2px 10px;
   border-radius: 999px;
-  background: var(--muted);
+  background: var(--secondary);
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 12px;
 }
 .quest-id,
 .quest-stop-id {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
 }
 .quest-result-head .quest-id {
   margin-left: auto;
@@ -1517,15 +1506,16 @@ legend {
 .quest-hits,
 .quest-directory > .quest-stops {
   min-width: 0;
-  margin-bottom: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  margin-bottom: 12px;
+  border: 0;
+  border-radius: 20px;
   background: var(--background);
+  overflow: hidden;
 }
 .quest-card-heading,
 .quest-hits-heading {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 .quest-card-trigger {
@@ -1533,8 +1523,8 @@ legend {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 48px;
-  padding: 8px 14px;
+  min-height: 56px;
+  padding: 8px 24px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -1543,15 +1533,16 @@ legend {
 }
 .quest-card-chevron {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  color: var(--muted-foreground);
   transition: transform 0.15s;
 }
 .quest-card[data-expanded] .quest-card-chevron {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
 }
 .quest-card-title {
-  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1560,12 +1551,24 @@ legend {
 }
 .quest-hits-heading {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 12px 14px;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
+}
+.quest-hits-group {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+}
+.quest-hits-arrow {
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+}
+.quest-hits-section {
+  font-size: 15px;
 }
 .quest-stop-item + .quest-stop-item {
   border-top: 1px solid var(--border);
@@ -1575,8 +1578,8 @@ legend {
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 12px;
-  min-height: 44px;
-  padding: 10px 14px;
+  min-height: 52px;
+  padding: 10px 24px;
   color: inherit;
   text-decoration: none;
   scroll-margin-top: 96px;
@@ -1587,7 +1590,8 @@ legend {
 .quest-stop .game-name {
   flex: 1 1 12em;
   min-width: 0;
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .quest-activity {
@@ -1596,11 +1600,24 @@ legend {
 }
 @media (max-width: 767px) {
   /* 通栏滑动：两端各留 20px 渐隐区，停在头尾时第一项、最后一项不被遮住。 */
-  .quest-scroll {
-    margin-inline: -16px;
-    padding-inline: 20px;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+  .quest-categories {
+    width: 100%;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
+  }
+  .quest-result {
+    padding: 14px 16px;
+  }
+  .quest-result-head .quest-id {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .quest-card-trigger,
+  .quest-hits-heading {
+    padding-inline: 16px;
+  }
+  .quest-stop {
+    padding-inline: 16px;
   }
 }
 .quest-directory-note {
@@ -1609,7 +1626,7 @@ legend {
   line-height: 1.7;
 }
 .quest-count {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted-foreground);
 }
@@ -2186,18 +2203,16 @@ legend {
 .fashion-page {
   --fashion-dark: #191c21;
 }
-.fashion-page .search-area {
-  padding: 24px 28px 20px;
-}
-.fashion-page .page-heading {
-  margin-bottom: 14px;
-}
 /* 装扮导航：当前页深底白字，手机横向滑动。 */
 .fashion-nav {
   display: flex;
-  gap: 8px;
+  gap: 2px;
+  width: fit-content;
   max-width: 100%;
-  margin-bottom: 18px;
+  margin-bottom: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--secondary);
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -2210,21 +2225,22 @@ legend {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 16px;
-  border-radius: 22px;
-  background: var(--secondary);
-  color: var(--foreground);
-  font-size: 13px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 14px;
   white-space: nowrap;
   text-decoration: none;
 }
 .fashion-nav-link:hover {
-  background: var(--accent);
+  background: transparent;
   color: var(--primary);
 }
 .fashion-nav-link[aria-current="page"] {
   background: var(--fashion-dark);
   color: #fff;
+  font-weight: 600;
 }
 :root.dark .fashion-nav-link[aria-current="page"] {
   background: var(--foreground);
@@ -2244,25 +2260,12 @@ legend {
   margin: 0;
   min-width: 0;
 }
-.fashion-filters .search-box {
-  max-width: 665px;
-}
 .fashion-controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 28px;
-  margin-top: 10px;
-}
-.fashion-field {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-.fashion-field-label {
-  font-size: 12px;
-  color: var(--muted-foreground);
+  gap: 12px 32px;
+  margin-top: 12px;
 }
 .fashion-chips {
   display: flex;
@@ -2275,87 +2278,86 @@ legend {
   justify-content: center;
   min-height: 44px;
   min-width: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--input);
-  border-radius: 6px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
   background: var(--background);
-  font-size: 12px;
+  box-shadow: inset 0 0 0 1px var(--input);
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
 }
 .fashion-chip:hover {
-  background: var(--muted);
+  color: var(--primary);
 }
 .fashion-chip[data-selected] {
-  border-color: var(--primary);
   background: var(--accent);
+  box-shadow: none;
   color: var(--primary);
+  font-weight: 600;
 }
 .fashion-chip[data-disabled] {
   opacity: 0.38;
-}
-.fashion-results {
-  padding: 16px 28px 0;
-  border-right: 0;
-}
-.fashion-results .results-heading {
-  padding: 0 0 12px;
-  min-height: 44px;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 8px 24px;
-}
-.fashion-results .results-heading h2 span {
-  margin: 0 2px;
-  color: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-}
-.fashion-sort {
-  margin-left: auto;
 }
 /* 装扮格：图｜名称｜品质 · 概率。 */
 .fashion-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 12px;
+  gap: 16px;
 }
 .fashion-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
   min-width: 0;
-  min-height: 140px;
-  padding: 14px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  aspect-ratio: 1;
+  padding: 16px 12px;
+  border: 0;
+  border-radius: 16px;
   background: var(--background);
+  box-shadow: var(--cell-shadow);
   text-align: center;
   cursor: pointer;
 }
 .fashion-card:hover {
-  background: var(--muted);
+  box-shadow: var(--cell-shadow), 0 0 0 1px var(--input);
 }
 .fashion-card[data-selected] {
-  border-color: var(--primary);
-  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--primary);
 }
 .fashion-card-icon {
   display: grid;
   place-items: center;
-  height: 52px;
+  flex: none;
+  width: 64px;
+  height: 64px;
 }
 .fashion-card-name {
-  max-width: 100%;
-  font-size: 13px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  margin-top: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .fashion-card-caption {
-  font-size: 11px;
-  color: var(--muted-foreground);
-}
-.fashion-results .pager {
-  margin-top: 16px;
+  display: block;
+  max-width: 100%;
+  margin-top: 10px;
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* 弹窗：桌面居中 640 宽卡，手机底部弹层。 */
 .fashion-overlay {
@@ -2576,17 +2578,19 @@ legend {
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  min-width: 140px;
-  padding: 0 12px;
-  border: 1px solid var(--input);
-  border-radius: 6px;
+  min-width: 160px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
   background: var(--background);
+  box-shadow: inset 0 0 0 1px var(--input);
   color: inherit;
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
 }
 .fashion-select-button:hover {
-  background: var(--muted);
+  color: var(--primary);
 }
 .fashion-select-button:focus-visible,
 .fashion-option:focus-visible {
@@ -2669,25 +2673,6 @@ legend {
   }
 }
 @media (max-width: 767px) {
-  .fashion-page .search-area {
-    padding: 16px 16px 12px;
-  }
-  .fashion-results {
-    padding: 12px 16px 0;
-  }
-  .fashion-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .fashion-card {
-    min-height: 128px;
-  }
-  .fashion-field {
-    width: 100%;
-  }
-  .fashion-sort {
-    margin-left: 0;
-  }
   .fashion-overlay {
     align-items: end;
     padding: 0;
