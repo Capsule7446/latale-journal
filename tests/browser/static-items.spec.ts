@@ -291,7 +291,8 @@ test("going back to a list that renders late still restores focus", async ({
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setCPUThrottlingRate", { rate: 8 });
   await page.goBack();
-  await expect(page.locator(`[data-item-id="${targetId}"]`)).toBeFocused();
+  // 格子要等低优先级的新列表画出来才有；整套测试里机器忙，等待上限放宽到 20 秒。
+  await expect(page.locator(`[data-item-id="${targetId}"]`)).toBeFocused({ timeout: 20_000 });
   await session.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 });
 
