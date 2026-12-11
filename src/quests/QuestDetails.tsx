@@ -3,6 +3,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, PackageOpen } from "lucide-react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useCardScroll } from "../card-scroll";
+import { ModalClose } from "../modal-shell";
 import { GameIcon } from "../icons/GameIcon";
 import type { QuestIndexRow } from "../../contracts/quests-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
@@ -282,6 +283,8 @@ export function DetailModal({
     >
       <Modal className="quest-modal">
         <Dialog className="quest-dialog" aria-label="任务详情" ref={card}>
+          {/* 桌面：右上角圆形「×」，和名称同一行；手机：顶栏左上「‹ 返回」（整页改版归任务单）。 */}
+          <ModalClose className="quest-close" onClick={() => leaveDetail(category, update)} />
           <div className="quest-dialog-bar">
             <button
               type="button"
@@ -507,6 +510,7 @@ export function QuestDetails({
         </h2>
         <CategoryTags owned={owned} />
       </header>
+      <div className="quest-stage">
       {sections.map((section) => (
         <SectionView key={section.key} section={section} links={links} />
       ))}
@@ -618,6 +622,7 @@ export function QuestDetails({
           </ul>
         </nav>
       )}
+      </div>
     </article>
   );
 }
