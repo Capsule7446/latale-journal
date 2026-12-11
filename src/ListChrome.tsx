@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Button } from "react-aria-components";
 import { useNarrow } from "./Filters";
-import { pageState } from "./catalog";
+import { PAGE_SIZES, pageState } from "./catalog";
 import { useShell } from "./shell/shell-context";
 
 /**
@@ -11,8 +11,8 @@ import { useShell } from "./shell/shell-context";
  * 内容区 x=120、宽 1200，下面是计数行和列表。任务、装扮七页和道具图鉴同一套类名（`items-*`）。
  */
 
-/** 每页条数：都是 6 列网格的整行数，默认 24；手机固定 24。旧链接里的 10／20／40 一律按 24 处理。 */
-export const LIST_SIZES = [24, 48, 96];
+/** 每页条数同道具图鉴：默认 24，可选 24／48／96；手机固定 24。旧链接里的 10／20／40 一律按 24 处理。 */
+export const LIST_SIZES = PAGE_SIZES;
 
 /** 手机固定每页 24 条：网址里的条数参数在手机上不读，列表和分页条都用返回的这份参数。 */
 export function useListParams(params: URLSearchParams, prefix: string) {

@@ -60,7 +60,11 @@ const search = (page: Page) => page.locator("#quest-search");
 const pager = (page: Page) => page.getByRole("navigation", { name: "任务分页" });
 const next = (page: Page) => pager(page).getByRole("button", { name: "下一页" });
 const currentPage = (page: Page) => pager(page).locator('[aria-current="page"]');
-const size = (page: Page) => page.getByRole("radiogroup", { name: "任务每页条数" });
+const size = (page: Page) => page.getByRole("button", { name: /每页/ });
+const pickSize = async (page: Page, count: number) => {
+  await size(page).click();
+  await page.getByRole("option", { name: `${count} 条` }).click();
+};
 
 test.describe("任务页（真实任务包测试子集，见 tests/fixtures/quests-v1）", () => {
   test("主导航「任务」进入，18 大类按表序排成一行，默认主线，没有 Wiki 说明和标签来源", async ({ page }) => {
@@ -140,9 +144,9 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await expect(page).not.toHaveURL(/qpurpose/);
     await expect(page.locator(".quest-purpose").first()).toBeVisible();
     // page sizes
-    await size(page).getByText("48", { exact: true }).click();
+    await pickSize(page, 48);
     await expect(rows(page)).toHaveCount(48);
-    await size(page).getByText("24", { exact: true }).click();
+    await pickSize(page, 24);
     await expect(rows(page)).toHaveCount(24);
     await next(page).click();
     await expect(page).toHaveURL(/qpage=2/);

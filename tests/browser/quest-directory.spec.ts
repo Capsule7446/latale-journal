@@ -184,7 +184,7 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(link).toBeFocused();
     // 详情里的返回按钮同样回到这一行
     await link.click();
-    await page.locator("#quest-back").click();
+    await page.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(card(page, "0.4")).toHaveAttribute("aria-expanded", "true");
     await expect(link).toBeFocused();
   });

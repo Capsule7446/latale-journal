@@ -58,9 +58,10 @@ export function useNavigation() {
     const position = restore.current;
     // 列表用 useDeferredValue 渲染：返回时先画旧搜索词的列表，新列表在稍后的低优先级渲染里才出现。
     // 只试一帧的话，慢机器或整套测试里目标格还没画出来，焦点就丢了（static-items 的「返回列表」
-    // 偶发失败即此因）。所以滚动先还原，焦点最多等 1.5 秒，目标一出现就聚焦并再还原一次滚动。
+    // 偶发失败即此因）。所以滚动先还原，焦点最多等 5 秒（整套测试里 CPU 被压慢时 1.5 秒不够），
+    // 目标一出现就聚焦并再还原一次滚动；离开这一页（search 变）就停。
     let frame = 0;
-    const deadline = performance.now() + 1500;
+    const deadline = performance.now() + 5000;
     const attempt = () => {
       window.scrollTo(0, position.scroll);
       const target = position.focus

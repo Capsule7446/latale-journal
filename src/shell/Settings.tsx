@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Button,
+  Checkbox,
   Dialog,
   FileTrigger,
   Heading,
@@ -28,7 +29,9 @@ import { useQuestsQuery } from "../quests/use-quests";
 import {
   DIPLOMACY_LEVELS,
   bonusKey,
+  bonusOptions,
   chooseBonus,
+  chosenOption,
   hundredths,
   parsePriceInput,
   setDiplomacy,
@@ -63,6 +66,13 @@ import type { Density, Theme } from "./local-config.ts";
 
 export type SettingsTab = "local" | "data-version";
 
+/** 道具资料的读取状态与「检查资料更新」（重新读取入口）。 */
+export type ItemsCheck = {
+  status: "unconnected" | "loading" | "ready" | "error";
+  error?: string;
+  retry: () => void;
+};
+
 const DASH = "—";
 
 /**
@@ -76,12 +86,14 @@ export function Settings({
   onTabChange,
   onClose,
   release,
+  check,
 }: {
   open: boolean;
   tab: SettingsTab;
   onTabChange: (tab: SettingsTab) => void;
   onClose: () => void;
   release: ItemsRelease | undefined;
+  check: ItemsCheck;
 }) {
   return (
     <ModalOverlay
@@ -94,8 +106,9 @@ export function Settings({
         <Dialog className="settings-dialog">
           <header className="settings-head">
             <Heading slot="title">设置</Heading>
-            <Button className="icon-button" aria-label="关闭设置" onPress={onClose}>
+            <Button className="settings-close" aria-label="关闭设置" onPress={onClose}>
               <X aria-hidden="true" />
+              关闭
             </Button>
           </header>
           <Tabs
@@ -115,7 +128,7 @@ export function Settings({
               <LocalConfig release={release} />
             </TabPanel>
             <TabPanel id="data-version" className="settings-panel">
-              <DataVersion release={release} />
+              <DataVersion release={release} check={check} />
             </TabPanel>
           </Tabs>
         </Dialog>
@@ -157,16 +170,35 @@ function Row({
   );
 }
 
+/** 灰卡：一类加成一张。`unproven` 整卡置灰（值写「—」）。 */
+function Card({
+  group,
+  title,
+  unproven,
+  children,
+}: {
+  group: string;
+  title?: ReactNode;
+  unproven?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="set-card" data-group={group} data-unproven={unproven || undefined}>
+      {title && <div className="set-card-title">{title}</div>}
+      {children}
+    </div>
+  );
+}
+
 function LocalConfig({ release }: { release: ItemsRelease | undefined }) {
   return (
     <>
-      <Section title="外观">
+      <Section title="显示">
         <AppearanceRows />
       </Section>
-      <Section title="成功率加成">
-        <BonusRows release={release} />
-      </Section>
+      <hr className="set-divider" />
       <Section title="模拟设置">
+        <BonusRows release={release} />
         <SimulationRows />
       </Section>
       <ConfigActions />
@@ -178,10 +210,13 @@ function AppearanceRows() {
   const { theme, density } = useAppearance();
   return (
     <>
-      <Row label="主题">
+      <div className="set-field-block">
+        <div className="set-sub-label" id="set-theme-label">
+          主题
+        </div>
         <ToggleButtonGroup
           className="set-segmented"
-          aria-label="主题"
+          aria-labelledby="set-theme-label"
           selectionMode="single"
           disallowEmptySelection
           selectedKeys={[theme]}
@@ -190,6 +225,10 @@ function AppearanceRows() {
             if (next) setAppearance({ theme: next as Theme });
           }}
         >
+          <ToggleButton id="system">
+            <Monitor aria-hidden="true" />
+            跟随系统
+          </ToggleButton>
           <ToggleButton id="light">
             <Sun aria-hidden="true" />
             浅色
@@ -198,16 +237,15 @@ function AppearanceRows() {
             <Moon aria-hidden="true" />
             深色
           </ToggleButton>
-          <ToggleButton id="system">
-            <Monitor aria-hidden="true" />
-            跟随系统
-          </ToggleButton>
         </ToggleButtonGroup>
-      </Row>
-      <Row label="密度">
+      </div>
+      <div className="set-field-block">
+        <div className="set-sub-label" id="set-density-label">
+          密度
+        </div>
         <ToggleButtonGroup
           className="set-segmented"
-          aria-label="密度"
+          aria-labelledby="set-density-label"
           selectionMode="single"
           disallowEmptySelection
           selectedKeys={[density]}
@@ -219,7 +257,7 @@ function AppearanceRows() {
           <ToggleButton id="standard">标准</ToggleButton>
           <ToggleButton id="compact">紧凑</ToggleButton>
         </ToggleButtonGroup>
-      </Row>
+      </div>
     </>
   );
 }
@@ -235,11 +273,12 @@ const percentText = (points: number) =>
   `+${Number.isInteger(points) ? points : points.toFixed(2).replace(/0+$/, "")}%`;
 
 type GroupKey = "title" | "enchantTonic" | "enchantElixir" | "other";
-const GROUPS: { key: GroupKey; label: string }[] = [
-  { key: "title", label: "称号" },
-  { key: "enchantTonic", label: "妙药" },
-  { key: "enchantElixir", label: "神药" },
-  { key: "other", label: "其他" },
+/** 「其他」这一组在界面上就是「面具」卡（勾选项），其余三组是单选卡。 */
+const GROUPS: { key: GroupKey; label: string; none: string }[] = [
+  { key: "title", label: "称号", none: "不使用称号" },
+  { key: "enchantTonic", label: "妙药", none: "不使用" },
+  { key: "enchantElixir", label: "神药", none: "不使用" },
+  { key: "other", label: "面具", none: "" },
 ];
 
 function groupOf(row: BonusRow): GroupKey {
@@ -276,12 +315,21 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
     return names;
   }, [rows, release]);
 
-  const nameOf = (row: BonusRow) => {
+  const baseName = (row: BonusRow) => {
     const source = row.source;
     if (source.kind === "title")
       return (titles.status === "ready" && titles.value.get(source.sourceId)?.name) || `称号 ${source.sourceId}`;
     if (source.kind === "item") return (source.item.id !== null && itemNames.get(String(source.item.id))) || `道具 ${source.item.id ?? DASH}`;
     return `效果 ${source.sourceId}`;
+  };
+  // 称号可能同名（两个「幸运之术」），同名的都带上 ID 才分得出来。
+  const titleCounts = new Map<string, number>();
+  for (const row of rows)
+    if (row.source.kind === "title") titleCounts.set(baseName(row), (titleCounts.get(baseName(row)) ?? 0) + 1);
+  const sameNameTitles = new Set([...titleCounts].filter(([, count]) => count > 1).map(([name]) => name));
+  const nameOf = (row: BonusRow) => {
+    const name = baseName(row);
+    return row.source.kind === "title" && sameNameTitles.has(name) ? `${name} 同名称号 · ID ${row.source.sourceId}` : name;
   };
 
   const ready = sources.status === "ready";
@@ -290,66 +338,118 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
 
   return (
     <>
-      {GROUPS.map(({ key, label }) => {
+      <div className="set-sub-heading">成功率加成</div>
+      {GROUPS.map(({ key, label, none }) => {
         const members = rows.filter((row) => groupOf(row) === key);
-        // 没有资料的「其他」整块不画；固定的三组没有来源时仍画，值写「—」。
-        if (key === "other" && members.length === 0) return null;
         const keys = members.map(bonusKey);
-        const chosen = keys.find((candidate) => settings.bonuses.includes(candidate));
-        if (members.length === 0) return <Row key={key} label={label} value={DASH} unproven />;
+        // 固定的几类没有来源时仍画一张卡，值写「—」，整卡置灰。
+        if (members.length === 0)
+          return (
+            <Card key={key} group={key} title={label} unproven>
+              <div className="set-card-empty">{DASH}</div>
+            </Card>
+          );
+        if (key === "other")
+          return (
+            <Card key={key} group={key} title={label}>
+              {members.map((row) => {
+                const rowKey = bonusKey(row);
+                return (
+                  <Checkbox
+                    key={rowKey}
+                    className="set-check"
+                    isSelected={settings.bonuses.includes(rowKey)}
+                    onChange={(next) => store.update((s) => chooseBonus(s, keys, next ? rowKey : null))}
+                  >
+                    <span className="set-option-box" aria-hidden="true" />
+                    <OptionText row={row} name={nameOf(row)} />
+                  </Checkbox>
+                );
+              })}
+            </Card>
+          );
+        // 同一互斥组里同增益（合并效果和加成都相同）的来源合成一项；旧配置里选的单个药算选中合并项。
+        const options = bonusOptions(members);
+        const chosen = chosenOption(options, settings.bonuses)?.key;
+        const valueFirst = key === "enchantTonic" || key === "enchantElixir";
         return (
-          <RadioGroup
-            key={key}
-            className="set-choice"
-            aria-label={label}
-            value={chosen ?? "none"}
-            onChange={(next) => store.update((s) => chooseBonus(s, keys, next === "none" ? null : next))}
-          >
-            <Label className="set-choice-label">{label}</Label>
-            <Radio value="none" className="set-radio">
-              <span className="set-radio-name">不使用</span>
-              <span className="set-radio-value">{DASH}</span>
-            </Radio>
-            {members.map((row) => (
-              <Radio key={bonusKey(row)} value={bonusKey(row)} className="set-radio">
-                <span className="set-radio-name">
-                  {nameOf(row)}
-                  {SCOPE_TEXT[row.appliesTo] && <span className="set-tag">{SCOPE_TEXT[row.appliesTo]}</span>}
-                </span>
-                <span className="set-radio-value">{percentText(Number(row.addedPercent))}</span>
-              </Radio>
-            ))}
-          </RadioGroup>
+          <Card key={key} group={key}>
+            <RadioGroup
+              className="set-choice"
+              aria-label={label}
+              value={chosen ?? "none"}
+              onChange={(next) => store.update((s) => chooseBonus(s, keys, next === "none" ? null : next))}
+            >
+              <Label className="set-card-title">{label}</Label>
+              <div className="set-options">
+                <Radio value="none" className="set-radio">
+                  <span className="set-radio-name">{none}</span>
+                </Radio>
+                {options.map((option) => (
+                  <Radio key={option.key} value={option.key} className="set-radio">
+                    <OptionText
+                      row={option.rows[0]!}
+                      name={
+                        option.rows.length > 1
+                          ? `${label}类（${option.rows.map(nameOf).join("、")}）`
+                          : nameOf(option.rows[0]!)
+                      }
+                      valueFirst={valueFirst}
+                    />
+                  </Radio>
+                ))}
+              </div>
+            </RadioGroup>
+          </Card>
         );
       })}
-      <Row label="面具" value={DASH} unproven>
-        <Switch className="set-switch" isDisabled aria-label="面具">
-          <span className="set-switch-track" aria-hidden="true" />
-        </Switch>
-      </Row>
-      <div className="set-diplomacy">
-        <DiplomacyGroup who="balt" label="外交 · 巴尔特（锻造成功率）" />
-        <DiplomacyGroup who="mary" label="外交 · 玛丽（镶嵌成功率）" />
-      </div>
-      <FashionRow />
+      <Card group="diplomacy" title="外交" unproven>
+        <DiplomacyGroup who="balt" name="巴尔特" hint="锻造成功率" />
+        <DiplomacyGroup who="mary" name="玛丽" hint="镶嵌成功率" />
+      </Card>
+      <FashionCard />
       <Row label="加成合计 · 强化" value={total("forge")} />
       <Row label="加成合计 · 镶嵌" value={total("enchant")} />
     </>
   );
 }
 
-function DiplomacyGroup({ who, label }: { who: "balt" | "mary"; label: string }) {
+/** 一个选项的两行：名称加成数；下面一行小灰字（原文写了加成就用原文，没有就写适用的场景）。 */
+function OptionText({ row, name, valueFirst }: { row: BonusRow; name: string; valueFirst?: boolean }) {
+  const value = <span className="set-radio-value">{percentText(Number(row.addedPercent))}</span>;
+  return (
+    <span className="set-radio-name">
+      <span className="set-radio-line">
+        {valueFirst ? (
+          <>
+            {value} {name}
+          </>
+        ) : (
+          <>
+            {name} {value}
+          </>
+        )}
+      </span>
+      <span className="set-radio-sub">{row.statedText ?? SCOPE_TEXT[row.appliesTo]}</span>
+    </span>
+  );
+}
+
+function DiplomacyGroup({ who, name, hint }: { who: "balt" | "mary"; name: string; hint: string }) {
   const { settings, store } = useSimSettings();
   return (
-    <div className="set-row" data-unproven>
+    <div className="set-row set-diplomacy-row" data-unproven>
       <RadioGroup
         className="set-levels"
-        aria-label={label}
+        aria-label={`外交 · ${name}`}
         orientation="horizontal"
         value={String(settings.diplomacy[who])}
         onChange={(next) => store.update((s) => setDiplomacy(s, who, Number(next) as DiplomacyLevel))}
       >
-        <Label className="set-row-label">{label}</Label>
+        <Label className="set-diplomacy-name">
+          {name}
+          <span className="set-hint">{hint}</span>
+        </Label>
         <div className="set-level-list">
           {DIPLOMACY_LEVELS.map((level) => (
             <Radio key={level} value={String(level)} className="set-level">
@@ -363,7 +463,7 @@ function DiplomacyGroup({ who, label }: { who: "balt" | "mary"; label: string })
   );
 }
 
-function FashionRow() {
+function FashionCard() {
   const { settings, store } = useSimSettings();
   const stored = settings.fashionValue;
   const [draft, setDraft] = useState(stored === null ? "" : String(stored));
@@ -376,9 +476,9 @@ function FashionRow() {
   const text = draft.trim();
   const invalid = text !== "" && !/^\d+$/.test(text);
   return (
-    <div className="set-row" data-unproven>
+    <Card group="fashion" unproven>
       <TextField
-        className="set-field"
+        className="set-field-stack"
         value={draft}
         isInvalid={invalid}
         inputMode="numeric"
@@ -390,11 +490,10 @@ function FashionRow() {
             store.update((s) => setFashionValue(s, Number(trimmed)));
         }}
       >
-        <Label className="set-row-label">时尚值</Label>
-        <Input className="set-input" autoComplete="off" />
+        <Label className="set-card-title">时尚值</Label>
+        <Input className="set-input" autoComplete="off" placeholder={DASH} />
       </TextField>
-      <div className="set-row-value">{DASH}</div>
-    </div>
+    </Card>
   );
 }
 
@@ -413,21 +512,28 @@ function SimulationRows() {
   const invalid = parsed.kind === "invalid" || (parsed.kind === "value" && parsed.value <= 0);
   return (
     <>
-      <Row label="用 20% / 5% 镶嵌石补到 100%" value={DASH} unproven>
+      <div className="set-sub-heading">保证成功率 100%（保底石）</div>
+      <div className="set-row" data-unproven>
         <Switch className="set-switch" isDisabled aria-label="用 20% / 5% 镶嵌石补到 100%">
           <span className="set-switch-track" aria-hidden="true" />
+          <span className="set-switch-label" aria-hidden="true">
+            用 20% / 5% 镶嵌石补到 100%
+          </span>
         </Switch>
-      </Row>
-      <div className="set-row" data-unproven>
-        <TextField className="set-field" isDisabled>
-          <Label className="set-row-label">人品爆发概率</Label>
-          <Input className="set-input" autoComplete="off" />
-        </TextField>
         <div className="set-row-value">{DASH}</div>
       </div>
-      <div className="set-row">
+      <div className="set-field-block" data-unproven>
+        <TextField className="set-field-stack" isDisabled>
+          <Label className="set-sub-heading">人品爆发概率</Label>
+          <div className="set-inline">
+            <Input className="set-input" autoComplete="off" placeholder={DASH} />
+            <span>%</span>
+          </div>
+        </TextField>
+      </div>
+      <div className="set-field-block">
         <TextField
-          className="set-field"
+          className="set-field-stack"
           value={draft}
           isInvalid={invalid}
           inputMode="decimal"
@@ -438,8 +544,12 @@ function SimulationRows() {
             else if (result.kind === "value" && result.value > 0) store.update((s) => setRate(s, result.value));
           }}
         >
-          <Label className="set-row-label">1 元人民币兑 Ely</Label>
-          <Input className="set-input" autoComplete="off" placeholder={DASH} />
+          <Label className="set-sub-heading">人民币兑 Ely</Label>
+          <div className="set-inline">
+            <span>1 元人民币 =</span>
+            <Input className="set-input" autoComplete="off" placeholder={DASH} />
+            <span>Ely</span>
+          </div>
         </TextField>
       </div>
     </>
@@ -516,7 +626,7 @@ function ConfigActions() {
 
 type Loaded<T> = { status: "ready"; value: T } | { status: "pending" } | { status: "error" };
 
-function DataVersion({ release }: { release: ItemsRelease | undefined }) {
+function DataVersion({ release, check }: { release: ItemsRelease | undefined; check: ItemsCheck }) {
   const manifest = release?.manifest;
   const rules = useRuleQuery<RuleManifest>(manifest, "settings\nmanifest", async (source) => (await source.reader()).manifest);
   const quests = useQuestsQuery("settings\nmanifest", async (source) => (await source.reader()).manifest);
@@ -547,32 +657,37 @@ function DataVersion({ release }: { release: ItemsRelease | undefined }) {
 
   return (
     <>
-      <Section title="当前使用">
-        <dl className="set-current">
-          <div>
-            <dt>游戏版本</dt>
-            <dd>{manifest?.gameVersion ?? DASH}</dd>
-          </div>
-          <div>
-            <dt>资料版本</dt>
-            <dd>{manifest ? shortHash(manifest.dataVersion) : DASH}</dd>
-          </div>
-          {/* 各包清单都没有日期字段，所以写「—」。 */}
-          <div>
-            <dt>日期</dt>
-            <dd>{DASH}</dd>
-          </div>
-        </dl>
-      </Section>
+      <section className="set-current" aria-labelledby="set-current-label">
+        <div className="set-current-head">
+          <h3 id="set-current-label">当前使用</h3>
+          {release && check.status !== "unconnected" && (
+            <Button
+              className="button set-check-update"
+              isDisabled={check.status === "loading"}
+              onPress={check.retry}
+            >
+              {check.status === "error" ? "重试" : "检查资料更新"}
+            </Button>
+          )}
+        </div>
+        <p className="set-current-version">{manifest?.gameVersion ?? DASH}</p>
+        {/* 各包清单都没有日期字段，所以写「—」。 */}
+        <p className="set-current-date">{DASH}</p>
+        {release && check.error && (
+          <p className="set-error" role="alert">
+            {check.error}
+          </p>
+        )}
+      </section>
+      <hr className="set-divider" />
       <Section title="资料包">
         <table className="set-packages">
           <thead>
             <tr>
-              <th scope="col">资料包</th>
-              <th scope="col">哈希</th>
-              <th scope="col">大小</th>
+              <th scope="col">名称</th>
               <th scope="col">格式版本</th>
               <th scope="col">文件数</th>
+              <th scope="col">大小</th>
             </tr>
           </thead>
           <tbody>
@@ -581,13 +696,15 @@ function DataVersion({ release }: { release: ItemsRelease | undefined }) {
               const row = state.status === "ready" ? state.value : undefined;
               return (
                 <tr key={id} data-package={id}>
-                  <th scope="row">{PACKAGE_NAMES[id]}</th>
-                  <td data-label="哈希" className="set-hash">
-                    {row ? shortHash(row.dataVersion) : state.status === "error" ? "读取失败" : DASH}
-                  </td>
-                  <td data-label="大小">{row ? formatBytes(row.bytes) : DASH}</td>
+                  <th scope="row">
+                    <span className="set-package-name">{PACKAGE_NAMES[id]}</span>
+                    <span className="set-hash">
+                      {row ? shortHash(row.dataVersion) : state.status === "error" ? "读取失败" : DASH}
+                    </span>
+                  </th>
                   <td data-label="格式版本">{row?.format ?? DASH}</td>
                   <td data-label="文件数">{row ? row.files.toLocaleString("zh-CN") : DASH}</td>
+                  <td data-label="大小">{row ? formatBytes(row.bytes) : DASH}</td>
                 </tr>
               );
             })}
@@ -595,10 +712,9 @@ function DataVersion({ release }: { release: ItemsRelease | undefined }) {
           <tfoot>
             <tr data-package="total">
               <th scope="row">合计</th>
-              <td className="set-hash" />
-              <td data-label="大小">{total ? formatBytes(total.bytes) : DASH}</td>
               <td />
               <td data-label="文件数">{total ? total.files.toLocaleString("zh-CN") : DASH}</td>
+              <td data-label="大小">{total ? formatBytes(total.bytes) : DASH}</td>
             </tr>
           </tfoot>
         </table>
