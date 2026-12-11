@@ -118,6 +118,8 @@ export type FailChoice = "stay" | "restart";
 /** 每个模拟组用 `<组>-target`（目标阶，1 起）、`<组>-plan`（所选配方 ID，逗号分隔）、`<组>-fail`。 */
 export const simParamNames = (group: SimGroup) => ({
   target: `${group}-target`,
+  /** 起点：路线上第几阶的主件（0 起；缺省从第 1 阶的主件开始）。 */
+  start: `${group}-start`,
   plan: `${group}-plan`,
   fail: `${group}-fail`,
   /** 配置区间内选的成功率：`配方ID:百分数,…`。 */
@@ -187,6 +189,7 @@ export function readSimParams(params: URLSearchParams, group: SimGroup) {
     .filter((id): id is number => id !== null);
   return {
     target: positiveInteger(params.get(names.target)),
+    start: readInteger(params, names.start) ?? 0,
     picks: [...new Set(picks)],
     // 默认留在本阶；其他取值都按默认。
     fail: (params.get(names.fail) === "restart" ? "restart" : "stay") as FailChoice,

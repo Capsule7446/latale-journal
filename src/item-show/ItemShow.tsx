@@ -45,16 +45,11 @@ export function ItemShow({ item, manifest }: ItemShowProps) {
   const stringRow = useRuleRow("panelStrings", 1, manifest);
   const colors = colorRow.status === "ready" ? colorRow.value : undefined;
   const strings = stringRow.status === "ready" ? stringRow.value : undefined;
-  const equipment = item.placement.bag === "equipment";
   const setId = economy.status === "ready" ? economy.value.setId : null;
   return (
     <div className="item-show" data-item-show={item.id}>
-      {equipment && (
-        // Enhancement series switch: no proven series evidence in the shipped contract yet.
-        <p className="show-form-switch" data-form-switch="unconnected">
-          强化形态切换：资料未接入
-        </p>
-      )}
+      {/* 强化形态切换（初始 ☆ ★ …）：契约里还没有已证的强化系列资料，没有资料整行不画；
+          有了系列资料再按原型画胶囊切换（#113 第 1 条）。 */}
       <div className="show-panels" data-has-set={setId !== null}>
         <article className="game-panel item-panel" aria-label="道具面板">
           {panel.status === "ready" ? (
@@ -62,7 +57,6 @@ export function ItemShow({ item, manifest }: ItemShowProps) {
               item={item}
               row={panel.value}
               economy={economy}
-              equipment={equipment}
               colors={colors}
               strings={strings}
               manifest={manifest}
@@ -85,17 +79,10 @@ export function ItemShow({ item, manifest }: ItemShowProps) {
       </div>
       <PetShowBelow nativeType={item.placement.nativeType} id={id} manifest={manifest} />
       {/* 「分类状态」不在展示里（2026-12-07 用户定）；分类状态若要出现，只放资料状态等非展示位置。 */}
-      {(item.placement.status === "missing" ||
-        item.placement.bag === "other" ||
-        item.placement.bag === "quests") && (
+      {(item.placement.bag === "other" || item.placement.bag === "quests") && (
         <section className="show-below" aria-label="游戏面板不显示的资料">
-          {item.placement.status === "missing" && (
-            <p className="muted">道具类型未辨识，只显示基本身份与原说明。</p>
-          )}
-          {(item.placement.bag === "other" || item.placement.bag === "quests") && (
-            // 称号书授予不在游戏面板里：其他栏、任务栏放在这里；消耗品栏放在「使用效果」。
-            <TitleBookGrants id={id} manifest={manifest} detail />
-          )}
+          {/* 称号书授予不在游戏面板里：其他栏、任务栏放在这里；消耗品栏放在「使用效果」。 */}
+          <TitleBookGrants id={id} manifest={manifest} detail />
         </section>
       )}
     </div>
@@ -111,7 +98,6 @@ function PanelBody({
   item,
   row,
   economy,
-  equipment,
   colors,
   strings,
   manifest,
@@ -119,7 +105,6 @@ function PanelBody({
   item: Item;
   row: RuleRows["itemDisplayPanels"];
   economy: Economy;
-  equipment: boolean;
   colors: PanelColors | undefined;
   strings: RuleRows["panelStrings"] | undefined;
   manifest: Manifest | undefined;
@@ -187,7 +172,7 @@ function PanelBody({
           ))}
         </ul>
       )}
-      <Attributes economy={economy} equipment={equipment} manifest={manifest} />
+      <Attributes economy={economy} manifest={manifest} />
       {row.equipmentEffects.length > 0 && (
         <ul className="show-lines show-effects" aria-label="装备特效">
           {row.equipmentEffects.map((effect) => (
@@ -232,25 +217,24 @@ function Description({ item }: { item: Item }) {
     </p>
   ) : (
     <p className="muted show-description" data-description-status="missing">
-      说明缺失
+      —
     </p>
   );
 }
 
 /**
- * Attribute lines from itemEconomyDetails × equipmentStatFormats. Only the equipment bag
- * says anything when the row is missing: no row is 无记录, never "no attributes".
+ * Attribute lines from itemEconomyDetails × equipmentStatFormats. An item without attributes
+ * (no row, not connected, or an empty list) draws no attribute block at all (#113 第 2 条);
+ * only loading and a failed read say something.
  */
 function Attributes({
   economy,
-  equipment,
   manifest,
 }: {
   economy: Economy;
-  equipment: boolean;
   manifest: Manifest | undefined;
 }) {
-  if (economy.status === "absent" && !equipment) return null;
+  if (economy.status === "absent" || economy.status === "unconnected") return null;
   return (
     <Gate result={economy} what="属性">
       {(row) =>

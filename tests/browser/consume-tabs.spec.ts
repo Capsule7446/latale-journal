@@ -80,16 +80,16 @@ test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-ro
     await expect(rate(7002)).toContainText("50%");
     await expect(rate(7003)).toContainText("33%");
     await expect(rate(7004)).toContainText("25%");
-    // 配置率原值一并写出，不推算命中率；持续原值 1 写 —
-    await expect(rate(7002)).toContainText("配置率原值 5000");
+    // 概率只写百分比，不露出配置率原值；持续原值 1 写 —
+    await expect(rate(7002)).not.toContainText("配置率原值");
     await expect(rate(7003).locator("td").first()).toHaveText("—");
     // 说明另写持续且与配置不一致：并列标出
     await expect(rate(7001).locator('[data-duration-conflict="true"]')).toContainText("说明另写 5 分");
     // 有 Buff 的槽只留编号，不造名称
     await expect(rate(7001).locator("[data-buff]")).toContainText("Buff #31");
-    // 取消槽（类型 54）不列，表下一句
+    // 取消槽（类型 54）不列，表下也不写说明句
     await expect(rate(7005)).toHaveCount(0);
-    await expect(panel(page)).toContainText("用于取消");
+    await expect(panel(page)).not.toContainText("用于取消");
     expect(transport.apiCalls).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -216,12 +216,13 @@ test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-ro
     const notExported = buildEquipPackage(databaseSha256, consumeRows, ["seedStages"]);
     await mount(page, notExported);
     await open(page, SEED);
-    expect(await tabNames(page)).toEqual(["展示", "关卡（未接入）"]);
-    await expect(page.getByRole("tab", { name: "关卡（未接入）" })).toBeDisabled();
+    expect(await tabNames(page)).toEqual(["展示", "关卡"]);
+    await expect(page.getByRole("tab", { name: "关卡" })).toBeDisabled();
     // 分享链接保留该标签并说明原因
     await open(page, SEED, "stages");
-    await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveText("关卡（未接入）");
-    await expect(panel(page).getByText("资料未接入", { exact: true })).toBeVisible();
+    await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveText("关卡");
+    await expect(panel(page).locator("[data-rule-status=\"unconnected\"]")).toHaveText("—");
+    await expect(panel(page)).not.toContainText("资料未接入");
     await expect(panel(page)).not.toContainText("无记录");
   });
 

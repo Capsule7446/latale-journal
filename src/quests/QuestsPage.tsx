@@ -8,6 +8,8 @@ import { CategoryName } from "./CategoryName";
 import {
   DETAIL_KEYS,
   DetailModal,
+  DetailPage,
+  useNarrow,
   QuestDetails,
   QuestLink,
   positiveId,
@@ -94,6 +96,7 @@ export function QuestsPage({
   const category = categories && currentCategory(categories, params.get("qcat"));
   const questId = positiveId(params.get("quest"));
   const detailMode = questId !== null;
+  const narrow = useNarrow();
   const directory = !!category && isDirectory(category);
   const pointList = !!category && isPointList(category);
   // Quest categories (everything except the three point-mission ones) read the search index.
@@ -195,7 +198,15 @@ export function QuestsPage({
     );
   else if (!category) body = <Empty title="此资料包没有任务大类" />;
   else if (pointList)
-    body = <PointMissionList category={category} query={query} />;
+    body = (
+      <PointMissionList
+        category={category}
+        query={query}
+        params={params}
+        update={update}
+        hasItem={hasItem}
+      />
+    );
   else if (index.status === "error")
     body = (
       <Empty title="任务资料加载失败" error action={<Retry onClick={index.retry} />}>
@@ -225,6 +236,7 @@ export function QuestsPage({
         params={params}
         update={update}
         chipSlot={chipSlot}
+        hasItem={hasItem}
       />
     );
   else
@@ -294,6 +306,37 @@ export function QuestsPage({
       </>
     );
 
+  const detailCategory =
+    categories?.find((row) => row.key === params.get("qcat")) ?? category ?? undefined;
+  const detail =
+    detailMode &&
+    (base.status === "ready" && categories ? (
+      <QuestDetails
+        id={questId!}
+        params={params}
+        update={update}
+        categories={categories}
+        hasItem={hasItem}
+      />
+    ) : (
+      body
+    ));
+
+  // Phone: the detail is a page of its own inside the shell, not a layer over the list (C14).
+  if (detailMode && narrow)
+    return (
+      <main
+        id="main-content"
+        className="site-content quests-page"
+        data-detail="page"
+        data-data-version={manifest?.dataVersion}
+      >
+        <DetailPage category={detailCategory} update={update} scrollKey={`${questId ?? ""}`}>
+          {detail}
+        </DetailPage>
+      </main>
+    );
+
   return (
     <main
       id="main-content"
@@ -302,23 +345,11 @@ export function QuestsPage({
     >
       {detailMode && (
         <DetailModal
-          category={
-            categories?.find((row) => row.key === params.get("qcat")) ?? category ?? undefined
-          }
+          category={detailCategory}
           update={update}
           scrollKey={`${questId ?? ""}`}
         >
-          {base.status === "ready" && categories ? (
-            <QuestDetails
-              id={questId!}
-              params={params}
-              update={update}
-              categories={categories}
-              hasItem={hasItem}
-            />
-          ) : (
-            body
-          )}
+          {detail}
         </DetailModal>
       )}
       <ListHead

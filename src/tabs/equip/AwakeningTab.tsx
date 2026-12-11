@@ -1,7 +1,9 @@
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { ArrowRight } from "lucide-react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { AWAKEN_PARAMS, readInteger } from "../../routes.ts";
-import { fillRange, formatCount, templateName } from "../shared/format";
+import { formatCount } from "../shared/format";
+import { plainName, plainRange } from "./affix-format";
 import { MaterialRows } from "../shared/RecipeBlock";
 import { AwakeningSimulation } from "./AwakeningSimulation";
 import { SubLink, useSubPage } from "./sub-pages";
@@ -11,22 +13,31 @@ type Stage = RuleRows["equipmentAwakeningStages"];
 type Candidate = RuleRows["equipmentAwakeningPools"]["candidates"][number];
 
 export const candidateName = (candidate: Candidate) =>
-  templateName(candidate.nameTemplate) ?? `属性 #${candidate.attributeId}`;
+  plainName(candidate.nameTemplate) ?? `属性 #${candidate.attributeId}`;
 
+/** 候选表（原型 znKjI）：词条｜范围（最小 ~ 最大）｜85% 参考。85% 参考契约里觉醒词条为 null，写「—」。 */
 function PoolTable({ candidates }: { candidates: Candidate[] }) {
   return (
     <table className="rule-table awakening-pool">
       <thead>
         <tr>
           <th scope="col">词条</th>
-          <th scope="col">数值</th>
+          <th scope="col" className="num">
+            范围（最小 ~ 最大）
+          </th>
+          <th scope="col" className="num">
+            85% 参考
+          </th>
         </tr>
       </thead>
       <tbody>
         {candidates.map((candidate) => (
           <tr key={candidate.id} data-candidate={candidate.id}>
             <th scope="row">{candidateName(candidate)}</th>
-            <td>{fillRange(candidate.rangeTemplate, candidate.range.min, candidate.range.max)}</td>
+            <td className="num">
+              {plainRange(candidate.nameTemplate, candidate.range.min, candidate.range.max)}
+            </td>
+            <td className="num">—</td>
           </tr>
         ))}
       </tbody>
@@ -34,8 +45,8 @@ function PoolTable({ candidates }: { candidates: Candidate[] }) {
   );
 }
 
-/** 条数门槛（配置原值）：表头写「1 条～N 条」，数值按条数依次排。 */
-const thresholdHead = (count: number) => (count <= 1 ? "1 条" : `1 条～${count} 条`);
+/** 条数门槛（配置原值，百分数）：「100% / 50% / 3% / 0.1%」。 */
+const thresholdText = (percents: number[]) => percents.map((percent) => `${percent}%`).join(" / ");
 
 /** 一个阶段：材料、Ely、条数门槛各占一行；条数门槛下面是「洗练试算」入口，再下面是候选池。 */
 function StagePanel({ stage }: { stage: Stage }) {
@@ -53,10 +64,8 @@ function StagePanel({ stage }: { stage: Stage }) {
           <dd data-testid="awakening-ely">{formatCount(stage.ely)}</dd>
         </div>
         <div data-row="thresholds">
-          <dt>
-            条数门槛 <small className="muted">{thresholdHead(stage.countThresholdPercents.length)}</small>
-          </dt>
-          <dd data-testid="awakening-thresholds">{stage.countThresholdPercents.join(" / ")}</dd>
+          <dt>条数门槛</dt>
+          <dd data-testid="awakening-thresholds">{thresholdText(stage.countThresholdPercents)}</dd>
         </div>
       </dl>
       <div className="awakening-entry">
@@ -71,6 +80,7 @@ function StagePanel({ stage }: { stage: Stage }) {
           }}
         >
           洗练试算
+          <ArrowRight aria-hidden="true" />
         </SubLink>
       </div>
       <Rule name="equipmentAwakeningPools" id={stage.poolId} missing={<p className="muted">—</p>}>

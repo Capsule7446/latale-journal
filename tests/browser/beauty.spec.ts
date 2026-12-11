@@ -221,25 +221,33 @@ test.describe("美容", () => {
     await expect(box.locator(".fashion-tags li")).toHaveText(["男", "闪耀 · 0.048%"]);
     await expect(box.getByRole("tab")).toHaveText(["展示", "获取方式", "染色"]);
     await expect(box.getByRole("tab", { name: "展示" })).toHaveAttribute("aria-selected", "true");
+    // 展示照游戏提示框：框里是名称和永久激活时尚值，重复保存时尚值在框外。
     const show = box.locator(".fashion-show");
-    await expect(show).toContainText("薄樱");
-    await expect(show.locator("div", { hasText: "永久激活时尚值" })).toContainText("70");
-    await expect(show.locator("div", { hasText: "重复保存时尚值" })).toContainText("—");
+    const panel = show.locator(".game-panel");
+    await expect(panel.locator(".game-name")).toHaveText("薄樱");
+    await expect(panel).toContainText("永久激活时尚值：70");
+    await expect(panel).not.toContainText("重复保存时尚值");
+    await expect(show.locator(".fashion-show-outside")).toContainText("重复保存时尚值");
+    await expect(show.locator(".fashion-show-outside dd")).toHaveText("—");
+    expect((await panel.boundingBox())!.width).toBe(204);
 
     await box.getByRole("tab", { name: "获取方式" }).click();
     await expect(page).toHaveURL(/dtab=obtain/);
     const rows = box.locator("tbody tr");
-    // 永久激活 2、暂时激活 2、创意染色券 1。
+    // 抽取 2、永久激活 2、换色（创意染色券）1。
     await expect(rows).toHaveCount(5);
     await expect(rows.locator("td.fashion-col-method")).toHaveText([
+      "抽取",
+      "抽取",
       "永久激活",
       "永久激活",
-      "暂时激活",
-      "暂时激活",
-      "染色",
+      "换色",
     ]);
-    // 款式概率只在暂时激活（创意美发券）行；永久激活券、创意染色券的概率格留空。
-    await expect(rows.locator("td.fashion-col-chance")).toHaveText(["", "", "0.048%", "0.048%", ""]);
+    // 款式概率只在抽取（创意美发券）行；永久激活券、换色券的概率格留空。
+    await expect(rows.locator("td.fashion-col-chance")).toHaveText(["0.048%", "0.048%", "", "", ""]);
+    // 数量列写「1」，不写「×1」；每个道具前有图标位。
+    await expect(rows.locator("td.fashion-col-count").first()).toHaveText("1");
+    await expect(rows.first().locator(".fashion-item-icon")).toBeVisible();
     // 焕新值资料包未导出前写「—」。
     await expect(rows.locator("td.fashion-col-renewal")).toHaveText(Array(5).fill("—"));
 
@@ -346,10 +354,11 @@ test.describe("美容", () => {
     await expect(dialog(page).getByRole("tab", { name: "获取方式" })).toHaveAttribute("aria-selected", "true");
   });
 
-  test("未收录的款式编号：弹窗里说明并可关闭", async ({ page }) => {
+  test("没有的款式编号：弹窗里写「—」并可关闭", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=beauty&style=999999999");
-    await expect(dialog(page).getByText("此资料版本未收录该款式")).toBeVisible();
+    await expect(dialog(page).locator(".fashion-tab-panel")).toHaveText("—");
+    expect(await page.locator("body").innerText()).not.toContain("未收录");
     await dialog(page).getByRole("button", { name: "关闭" }).click();
     await expect(dialog(page)).toHaveCount(0);
   });
@@ -372,7 +381,7 @@ test.describe("美容", () => {
     expect(Math.round(rect!.y + rect!.height)).toBe(844);
     await dialog(page).getByRole("tab", { name: "获取方式" }).click();
     await expect(dialog(page).locator("th.fashion-col-method")).toBeHidden();
-    await expect(dialog(page).locator("tbody tr").first()).toContainText("永久激活");
+    await expect(dialog(page).locator("tbody tr").first()).toContainText("抽取");
     const tableFits = await box.evaluate((node) => node.scrollWidth <= node.clientWidth);
     expect(tableFits).toBe(true);
     expect(await overflow()).toBeLessThanOrEqual(0);

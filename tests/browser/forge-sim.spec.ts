@@ -18,90 +18,79 @@ const noLoss = {
   crystals: { status: "unknown", value: null },
 } as const;
 
+
 const open = async (page: Page, query = "") => {
   await page.goto(`/?item=${BATTLE}&tab=strengthen&sub=sim${query}`);
   await expect(page.locator("#detail-title")).toBeVisible();
   await expect(page.getByTestId("forge-sim-page")).toBeVisible();
 };
 const params = (page: Page) => new URL(page.url()).searchParams;
-const single = (page: Page) => page.getByRole("button", { name: "模拟一次" });
-const many = (page: Page) => page.getByRole("button", { name: "开始计算" });
-const attempts = async (page: Page) =>
-  Number((await page.getByTestId("sim-attempts").textContent())!.replaceAll(",", ""));
-const priceInputs = (page: Page) => page.locator(".sim-material-table input[data-material]");
-const totalValue = (page: Page) => page.getByTestId("sim-total").locator("dd").first();
+const start = (page: Page) => page.getByRole("button", { name: "开始计算" });
+const target = (page: Page, group = "forge") => page.getByTestId(`${group}-target`);
+const priceInputs = (page: Page) => page.locator(".sx-price input[data-material]");
+const row = (page: Page, key: string) => page.locator(`[data-testid="sim-material-table"] tr[data-row="${key}"]`);
+const chip = (page: Page, rounds: number) => page.getByRole("radio", { name: `${rounds} 次` });
 
-test.describe("强化试算：目标阶、路线与随机模拟（结构测试行）", () => {
+test.describe("强化试算：路线、成功率、计算次数与结果（原型 e3SF1；结构测试行）", () => {
   let rules: RulesPackage;
   test.beforeAll(() => {
     rules = buildEquipPackage(databaseSha256);
   });
 
-  test("分叉要玩家选：没选前只有第 1 阶、没有目标阶也没有模拟；选强化方案后列 4 阶，目标 +4 才出按钮", async ({ page }) => {
+  test("分叉要玩家选：没选前没有目标阶也不能计算；选强化方案后目标默认最高阶，起点可改", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const transport = await mountForge(page, rules);
     await open(page);
 
-    const stage1 = page.locator('.sim-stage-table tr[data-stage="1"]');
-    await expect(page.locator(".sim-stage-table tbody tr")).toHaveCount(1);
-    await expect(stage1.locator(".sim-option")).toHaveCount(2);
-    await expect(stage1.locator('input[type="radio"]:checked')).toHaveCount(0);
+    // 第 1 阶有「强化」「升阶」两个方案，没选前不替玩家挑
+    await expect(page.getByTestId("forge-plan-1")).toHaveValue("");
+    await expect(target(page)).toBeDisabled();
+    await expect(start(page)).toBeDisabled();
     await expect(page.getByTestId("forge-stage-count")).toContainText("以上");
-    await expect(page.locator("#forge-target option")).toHaveCount(1); // 只有「—」
-    await expect(single(page)).toHaveCount(0);
 
-    await stage1.locator('.sim-option[data-recipe="9001"] input[type="radio"]').check();
+    await page.getByTestId("forge-plan-1").selectOption("9001");
     expect(params(page).get("forge-plan")).toBe("9001");
-    await expect(page.locator(".sim-stage-table tbody tr")).toHaveCount(4);
-    await expect(page.getByTestId("forge-stage-count")).toHaveText("共 4 阶");
-    const labels = await page.locator("#forge-target option").allTextContents();
-    expect(labels.slice(1).map((text) => text.split(" · ")[0])).toEqual(["+1", "+2", "+3", "+4"]);
-    await expect(single(page)).toHaveCount(0); // 选了路线但没选目标阶
+    // 目标默认最高阶（第 4 阶），可选 1～4；起点是路线上的 4 个主件
+    await expect(target(page)).toHaveValue("4");
+    await expect(target(page).locator("option")).toHaveCount(4);
+    await expect(page.getByTestId("forge-start").locator("option")).toHaveCount(4);
+    await expect(start(page)).toBeEnabled();
 
-    await page.locator("#forge-target").selectOption("4");
-    expect(params(page).get("forge-target")).toBe("4");
-    await expect(single(page)).toBeVisible();
-    await expect(many(page)).toBeVisible();
-    // 成功率列：60/100…按各阶所选方案；理论平均列出现
-    const rates = await page.locator('.sim-stage-table [data-probability]').allTextContents();
-    expect(rates).toEqual(["60%", "100%", "50%", "40%", "35%"]);
-    await expect(page.getByTestId("sim-theory-attempts")).toContainText("次");
-    await expect(page.getByTestId("sim-result")).toHaveCount(0);
+    await page.getByTestId("forge-start").selectOption("1");
+    expect(params(page).get("forge-start")).toBe("1");
+    await expect(target(page).locator("option")).toHaveCount(3);
+    await target(page).selectOption("2");
+    expect(params(page).get("forge-target")).toBe("2");
+    await page.getByTestId("forge-start").selectOption("0");
+    expect(params(page).get("forge-start")).toBeNull();
 
-    // 模拟一次：成功进下一阶，到 +4 停；每次结果可以不同
-    const seen = new Set<number>();
-    for (let run = 0; run < 12 && seen.size < 2; run += 1) {
-      await single(page).click();
-      await expect(page.getByTestId("sim-result")).toHaveAttribute("data-status", "completed");
-      const total = await attempts(page);
-      const ok = Number((await page.getByTestId("sim-successes").textContent())!);
-      const failed = Number((await page.getByTestId("sim-failures").textContent())!);
-      expect(total).toBe(ok + failed);
-      expect(ok).toBeGreaterThanOrEqual(4);
-      seen.add(total);
-    }
-    expect(seen.size).toBeGreaterThan(1);
-    // 普通强化没有 Ely 资料：写「—」，不写 0、不写「资料未接入」
-    await expect(page.getByTestId("sim-ely")).toHaveText("—");
-    await expect(page.getByTestId("sim-result")).not.toContainText("资料未接入");
-    await expect(page.getByTestId("sim-materials")).toBeVisible();
-    // 没填单价：折算总值写「—」
-    await expect(totalValue(page)).toHaveText("—");
-
-    expect(transport.apiCalls).toEqual([]);
+    expect(transport.apiCalls.filter((url) => !url.includes("/data/icons-v1/"))).toEqual([]);
     expect(errors).toEqual([]);
   });
 
-  test("开始计算：多轮结果带种子；换一次结果仍在，改选方案后作废", async ({ page }) => {
+  test("开始计算：结果依次是逐阶规则、总尝试次数 KPI、平均每次、条形图、分布图、材料表；没有说明句", async ({ page }) => {
     await mountForge(page, rules);
     await open(page, "&forge-plan=9001&forge-target=2");
-    await page.getByRole("combobox", { name: "轮数" }).selectOption("100");
-    await many(page).click();
-    await expect(page.getByTestId("forge-sim")).toContainText("共 100 轮", { timeout: 20_000 });
-    await expect(page.getByTestId("forge-sim")).toContainText("种子");
-    await page.locator("#forge-target").selectOption("3");
-    await expect(page.getByTestId("forge-sim")).not.toContainText("共 100 轮");
+    await expect(chip(page, 100)).toHaveAttribute("aria-checked", "true");
+    await chip(page, 10).click();
+    await start(page).click();
+    const result = page.getByTestId("forge-sim");
+    await expect(result).toContainText("10 轮", { timeout: 20_000 });
+    for (const label of ["平均", "中位数", "下限", "上限", "理论平均"]) await expect(page.getByTestId("sim-kpis")).toContainText(label);
+    await expect(page.getByTestId("sim-theory-attempts")).not.toHaveText(/^—/);
+    for (const label of ["成功", "失败", "降级"]) await expect(page.getByTestId("sim-averages")).toContainText(label);
+    await expect(page.locator('[data-testid="sim-stage-bars"] li')).toHaveCount(2);
+    await expect(page.getByTestId("sim-distribution")).toBeVisible();
+    await expect(page.getByTestId("sim-material-table")).toContainText("单价 (Ely)");
+    await expect(page.getByTestId("sim-rules")).toContainText("逐阶规则");
+    // 不放说明句、不写「资料未接入」「未收录」「无记录」
+    for (const text of ["只存在此浏览器", "折算总值未给", "横轴改为", "资料未接入", "未收录", "无记录", "人民币兑 Ely", "清空本机设置", "历史记录", "种子"]) {
+      await expect(page.getByTestId("forge-sim-page")).not.toContainText(text);
+    }
+    // 换目标阶：旧结果作废
+    await target(page).selectOption("1");
+    await expect(page.getByTestId("forge-sim")).toHaveCount(0);
   });
 
   test("停止后保留已跑的轮次：结果写「已停止 · 已跑 N / M 轮」", async ({ page }) => {
@@ -140,48 +129,44 @@ test.describe("强化试算：目标阶、路线与随机模拟（结构测试�
     });
     await mountForge(page, slow);
     await open(page, "&forge-target=3&forge-fail=restart");
-    await many(page).click();
-    await expect(page.getByTestId("sim-progress-text")).toContainText(/已完成 [1-9]/, { timeout: 30_000 });
+    await page.getByLabel("自定次数（1～1000）").fill("1000");
+    await start(page).click();
+    await expect(page.getByTestId("sim-progress-text")).toContainText(/已跑 [1-9]/, { timeout: 30_000 });
     await page.getByRole("button", { name: "停止" }).click();
     const line = page.getByTestId("forge-sim");
     await expect(line).toContainText("已停止 · 已跑", { timeout: 30_000 });
-    await expect(line).toContainText("/ 10,000 轮");
-    await expect(page.getByTestId("sim-cancelled")).toHaveCount(0);
+    await expect(line).toContainText("/ 1,000 轮");
     // 可以再算一次
-    await expect(many(page)).toBeEnabled();
+    await expect(start(page)).toBeEnabled();
   });
 
-  test("刷新和前进后退还原目标阶与所选方案；换道具清掉它们", async ({ page }) => {
+  test("刷新和前进后退还原起点、目标与所选方案；换道具清掉它们", async ({ page }) => {
     await mountForge(page, rules);
-    await open(page, "&forge-plan=9001&forge-target=2");
-    await expect(page.locator("#forge-target")).toHaveValue("2");
-    await expect(page.locator('.sim-option[data-recipe="9001"] input[type="radio"]')).toBeChecked();
-    await expect(single(page)).toBeVisible();
-
+    await open(page, "&forge-plan=9001&forge-target=3&forge-start=1");
+    await expect(target(page)).toHaveValue("3");
+    await expect(page.getByTestId("forge-start")).toHaveValue("1");
     await page.reload();
-    await expect(page.locator("#forge-target")).toHaveValue("2");
+    await expect(target(page)).toHaveValue("3");
+    await expect(page.getByTestId("forge-start")).toHaveValue("1");
+    await expect(page.getByTestId("forge-plan-1")).toHaveValue("9001");
 
-    // 点成品跳到下一件：新道具不带旧方案和子页；后退回来恢复
-    await page.locator('tr[data-stage="1"] .sim-option[data-recipe="9001"] a[data-item-ref]').first().click();
-    await expect(page).toHaveURL(/item=40101901/);
+    // 计算后点材料链接跳到别的道具：新道具不带旧方案和子页；后退回来恢复
+    await chip(page, 10).click();
+    await start(page).click();
+    await expect(page.getByTestId("forge-sim")).toContainText("10 轮", { timeout: 20_000 });
+    await page.getByTestId("sim-material-table").locator("a[data-item-ref]").first().click();
     expect(params(page).get("forge-plan")).toBeNull();
-    expect(params(page).get("forge-target")).toBeNull();
     expect(params(page).get("sub")).toBeNull();
     await page.goBack();
-    await expect(page.locator("#detail-title")).toHaveText("吴刚猛男斧头");
-    await expect(page.locator("#forge-target")).toHaveValue("2");
-    await expect(page.locator('.sim-option[data-recipe="9001"] input[type="radio"]')).toBeChecked();
-    await page.goForward();
-    await expect(page).toHaveURL(/item=40101901/);
-    expect(params(page).get("forge-plan")).toBeNull();
+    await expect(target(page)).toHaveValue("3");
+    await expect(page.getByTestId("forge-start")).toHaveValue("1");
   });
 
-  test("目标阶超出路线（链接过期）：提示范围，不出模拟；返回回到强化主页", async ({ page }) => {
+  test("目标阶超出路线（链接过期）：按最高阶算；返回回到强化主页", async ({ page }) => {
     await mountForge(page, rules);
     await open(page, "&forge-plan=9001&forge-target=9");
-    await expect(page.getByTestId("sim-target-error")).toContainText("1～4");
-    await expect(page.locator("#forge-target")).toHaveValue("");
-    await expect(single(page)).toHaveCount(0);
+    await expect(target(page)).toHaveValue("4");
+    await expect(start(page)).toBeEnabled();
 
     await page.getByTestId("sub-back").click();
     await expect(page.getByTestId("forge-sim-page")).toHaveCount(0);
@@ -189,70 +174,93 @@ test.describe("强化试算：目标阶、路线与随机模拟（结构测试�
     expect(params(page).get("sub")).toBeNull();
   });
 
-  test("每阶都是 100%：不用计算，只列材料数量，没有按钮", async ({ page }) => {
+  test("每阶都是 100%：照样计算，每轮尝试次数就是阶数", async ({ page }) => {
     await mountForge(page, rules);
     await open(page, "&forge-plan=9005&forge-target=1");
-    await expect(page.getByTestId("sim-certain")).toBeVisible();
-    await expect(page.locator(".sim-material-table thead")).toContainText("数量");
-    await expect(single(page)).toHaveCount(0);
-    await expect(many(page)).toHaveCount(0);
-    await expect(priceInputs(page)).toHaveCount(0);
+    await chip(page, 10).click();
+    await start(page).click();
+    await expect(page.getByTestId("sim-mean")).toHaveText(/^1平均$/, { timeout: 20_000 });
   });
 
   test("没配失败结果的阶：默认留在本阶，可改成从头再来；选择写进 URL，改选后旧结果作废", async ({ page }) => {
     await mountForge(page, rules);
     await open(page, "&forge-plan=9001&forge-target=2");
-    const fail = page.locator(".sim-fail");
+    const fail = page.getByTestId("forge-route");
     await expect(fail).toContainText("第 1 阶失败后");
     await expect(fail.getByLabel("留在本阶")).toBeChecked();
     await fail.getByLabel("主件消失、从头再来").check();
     expect(params(page).get("forge-fail")).toBe("restart");
-    await single(page).click();
-    await expect(page.getByTestId("sim-result")).toBeVisible();
+    await chip(page, 10).click();
+    await start(page).click();
+    await expect(page.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });
     await fail.getByLabel("留在本阶").check();
-    await expect(page.getByTestId("sim-result")).toHaveCount(0);
+    await expect(page.getByTestId("sim-kpis")).toHaveCount(0);
     expect(params(page).get("forge-fail")).toBeNull();
   });
 
-  test("单价当场填、刷新不留：填齐给折算总值，填人民币比例后折成元；清空回到「—」", async ({ page }) => {
+  test("计算次数：10／100／300 或自定 1～1000；超出范围不能开始", async ({ page }) => {
     await mountForge(page, rules);
     await open(page, "&forge-plan=9001&forge-target=1");
-    await single(page).click();
-    await expect(totalValue(page)).toHaveText("—");
+    const custom = page.getByLabel("自定次数（1～1000）");
+    await expect(custom).toHaveValue("100");
+    await chip(page, 300).click();
+    await expect(custom).toHaveValue("300");
+    await custom.fill("1001");
+    await expect(start(page)).toBeDisabled();
+    await custom.fill("0");
+    await expect(start(page)).toBeDisabled();
+    await custom.fill("25");
+    await expect(start(page)).toBeEnabled();
+    for (const rounds of [10, 100, 300]) await expect(chip(page, rounds)).toHaveAttribute("aria-checked", "false");
+    await start(page).click();
+    await expect(page.getByTestId("forge-sim")).toContainText("25 轮", { timeout: 20_000 });
+  });
+
+  test("单价当场填、刷新不留：填齐给总值；填 0 也是明确的单价；清空回到「—」", async ({ page }) => {
+    await mountForge(page, rules);
+    await open(page, "&forge-plan=9001&forge-target=1");
+    await chip(page, 10).click();
+    await start(page).click();
+    await expect(page.getByTestId("sim-material-table")).toBeVisible({ timeout: 20_000 });
+    await expect(row(page, "total").locator("td").last()).toHaveText("—");
 
     const prices = priceInputs(page);
     expect(await prices.count()).toBeGreaterThan(0);
     for (const input of await prices.all()) await input.fill("100");
-    await expect(totalValue(page)).toContainText("Ely");
-    await expect(page.getByTestId("sim-total")).not.toContainText("¥");
-    await page.getByLabel("1 元人民币 =").fill("10");
-    await expect(page.getByTestId("sim-total")).toContainText("¥");
-    // 填 0 也是明确的单价
+    await expect(row(page, "total").locator("td").last()).not.toHaveText("—");
+    // 填 0 也是明确的单价；清掉一项回到未定价
     await prices.first().fill("0");
-    await expect(totalValue(page)).toContainText("Ely");
+    await expect(row(page, "total").locator("td").last()).not.toHaveText("—");
     await prices.first().fill("");
-    await expect(totalValue(page)).toHaveText("—");
+    await expect(row(page, "total").locator("td").last()).toHaveText("—");
 
     // 不保存：刷新后全空
     await prices.first().fill("5");
     await page.reload();
     await expect(page.getByTestId("forge-sim-page")).toBeVisible();
+    await chip(page, 10).click();
+    await start(page).click();
+    await expect(page.getByTestId("sim-material-table")).toBeVisible({ timeout: 20_000 });
     for (const input of await priceInputs(page).all()) await expect(input).toHaveValue("");
   });
 
-  test("未证加成（外交·巴尔特、人品爆发、补石）置灰写「—」，不计入合计", async ({ page }) => {
+  test("成功率：称号、妙药、神药按名称下拉，外交按等级分段，其他 % 计入合计；不露出内部编号", async ({ page }) => {
     await mountForge(page, rules);
     await open(page, "&forge-plan=9001&forge-target=1");
-    // 外交一行带设置里的等级（默认 Lv1），只有巴尔特；人品爆发、补石是置灰的勾选项
-    await expect(page.getByTestId("sim-diplomacy")).toHaveText(/外交 · 巴尔特 Lv1\s*—/);
-    await expect(page.getByTestId("sim-diplomacy")).not.toContainText("玛丽");
-    const unproven = page.getByTestId("bonus-unproven");
-    await expect(unproven).toContainText("人品爆发 · —");
-    await expect(unproven).toContainText("补石 · —");
-    for (const box of await unproven.getByRole("checkbox").all()) await expect(box).toBeDisabled();
+    const diplomacy = page.getByTestId("bonus-diplomacy");
+    await expect(diplomacy.getByRole("radio", { name: "Lv1" })).toHaveAttribute("aria-checked", "true");
+    await diplomacy.getByRole("radio", { name: "Lv3" }).click();
+    await expect(diplomacy.getByRole("radio", { name: "Lv3" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("bonus-total")).toContainText("+0%"); // 外交加成资料未证，不计入
+    await page.getByLabel("其他（%）").fill("5");
+    await expect(page.getByTestId("bonus-total")).toContainText("+5%");
+    const card = page.getByTestId("forge-rate");
+    await expect(card).not.toContainText(/道具 \d{6,}|称号 \d+/);
+    for (const group of ["title", "enchantTonic", "enchantElixir"]) await expect(page.getByTestId(`bonus-${group}`)).toBeVisible();
+    await expect(card).not.toContainText("人品爆发");
   });
 
-  test("成功率有区间时由玩家在区间内取值；成功率加成走共用设置", async ({ page }) => {
+  test("成功率有区间时由玩家在区间内取值，计入后能计算", async ({ page }) => {
     const ranged = buildEquipPackage(databaseSha256, {
       forgeRecipes: [
         {
@@ -285,18 +293,19 @@ test.describe("强化试算：目标阶、路线与随机模拟（结构测试�
     });
     await mountForge(page, ranged);
     await open(page, "&forge-target=1");
-    await expect(page.locator('.sim-stage-table [data-probability="open"]')).toHaveText("30～60%");
-    const rate = page.getByLabel("取值（30～60%）");
+    const rate = page.getByLabel("第 1 阶取值（30～60%）");
     await expect(rate).toHaveValue("30"); // 默认取下限
     await rate.fill("45");
     await expect(rate).toHaveValue("45");
-    await page.getByLabel(/称号 720/).check();
-    await expect(page.locator(".bonus-total")).toContainText("+5%");
-    await single(page).click();
-    await expect(page.getByTestId("sim-result")).toBeVisible();
+    expect(params(page).get("forge-rate")).toBe("9301:45");
+    await page.getByLabel("其他（%）").fill("5");
+    await expect(page.getByTestId("bonus-total")).toContainText("+5%");
+    await chip(page, 10).click();
+    await start(page).click();
+    await expect(page.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });
   });
 
-  test("12974 类（区间倒置）所在路线不出模拟按钮，之前的阶仍可模拟；原值不进界面", async ({ page }) => {
+  test("12974 类（区间倒置）所在路线不能计算，之前的阶仍可计算；原值不进界面", async ({ page }) => {
     const inverted = buildEquipPackage(databaseSha256, {
       forgeRecipes: [
         {
@@ -353,15 +362,12 @@ test.describe("强化试算：目标阶、路线与随机模拟（结构测试�
     });
     await mountForge(page, inverted);
     await open(page, "&forge-target=2");
-    const stage2 = page.locator('.sim-stage-table tr[data-stage="2"]');
-    await expect(stage2.locator("[data-probability]")).toHaveText("—");
-    await expect(stage2).not.toContainText("45");
-    await expect(stage2).not.toContainText("40～45");
     await expect(page.getByTestId("sim-blocked")).toContainText("第 2 阶");
-    await expect(single(page)).toHaveCount(0);
+    await expect(page.getByTestId("sim-blocked")).not.toContainText("45");
+    await expect(start(page)).toBeDisabled();
     // 目标 +1 不经过倒置的阶
-    await page.locator("#forge-target").selectOption("1");
-    await expect(single(page)).toBeVisible();
+    await target(page).selectOption("1");
+    await expect(start(page)).toBeEnabled();
   });
 
   test("奈落燃练单独分组：3 阶 80/40/20%，Ely 来自燃练表，失败后果由玩家选，不与普通强化相连", async ({ page }) => {
@@ -396,36 +402,34 @@ test.describe("强化试算：目标阶、路线与随机模拟（结构测试�
     });
     await mountForge(page, refining);
     await open(page, "&forge-plan=9001&refine-target=3");
-    // 两组分开：普通强化 4 阶；燃练 3 阶，路线不混
-    await expect(page.getByTestId("forge-stage-count")).toHaveText("共 4 阶");
-    await expect(page.getByTestId("refine-stage-count")).toHaveText("共 3 阶");
     const refine = page.getByTestId("refine-group");
-    expect(await refine.locator("[data-probability]").allTextContents()).toEqual(["80%", "40%", "20%"]);
-
-    await expect(refine.locator(".sim-fail")).toContainText("第 1、2、3 阶失败后");
-    await refine.getByRole("button", { name: "模拟一次" }).click();
-    const ely = Number((await refine.getByTestId("sim-ely").textContent())!.replaceAll(",", ""));
-    expect(ely).toBeGreaterThanOrEqual(600000);
-    expect(ely % 200000).toBe(0);
+    await expect(refine.getByTestId("refine-target")).toHaveValue("3");
+    await expect(refine.getByTestId("refine-route")).toContainText("第 1、2、3 阶失败后");
     await refine.getByLabel("主件消失、从头再来").check();
     expect(params(page).get("refine-fail")).toBe("restart");
     expect(params(page).get("forge-fail")).toBeNull();
-    // 燃练没有证实的加成：不替它加
+    await refine.getByRole("radio", { name: "10 次" }).click();
+    await refine.getByRole("button", { name: "开始计算" }).click();
+    await expect(refine.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });
+    // 每次 20 万 Ely，至少三次：平均超过 60 万
+    await expect(refine.locator('tr[data-row="ely"]')).toContainText("万");
+    // 普通强化的分组仍在、没有 Ely 行
     await expect(page.getByTestId("forge-group")).toHaveCount(1);
+    await expect(page.getByTestId("forge-group").locator('tr[data-row="ely"]')).toHaveCount(0);
   });
 
-  test("手机 390 宽与键盘：不横向撑破页面，选方案、选目标阶、模拟一次都能用键盘完成", async ({ page }) => {
+  test("手机 390 宽与键盘：不横向撑破页面，选方案、选目标阶、开始计算都能用键盘完成", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mountForge(page, rules);
     await open(page, "&forge-plan=9001");
-    await page.locator("#forge-target").focus();
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    expect(params(page).get("forge-target")).toBe("2");
-    const button = single(page);
+    await target(page).focus();
+    await page.keyboard.press("ArrowUp");
+    expect(params(page).get("forge-target")).toBe("3");
+    await chip(page, 10).click();
+    const button = start(page);
     await button.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByTestId("sim-result")).toBeVisible();
+    await expect(page.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );

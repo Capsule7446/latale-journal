@@ -6,7 +6,7 @@ import { Empty, Loading, Retry } from "./components";
 import { ItemPager } from "./ItemPager";
 import { LIST_SIZES, ListField, ListHead, ListSearch, ListStatus, useListPage } from "./ListChrome";
 import { FashionCard, FashionGrid } from "./fashion/FashionCard";
-import { FashionDialog, ItemRefText, orDash } from "./fashion/FashionDialog";
+import { FashionDialog, ItemRefText, ShowPanel, orDash } from "./fashion/FashionDialog";
 import type { DialogTab } from "./fashion/FashionDialog";
 import { FashionNav } from "./fashion/FashionNav";
 import { useRenewalByItem } from "./fashion/use-renewal";
@@ -61,25 +61,18 @@ function StyleIcon({ style, decorative = true }: { style: BeautyStyle; decorativ
   );
 }
 
-/** 展示：游戏悬停框的版式——名称、永久激活时尚值；闪耀发型再加一行重复保存时尚值。 */
+/** 展示：游戏提示框的版式——框里是名称、永久激活时尚值；闪耀发型的重复保存时尚值放在框外。 */
 function ShowTab({ style }: { style: BeautyStyle }) {
   return (
-    <dl className="fashion-show">
-      <div className="fashion-show-name">
-        <dt className="visually-hidden">名称</dt>
-        <dd>{style.name ?? "—"}</dd>
-      </div>
-      <div>
-        <dt>永久激活时尚值</dt>
-        <dd>{orDash(style.fashionScore)}</dd>
-      </div>
-      {style.position === 3 && style.category === SHINING && (
-        <div>
-          <dt>重复保存时尚值</dt>
-          <dd>—</dd>
-        </div>
-      )}
-    </dl>
+    <ShowPanel
+      name={style.name ?? "—"}
+      lines={[{ label: "永久激活时尚值", value: orDash(style.fashionScore) }]}
+      outside={
+        style.position === 3 && style.category === SHINING
+          ? [{ label: "重复保存时尚值", value: "—" }]
+          : []
+      }
+    />
   );
 }
 
@@ -110,10 +103,14 @@ function ObtainTab({
             <td className="fashion-col-method">{row.method}</td>
             <td>
               <small className="fashion-method-inline">{row.method}</small>
-              <ItemRefText view={refView(row.item, nameOf)} />
-              {row.count !== null && <span className="fashion-count-inline"> ×{row.count}</span>}
+              <ItemRefText
+                view={refView(row.item, nameOf)}
+                suffix={
+                  row.count !== null && <span className="fashion-count-inline"> ×{row.count}</span>
+                }
+              />
             </td>
-            <td className="fashion-col-count">{row.count === null ? "" : `×${row.count}`}</td>
+            <td className="fashion-col-count">{row.count === null ? "" : row.count}</td>
             <td className="fashion-col-chance">{row.chance?.text ?? ""}</td>
             <td className="fashion-col-renewal">
               {row.item?.id != null ? orDash(renewal?.get(row.item.id)) : "—"}
@@ -131,7 +128,9 @@ function DyeTab({ style }: { style: BeautyStyle }) {
   const weighted = rows.every((row) => row.chance);
   return (
     <>
-      <h3 className="fashion-section">染色 {style.colors.length} 色</h3>
+      <h3 className="fashion-section fashion-dye-title">
+        <b>染色</b> <small>{style.colors.length} 色</small>
+      </h3>
       <table className="fashion-table fashion-dye">
         <thead>
           <tr>
@@ -275,9 +274,7 @@ export function BeautyPage({
         ? "正在读取资料…"
         : rules.status === "error"
           ? "资料加载失败"
-          : rules.status === "absent"
-            ? "—"
-            : "—";
+          : "—";
   const unavailable = !manifest ? (
     itemsUnavailable
   ) : rules.status === "loading" ? (
@@ -461,7 +458,7 @@ export function BeautyPage({
               kicker={`#${requested}`}
               title="—"
               tags={[]}
-              tabs={[{ id: "show", label: "展示", content: <Empty title="此资料版本未收录该款式" /> }]}
+              tabs={[{ id: "show", label: "展示", content: <Empty title="—" /> }]}
               tab="show"
               onTab={() => {}}
             />

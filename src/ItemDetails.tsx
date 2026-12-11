@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ComponentType } from "react";
-import { ChevronDown, ChevronRight, PackageOpen } from "lucide-react";
+import { ChevronDown, PackageOpen } from "lucide-react";
 import { ModalClose, ModalHead, ModalStage } from "./modal-shell";
 import { SEGMENTED_TAB, SEGMENTED_TABLIST } from "./SegmentedTabs";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
@@ -10,6 +10,7 @@ import type { ItemView, Reference, Relation } from "./display-model";
 import { DetailBar } from "./ItemDetailCard";
 import type { Update } from "./navigation";
 import { ItemShow } from "./item-show/ItemShow";
+import { TradeStatus } from "./item-show/TradeStatus";
 import { PreviewLink } from "./ItemPreview";
 import {
   EVIDENCE_COLLECTIONS,
@@ -91,7 +92,6 @@ export function ItemLink({
           }}
         >
           {reference.name}
-          <ChevronRight aria-hidden="true" />
         </PreviewLink>
       ) : (
         <span>
@@ -580,7 +580,6 @@ function DetailTabBar({
             aria-selected={tab.key === active}
             aria-controls="detail-panel"
             disabled={disabled}
-            title={disabled ? "资料未接入" : undefined}
             tabIndex={tab.key === active ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={(event) => {
@@ -596,7 +595,7 @@ function DetailTabBar({
               document.getElementById(`detail-tab-${enabled[next].key}`)?.focus();
             }}
           >
-            {disabled ? `${tab.label}（未接入）` : tab.label}
+            {tab.label}
           </button>
         );
       })}
@@ -608,7 +607,12 @@ function Panel(props: DetailPanelProps & { detail: ReturnType<typeof useDetailTa
   const { tab, detail } = props;
   const current = detail.resolved.find((entry) => entry.key === tab)!;
   if (current.status === "unconnected")
-    return <Empty title="资料未接入">此标签的资料来源尚未接入。</Empty>;
+    // 资料还没接入的标签：模板写「—」，不写说明句（#68 裁决 2）。
+    return (
+      <p className="muted" data-rule-status="unconnected">
+        —
+      </p>
+    );
   if (current.status === "loading") return <Loading />;
   if (current.status === "error")
     return (
@@ -653,7 +657,9 @@ export function ItemDetails(props: ItemDetailsProps) {
           <ModalClose onClick={back} />
         </header>
         {/* 交易状态行的位置（#113 第 21 条填「× 不可交易」等标签）：头部下方、标签栏上方；空着不占高度。 */}
-        <div className="detail-status" data-slot="trade-status" />
+        <div className="detail-status" data-slot="trade-status">
+          <TradeStatus item={item} />
+        </div>
         <DetailTabBar
           tabs={detail.shown}
           active={active}

@@ -89,12 +89,14 @@ test("URL：目标阶、所选方案与失败选择；坏值回到默认", () =>
   const params = new URLSearchParams("forge-target=4&forge-plan=9001,9004,9001,x,0&forge-fail=restart");
   assert.deepEqual(readSimParams(params, "forge"), {
     target: 4,
+    start: 0,
     picks: [9001, 9004],
     fail: "restart",
     percents: {},
   });
   assert.deepEqual(readSimParams(new URLSearchParams("refine-target=0&refine-fail=boom"), "refine"), {
     target: null,
+    start: 0,
     picks: [],
     fail: "stay",
     percents: {},
@@ -106,8 +108,8 @@ test("URL：目标阶、所选方案与失败选择；坏值回到默认", () =>
     "awaken-attr", "awaken-stage", "awaken-value",
     "enchant-fail", "enchant-group", "enchant-rate", "enchant-rules", "enchant-scheme",
     "enchant-start", "enchant-sval", "enchant-target", "enchant-tval",
-    "forge-fail", "forge-plan", "forge-rate", "forge-target",
-    "refine-fail", "refine-plan", "refine-rate", "refine-target", "sub",
+    "forge-fail", "forge-plan", "forge-rate", "forge-start", "forge-target",
+    "refine-fail", "refine-plan", "refine-rate", "refine-start", "refine-target", "sub",
   ]);
 });
 

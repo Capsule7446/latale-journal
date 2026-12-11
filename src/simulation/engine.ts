@@ -183,6 +183,8 @@ export interface RoundCore {
   status: RoundStatus;
   attempts: number;
   successes: number;
+  /** 失败后降到别的阶的次数（失败后果是「降到某阶」，不含留在本阶、从头再来）。 */
+  downgrades: number;
   ely: number;
   finalStage: number;
 }
@@ -203,6 +205,7 @@ export function runRoundInto(
   let p = model.startAt;
   let attempts = 0;
   let successes = 0;
+  let downgrades = 0;
   let destroyed = false;
 
   while (p < stageCount && attempts < limit) {
@@ -215,8 +218,10 @@ export function runRoundInto(
     }
     const kind = failKinds[p]!;
     if (kind === FAIL_STAY) continue;
-    if (kind === FAIL_FALLBACK) p = failTo[p]!;
-    else if (kind === FAIL_RESTART) p = model.startAt;
+    if (kind === FAIL_FALLBACK) {
+      if (failTo[p]! !== p) downgrades += 1;
+      p = failTo[p]!;
+    } else if (kind === FAIL_RESTART) p = model.startAt;
     else {
       destroyed = true;
       break;
@@ -235,7 +240,7 @@ export function runRoundInto(
   }
 
   const status: RoundStatus = destroyed ? "destroyed" : p >= stageCount ? "completed" : "limit";
-  return { status, attempts, successes, ely, finalStage: p };
+  return { status, attempts, successes, downgrades, ely, finalStage: p };
 }
 
 /** 跑一轮并返回完整结果（单次模拟用）。`model` 可以是配置或已编译的模型。 */
@@ -261,10 +266,13 @@ export interface RoundSeries {
   filled: number;
   attempts: Float64Array;
   successes: Float64Array;
+  downgrades: Float64Array;
   ely: Float64Array;
   /** 0 completed / 1 destroyed / 2 limit。 */
   status: Uint8Array;
   materials: Float64Array;
+  /** 各阶在已跑轮次里的尝试次数合计（长度 = 阶数）。 */
+  stageAttempts: Float64Array;
 }
 
 export const STATUS_CODES: readonly RoundStatus[] = ["completed", "destroyed", "limit"];
@@ -277,9 +285,11 @@ export function createSeries(model: CompiledModel, rounds: number): RoundSeries 
     filled: 0,
     attempts: new Float64Array(rounds),
     successes: new Float64Array(rounds),
+    downgrades: new Float64Array(rounds),
     ely: new Float64Array(rounds),
     status: new Uint8Array(rounds),
     materials: new Float64Array(rounds * model.materialKeys.length),
+    stageAttempts: new Float64Array(model.stageCount),
   };
 }
 
@@ -298,8 +308,10 @@ export function runRounds(
     const core = runRoundInto(model, rng, scratch, series.materials, i * materialCount);
     series.attempts[i] = core.attempts;
     series.successes[i] = core.successes;
+    series.downgrades[i] = core.downgrades;
     series.ely[i] = core.ely;
     series.status[i] = STATUS_CODES.indexOf(core.status);
+    for (let s = 0; s < model.stageCount; s += 1) series.stageAttempts[s]! += scratch[s]!;
   }
   series.filled += n;
   return n;

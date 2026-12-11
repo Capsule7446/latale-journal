@@ -16,7 +16,7 @@ import { ItemPager } from "./ItemPager";
 import { LIST_SIZES, ListField, ListHead, ListSearch, ListStatus, useListPage } from "./ListChrome";
 import { AcquireTab } from "./fashion/FashionAcquire";
 import { FashionCard, FashionGrid } from "./fashion/FashionCard";
-import { FashionDialog, orDash } from "./fashion/FashionDialog";
+import { FashionDialog, ShowPanel, orDash } from "./fashion/FashionDialog";
 import type { DialogTab } from "./fashion/FashionDialog";
 import { FashionNav } from "./fashion/FashionNav";
 import {
@@ -53,42 +53,25 @@ function EntryIcon({ entry, decorative = true }: { entry: Entry; decorative?: bo
 }
 
 /**
- * 展示：照游戏悬停框——名称、说明原文、「永久激活时尚值」「焕新值」。
- * 名片没有名称和说明，只放数值行；焕新值按券计，在获取方式里。闪耀名片加一行重复保存时尚值。
+ * 展示：照游戏提示框——框里是名称、说明原文、「永久激活时尚值」「焕新值」。
+ * 名片没有名称和说明，框里只放数值行；焕新值按券计，在获取方式里。闪耀名片的重复保存时尚值放在框外。
  */
 function ShowTab({ entry }: { entry: Entry }) {
   const card = entry.kind === "card";
   return (
-    <dl className="fashion-show">
-      {!card && (
-        <div className="fashion-show-name">
-          <dt className="visually-hidden">名称</dt>
-          <dd>{entry.name ?? "—"}</dd>
-        </div>
-      )}
-      {entry.description && (
-        <div className="fashion-show-desc">
-          <dt className="visually-hidden">说明</dt>
-          <dd>{entry.description}</dd>
-        </div>
-      )}
-      <div>
-        <dt>永久激活时尚值</dt>
-        <dd>{orDash(entry.fashionScore)}</dd>
-      </div>
-      {!card && (
-        <div>
-          <dt>焕新值</dt>
-          <dd>{orDash(entry.renewal)}</dd>
-        </div>
-      )}
-      {card && levelLabel("card", entry.level) === "闪耀" && (
-        <div>
-          <dt>重复保存时尚值</dt>
-          <dd>—</dd>
-        </div>
-      )}
-    </dl>
+    <ShowPanel
+      name={card ? null : (entry.name ?? "—")}
+      description={entry.description}
+      lines={[
+        { label: "永久激活时尚值", value: orDash(entry.fashionScore) },
+        ...(card ? [] : [{ label: "焕新值", value: orDash(entry.renewal) }]),
+      ]}
+      outside={
+        card && levelLabel("card", entry.level) === "闪耀"
+          ? [{ label: "重复保存时尚值", value: "—" }]
+          : []
+      }
+    />
   );
 }
 
@@ -294,9 +277,7 @@ export function FashionPage({
         ? "正在读取资料…"
         : rules.status === "error"
           ? "资料加载失败"
-          : rules.status === "absent"
-            ? "—"
-            : "—";
+          : "—";
   const unavailable = !manifest ? (
     itemsUnavailable
   ) : rules.status === "loading" ? (
@@ -443,7 +424,7 @@ export function FashionPage({
               kicker={`#${requested}`}
               title="—"
               tags={[]}
-              tabs={[{ id: "show", label: "展示", content: <Empty title="此资料版本未收录该款" /> }]}
+              tabs={[{ id: "show", label: "展示", content: <Empty title="—" /> }]}
               tab="show"
               onTab={() => {}}
             />
