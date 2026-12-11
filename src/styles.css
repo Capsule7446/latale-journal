@@ -6310,8 +6310,8 @@ section.quest-tier {
 .awakening-pool tbody th {
   padding: 8px;
 }
-.enchant-try,
-.awakening-entry .sub-link-capsule {
+.sub-link.enchant-try,
+.awakening-entry .sub-link.sub-link-capsule {
   color: var(--foreground);
   gap: 6px;
 }

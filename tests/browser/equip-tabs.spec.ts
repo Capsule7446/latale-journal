@@ -116,21 +116,35 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
   test("普通候选词条：范围、85% 参考值与候选池（宝石有锤子／重洗卷轴列）", async ({ page }) => {
     await mount(page, rules);
     await open(page, BATTLE, "candidates");
-    await expect(page.locator(".affix-lines th[scope=row]")).toHaveText("<词条占位>");
-    await expect(page.locator(".affix-lines tbody td").first()).toHaveText("100～400");
-    // 没有 85% 证据的件不出该列
-    await expect(page.getByRole("columnheader", { name: "85% 参考值" })).toHaveCount(0);
+    // 每个词条一组：词条名跨档，不带 %+d 之类的模板占位符；档与初始范围来自镶嵌词条定义
+    await expect(page.locator(".affix-lines .affix-name")).toHaveText(["<词条占位>", "<词条乙>"]);
+    for (const head of ["词条", "档", "初始范围（最小 ~ 最大）", "85% 参考", "档内占比", "刷出"])
+      await expect(page.getByRole("columnheader", { name: head, exact: true })).toBeVisible();
+    const first = page.locator('.affix-lines tbody[data-slot="1"] tr');
+    await expect(first).toHaveCount(2);
+    await expect(first.nth(0).locator(".affix-tier")).toHaveText("Lv1");
+    await expect(first.nth(0).locator(".affix-range")).toHaveText("1 ~ 2");
+    await expect(first.nth(1).locator(".affix-tier")).toHaveText("Lv2");
+    // 没有字段的值写「—」，不写说明
+    await expect(first.nth(0).locator(".affix-ref")).toHaveText("—");
+    await expect(first.nth(0).locator(".affix-share")).toHaveText("—");
+    await expect(first.nth(0).locator(".affix-spawn")).toHaveText("—");
+    // 档读不到：档写「—」，范围用词条自己的（％ 写成 %）
+    const second = page.locator('.affix-lines tbody[data-slot="2"] tr');
+    await expect(second.locator(".affix-tier")).toHaveText("—");
+    await expect(second.locator(".affix-range")).toHaveText("100% ~ 400%");
+    await expect(panel(page)).not.toContainText("%+d");
     // 候选池折叠；展开才读取词条
     await page.locator(".pool summary").click();
     await expect(page.locator(".pool-options")).toContainText("<奈落词条甲>");
-    await expect(page.locator(".pool-options")).toContainText("6～9");
+    await expect(page.locator(".pool-options")).toContainText("6 ~ 9");
 
     await open(page, GEM, "candidates");
     await expect(page.getByRole("columnheader", { name: "锤子打出" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "重洗卷轴洗练范围" })).toBeVisible();
     const cells = page.locator(".affix-lines tbody td");
-    await expect(cells.nth(1)).toHaveText("183～1222");
-    await expect(cells.nth(2)).toHaveText("300～2000");
+    await expect(cells.nth(1)).toHaveText("183 ~ 1,222");
+    await expect(cells.nth(2)).toHaveText("300 ~ 2,000");
     await expect(cells.nth(3)).toContainText("1,745");
     await expect(cells.nth(3)).toHaveAttribute("data-reference85", "1745");
     // 界面是模板：不写「不是几率」之类的说明句

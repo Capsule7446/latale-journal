@@ -89,7 +89,7 @@ test.describe("觉醒词条（结构测试行）", () => {
     rules = buildEquipPackage(databaseSha256, rows);
   });
 
-  test("阶段是下划线标签，一次只展开一个阶段；材料、Ely、条数门槛各占一行，门槛表头「1 条～4 条」", async ({ page }) => {
+  test("阶段是下划线标签，一次只展开一个阶段；材料、Ely、条数门槛各占一行，门槛写「100% / 50% / 3% / 0.1%」", async ({ page }) => {
     await mountForge(page, rules);
     await tab(page);
     const tabs = page.getByRole("tablist", { name: "觉醒阶段" }).getByRole("tab");
@@ -108,9 +108,16 @@ test.describe("觉醒词条（结构测试行）", () => {
     await expect(step.locator("[data-row]")).toHaveCount(3);
     await expect(step.locator('[data-row="materials"]')).toContainText("× 1");
     await expect(page.getByTestId("awakening-ely")).toHaveText("50,000,000");
-    await expect(step.locator('[data-row="thresholds"] dt')).toContainText("1 条～4 条");
-    await expect(page.getByTestId("awakening-thresholds")).toHaveText("100 / 50 / 3 / 0.1");
+    // 条数门槛写百分数，没有「1 条～4 条」小字
+    await expect(step.locator('[data-row="thresholds"] dt')).toHaveText("条数门槛");
+    await expect(page.getByTestId("awakening-thresholds")).toHaveText("100% / 50% / 3% / 0.1%");
     await expect(step.locator("[data-candidate]")).toHaveCount(3);
+    // 候选表：词条｜范围（最小 ~ 最大）｜85% 参考；数值列不重复词条名
+    await expect(step.locator(".awakening-pool thead th")).toHaveText(["词条", "范围（最小 ~ 最大）", "85% 参考"]);
+    const firstCandidate = step.locator("[data-candidate]").first();
+    await expect(firstCandidate.locator("th")).toHaveText("<词条甲>");
+    await expect(firstCandidate.locator("td").first()).toHaveText("1 ~ 5");
+    await expect(firstCandidate.locator("td").nth(1)).toHaveText("—");
     // 洗练试算：白底描边胶囊
     const entry = page.getByTestId("entry-awakening-sim");
     await expect(entry).toHaveText("洗练试算");
@@ -123,7 +130,7 @@ test.describe("觉醒词条（结构测试行）", () => {
     expect(parseFloat(capsule.radius)).toBeGreaterThan(20);
     // 没有说明句、85 或几率
     const text = (await page.locator("#detail-panel").textContent()) ?? "";
-    for (const word of ["85", "命中率", "几率", "不是角色觉醒", "配置原值", "全部展开"]) expect(text).not.toContain(word);
+    for (const word of ["几率", "不是角色觉醒", "配置原值", "全部展开", "1 条～"]) expect(text).not.toContain(word);
 
     // 切到第 2 阶段：材料与 Ely 各自保留，选择写进网址
     await tabs.nth(1).click();
