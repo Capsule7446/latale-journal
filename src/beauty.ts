@@ -213,36 +213,38 @@ export function dyeRows(style: BeautyStyle): DyeRow[] {
 
 export type TicketRow = {
   key: string;
-  method: "永久激活" | "暂时激活" | "染色";
+  method: "抽取" | "永久激活" | "暂时激活" | "换色";
   item: ItemRef | null;
   count: number | null;
-  /** 抽新款的款式概率：只放在暂时激活（创意美发券）那几行。 */
+  /** 抽新款的款式概率：只放在抽取（创意美发券）那几行。 */
   chance?: Chance & { state: "weighted" };
 };
 
 /**
- * 获取方式表：永久激活券、暂时激活券各一行一张，闪耀发型的暂时激活行（创意美发券）带款式概率，
- * 有染色权重的款式再加一行创意染色券（概率格留空，换色概率在染色标签）。
+ * 获取方式表（评审记录第二十七节：抽取 → 永久激活 → 换色）：
+ * 闪耀发型有款式概率的那几张券（创意美发券）是「抽取」，带概率；
+ * 永久激活券各一行一张；没有款式概率的暂时激活券原型没画，写「暂时激活」，排在永久激活后面；
+ * 有染色权重的款式最后加一行「换色」创意染色券（概率格留空，换色概率在染色标签）。
  */
 export function ticketRows(style: BeautyStyle): TicketRow[] {
   const chance = styleChance(style);
-  const rows: TicketRow[] = [
-    ...style.pItems.map((entry) => ({
-      key: `p-${entry.slot}`,
-      method: "永久激活" as const,
-      item: entry.item,
-      count: entry.count,
-    })),
-    ...style.dItems.map((entry) => ({
-      key: `d-${entry.slot}`,
-      method: "暂时激活" as const,
-      item: entry.item,
-      count: entry.count,
-      ...(chance.state === "weighted" ? { chance } : {}),
-    })),
-  ];
+  const draw = chance.state === "weighted";
+  const temporary = style.dItems.map((entry) => ({
+    key: `d-${entry.slot}`,
+    method: draw ? ("抽取" as const) : ("暂时激活" as const),
+    item: entry.item,
+    count: entry.count,
+    ...(chance.state === "weighted" ? { chance } : {}),
+  }));
+  const permanent = style.pItems.map((entry) => ({
+    key: `p-${entry.slot}`,
+    method: "永久激活" as const,
+    item: entry.item,
+    count: entry.count,
+  }));
+  const rows: TicketRow[] = draw ? [...temporary, ...permanent] : [...permanent, ...temporary];
   if (style.randomColorItem)
-    rows.push({ key: "dye", method: "染色", item: style.randomColorItem, count: null });
+    rows.push({ key: "dye", method: "换色", item: style.randomColorItem, count: null });
   return rows;
 }
 
