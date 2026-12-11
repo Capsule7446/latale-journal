@@ -14,7 +14,7 @@ import {
   submissionSection,
 } from "../../src/quests/quest-display-model";
 import type { Lookup } from "../../src/quests/quest-display-model";
-import { leavesOf, stopsOf } from "../../src/quests/directory-model";
+import { leavesOf, nodeName, stopsOf } from "../../src/quests/directory-model";
 
 const { categories, quests, questIndex, items, chains, catalogs } = slice.collections;
 const category = (key: string) => categories.find((row) => row.key === key)!;
@@ -67,7 +67,7 @@ const openQuest = async (page: Page, id: number, query = "") => {
   await expect(detail(page)).toHaveAttribute("data-quest-id", String(id));
 };
 const sectionKeys = (page: Page) =>
-  detail(page).locator("section.quest-block").evaluateAll((list) =>
+  detail(page).locator("section[data-section]").evaluateAll((list) =>
     list.map((section) => (section as HTMLElement).dataset.section as string),
   );
 const section = (page: Page, key: string) => page.locator(`section[data-section="${key}"]`);
@@ -115,7 +115,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     expect(state.errors).toEqual([]);
   });
 
-  test("不可解的条件行隐藏：等级（原值下限 999）不显示，有范围的显示 Lv", async ({ page }) => {
+  test("不可解的条件行隐藏：等级（原值下限 999）不显示，有范围的写「N 以上」，不带 Lv", async ({ page }) => {
     await mount(page, pack);
     const withheld = quests.find((quest) => quest.conditions.level.state === "withheld" && quest.categories.includes(category("normal").id))!;
     await openQuest(page, withheld.id);
@@ -128,14 +128,75 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     )!;
     await openQuest(page, ranged.id);
     const level = ranged.conditions.level.state === "range" ? ranged.conditions.level.min : 0;
-    await expect(detail(page).locator("div.quest-row", { has: page.locator("dt", { hasText: /^等级$/ }) })).toContainText(`Lv${level} 以上`);
+    await expect(detail(page).locator("div.quest-row", { has: page.locator("dt", { hasText: /^等级$/ }) }).locator("dd")).toHaveText(`${level} 以上`);
+  });
+
+  test("详情内容按原型：前置任务带编号、击败目标不重复、奖励分区叫「分档奖励」、道具竖排、上一项/下一项用 ‹ ›", async ({ page }) => {
+    await mount(page, pack);
+    // 前置任务：名称后面带编号（C17）
+    const withPre = quests.find(
+      (quest) => quest.conditions.prerequisites.length > 0 && quest.categories.includes(category("normal").id),
+    )!;
+    await openQuest(page, withPre.id, "&qcat=normal");
+    const pre = detail(page).locator("div.quest-row", { has: page.locator("dt", { hasText: /^前置任务$/ }) });
+    for (const item of withPre.conditions.prerequisites)
+      await expect(pre).toContainText(`#${item.questId}`);
+    // 完成目标：标签「击败」，值只写「名 ×数量」（C22）
+    const killer = quests.find((quest) => quest.goals.items.some((goal) => goal.kind === "kill"))!;
+    await openQuest(page, killer.id);
+    const kill = killer.goals.items.find((goal) => goal.kind === "kill")!;
+    const killRow = section(page, "goals").locator("div.quest-row", { has: page.locator("dt", { hasText: /^击败$/ }) }).first();
+    await expect(killRow.locator("dd")).toHaveText(`${kill.mobName} ×${kill.count}`);
+    // 奖励道具竖排：每个道具一行（C20）
+    const rewarded = quests.find(
+      (quest) =>
+        quest.rewards.state === "configured" &&
+        quest.rewards.tiers.length === 1 &&
+        quest.rewards.tiers[0].state === "resolved" &&
+        quest.rewards.tiers[0].items.length >= 2,
+    );
+    if (rewarded) {
+      await openQuest(page, rewarded.id);
+      const heading = page.getByRole("heading", { name: "分档奖励", level: 3 });
+      await expect(heading).toBeVisible();
+      const tops = await section(page, "rewards").locator(".quest-piece").evaluateAll((list) => list.map((el) => Math.round(el.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(tops.length);
+    }
+    // 上一项、下一项：‹ › 箭头，「上一项」灰色小字（C26）
+    const catalog = catalogs.find((row) => row.id === category("activity").id)!;
+    const stops = stopsOf(catalog);
+    const pair = stops.find((stop, at) => at > 0 && stops[at - 1].path === stop.path)!;
+    await openQuest(page, pair.questId, `&qcat=activity&qg=${pair.groupIndex}&qs=${pair.childIndex}&qsel=${encodeURIComponent(pair.key)}`);
+    const previous = page.locator(".quest-neighbor-previous a");
+    await expect(previous).toContainText("上一项");
+    await expect(previous.locator("svg.lucide-chevron-left")).toHaveCount(1);
+    await expect(previous.locator("small")).toHaveCSS("color", "rgb(82, 87, 96)");
+  });
+
+  test("手机详情行：标签放左列、值放右列，同一行；道具数量右对齐（C15）", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mount(page, pack);
+    const rich = quests.find(
+      (quest) => quest.rewards.state === "configured" && quest.rewards.tiers.some((tier) => tier.state === "resolved" && tier.items.length > 0),
+    )!;
+    await openQuest(page, rich.id);
+    const row = section(page, "rewards").locator("div.quest-row", { has: page.locator("dt", { hasText: /^道具$/ }) });
+    const geometry = await row.evaluate((el) => {
+      const dt = el.querySelector("dt")!.getBoundingClientRect();
+      const dd = el.querySelector("dd")!.getBoundingClientRect();
+      const count = el.querySelector(".quest-count")!.getBoundingClientRect();
+      return { dtTop: dt.top, ddTop: dd.top, dtRight: dt.right, ddLeft: dd.left, ddRight: dd.right, countRight: count.right };
+    });
+    expect(geometry.ddLeft).toBeGreaterThanOrEqual(geometry.dtRight);
+    expect(Math.abs(geometry.ddTop - geometry.dtTop)).toBeLessThan(10);
+    expect(Math.abs(geometry.countRight - geometry.ddRight)).toBeLessThan(2);
   });
 
   test("整组不可解连标题一起隐藏：没有目标、没有奖励配置的任务", async ({ page }) => {
     await mount(page, pack);
     const lacking = {
       完成目标: quests.find((quest) => quest.goals.completeness === "unconfigured")!,
-      奖励: quests.find((quest) => quest.rewards.state === "unconfigured")!,
+      分档奖励: quests.find((quest) => quest.rewards.state === "unconfigured")!,
       提交消耗: quests.find((quest) => quest.consumption.length === 0)!,
       相关副本: quests.find((quest) => quest.dungeons.length === 0)!,
     };
@@ -149,7 +210,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     const rich = quests.find((quest) => quest.goals.items.length > 0 && quest.rewards.state === "configured")!;
     await openQuest(page, rich.id);
     await expect(page.getByRole("heading", { name: "完成目标", level: 3 })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "奖励", level: 3 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "分档奖励", level: 3 })).toBeVisible();
   });
 
   test("部分目标：已解析的照常显示，不写任何解析说明", async ({ page }) => {
@@ -211,7 +272,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await expect(ely.locator("dd")).toContainText(",");
   });
 
-  test("活跃任务：详情写等级段与活跃值；上一项／下一项只在进入的等级段内走，同一任务从不同等级段进入各有各的值", async ({ page }) => {
+  test("活跃任务：详情一行写种类、等级段、活跃值、随机权重，另有短标题；上一项／下一项只在进入的等级段内走，同一任务从不同等级段进入各有各的值", async ({ page }) => {
     await mount(page, pack);
     const catalog = catalogs.find((row) => row.id === category("activity").id)!;
     const leaves = leavesOf(catalog);
@@ -221,13 +282,21 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     const value = (label: string) =>
       detail(page).locator("div.quest-row", { has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) }).locator("dd");
     const bandOf = (stop: (typeof stops)[number]) => leaves.find((leaf) => leaf.path === stop.path)!.node.levelBand!;
+    // 「活跃：<种类> · Lv60–80 · 活跃值 200 · 随机权重 20」（C28）
+    const line = (stop: (typeof stops)[number]) =>
+      [
+        nodeName(catalog.groups[stop.groupIndex], stop.groupIndex + 1).text,
+        levelBandText(bandOf(stop)),
+        `活跃值 ${stop.member.activity!.activityValueRaw}`,
+        `随机权重 ${stop.member.activity!.randomWeightRaw}`,
+      ].join(" · ");
 
-    // 等级段第一项没有上一项（前面还有别的等级段也一样）；随机权重和短标题不在详情里
+    // 等级段第一项没有上一项（前面还有别的等级段也一样）
     const first = stops.find((stop) => stop.questId === 24710002)!;
     await openQuest(page, first.questId, placeUrl(first));
-    await expect(value("等级段")).toHaveText(levelBandText(bandOf(first)));
-    await expect(value("活跃值")).toHaveText(String(first.member.activity!.activityValueRaw));
-    await expect(detail(page)).not.toContainText(/随机权重|%|概率/);
+    await expect(value("活跃")).toHaveText(line(first));
+    await expect(value("活跃短标题")).toHaveText(first.member.activity!.title);
+    await expect(detail(page)).not.toContainText(/%|概率/);
     await expect(page.locator(".quest-neighbor-previous")).toHaveCount(0);
     await expect(page.locator(".quest-neighbor-next a")).toHaveCount(1);
     await expect(section(page, "goals")).toHaveCount(0);
@@ -241,15 +310,14 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     const seen: string[] = [];
     for (const copy of copies) {
       await openQuest(page, copy.questId, placeUrl(copy));
-      await expect(value("等级段")).toHaveText(levelBandText(bandOf(copy)));
-      await expect(value("活跃值")).toHaveText(String(copy.member.activity!.activityValueRaw));
+      await expect(value("活跃")).toHaveText(line(copy));
       const band = stops.filter((stop) => stop.path === copy.path);
       const at = band.findIndex((stop) => stop.key === copy.key);
       await expect(page.locator(".quest-neighbor-previous a")).toHaveCount(at > 0 ? 1 : 0);
       await expect(page.locator(".quest-neighbor-next a")).toHaveCount(at < band.length - 1 ? 1 : 0);
       if (at > 0) await expect(page.locator(".quest-neighbor-previous a")).toHaveAttribute("data-quest-id", String(band[at - 1].questId));
       if (at < band.length - 1) await expect(page.locator(".quest-neighbor-next a")).toHaveAttribute("data-quest-id", String(band[at + 1].questId));
-      seen.push(`${await value("等级段").innerText()}|${await value("活跃值").innerText()}`);
+      seen.push(await value("活跃").innerText());
     }
     expect(new Set(seen).size).toBe(2);
 
@@ -258,7 +326,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await openQuest(page, wide[0].questId, placeUrl(wide[0]));
     await page.locator(".quest-neighbor-next a").click();
     await expect(detail(page)).toHaveAttribute("data-quest-id", String(wide[1].questId));
-    await expect(value("活跃值")).toHaveText(String(wide[1].member.activity!.activityValueRaw));
+    await expect(value("活跃")).toHaveText(line(wide[1]));
     await expect(page.locator(".quest-neighbor-previous a")).toHaveAttribute("data-quest-id", String(wide[0].questId));
   });
 
@@ -303,15 +371,23 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await page.mouse.click(8, 8);
     await expect(card).toHaveCount(0);
     await expect(page).toHaveURL(listUrl);
-    // 手机：整页，「返回」在左上
+    // 手机：整页（C14）——没有全屏遮罩，顶栏和页脚保留，左上是文字「‹ 返回」
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator(`#quest-link-${first}`).click();
-    const full = (await page.locator(".quest-modal").boundingBox())!;
-    expect(full.width).toBe(390);
-    expect(full.height).toBe(844);
-    const back = (await page.locator("#quest-back").boundingBox())!;
-    expect(back.x).toBeLessThan(40);
-    expect(back.y).toBeLessThan(60);
+    await expect(page.locator(".quest-page")).toBeVisible();
+    await expect(page.locator(".quest-modal-overlay")).toHaveCount(0);
+    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(page.getByRole("contentinfo")).toBeAttached();
+    const back = page.locator("#quest-back");
+    await expect(back).toHaveText("返回");
+    const at = (await back.boundingBox())!;
+    expect(at.x).toBeLessThan(40);
+    expect(at.y).toBeLessThan(120);
+    // 返回键回到列表，原 URL
+    await back.click();
+    await expect(page.locator(".quest-page")).toHaveCount(0);
+    await expect(page).toHaveURL(listUrl);
+    await expect(page.locator(`#quest-link-${first}`)).toBeVisible();
   });
 
   test("从列表进详情，返回恢复原大类、搜索、页码与滚动，前进后退走浏览器历史", async ({ page }) => {
@@ -415,6 +491,43 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     const skipping = fork.edges.filter((edge) => layerOf.get(edge.to)! - layerOf.get(edge.from)! > 1).length;
     await expect(page.locator("path.quest-chain-edge")).toHaveCount(fork.edges.length);
     await expect(page.locator('path.quest-chain-edge[data-skip="true"]')).toHaveCount(skipping);
+    // 「任务链」小标题；「查看任务链」是胶囊按钮，箭头在文字右边（C24、C25）
+    await expect(page.locator("#quest-chain-panel").getByRole("heading", { name: "任务链", level: 3 })).toBeVisible();
+    const pill = await toggle.evaluate((el) => ({
+      radius: parseFloat(getComputedStyle(el).borderTopLeftRadius),
+      height: el.getBoundingClientRect().height,
+      iconAfterText: el.lastElementChild?.tagName.toLowerCase() === "svg",
+    }));
+    expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2 - 1);
+    expect(pill.iconAfterText).toBe(true);
+    // 单节点层的节点约 270 宽（并排分支各占一格），名称靠左、编号靠右
+    const widest = await page.locator('.quest-chain-layer > ul[data-count="1"] > li').evaluateAll((list) => Math.max(...list.map((el) => el.getBoundingClientRect().width)));
+    expect(widest).toBeLessThanOrEqual(272);
+    const sides = await here.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const name = el.firstElementChild!.getBoundingClientRect();
+      const id = el.querySelector("small")!.getBoundingClientRect();
+      return { nameLeft: name.left - box.left, idRight: box.right - id.right };
+    });
+    expect(sides.nameLeft).toBeLessThan(24);
+    expect(sides.idRight).toBeLessThan(24);
+    // 跨层边从起点节点右侧引出、连到目标节点右侧
+    if (skipping > 0) {
+      const edge = fork.edges.find((e) => layerOf.get(e.to)! - layerOf.get(e.from)! > 1)!;
+      const geometry = await page.evaluate(
+        ({ from, to }) => {
+          const base = document.querySelector(".quest-chain-graph")!.getBoundingClientRect();
+          const right = (id: number) =>
+            document.querySelector(`.quest-chain-node[data-quest-id="${id}"]`)!.getBoundingClientRect().right - base.left;
+          const d = document.querySelector(`path[data-edge="${from}-${to}"]`)!.getAttribute("d")!;
+          const numbers = d.match(/-?d+(.d+)?/g)!.map(Number);
+          return { startX: numbers[0], endX: numbers[numbers.length - 1], fromRight: right(from), toRight: right(to) };
+        },
+        { from: edge.from, to: edge.to },
+      );
+      expect(Math.abs(geometry.startX - geometry.fromRight)).toBeLessThan(2);
+      expect(Math.abs(geometry.endX - geometry.toRight)).toBeLessThan(2);
+    }
     // a merge lists all of its predecessors
     const merging = chains.find((chain) => {
       const into = new Map<number, number>();

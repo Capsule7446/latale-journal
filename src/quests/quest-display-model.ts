@@ -30,7 +30,7 @@ export type Lookup = {
 /** One thing the page shows. `quest`/`item` carry the id so the page can link when allowed. */
 export type Piece =
   | { kind: "text"; text: string }
-  | { kind: "quest"; id: number; name: string | null }
+  | { kind: "quest"; id: number; name: string | null; /** Write the number after the name (前置任务). */ showId?: boolean }
   | { kind: "item"; id: number; name: string | null; count?: number };
 
 export type Row = {
@@ -71,7 +71,7 @@ const prose = (text: Text | undefined) => {
 };
 
 /** Item reference → piece. Missing keeps its number; excluded/unknown cannot be shown at all. */
-function itemPiece(ref: ItemRef, count: number, lookup: Lookup): Piece | null {
+export function itemPiece(ref: ItemRef, count: number, lookup: Lookup): Piece | null {
   if (ref.state === "resolved")
     return { kind: "item", id: ref.id, name: lookup.itemName(ref.id) ?? null, count };
   if (ref.state === "missing") return { kind: "item", id: ref.id, name: null, count };
@@ -91,8 +91,21 @@ export function basicSection(
   const note = prose(quest.note);
   if (note) rows.push({ label: "补充说明", pieces: [plain(note)] });
   if (placement) {
-    rows.push({ label: "等级段", pieces: [plain(levelBandText(placement.levelBand))] });
-    rows.push({ label: "活跃值", pieces: [plain(String(placement.activityValueRaw))] });
+    // 「活跃：<种类> · Lv60–80 · 活跃值 200 · 随机权重 20」plus the short title (C28).
+    rows.push({
+      label: "活跃",
+      pieces: [
+        plain(
+          [
+            placement.kind ?? DASH,
+            levelBandText(placement.levelBand),
+            `活跃值 ${placement.activityValueRaw}`,
+            `随机权重 ${placement.randomWeightRaw}`,
+          ].join(" · "),
+        ),
+      ],
+    });
+    rows.push({ label: "活跃短标题", pieces: [plain(placement.title?.trim() ? placement.title : DASH)] });
   }
   return rows.length ? { key: "basic", title: "基础说明", rows } : null;
 }
@@ -108,7 +121,7 @@ function range(min: number, max: number | null, unit: string) {
 export function conditionRows(conditions: Conditions, lookup: Lookup): Row[] {
   const rows: Row[] = [];
   if (conditions.level.state === "range") {
-    const text = range(conditions.level.min, conditions.level.max, "Lv");
+    const text = range(conditions.level.min, conditions.level.max, "");
     if (text) rows.push({ label: "等级", pieces: [plain(text)] });
   }
   if (conditions.rank.state === "range") {
@@ -146,6 +159,7 @@ export function conditionRows(conditions: Conditions, lookup: Lookup): Row[] {
         kind: "quest" as const,
         id: pre.questId,
         name: pre.state === "resolved" ? (lookup.questName(pre.questId) ?? null) : null,
+        showId: true,
       })),
     });
   // `completionLimits` is deliberately not shown: whether to show it is undecided, and it must
@@ -198,7 +212,7 @@ export function conditionsSection(quest: QuestsRow, lookup: Lookup): Section | n
 export function goalText(goal: Goal, lookup: Lookup): Piece {
   switch (goal.kind) {
     case "kill":
-      return plain(`击败 ${goal.mobName} ×${goal.count}`);
+      return plain(`${goal.mobName} ×${goal.count}`);
     case "holdItem":
       return { kind: "item", id: goal.item.id, name: lookup.itemName(goal.item.id) ?? null, count: goal.count };
     case "useItem":
@@ -401,6 +415,11 @@ export function chainLayers(chain: ChainsRow, currentId: number, lookup: Lookup)
 export type ActivityPlacement = {
   levelBand: LevelBand | null;
   activityValueRaw: number;
+  randomWeightRaw: number;
+  /** The 种类 the quest was entered from (the chip's own label); null when it cannot be told. */
+  kind: string | null;
+  /** The 活跃 short title; null when the row has none. */
+  title: string | null;
 };
 
 /**
