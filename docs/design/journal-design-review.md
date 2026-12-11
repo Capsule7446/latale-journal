@@ -1500,3 +1500,18 @@
   - 主线搜索规则不变；多档奖励写「第 N 档」；`_IsULV` 证实前不写「超越」。
   - 装扮副本的方式、概率写「—」。
   - 羁绊用 `?area=bond`，参数写「—」。
+
+## 三十六、0.2.0 验收值核实（2026-12-11，[#117](https://github.com/Capsule7446/latale-journal/issues/117)）
+
+0.2.0 设计验收（epic #107）里三处「版式对、值对不上」，逐项查了原因。
+
+### D26：兑换地图名「蓝房」
+
+- 结论：**界面的「艾丽娅斯城市」是对的，第二十八节的「蓝房」是原型写错的值，不是资料问题，也不改前端。**
+- 小豪（NPC 2020925）的摆放事件 `MAPEVENT` 37770301：`_StageID=6`、`_MapGroupID=0`、`_PosX/_PosY=4500/1391`（坐标与原型一致）。三处地图名都指向同一个值：
+  - `WORLD_MAP_STAGE._RowId=6`：艾丽娅斯城市（资料包 `mapName` 取这个，场景名）；
+  - `WORLD_MAP_GROUP._Stage=6, _Group=0`（`_RowId=27`）：艾丽娅斯城市；
+  - `MAP_INFO._Map="06-00"`（`_RowId=30`）：艾丽娅斯城市。
+- 「蓝房」是 `MAP_INFO._RowId=6`（`_Map="00-05"`，与白房、黑房同属 00 号场景）：把 `_StageID=6` 当成 `MAP_INFO` 的行号查出来的，两个表的 6 不是同一个键。
+- 库罗斯（NPC 21087844，事件 21087844：场景 6、分组 1、370/848）同理显示「艾丽娅斯城市」是场景名；细分名两表不一致（`MAP_INFO` "06-01" 是「物品保管所」，`WORLD_MAP_GROUP._RowId=36` 的名字是乱码），所以资料仓库一直只用场景名（`world.mjs` NPC 摆放处的注释；评审第三十四节后的核验，见 [OUTFITS.md](../features/H25-fashion/OUTFITS.md)）。
+- 原型 `journal-design-desktop.pen`／`journal-design-mobile.pen` 里的「蓝房」两处仍是旧值，以资料为准。
