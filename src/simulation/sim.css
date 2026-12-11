@@ -760,7 +760,7 @@
     text-align: left;
   }
   .sx-table tr > th {
-    grid-column: 1 / 4;
+    grid-column: 1 / 3;
     grid-row: 1;
   }
   .sx-table td::before {
@@ -790,7 +790,7 @@
     grid-row: 3;
   }
   .sx-table td:nth-of-type(6) {
-    grid-column: 4;
+    grid-column: 3 / 5;
     grid-row: 1;
     text-align: right;
     white-space: nowrap;
