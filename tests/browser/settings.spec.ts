@@ -173,7 +173,9 @@ test.describe("设置 · 桌面抽屉", () => {
     for (const label of ["巴尔特", "玛丽", "用 20% / 5% 镶嵌石补到 100%"]) {
       const row = rowOf(page, label);
       await expect(row).toHaveAttribute("data-unproven", "true");
-      await expect(row.locator(".set-row-value")).toHaveText("—");
+      // 外交行右侧不写「—」（A45，原型没有）；其余未证行的值写「—」
+      if (label.startsWith("用 ")) await expect(row.locator(".set-row-value")).toHaveText("—");
+      else await expect(row.locator(".set-row-value")).toHaveCount(0);
     }
     // 面具只有一张卡；这份规则包没有面具来源，整卡置灰写「—」，也没有第二个「面具」开关
     await expect(dialog(page).getByText("面具", { exact: true })).toHaveCount(1);
@@ -224,9 +226,9 @@ test.describe("设置 · 桌面抽屉", () => {
       "title",
       "enchantTonic",
       "enchantElixir",
-      "other",
       "diplomacy",
       "fashion",
+      "other",
     ]);
     await expect(card(page, "title").locator("label.set-radio").first()).toHaveText("不使用称号");
     // 外交：一张卡，写「巴尔特」＋小灰字；Lv 一条胶囊分段，选中项黑底
