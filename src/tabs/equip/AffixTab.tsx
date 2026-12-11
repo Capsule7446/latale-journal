@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { ArrowRight } from "lucide-react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { REFERENCE_BASIS, formatCount, groupBy } from "../shared/format";
+import { AffixSimulation } from "./AffixSimulation";
 import { plainName, plainRange } from "./affix-format";
+import { SubLink, useSubPage } from "./sub-pages";
 import {
   Gate,
   Rule,
@@ -265,10 +268,39 @@ function AffixBody({ row }: { row: Row }) {
   );
 }
 
-/** 普通候选词条：初始／指定附加词条（范围、锤子与重洗卷轴范围、85% 参考值），候选池折叠。 */
+/**
+ * 「洗练试算 →」入口（原型 c1IYiH）：右上角白底描边胶囊。只有本件有拼图重置候选组、原说明没有明确禁用时才出现；
+ * 读取中、没有记录都不占位。
+ */
+function AffixEntry() {
+  const result = useRelated("puzzleResetCandidates", useItemId());
+  if (result.status !== "ready") return null;
+  const { groupId, eligibility } = result.value;
+  if (groupId === null || eligibility === "disabledByText") return null;
+  return (
+    <div className="awakening-entry affix-entry">
+      <SubLink sub="sim" testId="entry-affix-sim" className="sub-link sub-link-capsule">
+        洗练试算
+        <ArrowRight aria-hidden="true" />
+      </SubLink>
+    </div>
+  );
+}
+
+/** 普通候选词条：初始／指定附加词条（范围、锤子与重洗卷轴范围、85% 参考值），候选池折叠；右上角进洗练试算。 */
 export function AffixTab() {
   const id = useItemId();
   const result = useRelated("itemAffixCandidates", id);
+  if (useSubPage() === "sim") return <AffixSimulation />;
+  return (
+    <>
+      <AffixEntry />
+      <AffixList result={result} />
+    </>
+  );
+}
+
+function AffixList({ result }: { result: ReturnType<typeof useRelated<"itemAffixCandidates">> }) {
   return (
     <Gate result={result} what="本件的候选词条">
       {(link) => (

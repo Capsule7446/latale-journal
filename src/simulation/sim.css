@@ -258,6 +258,34 @@
   align-items: end;
   gap: 12px;
 }
+/* 普通洗练：多一列「最低档」 */
+.sx-target-row[data-tier-row] {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 32px;
+}
+/* 品质卡下面的事实行：条数／每次材料／每次 Ely，小字标签在上、数值在下 */
+.sx-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 16px 0 0;
+}
+.sx-facts > div {
+  display: grid;
+  gap: 2px;
+}
+.sx-facts dt {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.sx-facts dd {
+  margin: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.sx-facts-input {
+  width: 64px;
+  min-height: 32px;
+}
 .sx-icon-button {
   display: grid;
   place-items: center;
@@ -283,6 +311,8 @@
   outline-offset: 2px;
 }
 .sx-pill {
+  justify-self: start;
+  width: fit-content;
   min-height: 40px;
   padding: 0 18px;
   border: 1px solid var(--input);
@@ -715,6 +745,9 @@
   /* 觉醒：词条整行，下面一行是最低数值与删除 */
   .sx-target-row {
     grid-template-columns: minmax(0, 1fr) 32px;
+  }
+  .sx-target-row[data-tier-row] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
   }
   .sx-target-row > :first-child {
     grid-column: 1 / -1;
