@@ -24,12 +24,9 @@ const searchBox = (page: Page) =>
   page.getByRole("textbox", { name: "搜索道具名称", exact: true });
 const panel = (page: Page) => page.locator("#item-filter-panel");
 const openJob = (page: Page) => page.getByRole("button", { name: /职业/ });
-// 「检查资料更新」在设置的「资料版本」里：打开设置、点按钮、关掉设置。
+// 重新读取资料入口：浏览器重新联网（online 事件）时重读；设置里的「联网」胶囊只显示状态。
 const checkForUpdates = async (page: Page) => {
-  await page.getByRole("button", { name: "设置", exact: true }).first().click();
-  await page.getByRole("tab", { name: "资料版本" }).click();
-  await page.getByRole("button", { name: "检查资料更新" }).click();
-  await page.getByRole("button", { name: "关闭设置" }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
 };
 const state = (page: Page, label: string, option: string) =>
   page.getByRole("radiogroup", { name: label }).getByText(option, { exact: true });

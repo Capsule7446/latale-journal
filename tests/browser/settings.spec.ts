@@ -450,20 +450,33 @@ test.describe("设置 · 桌面抽屉", () => {
     await expect(panel.locator('tr[data-package="icons"] .set-hash')).toHaveText(/^(—|读取失败)$/);
     await expect(panel.locator('tr[data-package="total"] [data-label="大小"]')).toHaveText("—");
     await expect(panel.locator('tr[data-package="total"] [data-label="文件数"]')).toHaveText("—");
-    // 下载、切换、移除不在本单；只有「检查资料更新」
-    await expect(panel.getByRole("button")).toHaveText(["检查资料更新"]);
+    // 下载、切换、移除不在本单；「当前使用」右上是「联网」状态胶囊，读取正常时不是按钮
+    await expect(panel.locator(".set-net-pill")).toHaveText("联网");
+    await expect(panel.getByRole("button")).toHaveCount(0);
   });
 
-  test("资料版本：点「检查资料更新」重新读取资料入口", async ({ page }) => {
+  test("资料版本：重新联网时重新读取资料入口", async ({ page }) => {
     const transport = await mount(page, {}, true);
     await page.goto("/");
     await page.locator("#data-status").getByRole("button", { name: fixture.manifest.gameVersion }).click();
-    const button = dialog(page).getByRole("button", { name: "检查资料更新" });
     const before = transport.requests.length;
-    await button.click();
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect.poll(() => transport.requests.length).toBeGreaterThan(before);
-    await expect(button).toBeEnabled();
+    await expect(dialog(page).locator(".set-net-pill")).toHaveText("联网");
     await expect(dialog(page).locator(".set-current-version")).toHaveText(fixture.manifest.gameVersion);
+  });
+
+  test("资料版本：读取出错时胶囊是重试按钮", async ({ page }) => {
+    const transport = await mount(page, {}, true);
+    await page.goto("/");
+    await page.locator("#data-status").getByRole("button", { name: fixture.manifest.gameVersion }).click();
+    transport.failCurrent = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    const pill = dialog(page).getByRole("button", { name: "读取出错，点按重试" });
+    await expect(pill).toHaveText("读取出错");
+    transport.failCurrent = false;
+    await pill.click();
+    await expect(dialog(page).locator(".set-net-pill")).toHaveText("联网");
   });
 
   test("没接任何资料：资料版本全是「—」", async ({ page }) => {

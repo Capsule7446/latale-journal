@@ -38,8 +38,22 @@
   background: var(--background);
 }
 .site-layout {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
+}
+/* 列表页内容比视口短时，灰底撑满到页脚，不露出白条（C-N4／D-N6）。 */
+.site-layout > .items-page,
+.site-layout > .bond-page {
+  flex: 1 0 auto;
+}
+.site-layout > .bond-page {
+  display: flex;
+  flex-direction: column;
+}
+.site-layout > .bond-page > .bond-results {
+  flex: 1 0 auto;
 }
 
 /* ---- 桌面顶栏：高 52，内容对齐 1200 内容区，品牌左、导航居中、设置右 ---- */
