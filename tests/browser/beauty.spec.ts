@@ -238,6 +238,8 @@ test.describe("美容", () => {
     await expect(rows.locator("td.fashion-col-chance")).toHaveText(["0.048%", "0.048%", "", "", ""]);
     // 数量列写「1」，不写「×1」；每个道具前有图标位。
     await expect(rows.locator("td.fashion-col-count").first()).toHaveText("1");
+    // 换色券（创意染色券）资料里没有数量：写「—」，不留空白。
+    await expect(rows.locator("td.fashion-col-count").last()).toHaveText("—");
     await expect(rows.first().locator(".fashion-item-icon")).toBeVisible();
     // 焕新值资料包未导出前写「—」。
     await expect(rows.locator("td.fashion-col-renewal")).toHaveText(Array(5).fill("—"));
