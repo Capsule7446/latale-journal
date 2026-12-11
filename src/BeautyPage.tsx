@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 import { ToggleButton, ToggleButtonGroup } from "react-aria-components";
-import { ImageOff, Search, X } from "lucide-react";
-import { Empty, Loading, Pager, Retry } from "./components";
-import { pageState } from "./catalog";
+import { ImageOff } from "lucide-react";
+import { Empty, Loading, Retry } from "./components";
+import { ItemPager } from "./ItemPager";
+import { LIST_SIZES, ListField, ListHead, ListSearch, ListStatus, useListPage } from "./ListChrome";
 import { FashionCard, FashionGrid } from "./fashion/FashionCard";
 import { FashionDialog, ItemRefText, ShowPanel, orDash } from "./fashion/FashionDialog";
 import type { DialogTab } from "./fashion/FashionDialog";
@@ -105,11 +106,11 @@ function ObtainTab({
               <ItemRefText
                 view={refView(row.item, nameOf)}
                 suffix={
-                  row.count !== null && <span className="fashion-count-inline"> ×{row.count}</span>
+                  <span className="fashion-count-inline"> ×{row.count ?? "—"}</span>
                 }
               />
             </td>
-            <td className="fashion-col-count">{row.count === null ? "" : row.count}</td>
+            <td className="fashion-col-count">{row.count ?? "—"}</td>
             <td className="fashion-col-chance">{row.chance?.text ?? ""}</td>
             <td className="fashion-col-renewal">
               {row.item?.id != null ? orDash(renewal?.get(row.item.id)) : "—"}
@@ -237,19 +238,8 @@ export function BeautyPage({
     [listed, active.part, active.q, active.levels.join(","), active.gender, active.sort],
   );
   const levels = useMemo(() => (listed ? levelOptions(listed, part) : []), [listed, part]);
-  const page = pageState(params, filtered.length, "b");
+  const { listParams, page } = useListPage(params, filtered.length, "b");
 
-  // Search box: same debounce and IME handling as the item search.
-  const [draft, setDraft] = useState(query.q);
-  const [composing, setComposing] = useState(false);
-  const latestUpdate = useRef(update);
-  latestUpdate.current = update;
-  useEffect(() => setDraft(query.q), [query.q]);
-  useEffect(() => {
-    if (composing || draft === query.q) return;
-    const timer = setTimeout(() => latestUpdate.current({ q: draft, bpage: "1" }), 220);
-    return () => clearTimeout(timer);
-  }, [draft, composing, query.q]);
   useEffect(() => {
     const previous = document.title;
     document.title = "美容 · 彩虹岛手札";
@@ -279,7 +269,7 @@ export function BeautyPage({
   const status = !manifest
     ? statusText
     : rules.status === "ready"
-      ? `已接入 ${count(listed!.length)} 款 · ${manifest.gameVersion}`
+      ? `已接入 ${count(listed!.length)} 款`
       : rules.status === "loading"
         ? "正在读取资料…"
         : rules.status === "error"
@@ -302,99 +292,53 @@ export function BeautyPage({
     <main
       id="main-content"
       data-data-version={manifest?.dataVersion}
-      className="site-content fashion-page"
+      className="site-content items-page fashion-page"
     >
-      <div className="data-notice">
-        <div className="data-feedback">
-          <p id="data-status" role="status">
-            {status}
-          </p>
-          {rules.status === "error" && <p role="alert">{rules.error}</p>}
-        </div>
-      </div>
-      <section className="search-area fashion-top" aria-label="美容搜索与筛选">
-        <div className="page-heading">
-          <h1>美容</h1>
-        </div>
+      <ListHead
+        title="美容"
+        label="美容搜索与筛选"
+        status={
+          <ListStatus
+            text={status}
+            version={manifest && rules.status === "ready" ? manifest.gameVersion : undefined}
+            alert={rules.status === "error" ? rules.error : undefined}
+          />
+        }
+      >
         <FashionNav current="beauty" />
         <fieldset className="fashion-filters" disabled={!listed} aria-describedby="data-status">
-          <form
-            className="search-box"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!composing) filter({ q: draft });
-            }}
-          >
-            <Search aria-hidden="true" />
-            <input
+          <div className="items-bar">
+            <ListSearch
               id="beauty-search"
-              aria-label="搜索款式名或颜色名"
-              placeholder="搜索款式名 / 颜色名"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onCompositionStart={() => setComposing(true)}
-              onCompositionEnd={(event) => {
-                setComposing(false);
-                setDraft(event.currentTarget.value);
-              }}
+              label="搜索款式名或颜色名"
+              placeholder="搜索款式名或颜色名"
+              value={query.q}
+              disabled={!listed}
+              onCommit={(next) => filter({ q: next || null })}
             />
-            {draft && (
-              <button
-                className="icon-button"
-                type="button"
-                aria-label="清空搜索"
-                onClick={() => {
-                  setDraft("");
-                  filter({ q: null });
-                  document.getElementById("beauty-search")?.focus();
-                }}
-              >
-                <X />
-              </button>
-            )}
-          </form>
+          </div>
           <div className="fashion-controls">
-            <ToggleButtonGroup
-              className="fashion-chips"
-              aria-label="子类"
-              selectionMode="single"
-              disallowEmptySelection
-              selectedKeys={[part]}
-              onSelectionChange={(keys) => {
-                const next = [...keys][0];
-                if (typeof next === "string" && next !== part) choosePart(next as PartKey);
-              }}
-            >
-              {BEAUTY_PARTS.map((entry) => (
-                <ToggleButton key={entry.key} id={entry.key} className="fashion-chip">
-                  {entry.label}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-            <div className="fashion-field">
-              <span className="fashion-field-label" aria-hidden="true">
-                品质
-              </span>
+            <ListField label="子类">
               <ToggleButtonGroup
                 className="fashion-chips"
-                aria-label="品质"
-                selectionMode="multiple"
-                selectedKeys={active.levels}
-                onSelectionChange={(keys) => chooseLevels([...keys].map(String))}
+                aria-label="子类"
+                selectionMode="single"
+                disallowEmptySelection
+                selectedKeys={[part]}
+                onSelectionChange={(keys) => {
+                  const next = [...keys][0];
+                  if (typeof next === "string" && next !== part) choosePart(next as PartKey);
+                }}
               >
-                {levels.map((level) => (
-                  <ToggleButton key={level.key} id={level.key} className="fashion-chip">
-                    {level.label}
+                {BEAUTY_PARTS.map((entry) => (
+                  <ToggleButton key={entry.key} id={entry.key} className="fashion-chip">
+                    {entry.label}
                   </ToggleButton>
                 ))}
               </ToggleButtonGroup>
-            </div>
+            </ListField>
             {hasGender(part) && (
-              <div className="fashion-field">
-                <span className="fashion-field-label" aria-hidden="true">
-                  性别
-                </span>
+              <ListField label="性别">
                 <ToggleButtonGroup
                   className="fashion-chips"
                   aria-label="性别"
@@ -416,71 +360,86 @@ export function BeautyPage({
                     女
                   </ToggleButton>
                 </ToggleButtonGroup>
-              </div>
+              </ListField>
             )}
-          </div>
-        </fieldset>
-      </section>
-      <section className="results-panel fashion-results" id="beauty-results" aria-label="款式">
-        <div className="results-heading">
-          <h2>
-            共 <span>{listed ? count(filtered.length) : "—"}</span> 款
-          </h2>
-          {listed && sortable && (
-            <div className="fashion-field fashion-sort">
-              <span className="fashion-field-label" aria-hidden="true">
-                排序
-              </span>
+            <ListField label="品质">
               <ToggleButtonGroup
                 className="fashion-chips"
-                aria-label="排序"
-                selectionMode="single"
-                disallowEmptySelection
-                selectedKeys={[active.sort || "default"]}
-                onSelectionChange={(keys) => {
-                  const next = [...keys][0];
-                  if (typeof next === "string")
-                    update({ sort: next === "default" ? null : next, bpage: "1" });
-                }}
+                aria-label="品质"
+                selectionMode="multiple"
+                selectedKeys={active.levels}
+                onSelectionChange={(keys) => chooseLevels([...keys].map(String))}
               >
-                {SORTS.map((entry) => (
-                  <ToggleButton key={entry.key} id={entry.key} className="fashion-chip">
-                    {entry.label}
+                {levels.map((level) => (
+                  <ToggleButton key={level.key} id={level.key} className="fashion-chip">
+                    {level.label}
                   </ToggleButton>
                 ))}
               </ToggleButtonGroup>
-            </div>
-          )}
-        </div>
-        {!listed ? (
-          unavailable
-        ) : (
-          <>
-            <FashionGrid>
-              {filtered.slice(page.start, page.start + page.size).map((style) => (
-                <FashionCard
-                  key={style.id}
-                  id={`beauty-link-${style.id}`}
-                  data={{ "style-id": style.id }}
-                  icon={<StyleIcon style={style} />}
-                  name={style.name ?? "—"}
-                  caption={cardLabel(style)}
-                  selected={selected?.id === style.id}
-                  onPress={() => select(style.id)}
+            </ListField>
+          </div>
+        </fieldset>
+      </ListHead>
+      <div className="items-workspace">
+        <section className="items-results fashion-results" id="beauty-results" aria-label="款式">
+          <div className="items-count items-count-bar">
+            <p>共 {listed ? count(filtered.length) : "—"} 款</p>
+            {listed && sortable && (
+              <ListField label="排序" className="fashion-sort">
+                <ToggleButtonGroup
+                  className="fashion-chips"
+                  aria-label="排序"
+                  selectionMode="single"
+                  disallowEmptySelection
+                  selectedKeys={[active.sort || "default"]}
+                  onSelectionChange={(keys) => {
+                    const next = [...keys][0];
+                    if (typeof next === "string")
+                      update({ sort: next === "default" ? null : next, bpage: "1" });
+                  }}
+                >
+                  {SORTS.map((entry) => (
+                    <ToggleButton key={entry.key} id={entry.key} className="fashion-chip">
+                      {entry.label}
+                    </ToggleButton>
+                  ))}
+                </ToggleButtonGroup>
+              </ListField>
+            )}
+          </div>
+          {!listed ? (
+            unavailable
+          ) : (
+            <>
+              <FashionGrid>
+                {filtered.slice(page.start, page.start + page.size).map((style) => (
+                  <FashionCard
+                    key={style.id}
+                    id={`beauty-link-${style.id}`}
+                    data={{ "style-id": style.id }}
+                    icon={<StyleIcon style={style} />}
+                    name={style.name ?? "—"}
+                    caption={cardLabel(style)}
+                    selected={selected?.id === style.id}
+                    onPress={() => select(style.id)}
+                  />
+                ))}
+              </FashionGrid>
+              {!filtered.length && <Empty title="没有匹配的款式" />}
+              {filtered.length > 0 && (
+                <ItemPager
+                  total={filtered.length}
+                  params={listParams}
+                  update={update}
+                  prefix="b"
+                  sizes={LIST_SIZES}
+                  label="款式"
                 />
-              ))}
-            </FashionGrid>
-            {!filtered.length && <Empty title="没有匹配的款式" />}
-            <Pager
-              total={filtered.length}
-              params={params}
-              update={update}
-              prefix="b"
-              label="款式"
-            />
-          </>
-        )}
-      </section>
+              )}
+            </>
+          )}
+        </section>
+      </div>
       {requested && listed && (
         <>
           {selected ? (

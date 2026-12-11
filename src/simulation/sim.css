@@ -607,6 +607,32 @@
   background: var(--muted);
   font: inherit;
 }
+.sx-log-list {
+  margin: 0;
+  padding: 0 0 4px 22px;
+  font-size: 12px;
+  line-height: 1.8;
+  font-variant-numeric: tabular-nums;
+}
+/* 右上角「非洗练｜洗练」：原型是深色选中胶囊，比全局分段切换矮 */
+.sx-head .sim-mode {
+  padding: 3px;
+  background: var(--muted);
+  border: 0;
+}
+.sx-head .sim-mode-option {
+  min-height: 30px;
+  min-width: 56px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sx-head .sim-mode-option[data-selected] {
+  background: var(--foreground);
+  color: var(--background);
+}
 .sx-log {
   border: 1px solid var(--border);
   border-radius: 10px;

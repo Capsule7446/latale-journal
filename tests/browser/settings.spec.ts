@@ -513,6 +513,46 @@ test.describe("设置 · 试算只显示对应的外交", () => {
     ],
   };
 
+  test("试算页的妙药下拉与设置同一套合并项：数值在前，旧配置里的单个药映射到合并项", async ({ page }) => {
+    const tonic = (id: number, item: number, over: Partial<Bonus> = {}) =>
+      bonus({
+        id,
+        source: { kind: "item", item: ref(item), mergedEffectId: 13005701 },
+        appliesTo: "enchant",
+        addedPercent: "2",
+        exclusiveGroup: { status: "ok", value: "enchantTonic" },
+        ...over,
+      });
+    await mount(page, {
+      ...ranged,
+      successRateBonusSources: [
+        tonic(1, 40101901),
+        tonic(2, 40101902),
+        tonic(3, 40101903),
+        tonic(4, 40101904, { source: { kind: "item", item: ref(40101904), mergedEffectId: 13005703 }, addedPercent: "3" }),
+      ],
+    } as never);
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("journal-sim-settings-v1"))
+        localStorage.setItem(
+          "journal-sim-settings-v1",
+          JSON.stringify({ version: 2, bonuses: ["item:40101902"], diplomacy: { balt: 1, mary: 1 }, fashionValue: null, elyPerRmb: null }),
+        );
+    });
+    await page.goto(`/?item=${BATTLE}&tab=enchant&sub=sim&enchant-group=100`);
+    const select = page.getByTestId("bonus-enchantTonic");
+    await expect(select.locator("option")).toHaveCount(3); // 无、合并项、+3%
+    await expect(select.locator("option").nth(1)).toHaveText(/^\+2% 妙药类（.+、.+、.+）/);
+    await expect(select.locator("option").nth(2)).toHaveText(/^\+3% /);
+    await expect(select.locator("option").nth(2)).not.toContainText("妙药类");
+    await expect(select).toHaveValue("item:40101901"); // 旧配置里的第二种药 → 合并项
+    await expect(page.getByTestId("bonus-total")).toContainText("+2%");
+    await select.selectOption({ index: 2 });
+    await expect(page.getByTestId("bonus-total")).toContainText("+3%");
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("journal-sim-settings-v1")!).bonuses);
+    expect(stored).toEqual(["item:40101904"]);
+  });
+
   test("强化试算只有巴尔特，镶嵌试算只有玛丽；等级来自设置", async ({ page }) => {
     await mount(page, ranged as never);
     await page.goto("/?area=items");
@@ -530,9 +570,10 @@ test.describe("设置 · 试算只显示对应的外交", () => {
 
     await page.goto(`/?item=${BATTLE}&tab=enchant&sub=sim&enchant-group=100`);
     await expect(page.getByTestId("enchant-sim-page")).toBeVisible();
-    const enchant = page.getByTestId("sim-diplomacy");
-    await expect(enchant).toHaveText(/外交 · 玛丽 Lv2\s*—/);
-    await expect(enchant).not.toContainText("巴尔特");
+    const enchant = page.getByTestId("bonus-diplomacy");
+    await expect(enchant).toHaveAccessibleName("外交 · 玛丽");
+    await expect(enchant.getByRole("radio", { name: "Lv2" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("radiogroup", { name: /巴尔特/ })).toHaveCount(0);
   });
 });
 

@@ -6,6 +6,7 @@ import { SimField, SimSegmented, SimSelect } from "./SimParts";
 import {
   DIPLOMACY_LEVELS,
   bonusKey,
+  bonusOptions,
   chooseBonus,
   hundredths,
   listBonuses,
@@ -35,12 +36,13 @@ function groupOf(row: BonusRow): BonusGroupKey {
   return group === "enchantTonic" || group === "enchantElixir" ? group : "other";
 }
 
-export type BonusOption = { key: string; name: string; percent: number; row: BonusRow };
+/** 下拉里的一项：同一互斥组里同增益（合并效果与加成都相同）的道具合成一项，`keys` 是全部成员的键。 */
+export type SimBonusOption = { key: string; keys: string[]; name: string; percent: number; row: BonusRow };
 
 export interface BonusModel {
   rows: readonly BonusRow[];
   /** 当前场景可选的来源，按组分好；每组按加成从小到大、名称排序。 */
-  groups: Record<BonusGroupKey, BonusOption[]>;
+  groups: Record<BonusGroupKey, SimBonusOption[]>;
   total: BonusTotal;
 }
 
@@ -61,7 +63,8 @@ export function useBonusModel(scene: "forge" | "enchant", manifest: Manifest | u
   const titles = useRuleRowsByIds("titles", titleIds, titleIds.length ? manifest : undefined);
   const items = useRuleRowsByIds("publicItems", itemIds, itemIds.length ? manifest : undefined);
   const groups = useMemo(() => {
-    const out: Record<BonusGroupKey, BonusOption[]> = { title: [], enchantTonic: [], enchantElixir: [], other: [] };
+    const out: Record<BonusGroupKey, SimBonusOption[]> = { title: [], enchantTonic: [], enchantElixir: [], other: [] };
+    const named: Record<BonusGroupKey, { row: BonusRow; name: string }[]> = { title: [], enchantTonic: [], enchantElixir: [], other: [] };
     for (const row of listed) {
       const source = row.source;
       const name =
@@ -72,8 +75,23 @@ export function useBonusModel(scene: "forge" | "enchant", manifest: Manifest | u
           : source.kind === "item" && source.item.id !== null && items.status === "ready"
             ? items.value.get(source.item.id)?.name
             : undefined;
-      if (!name) continue;
-      out[groupOf(row)].push({ key: bonusKey(row), name, percent: (hundredths(row.addedPercent) ?? 0) / 100, row });
+      if (name) named[groupOf(row)].push({ row, name });
+    }
+    for (const group of Object.keys(named) as BonusGroupKey[]) {
+      const members = named[group];
+      const nameOf = (row: BonusRow) => members.find((entry) => entry.row === row)!.name;
+      // 称号与「其他」不合并；妙药、神药同增益的合成一项（与设置面板同一套 bonusOptions）。
+      const merged = group === "title" || group === "other" ? members.map((entry) => ({ key: bonusKey(entry.row), keys: [bonusKey(entry.row)], rows: [entry.row] })) : bonusOptions(members.map((entry) => entry.row));
+      for (const option of merged) {
+        const first = option.rows[0]!;
+        out[group].push({
+          key: option.key,
+          keys: option.keys,
+          name: option.rows.length > 1 ? `${GROUP_LABEL[group]}类（${option.rows.map(nameOf).join("、")}）` : nameOf(first),
+          percent: (hundredths(first.addedPercent) ?? 0) / 100,
+          row: first,
+        });
+      }
     }
     for (const list of Object.values(out)) list.sort((a, b) => a.percent - b.percent || a.name.localeCompare(b.name, "zh-Hans-CN"));
     return out;
@@ -90,8 +108,9 @@ export const bonusPoints = (model: BonusModel, other: number) => model.total.per
 function GroupSelect({ group, model }: { group: Exclude<BonusGroupKey, "other">; model: BonusModel }) {
   const { settings, store } = useSimSettings();
   const options = model.groups[group];
-  const keys = options.map((option) => option.key);
-  const chosen = keys.find((key) => settings.bonuses.includes(key)) ?? "";
+  const keys = options.flatMap((option) => option.keys);
+  const chosen = options.find((option) => option.keys.some((key) => settings.bonuses.includes(key)))?.key ?? "";
+  const valueFirst = group !== "title"; // 妙药、神药数值写在前面
   return (
     <SimField label={GROUP_LABEL[group]}>
       <SimSelect
@@ -101,7 +120,10 @@ function GroupSelect({ group, model }: { group: Exclude<BonusGroupKey, "other">;
         onChange={(next) => store.update((s) => chooseBonus(s, keys, next === "" ? null : next))}
         options={[
           { value: "", label: "无" },
-          ...options.map((option) => ({ value: option.key, label: `${option.name} ${percentLabel(option.percent)}` })),
+          ...options.map((option) => ({
+            value: option.key,
+            label: valueFirst ? `${percentLabel(option.percent)} ${option.name}` : `${option.name} ${percentLabel(option.percent)}`,
+          })),
         ]}
       />
     </SimField>
