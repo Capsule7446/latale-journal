@@ -1,5 +1,5 @@
-import { Check, ChevronDown, ChevronRight, Minus, Search, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowRight, Check, ChevronDown, ChevronRight, Minus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import {
   Button,
@@ -135,7 +135,7 @@ export function SearchBar({
         aria-label="搜索"
         disabled={disabled}
       >
-        <Search aria-hidden="true" />
+        <ArrowRight aria-hidden="true" />
       </button>
     </form>
   );
@@ -289,7 +289,7 @@ function CategoryTree({ tree, selected, open, select, setOpen }: CategoryProps) 
           aria-expanded={open.includes(node.key)}
           onPress={() => toggle(node.key)}
         >
-          <ChevronRight aria-hidden="true" />
+          <ChevronDown aria-hidden="true" />
         </Button>
       )}
     </div>
@@ -328,6 +328,14 @@ function CategoryTree({ tree, selected, open, select, setOpen }: CategoryProps) 
   );
 }
 
+/** 桌面默认展开的两层：装备栏 › 战斗物品；没有这两项时退回第一个背包的第一个类型。 */
+function defaultOpen(tree: CategoryNode[]): string[] {
+  const bag = tree.find((node) => node.key === "equipment") ?? tree[0];
+  const type =
+    bag?.children.find((node) => node.label === "战斗物品") ?? bag?.children[0];
+  return bag ? (type ? [bag.key, type.key] : [bag.key]) : [];
+}
+
 const STATE_OPTIONS = [
   ["any", "不限"],
   ["1", "可以"],
@@ -348,7 +356,12 @@ export function FilterPanel({
   const trails = useMemo(() => categoryTrails(tree), [tree]);
   const classes = useMemo(() => classOptions(items), [items]);
   const selected = activeCategories(items, params);
-  const open = values(params, "tree");
+  // 桌面默认展开「装备栏 › 战斗物品」；手机的折叠树默认全部收起。网址里有 tree 就照网址。
+  const open = params.has("tree")
+    ? values(params, "tree")
+    : narrow
+      ? []
+      : defaultOpen(tree);
   const job = classes.some((option) => option.key === params.get("job"))
     ? params.get("job")!
     : "";
@@ -375,8 +388,8 @@ export function FilterPanel({
             <ul className="chip-list" aria-label="已选分类">
               {selected.map((key) => {
                 const trail = trails.get(key) ?? [key];
-                // 标签不写背包；背包本身被选中时写背包名。
-                const text = (trail.length > 1 ? trail.slice(1) : trail).join(" › ");
+                // 标签只写末级名：「雨伞」，不写上面几层。
+                const text = trail[trail.length - 1];
                 return (
                   <li key={key}>
                     <Button
@@ -406,17 +419,23 @@ export function FilterPanel({
             </span>
             <div className="range-inputs" role="group" aria-labelledby={`range-${key}`}>
               {(["min", "max"] as const).map((end) => (
-                <TextField
-                  key={end}
-                  className="range-input"
-                  aria-label={`${label}${end === "min" ? "最低" : "最高"}`}
-                  inputMode={key === "lii" ? "decimal" : "numeric"}
-                  isInvalid={!!errors[key]}
-                  value={params.get(`${key}${end}`) || ""}
-                  onChange={(value) => filter({ [`${key}${end}`]: value })}
-                >
-                  <Input placeholder={end === "min" ? "最低" : "最高"} />
-                </TextField>
+                <Fragment key={end}>
+                  {end === "max" && (
+                    <span className="range-dash" aria-hidden="true">
+                      –
+                    </span>
+                  )}
+                  <TextField
+                    className="range-input"
+                    aria-label={`${label}${end === "min" ? "最低" : "最高"}`}
+                    inputMode={key === "lii" ? "decimal" : "numeric"}
+                    isInvalid={!!errors[key]}
+                    value={params.get(`${key}${end}`) || ""}
+                    onChange={(value) => filter({ [`${key}${end}`]: value })}
+                  >
+                    <Input placeholder={end === "min" ? "最低" : "最高"} />
+                  </TextField>
+                </Fragment>
               ))}
             </div>
             {errors[key] && (
@@ -439,12 +458,17 @@ export function FilterPanel({
           <Label className="fp-label">职业</Label>
           <Button className="select-trigger">
             <SelectValue />
-            <ChevronDown aria-hidden="true" />
+            <ChevronDown aria-hidden="true" className="select-arrow" />
           </Button>
-          <Popover className="select-popover">
+          <Popover className="select-popover" placement="bottom start" shouldFlip={false}>
             <ListBox className="select-list">
-              <ListBoxItem id="any" className="select-item" textValue="不限">
-                不限
+              <ListBoxItem id="any" className="select-item" textValue="不限职业">
+                {({ isSelected }) => (
+                  <>
+                    不限职业
+                    {isSelected && <Check aria-hidden="true" className="select-check" />}
+                  </>
+                )}
               </ListBoxItem>
               {classes.map((option) => (
                 <ListBoxItem
@@ -453,7 +477,12 @@ export function FilterPanel({
                   className="select-item"
                   textValue={option.label}
                 >
-                  {option.label}
+                  {({ isSelected }) => (
+                    <>
+                      {option.label}
+                      {isSelected && <Check aria-hidden="true" className="select-check" />}
+                    </>
+                  )}
                 </ListBoxItem>
               ))}
             </ListBox>
@@ -499,10 +528,10 @@ export function FilterPanel({
         </Tick>
         <Button
           className="filter-reset"
-          isDisabled={filterCount(items, params) === 0}
-          onPress={() =>
-            filter(Object.fromEntries(filterKeys.map((key) => [key, null])))
-          }
+          onPress={() => {
+            if (filterCount(items, params) === 0) return;
+            filter(Object.fromEntries(filterKeys.map((key) => [key, null])));
+          }}
         >
           重置筛选
         </Button>

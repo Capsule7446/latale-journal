@@ -63,6 +63,9 @@ import type { Density, Theme } from "./local-config.ts";
 
 export type SettingsTab = "local" | "data-version";
 
+/** 「检查资料更新」：由外壳从道具资料的读取状态传进来。 */
+export type UpdateCheck = { loading: boolean; check: () => void };
+
 const DASH = "—";
 
 /**
@@ -76,12 +79,14 @@ export function Settings({
   onTabChange,
   onClose,
   release,
+  updateCheck,
 }: {
   open: boolean;
   tab: SettingsTab;
   onTabChange: (tab: SettingsTab) => void;
   onClose: () => void;
   release: ItemsRelease | undefined;
+  updateCheck?: UpdateCheck;
 }) {
   return (
     <ModalOverlay
@@ -115,7 +120,7 @@ export function Settings({
               <LocalConfig release={release} />
             </TabPanel>
             <TabPanel id="data-version" className="settings-panel">
-              <DataVersion release={release} />
+              <DataVersion release={release} updateCheck={updateCheck} />
             </TabPanel>
           </Tabs>
         </Dialog>
@@ -516,7 +521,13 @@ function ConfigActions() {
 
 type Loaded<T> = { status: "ready"; value: T } | { status: "pending" } | { status: "error" };
 
-function DataVersion({ release }: { release: ItemsRelease | undefined }) {
+function DataVersion({
+  release,
+  updateCheck,
+}: {
+  release: ItemsRelease | undefined;
+  updateCheck?: UpdateCheck;
+}) {
   const manifest = release?.manifest;
   const rules = useRuleQuery<RuleManifest>(manifest, "settings\nmanifest", async (source) => (await source.reader()).manifest);
   const quests = useQuestsQuery("settings\nmanifest", async (source) => (await source.reader()).manifest);
@@ -603,6 +614,17 @@ function DataVersion({ release }: { release: ItemsRelease | undefined }) {
           </tfoot>
         </table>
       </Section>
+      {updateCheck && (
+        <div className="set-actions">
+          <Button
+            className="button"
+            isDisabled={updateCheck.loading}
+            onPress={updateCheck.check}
+          >
+            检查资料更新
+          </Button>
+        </div>
+      )}
     </>
   );
 }

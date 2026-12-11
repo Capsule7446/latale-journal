@@ -18,7 +18,7 @@ import { iconsNoticeText } from "../icons/icon-text";
 import { useIconsNotice } from "../icons/use-icons";
 import { ShellContext } from "./shell-context";
 import { Settings } from "./Settings";
-import type { SettingsTab } from "./Settings";
+import type { SettingsTab, UpdateCheck } from "./Settings";
 import { useApplyAppearance } from "./local-config.ts";
 import { useFeatureCounts } from "./use-feature-counts";
 import type { FeatureCounts } from "./use-feature-counts";
@@ -38,11 +38,13 @@ export function Shell({
   params,
   update,
   items,
+  updateCheck,
   children,
 }: {
   params: URLSearchParams;
   update: Update;
   items: ItemsRelease | undefined;
+  updateCheck?: UpdateCheck;
   children: ReactNode;
 }) {
   const area = resolveArea(params);
@@ -247,6 +249,7 @@ export function Shell({
           onTabChange={setSettingsTab}
           onClose={closeSettings}
           release={items}
+          updateCheck={updateCheck}
         />
       </ShellContext.Provider>
     </RouterProvider>
