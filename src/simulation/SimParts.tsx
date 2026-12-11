@@ -271,7 +271,7 @@ export function KpiRow({ title, items, testId }: { title?: string; items: readon
   return (
     <div className="sx-block" data-testid={testId}>
       {title && <h5 className="sx-block-title">{title}</h5>}
-      <div className="sx-kpis" style={{ gridTemplateColumns: `repeat(${Math.min(items.length, 5)}, minmax(0, 1fr))` }}>
+      <div className="sx-kpis" style={{ gridTemplateColumns: `repeat(${Math.min(items.length, 6)}, minmax(0, 1fr))` }}>
         {items.map((item) => (
           <div key={item.label} className="sx-kpi" data-testid={item.testId}>
             <strong>{item.value}</strong>

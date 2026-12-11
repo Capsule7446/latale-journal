@@ -73,122 +73,131 @@ test.describe("镶嵌（结构测试行）", () => {
     await expect(page.getByTestId("enchant-sim-page")).toBeVisible();
   });
 
-  test("试算：右上角「非洗练／洗练」，洗练置灰；补石置灰写「—」；失败后果不写证据等级", async ({ page }) => {
+  test("试算页：标题「词条 · 试算」、右上角非洗练|洗练、四个编号卡片；补石置灰写 —；没有说明句与证据等级", async ({ page }) => {
     await mountForge(page, rules);
     await open(page, SIM);
+    const sim = page.getByTestId("enchant-sim-page");
+    await expect(sim.getByRole("heading", { name: "<镶嵌词条占位> · 试算" })).toBeVisible();
     const mode = page.getByTestId("sim-mode");
     await expect(mode.getByRole("radio", { name: "非洗练" })).toBeChecked();
     await expect(mode.getByRole("radio", { name: "洗练", exact: true })).toBeDisabled();
-    await expect(page.getByTestId("stone-fill").getByRole("checkbox")).toBeDisabled();
-    await expect(page.getByTestId("stone-fill")).toContainText("—");
-    const form = page.getByRole("form", { name: "镶嵌试算" });
-    await expect(form.getByLabel(/装备损坏，本次结束/)).toBeChecked();
-    for (const word of ["未证", "黑月", "不是服内概率", "资料未接入", "按配置率"]) {
-      await expect(page.getByTestId("enchant-sim-page")).not.toContainText(word);
+    for (const [id, title] of [
+      ["enchant-levels", "词条与等级"],
+      ["enchant-rate", "成功率"],
+      ["enchant-failure", "失败后果与 RP"],
+      ["sim-rounds", "计算次数"],
+    ] as const) {
+      await expect(page.getByTestId(id)).toContainText(title);
+    }
+    // 默认：起点 Lv.0、目标最高级、耐久度 250、人品爆发 20%、失败后果为道具损坏、计算次数 100
+    await expect(page.getByTestId("enchant-start")).toHaveValue("0");
+    await expect(page.getByTestId("enchant-target")).toHaveValue("2");
+    await expect(page.getByTestId("enchant-durability")).toHaveValue("250");
+    await expect(page.getByTestId("enchant-burst")).toHaveValue("20");
+    await expect(page.getByRole("radio", { name: /道具损坏/ })).toBeChecked();
+    await expect(page.getByTestId("sim-rounds").getByRole("radio", { name: "100 次" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("switch", { name: "用镶嵌晶石补到 100%" })).toBeDisabled();
+    for (const word of ["未证", "黑月", "不是服内概率", "资料未接入", "按配置率", "方案一", "方案二", "人民币兑", "清空本机设置", "历史"]) {
+      await expect(sim).not.toContainText(word);
     }
     // 外交只显示玛丽
-    await expect(page.getByTestId("sim-diplomacy")).toContainText("外交 · 玛丽");
-    await expect(page.getByTestId("sim-diplomacy")).not.toContainText("巴尔特");
+    await expect(page.getByTestId("bonus-diplomacy")).toContainText("Lv2");
+    await expect(sim).toContainText("外交 · 玛丽");
+    await expect(sim).not.toContainText("巴尔特");
+    // 没算之前没有结果区
+    await expect(page.getByTestId("enchant-sim-result")).toHaveCount(0);
   });
 
-  test("试算：规则 782 二选一只扣所选方案；理论平均；操作日志默认收起；折合人民币未定价写「—」", async ({ page }) => {
+  test("试算：逐级规则、耐久度决定成功率、无视耐久度取上限；二选一的材料只取一个槽；日志与总值", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const transport = await mountForge(page, rules);
     await open(page, SIM);
-    const form = page.getByRole("form", { name: "镶嵌试算" });
-    // 起点含 Lv.0 · 未镶嵌；默认 Lv.0→1，规则 781 的区间 5～95 默认取下限 5%
-    await expect(form.getByLabel("初始等级").locator("option")).toHaveText(["Lv.0 · 未镶嵌", "Lv.1"]);
-    await expect(page.locator('tr[data-stage="1"]')).toContainText("5%");
-    await expect(page.locator('tr[data-stage="1"]')).toContainText("5～95%");
-    await expect(page.getByTestId("scheme-choice")).toHaveCount(0);
-    await form.getByLabel("成功率取值").selectOption("max");
-    await expect(page.locator('tr[data-stage="1"]')).toContainText("95%");
-    await form.getByLabel("成功率取值").selectOption("min");
-
-    // Lv.1 → Lv.2（规则 782）：二选一，2,500 Ely、95%
-    await form.getByLabel("初始等级").selectOption("1");
-    await expect(form.getByLabel("目标等级").locator("option")).toHaveText(["Lv.2"]);
-    const scheme = page.getByTestId("scheme-choice");
-    await expect(scheme).toContainText("方案一");
-    await expect(scheme).toContainText("方案二");
-    await expect(page.locator('tr[data-stage="2"]')).toContainText("95%");
-    await expect(page.locator('tr[data-stage="2"]')).toContainText("2,500");
-    await expect(page.locator('tr[data-stage="2"] .quantity')).toHaveText("× 1");
-
-    // 失败后果默认装备损坏：没有「走到终点」的平均，写「—」；改成留在原级重试后 = 1 / 0.95
-    await expect(page.getByTestId("sim-theory-attempts")).toHaveText("—");
-    await form.getByLabel(/失败不损失，留在原级重试/).check();
-    await expect(page.getByTestId("sim-theory-attempts")).toHaveText("1.05 次");
-    await form.getByLabel(/装备损坏，本次结束/).check();
-
-    // 方案二：只扣第二槽（一次尝试，成败都扣，所以用量是确定的）
-    await scheme.getByLabel("方案二").check();
-    await expect(page.locator('tr[data-stage="2"] .quantity')).toHaveText("× 2");
-    await form.getByRole("button", { name: "模拟一次" }).click();
+    await page.getByTestId("sim-rounds").getByRole("radio", { name: "10 次" }).click();
+    await page.getByRole("button", { name: "开始计算" }).click();
     const result = page.getByTestId("enchant-sim-result");
-    await expect(page.getByTestId("sim-attempts")).toHaveText("1");
-    await expect(page.getByTestId("sim-ely")).toHaveText("2,500");
-    const materials = page.getByTestId("sim-materials");
-    await expect(materials.locator(".material-row")).toHaveCount(1);
-    await expect(materials.locator('[data-item-ref="180190130"]')).toHaveCount(1);
-    await expect(materials.locator(".quantity")).toHaveText("× 2");
-    await expect(page.getByTestId("sim-total")).toHaveText("—");
-    await expect(page.getByTestId("sim-rmb")).toHaveText("—");
-    // 操作日志：收起，展开有 Lv.1 → Lv.2 一行
+    await expect(page.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("sim-caption")).toContainText("非洗练 · 普通 · <镶嵌词条占位> · Lv.0 → Lv.2 · 10 轮");
+    // Lv.0→1 配置区间 5～95%（耐久度 250 时取上限）；Lv.1→2 固定 95%
+    await result.getByTestId("sim-rules").locator("summary").click();
+    await expect(result.locator('tr[data-stage="1"]')).toContainText("5～95%");
+    await expect(result.locator('tr[data-stage="2"]')).toContainText("95%");
+    await expect(result.locator('tr[data-stage="2"]')).toContainText("2,500");
+    // 二选一的槽只取一个（界面不再让人选方案）
+    await expect(result.locator('tr[data-stage="2"] .material-row')).toHaveCount(1);
+    await expect(page.getByTestId("sim-averages")).toContainText("95%");
+    // 耐久度压到 50：第 1 级成功率 50%，每级成功率写区间
+    await page.getByTestId("enchant-durability").fill("50");
+    expect(params(page).get("enchant-dur")).toBe("50");
+    await expect(page.getByTestId("enchant-sim-result")).toHaveCount(0); // 设置变了，旧结果不留
+    await page.getByRole("button", { name: "开始计算" }).click();
+    await expect(page.getByTestId("sim-averages")).toContainText("50～95%", { timeout: 20_000 });
+    // 无视耐久度：回到上限
+    await page.locator("label.sx-toggle", { hasText: "无视耐久度" }).click();
+    expect(params(page).get("enchant-ign")).toBe("1");
+    await page.getByRole("button", { name: "开始计算" }).click();
+    await expect(page.getByTestId("sim-averages")).toContainText("95%", { timeout: 20_000 });
+    await expect(page.getByTestId("sim-averages")).not.toContainText("50～95%");
+    // 结果各行：总值未定价写 —；日志默认收起，展开有 Lv.0 → Lv.1 一行
+    const table = page.getByTestId("sim-material-table");
+    await expect(table.locator('[data-row="ely"]')).toBeVisible();
+    await expect(table.locator('[data-row="total"]')).toContainText("—");
     const log = page.getByTestId("sim-log");
     await expect(log).not.toHaveAttribute("open", "");
     await log.locator("summary").click();
-    await expect(log.locator("li")).toHaveCount(1);
-    await expect(log.locator("li")).toContainText("Lv.1 → Lv.2 · 操作 1 次");
-
-    // 方案一：只扣第一槽；改设置后旧结果清掉，不留过期结论
-    await scheme.getByLabel("方案一").check();
-    await expect(result).toHaveCount(0);
-    await form.getByRole("button", { name: "模拟一次" }).click();
-    await expect(page.getByTestId("sim-materials").locator('[data-item-ref="180190113"]')).toHaveCount(1);
-    await expect(page.getByTestId("sim-materials").locator('[data-item-ref="180190130"]')).toHaveCount(0);
+    await expect(log.locator("li").first()).toContainText("Lv.0 → Lv.1");
     expect(errors).toEqual([]);
     expect(transport.apiCalls).toEqual([]);
   });
 
-  test("试算：材料表当场填单价（不存）、加成、多轮统计；开始计算；键盘提交；窄屏不横向溢出", async ({ page }) => {
+  test("试算：三种失败后果；成功率 100% 时每轮一次直达；其他加成计入", async ({ page }) => {
     await mountForge(page, rules);
-    await page.setViewportSize({ width: 375, height: 812 });
-    await open(page, SIM);
-    const form = page.getByRole("form", { name: "镶嵌试算" });
-    await form.getByLabel("初始等级").selectOption("1");
-    await form.getByLabel("初始数值").fill("10");
-    await form.getByLabel("目标数值").fill("13");
+    await open(page, `${SIM}&enchant-start=1&enchant-sval=10`);
+    const failure = page.getByTestId("enchant-failure");
+    await expect(failure.getByRole("radio")).toHaveCount(3);
+    await expect(failure.getByRole("radio", { name: "道具损坏，从 Lv1 重来" })).toBeChecked();
+    await failure.getByRole("radio", { name: "只扣材料与 Ely" }).check();
+    expect(params(page).get("enchant-fail")).toBe("stay");
+    await failure.getByRole("radio", { name: "降 1 级" }).check();
+    expect(params(page).get("enchant-fail")).toBe("down");
+    await failure.getByRole("radio", { name: /道具损坏/ }).check();
+    expect(params(page).get("enchant-fail")).toBeNull();
 
-    // 设置：勾选加成；单价在材料表里填，设置里没有单价区块
-    await page.getByRole("checkbox", { name: /称号 720/ }).check();
-    await expect(page.getByTestId("sim-bonus")).toContainText("+5%");
-    await expect(page.getByText("材料单价（Ely）")).toHaveCount(0);
-    await page.locator('.sim-material-table input[data-material="180190113"]').fill("100");
-    await form.getByLabel("轮数", { exact: true }).selectOption("1000");
+    // 95% + 其他 5% = 100%：每轮一次必成功
+    await page.getByLabel("其他（%）").fill("5");
+    await expect(page.getByTestId("bonus-total")).toContainText("+5%");
+    await page.getByTestId("enchant-burst").fill("0");
+    await page.getByTestId("sim-rounds").getByRole("radio", { name: "10 次" }).click();
+    await page.getByRole("button", { name: "开始计算" }).click();
+    await expect(page.getByTestId("sim-direct")).toContainText("100%", { timeout: 20_000 });
+    await expect(page.getByTestId("sim-averages")).toContainText("1 次");
+    await expect(page.getByTestId("sim-averages")).toContainText("0 次");
+  });
 
-    // 键盘：焦点在按钮上按 Enter 提交
-    await form.getByRole("button", { name: "开始计算" }).focus();
-    await page.keyboard.press("Enter");
-    const result = page.getByTestId("enchant-sim-result");
-    await expect(result).toHaveAttribute("data-rounds", "1000");
-    await expect(page.getByTestId("sim-status-counts")).toContainText("共 1,000 轮");
-    await expect(result.locator('[data-row="attempts"]')).toBeVisible();
-    // 95% + 5% 加成 = 100%：每轮 1 次必成功、全部完成；数值 10 + 3 = 13 必达标
-    await expect(page.getByTestId("sim-status-counts")).toContainText("完成 1,000、装备损坏 0");
-    await expect(page.getByTestId("sim-target")).toContainText("1,000 ／ 1,000");
-    // 材料（方案一默认是 180190113）已定价；总值按 Ely + 单价给出
-    await expect(result.locator('[data-row="total"]')).toContainText("2,600");
+  test("试算：材料表当场填单价（不存）算总值；手机宽度不横向溢出；刷新后单价清空、选择还在", async ({ page }) => {
+    await mountForge(page, rules);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, `${SIM}&enchant-start=1&enchant-sval=10`);
+    await page.getByLabel("其他（%）").fill("5");
+    await page.getByTestId("enchant-burst").fill("0");
+    await page.getByTestId("sim-rounds").getByRole("radio", { name: "10 次" }).click();
+    await page.getByRole("button", { name: "开始计算" }).click();
+    const table = page.getByTestId("sim-material-table");
+    await expect(table).toBeVisible({ timeout: 20_000 });
+    await page.locator('[data-testid="sim-material-table"] input[data-material="180190113"]').fill("100");
+    // 100% 成功：每轮 1 个材料 × 100 + 2,500 Ely = 2,600
+    await expect(table.locator('[data-row="total"]')).toContainText("2,600");
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(1);
-
-    // 单价不保存：刷新后材料表里是空的
     await page.reload();
-    await expect(form.getByLabel("初始等级")).toBeVisible();
-    await expect(page.locator('.sim-material-table input[data-material="180190113"]')).toHaveValue("");
+    await expect(page.getByTestId("enchant-levels")).toBeVisible();
+    expect(params(page).get("enchant-start")).toBe("1");
+    await page.getByRole("button", { name: "开始计算" }).click();
+    await expect(page.locator('[data-testid="sim-material-table"] input[data-material="180190113"]')).toHaveValue("", {
+      timeout: 20_000,
+    });
   });
 
   test("原文拒绝的装备只显示限制，不出属性行和拼图重置", async ({ page }) => {
@@ -202,8 +211,8 @@ test.describe("镶嵌（结构测试行）", () => {
     await expect(panel(page)).toContainText("<原文占位>");
     await expect(page.getByTestId("enchant-rows")).toHaveCount(0);
     await expect(page.locator("[data-eligibility]")).toHaveCount(0);
-    await expect(page.getByRole("form", { name: "镶嵌试算" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /模拟(一次|多次)|开始计算/ })).toHaveCount(0);
+    await expect(page.getByTestId("enchant-sim-page")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /开始计算/ })).toHaveCount(0);
   });
 });
 
@@ -219,9 +228,9 @@ test.describe("截图", () => {
       await expect(page.getByTestId("enchant-rows")).toBeVisible();
       await page.screenshot({ path: `${dir}/${label}-1-enchant.png`, fullPage: true });
       await open(page, SIM);
-      await page.getByRole("form", { name: "镶嵌试算" }).getByLabel("初始等级").selectOption("1");
-      await page.getByRole("button", { name: "模拟一次" }).click();
-      await expect(page.getByTestId("enchant-sim-result")).toBeVisible();
+      await page.getByTestId("sim-rounds").getByRole("radio", { name: "10 次" }).click();
+      await page.getByRole("button", { name: "开始计算" }).click();
+      await expect(page.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });
       await page.getByTestId("sim-log").locator("summary").click();
       await page.screenshot({ path: `${dir}/${label}-2-enchant-sim.png`, fullPage: true });
     });

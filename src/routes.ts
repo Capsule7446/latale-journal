@@ -137,6 +137,10 @@ export const ENCHANT_PARAMS = {
   /** 初始数值、目标数值（可不填；填了才有数值判断）。 */
   startValue: "enchant-sval",
   targetValue: "enchant-tval",
+  /** 强化耐久度、无视耐久度、人品爆发概率（%）。 */
+  durability: "enchant-dur",
+  ignoreDurability: "enchant-ign",
+  burst: "enchant-burst",
 } as const;
 /** 觉醒标签的选择：阶段、目标词条、目标数值。 */
 export const AWAKEN_PARAMS = {

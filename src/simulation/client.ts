@@ -5,10 +5,11 @@
  * 协议与计算在 `worker.ts`，这里只管开关和转发，不含任何模拟规则。
  */
 
+import type { EnchantStats } from "./enchant.ts";
 import type { SeriesStats } from "./stats.ts";
-import type { AwakeningRunRequest, RunRequest, WorkerResponse } from "./worker.ts";
+import type { AwakeningRunRequest, EnchantRunRequest, RunRequest, WorkerResponse } from "./worker.ts";
 
-export type Progress = (done: number, total: number, partial?: SeriesStats) => void;
+export type Progress<P = SeriesStats> = (done: number, total: number, partial?: P) => void;
 
 export interface RunHandle<T> {
   /** 跑完或被停止得到结果；被取消得到 `null`；出错则 reject。 */
@@ -36,10 +37,10 @@ export const defaultWorkerFactory: WorkerFactory = () =>
 
 export const workerSupported = () => typeof Worker !== "undefined";
 
-function launch<T extends WorkerResponse>(
-  request: Omit<RunRequest | AwakeningRunRequest, "id">,
+function launch<T extends WorkerResponse, P = SeriesStats>(
+  request: Omit<RunRequest | AwakeningRunRequest | EnchantRunRequest, "id">,
   doneType: T["type"],
-  onProgress: Progress | undefined,
+  onProgress: Progress<P> | undefined,
   factory: WorkerFactory,
 ): RunHandle<T> {
   let worker: WorkerLike | null = null;
@@ -63,7 +64,8 @@ function launch<T extends WorkerResponse>(
   worker.onmessage = (event) => {
     const message = event.data;
     if (message.id !== id) return;
-    if (message.type === "progress") onProgress?.(message.done, message.total, message.partial);
+    if (message.type === "progress")
+      onProgress?.(message.done, message.total, (message.partial ?? message.partialEnchant) as P | undefined);
     else if (message.type === doneType) {
       finish();
       settle(message as T);
@@ -100,6 +102,16 @@ export function runEngineInWorker(
   factory: WorkerFactory = defaultWorkerFactory,
 ): RunHandle<EngineDone> {
   return launch<EngineDone>({ type: "run", ...request }, "done", onProgress, factory);
+}
+
+type EnchantDone = Extract<WorkerResponse, { type: "done-enchant" }>;
+
+export function runEnchantInWorker(
+  request: Omit<EnchantRunRequest, "id" | "type">,
+  onProgress?: Progress<EnchantStats>,
+  factory: WorkerFactory = defaultWorkerFactory,
+): RunHandle<EnchantDone> {
+  return launch<EnchantDone, EnchantStats>({ type: "run-enchant", ...request }, "done-enchant", onProgress, factory);
 }
 
 export function runAwakeningInWorker(
