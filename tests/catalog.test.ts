@@ -8,6 +8,7 @@ import {
   classOptions,
   filterCount,
   filterItems,
+  PAGE_SIZES,
   pageState,
   pageWindow,
   placementKeys,
@@ -669,4 +670,15 @@ test("the category path starts at the item type, skips unnamed layers and never 
   assert.equal(path("1044408"), "消耗");
   assert.equal(path("1986300"), "怪物图鉴");
   for (const item of items) assert.ok(!categoryPath(item).includes("装备栏"));
+});
+
+test("道具图鉴每页条数：默认 24，可选 24／48／96，旧链接的 10／20／40 按 24 处理", () => {
+  assert.deepEqual(PAGE_SIZES, [24, 48, 96]);
+  const sizeOf = (query: string) => pageState(new URLSearchParams(query), 500, "", PAGE_SIZES);
+  assert.equal(sizeOf("").size, 24);
+  for (const old of [10, 20, 40]) assert.equal(sizeOf(`size=${old}`).size, 24);
+  assert.equal(sizeOf("size=48").size, 48);
+  assert.equal(sizeOf("size=96").size, 96);
+  const second = sizeOf("page=2&size=10");
+  assert.deepEqual([second.page, second.pages, second.start], [2, 21, 24]);
 });

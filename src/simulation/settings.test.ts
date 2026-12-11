@@ -3,13 +3,16 @@ import assert from "node:assert/strict";
 import {
   SETTINGS_STORAGE_KEY,
   bonusKey,
+  bonusOptions,
   chooseBonus,
+  chosenOption,
   createSettingsStore,
   elyToRmb,
   emptySettings,
   hundredths,
   isPriced,
   listBonuses,
+  mergeKey,
   parsePriceInput,
   priceTable,
   readSettings,
@@ -116,6 +119,84 @@ test("加成超过 100% 由引擎按 100% 算", () => {
   const total = totalBonus([big, big2], "forge", [bonusKey(big), bonusKey(big2)]);
   assert.equal(total.fraction, 1.2);
   assert.equal(effectiveChance(0.5, total.fraction), 1);
+});
+
+// 三种 +2% 妙药：同一个互斥组、同一个合并效果 13005701、同样 2%；神药是另一个效果，不合并。
+const tonic = (id: number, item: number, over: Partial<BonusRow> = {}) =>
+  row({
+    id,
+    source: { kind: "item", item: { id: item, state: "resolved" }, mergedEffectId: 13005701 },
+    appliesTo: "enchant",
+    addedPercent: "2",
+    exclusiveGroup: { status: "ok", value: "enchantTonic" },
+    ...over,
+  });
+const tonicA = tonic(31, 170171201);
+const tonicB = tonic(32, 170171204);
+const tonicC = tonic(33, 170171251);
+const tonicBig = tonic(34, 170171207, {
+  source: { kind: "item", item: { id: 170171207, state: "resolved" }, mergedEffectId: 13005703 },
+  addedPercent: "3",
+});
+const elixir = tonic(35, 170171328, {
+  source: { kind: "item", item: { id: 170171328, state: "resolved" }, mergedEffectId: 13005701 },
+  addedPercent: "2",
+  exclusiveGroup: { status: "ok", value: "enchantElixir" },
+});
+
+test("合并：同互斥组里合并效果和加成都相同的来源合成一项，按资料规则而不是名称", () => {
+  const options = bonusOptions([tonicA, tonicB, tonicC, tonicBig]);
+  assert.deepEqual(
+    options.map((o) => [o.key, o.keys]),
+    [
+      ["item:170171201", ["item:170171201", "item:170171204", "item:170171251"]],
+      ["item:170171207", ["item:170171207"]],
+    ],
+  );
+  assert.deepEqual(options[0].rows.map((r) => r.id), [31, 32, 33]);
+  // 加成不同、效果不同、没有互斥组、没有合并效果、不是道具来源：都不合并
+  assert.equal(mergeKey(tonic(40, 1, { addedPercent: "3" })), "enchantTonic|13005701|300");
+  assert.notEqual(mergeKey(tonicA), mergeKey(tonic(41, 1, { addedPercent: "3" })));
+  assert.notEqual(mergeKey(tonicA), mergeKey(elixir)); // 同效果同加成，但不在同一互斥组
+  assert.equal(mergeKey(tonic(42, 1, { exclusiveGroup: { status: "unknown", value: null } })), null);
+  assert.equal(mergeKey(itemEnchant), null);
+  assert.equal(mergeKey(title720), null);
+  assert.equal(bonusOptions([tonic(43, 1, { exclusiveGroup: { status: "unknown", value: null } }), tonic(44, 2, { exclusiveGroup: { status: "unknown", value: null } })]).length, 2);
+});
+
+test("合并项：选中只存一个键、合计只算一次；组里别的键一并取消", () => {
+  const group = [tonicA, tonicB, tonicC, tonicBig];
+  const options = bonusOptions(group);
+  const keys = options.flatMap((o) => o.keys);
+  let s = chooseBonus(emptySettings(), keys, options[0].key);
+  assert.deepEqual(s.bonuses, ["item:170171201"]);
+  assert.equal(totalBonus(group, "enchant", s.bonuses).percentagePoints, 2);
+  s = chooseBonus(s, keys, options[1].key); // 换成 +3% 的：合并项被取代
+  assert.deepEqual(s.bonuses, ["item:170171207"]);
+  assert.equal(totalBonus(group, "enchant", s.bonuses).percentagePoints, 3);
+  s = chooseBonus(s, keys, null);
+  assert.deepEqual(s.bonuses, []);
+});
+
+test("旧本机配置里选的单个药要映射到合并项：选中、可换、合计只算一次", () => {
+  const group = [tonicA, tonicB, tonicC, tonicBig];
+  const options = bonusOptions(group);
+  const keys = options.flatMap((o) => o.keys);
+  for (const old of ["item:170171201", "item:170171204", "item:170171251"]) {
+    const stored = readSettings(memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ ...emptySettings(), bonuses: [old] }) }));
+    assert.equal(chosenOption(options, stored.bonuses)?.key, "item:170171201", old);
+    assert.equal(totalBonus(group, "enchant", stored.bonuses).percentagePoints, 2, old);
+    // 在设置里改选别的：旧键被清掉
+    assert.deepEqual(chooseBonus(stored, keys, "item:170171207").bonuses, ["item:170171207"]);
+    assert.deepEqual(chooseBonus(stored, keys, null).bonuses, []);
+  }
+  // 导入文件里同时带了几个成员：只算一次
+  const several = ["item:170171201", "item:170171204", "item:170171251"];
+  const total = totalBonus(group, "enchant", several);
+  assert.equal(total.percentagePoints, 2);
+  assert.deepEqual(total.applied, ["item:170171201"]);
+  assert.equal(chosenOption(options, []), undefined);
+  assert.equal(chosenOption(options, ["title:720"]), undefined);
 });
 
 test("勾选切换：重复勾选不重复，取消移除", () => {
