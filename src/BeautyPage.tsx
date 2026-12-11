@@ -87,6 +87,7 @@ function ObtainTab({
   renewal: Map<number, number> | undefined;
 }) {
   return (
+    <section className="modal-card">
     <table className="fashion-table">
       <thead>
         <tr>
@@ -119,6 +120,7 @@ function ObtainTab({
         ))}
       </tbody>
     </table>
+    </section>
   );
 }
 
@@ -127,7 +129,7 @@ function DyeTab({ style }: { style: BeautyStyle }) {
   const rows = dyeRows(style);
   const weighted = rows.every((row) => row.chance);
   return (
-    <>
+    <section className="modal-card">
       <h3 className="fashion-section fashion-dye-title">
         <b>染色</b> <small>{style.colors.length} 色</small>
       </h3>
@@ -150,7 +152,7 @@ function DyeTab({ style }: { style: BeautyStyle }) {
           ))}
         </tbody>
       </table>
-    </>
+    </section>
   );
 }
 
