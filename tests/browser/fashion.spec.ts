@@ -41,7 +41,7 @@ async function mount(page: Page, rules: RulesPackage) {
   return transport;
 }
 
-const heading = (page: Page) => page.locator(".results-heading h2");
+const heading = (page: Page) => page.locator("p.items-count");
 const dialog = (page: Page) => page.getByRole("dialog");
 const search = (page: Page) => page.getByRole("textbox", { name: "搜索名称" });
 const cardIds = (page: Page) =>
@@ -123,7 +123,9 @@ test.describe("装扮六类", () => {
   test("伤害数字与脚底特效：只按名字搜；卡片只有图和名称", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=damage");
-    await expect(page.getByRole("radiogroup")).toHaveCount(0);
+    // 筛选没有单选组（分页条的「每页」除外）
+    const filterGroups = page.getByRole("radiogroup").filter({ hasNotText: "每页" });
+    await expect(filterGroups).toHaveCount(0);
     await expect(page.getByRole("toolbar")).toHaveCount(0);
     await expect(page.locator(".fashion-card-caption")).toHaveCount(0);
     await search(page).fill("黑月公主");
@@ -134,10 +136,10 @@ test.describe("装扮六类", () => {
     await page.goto("/?area=footEffect");
     await expect(heading(page)).toHaveText("共 20 款");
     await expect(page.locator(".fashion-card").first()).toBeVisible();
-    await expect(page.getByRole("radiogroup")).toHaveCount(0);
+    await expect(filterGroups).toHaveCount(0);
   });
 
-  test("伤害数字·黑月公主：展示、获取方式（激活道具＋兑换写全：NPC｜地图｜坐标｜消耗）", async ({ page }) => {
+  test("伤害数字·黑月公主：展示、获取方式（激活块＋兑换写全：NPC｜地图｜坐标｜材料）", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=damage");
     await search(page).fill("黑月公主");
@@ -147,22 +149,27 @@ test.describe("装扮六类", () => {
     await expect(box.locator(".fashion-kicker")).toHaveText("伤害数字 #100090");
     await expect(box.getByRole("heading", { name: "黑月公主" })).toBeVisible();
     await expect(box.getByRole("tab")).toHaveText(["展示", "获取方式"]);
-    const show = box.locator(".fashion-show");
-    await expect(show.locator("div", { hasText: "永久激活时尚值" })).toContainText("19");
-    await expect(show.locator("div", { hasText: "焕新值" })).toContainText("200");
+    const panel = box.locator(".fashion-show .game-panel");
+    await expect(panel).toContainText("永久激活时尚值：19");
+    await expect(panel).toContainText("焕新值：200");
     // 黑月公主没有说明原文：不画说明行。
-    await expect(show.locator(".fashion-show-desc")).toHaveCount(0);
+    await expect(panel.locator(".fashion-show-desc")).toHaveCount(0);
 
     await box.getByRole("tab", { name: "获取方式" }).click();
     await expect(page).toHaveURL(/dtab=obtain/);
-    await expect(box.getByTestId("fashion-acquire").locator("tbody tr")).toHaveCount(1);
-    await expect(box.getByTestId("fashion-acquire").locator("tbody tr")).toContainText("激活道具");
+    // 激活道具是单独一块，不画成表：小标题「激活」，下面一行「图标、道具链接、×1」，没有表头。
+    await expect(box.getByRole("heading", { name: "激活" })).toBeVisible();
+    await expect(box.getByTestId("fashion-activate")).toHaveCount(1);
+    await expect(box.getByTestId("fashion-activate")).toContainText("×1");
+    await expect(box.getByTestId("fashion-activate").locator(".fashion-item-icon")).toBeVisible();
+    await expect(box.getByTestId("fashion-acquire")).toHaveCount(0);
     const exchange = box.getByTestId("fashion-exchange");
     await expect(box.getByRole("heading", { name: "兑换" })).toBeVisible();
-    await expect(exchange.locator("thead th")).toHaveText(["NPC", "地图", "坐标", "消耗"]);
+    await expect(exchange.locator("thead th")).toHaveText(["NPC", "地图", "坐标", "材料"]);
     const row = exchange.locator("tbody tr");
     await expect(row).toHaveCount(1);
     await expect(row.locator("td")).toHaveText(["小豪", "艾丽娅斯城市", "(4500, 1391)", /×150$/]);
+    await expect(row.locator("td").last().locator(".fashion-item-icon")).toBeVisible();
     // 这一款没有副本来源：副本整节不画。
     await expect(box.getByRole("heading", { name: "副本" })).toHaveCount(0);
     expect(await page.locator("body").innerText()).not.toMatch(/资料未接入|推算|未证/);
@@ -217,10 +224,12 @@ test.describe("装扮六类", () => {
     await expect(box.getByRole("heading", { name: "名片背景" })).toBeVisible();
     await expect(box.locator(".fashion-tags li")).toHaveText(["闪耀 · 0.28%"]);
     const show = box.locator(".fashion-show");
-    await expect(show.locator("div", { hasText: "永久激活时尚值" })).toContainText("50");
-    await expect(show.locator("div", { hasText: "重复保存时尚值" })).toContainText("—");
+    await expect(show.locator(".game-panel")).toContainText("永久激活时尚值：50");
+    await expect(show.locator(".fashion-show-outside")).toContainText("重复保存时尚值");
+    await expect(show.locator(".fashion-show-outside dd")).toHaveText("—");
     // 名片没有名称、说明，焕新值按券计，不在展示里。
-    await expect(show.locator("div", { hasText: /^焕新值/ })).toHaveCount(0);
+    await expect(show.locator(".game-name")).toHaveCount(0);
+    await expect(show).not.toContainText("焕新值");
     await box.getByRole("tab", { name: "获取方式" }).click();
     const table = box.getByTestId("fashion-acquire");
     await expect(table.locator("thead th")).toHaveText(["方式", "道具", "数量", "概率", "焕新值"]);
@@ -264,13 +273,13 @@ test.describe("装扮六类", () => {
     const box = dialog(page);
     await expect(box.locator(".fashion-kicker")).toHaveText("坐骑 #50001");
     await expect(box.locator(".fashion-tags li")).toHaveText(["普通"]);
-    const show = box.locator(".fashion-show");
+    const show = box.locator(".fashion-show .game-panel");
     await expect(show.locator(".fashion-show-desc")).toContainText("※可前往商城或官网页面商城购买获得※");
-    await expect(show.locator("div", { hasText: "永久激活时尚值" })).toContainText("5");
-    await expect(show.locator("div", { hasText: "焕新值" })).toContainText("100");
+    await expect(show).toContainText("永久激活时尚值：5");
+    await expect(show).toContainText("焕新值：100");
   });
 
-  test("动作美化：子类只有「坐下」且默认选中；品质普通／稀有／闪耀；基础不列", async ({ page }) => {
+  test("动作美化：有名字搜索（占位「搜索名称」）；子类只有「坐下」且默认选中；品质普通／稀有／闪耀；基础不列", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=motion");
     const subs = page.getByRole("radiogroup", { name: "子类" });
@@ -278,7 +287,7 @@ test.describe("装扮六类", () => {
     await expect(subs.getByRole("radio", { name: "坐下" })).toBeChecked();
     await subs.getByRole("radio", { name: "坐下" }).click();
     await expect(subs.getByRole("radio", { name: "坐下" })).toBeChecked();
-    await expect(search(page)).toHaveCount(0);
+    await expect(search(page)).toHaveAttribute("placeholder", "搜索名称");
     const quality = page.getByRole("toolbar", { name: "品质" });
     await expect(quality.getByRole("button")).toHaveText(["普通", "稀有", "闪耀"]);
     await expect(heading(page)).toHaveText("共 263 款");
@@ -288,7 +297,7 @@ test.describe("装扮六类", () => {
     await expect(page.locator(".fashion-card-caption").first()).toHaveText("普通");
     await page.locator(".fashion-card").first().click();
     await expect(dialog(page).locator(".fashion-kicker")).toContainText("动作美化 #");
-    await expect(dialog(page).locator(".fashion-show div", { hasText: "焕新值" })).toContainText(/\d/);
+    await expect(dialog(page).locator(".fashion-show .game-panel")).toContainText(/焕新值：\d/);
   });
 
   test("武器皮肤：武器类型下拉（全部＋41 组）、品质多选、名字搜索叠加；卡片「武器类型 · 品质」", async ({ page }) => {
@@ -321,20 +330,24 @@ test.describe("装扮六类", () => {
     const box = dialog(page);
     await expect(box.locator(".fashion-kicker")).toHaveText("武器皮肤 #102040");
     await expect(box.locator(".fashion-tags li")).toHaveText(["短剑", "特殊"]);
-    const show = box.locator(".fashion-show");
-    await expect(show.locator("div", { hasText: "永久激活时尚值" })).toContainText("51");
-    await expect(show.locator("div", { hasText: "焕新值" })).toContainText("500");
+    const show = box.locator(".fashion-show .game-panel");
+    await expect(show).toContainText("永久激活时尚值：51");
+    await expect(show).toContainText("焕新值：500");
     await box.getByRole("tab", { name: "获取方式" }).click();
-    const acquire = box.getByTestId("fashion-acquire");
-    await expect(acquire.locator("td.fashion-col-method")).toHaveText(["激活道具", "活动道具"]);
-    await expect(acquire.locator("td.fashion-col-count")).toHaveText(["×1", ""]);
+    // 激活、活动道具各一块：小标题加一行「图标、链接、×数量」；活动道具没有数量。
+    await expect(box.getByRole("heading", { name: /^(激活|活动道具)$/ })).toHaveText(["激活", "活动道具"]);
+    const blocks = box.getByTestId("fashion-activate");
+    await expect(blocks).toHaveCount(2);
+    await expect(blocks.first()).toContainText("×1");
+    await expect(blocks.last()).not.toContainText("×");
+    await expect(box.getByTestId("fashion-acquire")).toHaveCount(0);
     // 本款有两件道具可被兑换：兑换表多一列「获得」。
     await expect(box.getByTestId("fashion-exchange").locator("thead th")).toHaveText([
       "获得",
       "NPC",
       "地图",
       "坐标",
-      "消耗",
+      "材料",
     ]);
     // 回到「全部」类型：清掉 wt。
     await page.keyboard.press("Escape");
@@ -345,7 +358,7 @@ test.describe("装扮六类", () => {
 
   test("网址还原：刷新后搜索、子类、品质、类型和页码都在；不认识的值被忽略", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?area=weaponSkin&wt=102&lv=2,3&fsize=10&fpage=2");
+    await page.goto("/?area=weaponSkin&wt=102&lv=2,3&fsize=24&fpage=2");
     await expect(page.getByRole("button", { name: /武器类型/ })).toContainText("短剑");
     await expect(page.getByRole("toolbar", { name: "品质" }).getByRole("button", { name: "特殊" })).toHaveAttribute(
       "aria-pressed",
@@ -358,7 +371,7 @@ test.describe("装扮六类", () => {
       levels: ["2", "3"],
       group: "102",
     }).length;
-    await expect(page.locator(".fashion-card")).toHaveCount(matched > 10 ? Math.min(10, matched - 10) : matched);
+    await expect(page.locator(".fashion-card")).toHaveCount(matched > 24 ? Math.min(24, matched - 24) : matched);
     await page.goto("/?area=mount&lv=1,9&wt=102&sub=4&q=%E8%9D%99");
     await expect(page.getByRole("toolbar", { name: "品质" }).getByRole("button", { name: "普通" })).toHaveAttribute(
       "aria-pressed",
@@ -390,7 +403,7 @@ test.describe("装扮六类", () => {
     await expect(dialog(page)).toBeVisible();
   });
 
-  test("键盘与历史：回车打开、Esc 关闭并回到那一格；后退关弹窗；未收录的编号可关闭", async ({ page }) => {
+  test("键盘与历史：回车打开、Esc 关闭并回到那一格；后退关弹窗；没有的编号写「—」并可关闭", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=mount");
     await expect(heading(page)).toHaveText("共 137 款");
@@ -407,7 +420,8 @@ test.describe("装扮六类", () => {
     await page.goBack();
     await expect(dialog(page)).toHaveCount(0);
     await page.goto("/?area=mount&entry=999999999");
-    await expect(dialog(page).getByText("此资料版本未收录该款")).toBeVisible();
+    await expect(dialog(page).locator(".fashion-tab-panel")).toHaveText("—");
+    expect(await page.locator("body").innerText()).not.toContain("未收录");
     await dialog(page).getByRole("button", { name: "关闭" }).click();
     await expect(dialog(page)).toHaveCount(0);
   });
@@ -436,7 +450,7 @@ test.describe("装扮六类", () => {
     const labels = await exchange
       .locator("tbody td")
       .evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell, "::before").content));
-    expect(labels).toEqual(['"NPC"', '"地图"', '"坐标"', '"消耗"']);
+    expect(labels).toEqual(['"NPC"', '"地图"', '"坐标"', '"材料"']);
     expect(await box.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     expect(await overflow()).toBeLessThanOrEqual(0);
     await page.keyboard.press("Escape");
@@ -457,10 +471,10 @@ test("资料包读取失败：显示错误并可重试，不当作没有款", as
   });
   await page.goto("/?area=mount");
   await expect(page.getByText("资料加载失败").first()).toBeVisible();
-  await expect(page.locator(".results-heading h2")).toHaveText("共 — 款");
+  await expect(page.locator("p.items-count")).toHaveText("共 — 款");
   fail = false;
   await page.getByRole("button", { name: "重试" }).click();
-  await expect(page.locator(".results-heading h2")).toHaveText("共 137 款");
+  await expect(page.locator("p.items-count")).toHaveText("共 137 款");
 });
 
 test("没有这一类资料（集合为空）：页面写「—」，首页卡片读清单的真实 0 款，不写资料未接入", async ({ page }) => {
@@ -473,7 +487,7 @@ test("没有这一类资料（集合为空）：页面写「—」，首页卡�
   await expect(page.locator("#home-card-damage")).toContainText("127 款");
   await page.goto("/?area=mount");
   await expect(page.locator("#data-status")).toHaveText("—");
-  await expect(page.locator(".results-heading h2")).toHaveText("共 — 款");
+  await expect(page.locator("p.items-count")).toHaveText("共 — 款");
   expect(await page.locator("body").innerText()).not.toMatch(/资料未接入|共 0 款/);
 });
 

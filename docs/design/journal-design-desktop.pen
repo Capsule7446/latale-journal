@@ -1218,7 +1218,7 @@
                                               "fill": "#525760",
                                               "textGrowth": "fixed-width",
                                               "width": "fill_container",
-                                              "content": "1,635 款",
+                                              "content": "1,611 款",
                                               "lineHeight": 1.75,
                                               "fontFamily": "Noto Sans SC",
                                               "fontSize": 15,
@@ -129285,7 +129285,7 @@
                               "id": "n9ROgy",
                               "name": "已接入 1,191 款发型",
                               "fill": "#525760",
-                              "content": "已接入 1,635 款",
+                              "content": "已接入 1,611 款",
                               "lineHeight": 1.55,
                               "fontFamily": "Noto Sans SC",
                               "fontSize": 13,
@@ -129832,38 +129832,6 @@
                                       "fontFamily": "Noto Sans SC",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
-                                    },
-                                    {
-                                      "type": "frame",
-                                      "id": "DBFtm",
-                                      "name": "芯片 · 普通",
-                                      "height": 44,
-                                      "fill": "#ffffff",
-                                      "cornerRadius": 999,
-                                      "effect": {
-                                        "type": "shadow",
-                                        "shadowType": "inner",
-                                        "color": "#7e838a",
-                                        "blur": 1
-                                      },
-                                      "padding": [
-                                        0,
-                                        16
-                                      ],
-                                      "alignItems": "center",
-                                      "children": [
-                                        {
-                                          "type": "text",
-                                          "id": "y4W1ST",
-                                          "name": "普通",
-                                          "fill": "#191c21",
-                                          "content": "普通",
-                                          "lineHeight": 1.5,
-                                          "fontFamily": "Noto Sans SC",
-                                          "fontSize": 14,
-                                          "fontWeight": "500"
-                                        }
-                                      ]
                                     },
                                     {
                                       "type": "frame",

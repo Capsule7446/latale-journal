@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 import {
   Button,
@@ -10,12 +10,13 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "react-aria-components";
-import { ChevronDown, ImageOff, Search, X } from "lucide-react";
-import { Empty, Loading, Pager, Retry } from "./components";
-import { pageState } from "./catalog";
+import { ChevronDown, ImageOff } from "lucide-react";
+import { Empty, Loading, Retry } from "./components";
+import { ItemPager } from "./ItemPager";
+import { LIST_SIZES, ListField, ListHead, ListSearch, ListStatus, useListPage } from "./ListChrome";
 import { AcquireTab } from "./fashion/FashionAcquire";
 import { FashionCard, FashionGrid } from "./fashion/FashionCard";
-import { FashionDialog, orDash } from "./fashion/FashionDialog";
+import { FashionDialog, ShowPanel, orDash } from "./fashion/FashionDialog";
 import type { DialogTab } from "./fashion/FashionDialog";
 import { FashionNav } from "./fashion/FashionNav";
 import {
@@ -52,42 +53,25 @@ function EntryIcon({ entry, decorative = true }: { entry: Entry; decorative?: bo
 }
 
 /**
- * 展示：照游戏悬停框——名称、说明原文、「永久激活时尚值」「焕新值」。
- * 名片没有名称和说明，只放数值行；焕新值按券计，在获取方式里。闪耀名片加一行重复保存时尚值。
+ * 展示：照游戏提示框——框里是名称、说明原文、「永久激活时尚值」「焕新值」。
+ * 名片没有名称和说明，框里只放数值行；焕新值按券计，在获取方式里。闪耀名片的重复保存时尚值放在框外。
  */
 function ShowTab({ entry }: { entry: Entry }) {
   const card = entry.kind === "card";
   return (
-    <dl className="fashion-show">
-      {!card && (
-        <div className="fashion-show-name">
-          <dt className="visually-hidden">名称</dt>
-          <dd>{entry.name ?? "—"}</dd>
-        </div>
-      )}
-      {entry.description && (
-        <div className="fashion-show-desc">
-          <dt className="visually-hidden">说明</dt>
-          <dd>{entry.description}</dd>
-        </div>
-      )}
-      <div>
-        <dt>永久激活时尚值</dt>
-        <dd>{orDash(entry.fashionScore)}</dd>
-      </div>
-      {!card && (
-        <div>
-          <dt>焕新值</dt>
-          <dd>{orDash(entry.renewal)}</dd>
-        </div>
-      )}
-      {card && levelLabel("card", entry.level) === "闪耀" && (
-        <div>
-          <dt>重复保存时尚值</dt>
-          <dd>—</dd>
-        </div>
-      )}
-    </dl>
+    <ShowPanel
+      name={card ? null : (entry.name ?? "—")}
+      description={entry.description}
+      lines={[
+        { label: "永久激活时尚值", value: orDash(entry.fashionScore) },
+        ...(card ? [] : [{ label: "焕新值", value: orDash(entry.renewal) }]),
+      ]}
+      outside={
+        card && levelLabel("card", entry.level) === "闪耀"
+          ? [{ label: "重复保存时尚值", value: "—" }]
+          : []
+      }
+    />
   );
 }
 
@@ -259,19 +243,8 @@ export function FashionPage({
     [kind, entries, active.sub, active.q, active.levels.join(","), active.group],
   );
   const levels = useMemo(() => (entries ? levelOptions(kind, entries, sub) : []), [kind, entries, sub]);
-  const page = pageState(params, filtered.length, "f");
+  const { listParams, page } = useListPage(params, filtered.length, "f");
 
-  // Search box: same debounce and IME handling as the item search.
-  const [draft, setDraft] = useState(query.q);
-  const [composing, setComposing] = useState(false);
-  const latestUpdate = useRef(update);
-  latestUpdate.current = update;
-  useEffect(() => setDraft(query.q), [query.q]);
-  useEffect(() => {
-    if (composing || draft === query.q) return;
-    const timer = setTimeout(() => latestUpdate.current({ q: draft, fpage: "1" }), 220);
-    return () => clearTimeout(timer);
-  }, [draft, composing, query.q]);
   useEffect(() => {
     const previous = document.title;
     document.title = `${def.label} · 彩虹岛手札`;
@@ -299,14 +272,12 @@ export function FashionPage({
   const status = !manifest
     ? statusText
     : rules.status === "ready"
-      ? `已接入 ${count(entries!.length)} 款 · ${manifest.gameVersion}`
+      ? `已接入 ${count(entries!.length)} 款`
       : rules.status === "loading"
         ? "正在读取资料…"
         : rules.status === "error"
           ? "资料加载失败"
-          : rules.status === "absent"
-            ? "—"
-            : "资料未接入";
+          : "—";
   const unavailable = !manifest ? (
     itemsUnavailable
   ) : rules.status === "loading" ? (
@@ -325,136 +296,114 @@ export function FashionPage({
       id="main-content"
       data-data-version={manifest?.dataVersion}
       data-fashion-kind={kind}
-      className="site-content fashion-page"
+      className="site-content items-page fashion-page"
     >
-      <div className="data-notice">
-        <div className="data-feedback">
-          <p id="data-status" role="status">
-            {status}
-          </p>
-          {rules.status === "error" && <p role="alert">{rules.error}</p>}
-        </div>
-      </div>
-      <section className="search-area fashion-top" aria-label={`${def.label}搜索与筛选`}>
-        <div className="page-heading">
-          <h1>{def.label}</h1>
-        </div>
+      <ListHead
+        title={def.label}
+        label={`${def.label}搜索与筛选`}
+        status={
+          <ListStatus
+            text={status}
+            version={manifest && rules.status === "ready" ? manifest.gameVersion : undefined}
+            alert={rules.status === "error" ? rules.error : undefined}
+          />
+        }
+      >
         <FashionNav current={kind} />
         {anyFilter && (
           <fieldset className="fashion-filters" disabled={!entries} aria-describedby="data-status">
             {def.search && (
-              <form
-                className="search-box"
-                role="search"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!composing) filter({ q: draft });
-                }}
-              >
-                <Search aria-hidden="true" />
-                <input
+              <div className="items-bar">
+                <ListSearch
                   id="fashion-search"
-                  aria-label="搜索名称"
+                  label="搜索名称"
                   placeholder={def.search}
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onCompositionStart={() => setComposing(true)}
-                  onCompositionEnd={(event) => {
-                    setComposing(false);
-                    setDraft(event.currentTarget.value);
-                  }}
+                  value={query.q}
+                  disabled={!entries}
+                  onCommit={(next) => filter({ q: next || null })}
                 />
-                {draft && (
-                  <button
-                    className="icon-button"
-                    type="button"
-                    aria-label="清空搜索"
-                    onClick={() => {
-                      setDraft("");
-                      filter({ q: null });
-                      document.getElementById("fashion-search")?.focus();
-                    }}
-                  >
-                    <X />
-                  </button>
-                )}
-              </form>
+              </div>
             )}
-            <div className="fashion-controls">
-              {def.subs && (
-                <Chips
-                  label="子类"
-                  mode="single"
-                  selected={[String(sub)]}
-                  options={def.subs.map((entry) => ({ key: String(entry.key), label: entry.label }))}
-                  onChange={([next]) => {
-                    if (next !== undefined && Number(next) !== sub) chooseSub(Number(next));
-                  }}
-                />
-              )}
-              {def.levels.length > 0 && (
-                <div className="fashion-field">
-                  <span className="fashion-field-label" aria-hidden="true">
-                    品质
-                  </span>
-                  <Chips
-                    label="品质"
-                    mode="multiple"
-                    selected={active.levels}
-                    options={levels.map((level) => ({ key: String(level.key), label: level.label }))}
-                    onChange={(keys) =>
-                      filter({
-                        lv: keys.sort((a, b) => Number(a) - Number(b)).join(",") || null,
-                      })
-                    }
-                  />
-                </div>
-              )}
-              {def.group && (
-                <div className="fashion-field">
-                  <span className="fashion-field-label" aria-hidden="true">
-                    武器类型
-                  </span>
-                  <GroupSelect
-                    groups={[...groups.values()]}
-                    value={active.group}
-                    onChange={(id) => filter({ wt: id || null })}
-                  />
-                </div>
-              )}
-            </div>
+            {(def.subs || def.group || def.levels.length > 0) && (
+              <div className="fashion-controls">
+                {def.subs && (
+                  <ListField label="子类">
+                    <Chips
+                      label="子类"
+                      mode="single"
+                      selected={[String(sub)]}
+                      options={def.subs.map((entry) => ({ key: String(entry.key), label: entry.label }))}
+                      onChange={([next]) => {
+                        if (next !== undefined && Number(next) !== sub) chooseSub(Number(next));
+                      }}
+                    />
+                  </ListField>
+                )}
+                {def.group && (
+                  <ListField label="武器类型">
+                    <GroupSelect
+                      groups={[...groups.values()]}
+                      value={active.group}
+                      onChange={(id) => filter({ wt: id || null })}
+                    />
+                  </ListField>
+                )}
+                {def.levels.length > 0 && (
+                  <ListField label="品质">
+                    <Chips
+                      label="品质"
+                      mode="multiple"
+                      selected={active.levels}
+                      options={levels.map((level) => ({ key: String(level.key), label: level.label }))}
+                      onChange={(keys) =>
+                        filter({
+                          lv: keys.sort((a, b) => Number(a) - Number(b)).join(",") || null,
+                        })
+                      }
+                    />
+                  </ListField>
+                )}
+              </div>
+            )}
           </fieldset>
         )}
-      </section>
-      <section className="results-panel fashion-results" id="fashion-results" aria-label={def.label}>
-        <div className="results-heading">
-          <h2>
-            共 <span>{entries ? count(filtered.length) : "—"}</span> 款
-          </h2>
-        </div>
-        {!entries ? (
-          unavailable
-        ) : (
-          <>
-            <FashionGrid>
-              {filtered.slice(page.start, page.start + page.size).map((entry) => (
-                <FashionCard
-                  key={entry.id}
-                  id={`fashion-link-${entry.id}`}
-                  data={{ "entry-id": entry.id }}
-                  icon={<EntryIcon entry={entry} />}
-                  name={def.named ? (entry.name ?? "—") : undefined}
-                  caption={cardCaption(entry, groups)}
-                  selected={selected?.id === entry.id}
-                  onPress={() => select(entry.id)}
+      </ListHead>
+      <div className="items-workspace">
+        <section className="items-results fashion-results" id="fashion-results" aria-label={def.label}>
+          <p className="items-count">共 {entries ? count(filtered.length) : "—"} 款</p>
+          {!entries ? (
+            unavailable
+          ) : (
+            <>
+              <FashionGrid>
+                {filtered.slice(page.start, page.start + page.size).map((entry) => (
+                  <FashionCard
+                    key={entry.id}
+                    id={`fashion-link-${entry.id}`}
+                    data={{ "entry-id": entry.id }}
+                    icon={<EntryIcon entry={entry} />}
+                    name={def.named ? (entry.name ?? "—") : undefined}
+                    caption={cardCaption(entry, groups)}
+                    selected={selected?.id === entry.id}
+                    onPress={() => select(entry.id)}
+                  />
+                ))}
+              </FashionGrid>
+              {!filtered.length && <Empty title="没有匹配的款" />}
+              {filtered.length > 0 && (
+                <ItemPager
+                  total={filtered.length}
+                  params={listParams}
+                  update={update}
+                  prefix="f"
+                  sizes={LIST_SIZES}
+                  label="款"
                 />
-              ))}
-            </FashionGrid>
-            {!filtered.length && <Empty title="没有匹配的款" />}
-            <Pager total={filtered.length} params={params} update={update} prefix="f" label="款" />
-          </>
-        )}
-      </section>
+              )}
+            </>
+          )}
+        </section>
+      </div>
       {requested && entries && (
         <>
           {selected ? (
@@ -475,7 +424,7 @@ export function FashionPage({
               kicker={`#${requested}`}
               title="—"
               tags={[]}
-              tabs={[{ id: "show", label: "展示", content: <Empty title="此资料版本未收录该款" /> }]}
+              tabs={[{ id: "show", label: "展示", content: <Empty title="—" /> }]}
               tab="show"
               onTab={() => {}}
             />

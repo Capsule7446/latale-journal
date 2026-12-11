@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Button, Disclosure, DisclosurePanel, Heading, ToggleButton } from "react-aria-components";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import type {
   ActiveChestsRow,
   CatalogsRow,
+  Group,
   Member,
   QuestIndexRow,
 } from "../../contracts/quests-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
+import { ListField } from "../ListChrome";
 import type { Update } from "../navigation";
 import {
   CHESTS_GROUP,
@@ -18,18 +21,18 @@ import {
   chestRows,
   kindWord,
   leavesOf,
-  membersTotal,
   nodeName,
   openCards,
   parseStopKey,
-  pointGoalText,
   searchPointMissions,
   stopKey,
   toggleCard,
 } from "./directory-model";
 import type { DirectoryGroup, GroupNode, LeafRef, Stop } from "./directory-model";
-import { DASH, levelBandText, restoreLineBreaks } from "./quest-display-model";
-import { QuestLink, placeOf } from "./QuestDetails";
+import { DASH, itemPiece, levelBandText, pointView } from "./quest-display-model";
+import type { Lookup } from "./quest-display-model";
+import { PieceView, QuestLink, RowList, placeOf } from "./QuestDetails";
+import type { Links } from "./QuestDetails";
 import { useQuestsQuery } from "./use-quests";
 import type { Category } from "./quest-catalog";
 
@@ -88,39 +91,46 @@ export function ScrollRow({
   );
 }
 
+/** The small label in front of a chip row: 章, 种类… (the activity kind is just 种类). */
+const chipLabel = (kind: Group["kind"]) => (kind === "activityKind" ? "种类" : kindWord[kind]);
+
+/** Chapter／kind chips: they live in the page head (portal into `slot`), with a small label, no counts. */
 function Chips({
   label,
+  slot,
   choices,
 }: {
   label: string;
+  slot: HTMLElement | null;
   choices: {
     id: string;
     text: ReactNode;
-    /** Undefined while the number is still being read (the chest chip waits for its rows). */
-    count: number | undefined;
     pressed: boolean;
     pick: () => void;
   }[];
 }) {
-  return (
-    <ScrollRow
-      label={label}
-      className="quest-chips"
-      selectedKey={String(choices.findIndex((choice) => choice.pressed))}
-    >
-      {choices.map((choice) => (
-        <ToggleButton
-          key={choice.id}
-          id={choice.id}
-          className="quest-chip"
-          isSelected={choice.pressed}
-          onChange={() => choice.pick()}
-        >
-          {choice.text}
-          {choice.count !== undefined && <small className="quest-chip-count">{choice.count}</small>}
-        </ToggleButton>
-      ))}
-    </ScrollRow>
+  if (!slot) return null;
+  return createPortal(
+    <ListField label={label}>
+      <ScrollRow
+        label={label}
+        className="quest-chips"
+        selectedKey={String(choices.findIndex((choice) => choice.pressed))}
+      >
+        {choices.map((choice) => (
+          <ToggleButton
+            key={choice.id}
+            id={choice.id}
+            className="quest-chip"
+            isSelected={choice.pressed}
+            onChange={() => choice.pick()}
+          >
+            {choice.text}
+          </ToggleButton>
+        ))}
+      </ScrollRow>
+    </ListField>,
+    slot,
   );
 }
 
@@ -138,7 +148,7 @@ function StopRow({
 }) {
   const activity = activityLine(stop.member);
   return (
-    <li className="quest-stop-item">
+    <li className="quest-stop-item" data-activity={activity ? "" : undefined}>
       <QuestLink
         id={stop.questId}
         categoryKey={category.key}
@@ -150,11 +160,16 @@ function StopRow({
       >
         <span className="game-name">{quest?.name ?? "—"}</span>
         {activity && (
-          <small className="quest-activity">
-            活跃值 {activity.value} · 随机权重 {activity.weight}
-          </small>
+          <span className="quest-activity">
+            <span className="quest-activity-value">
+              <small>活跃值</small> <b>{activity.value}</b>
+            </span>
+            <span className="quest-activity-value">
+              <small>随机权重</small> <b>{activity.weight}</b>
+            </span>
+          </span>
         )}
-        <small className="quest-stop-id">#{stop.questId}</small>
+        <small className="quest-stop-id">{stop.questId}</small>
       </QuestLink>
     </li>
   );
@@ -167,6 +182,8 @@ export function QuestDirectory({
   search,
   params,
   update,
+  chipSlot,
+  hasItem,
 }: {
   category: Category;
   catalog: CatalogsRow | undefined;
@@ -174,6 +191,9 @@ export function QuestDirectory({
   search: { groups: DirectoryGroup[]; rows: number } | null;
   params: URLSearchParams;
   update: Update;
+  /** The head's slot the chapter／kind chips are rendered into. */
+  chipSlot: HTMLElement | null;
+  hasItem?: (id: number) => boolean;
 }) {
   const leaves = useMemo(() => (catalog ? leavesOf(catalog) : []), [catalog]);
   // 活跃 has a fourth chip, 活跃度宝箱: its own screen, not mixed with the three quest pools.
@@ -195,6 +215,15 @@ export function QuestDirectory({
   });
   const rows = (leaf: LeafRef, members: Member[]) => (
     <ol className="quest-stops" aria-label={`${category.label}任务`}>
+      {members.some((member) => member.activity) && (
+        // Desktop column header of the 活跃 pools; the phone writes the labels in each row.
+        <li className="quest-stops-head" aria-hidden="true">
+          <span>任务</span>
+          <span>活跃值</span>
+          <span>随机权重</span>
+          <span>编号</span>
+        </li>
+      )}
       {members.map((member) => (
         <StopRow
           key={member.questId}
@@ -213,13 +242,15 @@ export function QuestDirectory({
   if (search) {
     return (
       <div className="quest-directory" data-mode="search">
+        <p className="items-count">共 {search.rows.toLocaleString("zh-CN")} 条</p>
         {search.groups.flatMap((entry) =>
           entry.sections.map((section) => {
             const group = nodeName(entry.group, entry.groupIndex + 1).text;
-            const title =
+            const sectionName =
               section.leaf.childIndex === null
-                ? group
-                : `${group} › ${nodeName(section.leaf.node, section.leaf.childIndex + 1).text}`;
+                ? null
+                : nodeName(section.leaf.node, section.leaf.childIndex + 1).text;
+            const title = sectionName === null ? group : `${group} › ${sectionName}`;
             return (
               <section
                 key={section.leaf.path}
@@ -229,8 +260,15 @@ export function QuestDirectory({
                 aria-label={title}
               >
                 <h3 className="quest-hits-heading">
-                  <span>{title}</span>
-                  <span className="quest-count">命中 {section.members.length}</span>
+                  {sectionName === null ? (
+                    <span className="quest-hits-section">{group}</span>
+                  ) : (
+                    <>
+                      <span className="quest-hits-group">{group}</span>
+                      <ChevronRight className="quest-hits-arrow" aria-hidden="true" />
+                      <span className="quest-hits-section">{sectionName}</span>
+                    </>
+                  )}
                 </h3>
                 {rows(section.leaf, section.members)}
               </section>
@@ -268,7 +306,6 @@ export function QuestDirectory({
   const groupChoices = catalog.groups.map((entry, index) => ({
     id: `quest-group-${index}`,
     text: <NodeLabel node={entry} position={index + 1} detail={false} />,
-    count: membersTotal(entry) as number | undefined,
     pressed: !onChests && index === groupIndex,
     pick: () => update({ qg: String(index), qs: null, qsel: null, qopen: null }),
   }));
@@ -276,22 +313,32 @@ export function QuestDirectory({
     groupChoices.push({
       id: "quest-group-chests",
       text: <>活跃度宝箱</>,
-      count: chests.length,
       pressed: onChests,
       pick: () => update({ qg: CHESTS_GROUP, qs: null, qsel: null, qopen: null }),
     });
+  // 计数行：「7 节 · 50 条」「78 段 · 141 条」；没有折叠卡的分组写「共 N 条」，宝箱屏写「N 段」。
+  const unit = (node: GroupNode) =>
+    node.kind === "section" ? "节" : node.kind === "levelBand" ? "段" : "组";
+  const total = cards.reduce((sum, card) => sum + card.members.length, 0);
+  const countLine = onChests
+    ? `${chests.length.toLocaleString("zh-CN")} 段`
+    : direct
+      ? `共 ${direct.members.length.toLocaleString("zh-CN")} 条`
+      : `${cards.length.toLocaleString("zh-CN")} ${cards[0] ? unit(cards[0].node) : "段"} · ${total.toLocaleString("zh-CN")} 条`;
   return (
     <div className="quest-directory" data-mode="browse" data-screen={onChests ? "chests" : undefined}>
       {/* 只有一个「任务链顺序」时没有可选的东西，不画芯片；其余分组（路线、召唤兽、圣物…）总要写出名字。 */}
       {(catalog.groups.length > 1 || group.kind !== "chain" || hasChests) && (
-        <Chips label={kindWord[group.kind]} choices={groupChoices} />
+        <Chips label={chipLabel(group.kind)} slot={chipSlot} choices={groupChoices} />
       )}
+      <p className="items-count">{countLine}</p>
       {onChests && (
         <ChestScreen
           chests={chests}
           items={chestData.status === "ready" ? chestData.value.items : []}
           params={params}
           update={update}
+          hasItem={hasItem}
         />
       )}
       {!onChests && direct && direct.members.length > 0 && rows(direct, direct.members)}
@@ -308,11 +355,11 @@ export function QuestDirectory({
           >
             <Heading level={3} className="quest-card-heading">
               <Button slot="trigger" id={`quest-card-${card.path}`} className="quest-card-trigger">
-                <ChevronRight className="quest-card-chevron" aria-hidden="true" />
                 <span className="quest-card-title">
                   <NodeLabel node={card.node} position={(card.childIndex ?? 0) + 1} />
                 </span>
-                <span className="quest-count">{card.members.length}</span>
+                <span className="quest-count">{card.members.length} 条</span>
+                <ChevronDown className="quest-card-chevron" aria-hidden="true" />
               </Button>
             </Heading>
             <DisclosurePanel className="quest-card-panel">
@@ -325,24 +372,50 @@ export function QuestDirectory({
   );
 }
 
+/** Item links in the directory screens: no quest targets, items open when the items package has them. */
+const itemLinks = (
+  update: Update,
+  params: URLSearchParams,
+  hasItem: ((id: number) => boolean) | undefined,
+): Links => ({
+  update,
+  params,
+  item: (id) => hasItem?.(id) ?? false,
+  quest: () => null,
+});
+
 /**
  * 觉醒1／觉醒2／超能点数: point missions as cards (their own identity, not QUEST). Each card carries
- * name, 说明, 目标 and 奖励点数 and nothing else: there is no detail page. Name search only; the
- * largest category has a few dozen cards, so there is no paging.
+ * name, 奖励点数 (top right), the description (no label) and the goals, and nothing else: there is
+ * no detail page. Name search only; the largest category has a few dozen cards, so there is no
+ * paging. Two columns on desktop, one on the phone.
  */
-export function PointMissionList({ category, query }: { category: Category; query: string }) {
+export function PointMissionList({
+  category,
+  query,
+  params,
+  update,
+  hasItem,
+}: {
+  category: Category;
+  query: string;
+  params: URLSearchParams;
+  update: Update;
+  hasItem?: (id: number) => boolean;
+}) {
   const data = useQuestsQuery("points", async (source) => ({
     rows: await source.all("pointMissions"),
     items: await source.all("items"),
   }));
-  const names = useMemo(
-    () => (data.status === "ready" ? new Map(data.value.items.map((item) => [item.id, item.name])) : new Map<number, string>()),
-    [data],
-  );
+  const lookup = useMemo<Lookup>(() => {
+    const names = data.status === "ready" ? new Map(data.value.items.map((item) => [item.id, item.name])) : new Map<number, string>();
+    return { questName: () => undefined, itemName: (id) => names.get(id) };
+  }, [data]);
   const found = useMemo(
     () => (data.status === "ready" ? searchPointMissions(data.value.rows, category.id, query) : []),
     [data, category.id, query],
   );
+  const links = useMemo(() => itemLinks(update, params, hasItem), [update, params, hasItem]);
   if (data.status === "error")
     return (
       <Empty title="任务资料加载失败" error action={<Retry onClick={data.retry} />}>
@@ -353,12 +426,11 @@ export function PointMissionList({ category, query }: { category: Category; quer
   if (!found.length)
     return <Empty title={category.memberCount === 0 ? DASH : "没有匹配的点数任务"} />;
   return (
+    <>
+    <p className="items-count">共 {found.length.toLocaleString("zh-CN")} 条</p>
     <ol className="quest-point-cards" aria-label={`${category.label}点数任务`}>
       {found.map((row) => {
-        const description =
-          row.description.state === "present" && row.description.value.trim() !== ""
-            ? restoreLineBreaks(row.description.value).trimEnd()
-            : null;
+        const view = pointView(row, lookup);
         return (
           <li
             key={row.id}
@@ -366,33 +438,19 @@ export function PointMissionList({ category, query }: { category: Category; quer
             data-point-id={row.id}
             className="quest-point-card"
           >
-            <h3 className="game-name">{row.name}</h3>
-            <dl className="quest-rows">
-              {description && (
-                <div className="quest-row">
-                  <dt>说明</dt>
-                  <dd>{description}</dd>
-                </div>
-              )}
-              {row.goals.length > 0 && (
-                <div className="quest-row">
-                  <dt>目标</dt>
-                  <dd>
-                    {row.goals.map((goal) => (
-                      <span key={goal.slot}>{pointGoalText(goal, names)}</span>
-                    ))}
-                  </dd>
-                </div>
-              )}
-              <div className="quest-row">
-                <dt>奖励点数</dt>
-                <dd>{row.rewardPoints}</dd>
-              </div>
-            </dl>
+            <div className="quest-point-head">
+              <h3 className="game-name">{view.name}</h3>
+              <span className="quest-point-reward">
+                <small>奖励点数</small> <b>{view.rewardPoints}</b>
+              </span>
+            </div>
+            {view.description && <p className="quest-point-description">{view.description}</p>}
+            {view.goals.length > 0 && <RowList rows={view.goals} links={links} />}
           </li>
         );
       })}
     </ol>
+    </>
   );
 }
 
@@ -405,13 +463,20 @@ function ChestScreen({
   items,
   params,
   update,
+  hasItem,
 }: {
   chests: ActiveChestsRow[];
   items: { id: number; name: string }[];
   params: URLSearchParams;
   update: Update;
+  hasItem?: (id: number) => boolean;
 }) {
   const names = useMemo(() => new Map(items.map((item) => [item.id, item.name])), [items]);
+  const lookup = useMemo<Lookup>(
+    () => ({ questName: () => undefined, itemName: (id) => names.get(id) }),
+    [names],
+  );
+  const links = useMemo(() => itemLinks(update, params, hasItem), [update, params, hasItem]);
   const cards = chests.map((chest) => ({ path: String(chest.id), chest }));
   const open = openCards(params.get("qopen"), cards, null);
   return (
@@ -429,8 +494,8 @@ function ChestScreen({
           >
             <Heading level={3} className="quest-card-heading">
               <Button slot="trigger" id={`quest-chest-card-${path}`} className="quest-card-trigger">
-                <ChevronRight className="quest-card-chevron" aria-hidden="true" />
                 <span className="quest-card-title">{levelBandText(chest.levelBand)}</span>
+                <ChevronDown className="quest-card-chevron" aria-hidden="true" />
               </Button>
             </Heading>
             <DisclosurePanel className="quest-card-panel">
@@ -445,16 +510,37 @@ function ChestScreen({
                     >
                       <h4>活跃度 {box.threshold}</h4>
                       <dl className="quest-rows">
-                        {chestRows(box, names).map((row) => (
-                          <div className="quest-row" key={row.label}>
-                            <dt>{row.label}</dt>
-                            <dd>
-                              {row.values.map((value, at) => (
-                                <span key={at}>{value}</span>
-                              ))}
-                            </dd>
-                          </div>
-                        ))}
+                        {chestRows(box, names)
+                          .filter((row) => row.label !== "道具")
+                          .map((row) => (
+                            <div className="quest-row" key={row.label}>
+                              <dt>{row.label}</dt>
+                              <dd>
+                                {row.values.map((value, at) => (
+                                  <span key={at}>{value}</span>
+                                ))}
+                              </dd>
+                            </div>
+                          ))}
+                        <div className="quest-row quest-chest-items">
+                          <dt>道具</dt>
+                          <dd>
+                            {box.items.length ? (
+                              <span className="quest-pieces">
+                                {box.items.map((entry) => {
+                                  const piece = itemPiece(entry.item, entry.count, lookup);
+                                  return (
+                                    <span className="quest-piece" key={entry.slot}>
+                                      {piece ? <PieceView piece={piece} links={links} /> : DASH}
+                                    </span>
+                                  );
+                                })}
+                              </span>
+                            ) : (
+                              DASH
+                            )}
+                          </dd>
+                        </div>
                       </dl>
                     </section>
                   ))}

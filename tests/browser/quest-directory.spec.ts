@@ -117,7 +117,7 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     // 一行只有名称和编号
     const row = stopEl(page, "0.0", mainLeaves[0].members[0].questId);
     await expect(row.locator(".game-name")).toHaveText(nameOf(mainLeaves[0].members[0].questId));
-    await expect(row.locator(".quest-stop-id")).toHaveText(`#${mainLeaves[0].members[0].questId}`);
+    await expect(row.locator(".quest-stop-id")).toHaveText(String(mainLeaves[0].members[0].questId));
     await expect(row.locator("small")).toHaveCount(1);
     await expect(page.locator(".pager")).toHaveCount(0);
     // 说明句和断引用提示都不画
@@ -203,9 +203,12 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(page.locator(".pager")).toHaveCount(0);
     const hits = page.locator(".quest-hits");
     await expect(hits).toHaveCount(1);
-    await expect(hits.locator(".quest-hits-heading")).toContainText("爱丽丝·里比埃尔 › 1.开启冒险之旅");
-    expect(await countOf(hits)).toBe(await hits.locator(".quest-stop").count());
-    await expect(page.getByRole("heading", { name: /主线/ })).toContainText("命中 1");
+    // 分组标题：章名（灰色小字）、箭头、小节名（粗体）
+    await expect(hits.locator(".quest-hits-group")).toHaveText("爱丽丝·里比埃尔");
+    await expect(hits.locator(".quest-hits-section")).toHaveText("1.开启冒险之旅");
+    await expect(hits.locator(".quest-hits-arrow")).toHaveCount(1);
+    await expect(hits).toHaveAttribute("data-count", String(await hits.locator(".quest-stop").count()));
+    await expect(page.locator(".items-count")).toHaveText("共 1 条");
     // clearing restores the position the browse was at
     await page.getByRole("button", { name: "清空搜索" }).click();
     await expect(page).not.toHaveURL(/qq=/);
@@ -223,23 +226,21 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
       await search(page).fill("的");
       await expect(page).toHaveURL(/qq=/);
       await expect(page.locator(".quest-hits").first()).toBeVisible();
-      const shown = await page.evaluate(() => {
-        const number = (el: Element | null) => Number(/\d+/.exec(el?.textContent ?? "")?.[0]);
-        return [...document.querySelectorAll(".quest-hits")].map((group) => ({
-          shown: number(group.querySelector(".quest-hits-heading .quest-count")),
+      const shown = await page.evaluate(() =>
+        [...document.querySelectorAll(".quest-hits")].map((group) => ({
+          shown: Number(group.getAttribute("data-count")),
           rows: group.querySelectorAll(".quest-stop").length,
-          title: group.querySelector(".quest-hits-heading span")?.textContent ?? "",
-        }));
-      });
+          title: group.getAttribute("aria-label") ?? "",
+        })),
+      );
       expect(shown.length).toBeGreaterThan(0);
       let rows = 0;
       for (const group of shown) {
         expect(group.shown, `${key} ${group.title}`).toBe(group.rows);
         rows += group.rows;
       }
-      await expect(
-        page.getByRole("heading", { name: new RegExp(category(key).label) }).first(),
-      ).toContainText(`命中 ${rows.toLocaleString("zh-CN")}`);
+      // 计数行单独一行：「共 N 条」，合计等于各组行数之和
+      await expect(page.locator(".items-count")).toHaveText(`共 ${rows.toLocaleString("zh-CN")} 条`);
       expect(rows).toBeGreaterThanOrEqual(hits.size);
       await expect(page.locator(".pager")).toHaveCount(0);
       const listed = new Set(await stopIds(stops(page)));
@@ -254,7 +255,7 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await search(page).press("Enter");
     await expect(page.getByText("没有匹配的任务")).toBeVisible();
     await expect(stops(page)).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: /召唤兽激活/ })).toContainText("命中 0");
+    await expect(page.locator(".items-count")).toHaveText("共 0 条");
     await search(page).fill("");
     await expect(page).not.toHaveURL(/qq=/);
     await expect(stops(page).first()).toBeVisible();
@@ -341,7 +342,7 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     const copies = all.filter((stop) => stop.questId === shared.questId);
     await search(page).fill(String(shared.questId));
     await expect(stops(page)).toHaveCount(copies.length);
-    await expect(page.getByRole("heading", { name: /传奇1/ }).first()).toContainText(`命中 ${copies.length}`);
+    await expect(page.locator(".items-count")).toHaveText(`共 ${copies.length} 条`);
     expect(new Set(await stops(page).evaluateAll((l) => l.map((e) => e.id))).size).toBe(copies.length);
   });
 
@@ -350,7 +351,7 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await open(page, "&qcat=activity");
     const catalog = catalogOf("activity");
     const kind = catalog.groups[0];
-    await expect(page.getByRole("group", { name: "活跃种类", exact: true }).getByRole("button")).toHaveCount(catalog.groups.length);
+    await expect(page.getByRole("group", { name: "种类", exact: true }).getByRole("button")).toHaveCount(catalog.groups.length);
     await expect(page.locator("#quest-group-0")).toContainText(kind.label.value!);
     await expect(card(page, "0.0")).toContainText(levelBandText(kind.children[0].levelBand));
     // 原值（IsULV）只在资料里，不在卡头
@@ -363,12 +364,14 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     const row = stopEl(page, "0.0", first.questId);
     await expect(row).toContainText(`活跃值 ${first.activity!.activityValueRaw}`);
     await expect(row).toContainText(`随机权重 ${first.activity!.randomWeightRaw}`);
-    await expect(row).toContainText(`#${first.questId}`);
+    // 编号不带 #（和表头「编号」一列对应）；桌面有表头「任务｜活跃值｜随机权重｜编号」
+    await expect(row.locator(".quest-stop-id")).toHaveText(String(first.questId));
+    await expect(page.locator('[data-section="0.0"] .quest-stops-head span')).toHaveText(["任务", "活跃值", "随机权重", "编号"]);
     await expect(row).not.toContainText("%");
     // 第四个芯片「活跃度宝箱」：三个任务池页上没有宝箱
     const chip = page.locator("#quest-group-chests");
     await expect(chip).toContainText("活跃度宝箱");
-    await expect(chip).toContainText(String(activeChests.length));
+    await expect(chip).toHaveText("活跃度宝箱");
     await expect(page.locator(".quest-chests")).toHaveCount(0);
     // 搜索只列任务，不带芯片和宝箱
     await search(page).fill(nameOf(first.questId));
@@ -409,9 +412,19 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
         await expect(value("G 点")).toHaveText(box.familyPoints === null ? "—" : box.familyPoints.toLocaleString("en-US"));
         await expect(value("经验")).toHaveText(box.experience === null ? "—" : BigInt(box.experience).toLocaleString("en-US"));
         if (!box.items.length) await expect(value("道具")).toHaveText("—");
-        else await expect(value("道具").locator("span")).toHaveCount(box.items.length);
+        else {
+          // 一行一个道具；每个都是带图标的道具项
+          await expect(value("道具").locator(".quest-piece")).toHaveCount(box.items.length);
+          await expect(value("道具").locator(".quest-item")).toHaveCount(box.items.length);
+        }
       }
     }
+    // 桌面：四个宝箱平分卡宽，数值右对齐（C30）
+    const widths = await page.locator(`[data-chest="${activeChests[0].id}"] .quest-chest-box`).evaluateAll((list) => list.map((el) => Math.round(el.getBoundingClientRect().width)));
+    expect(widths).toHaveLength(4);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+    const ely = page.locator(`[data-chest="${activeChests[0].id}"] .quest-chest-box`).first().locator("div.quest-row", { has: page.locator("dt", { hasText: /^Ely$/ }) }).locator("dd");
+    await expect(ely).toHaveCSS("text-align", "right");
     // 折叠第三张再展开：状态写进 qopen，刷新后保留
     await cards.nth(2).locator(".quest-card-trigger").click();
     await expect(cards.nth(2)).toHaveAttribute("data-expanded", "true");
@@ -431,25 +444,27 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     const own = pointMissions.filter((row) => row.category === category("awakenPoint1").id);
     // 一页看完：卡片数就是成员数，没有分页器
     await expect(page.locator(".quest-point-card")).toHaveCount(own.length);
-    await expect(page.getByRole("heading", { name: /觉醒1/ })).toContainText(`成员 ${own.length}`);
+    await expect(page.locator(".items-count")).toHaveText(`共 ${own.length} 条`);
     await expect(page.locator(".pager")).toHaveCount(0);
     const firstCard = page.locator(".quest-point-card").first();
-    await expect(firstCard.locator(".game-name")).toHaveText(own[0].name);
-    await expect(firstCard.locator("div.quest-row", { has: page.locator("dt", { hasText: /^奖励点数$/ }) }).locator("dd")).toHaveText(String(own[0].rewardPoints));
-    // 有目标的任务写「目标」，目标写法与目录一致；没有说明的任务不写空的「说明」
+    await expect(firstCard.locator("h3.game-name")).toHaveText(own[0].name);
+    // 「奖励点数」在卡片右上，和名称同一行
+    await expect(firstCard.locator(".quest-point-head .quest-point-reward")).toHaveText(`奖励点数 ${own[0].rewardPoints}`);
+    // 说明不带「说明」标签；每个目标一行（击败／所需道具），没有「目标」标签
     const withGoal = own.find((row) => row.goals.length)!;
     const goalCard = page.locator(`#quest-point-${withGoal.id}`);
-    await expect(goalCard.locator("dt", { hasText: /^目标$/ })).toHaveCount(1);
-    await expect(goalCard.locator("div.quest-row", { has: page.locator("dt", { hasText: /^目标$/ }) }).locator("dd span")).toHaveCount(withGoal.goals.length);
-    // 卡片不是链接：没有详情页，旧的 qpoint 参数也不再打开任何东西
-    await expect(page.locator(".quest-point-card a")).toHaveCount(0);
+    await expect(goalCard.locator("dt", { hasText: /^(说明|目标|奖励点数)$/ })).toHaveCount(0);
+    await expect(goalCard.locator("div.quest-row")).toHaveCount(withGoal.goals.length);
+    await expect(goalCard.locator("dt")).toHaveText(withGoal.goals.map((goal) => (goal.kind === "kill" ? "击败" : "所需道具")));
+    // 卡片没有详情页：除了道具链接，不含任何链接，旧的 qpoint 参数也不再打开任何东西
+    await expect(page.locator(".quest-point-card a:not(.quest-item-link)")).toHaveCount(0);
     await expect(page.locator(".quest-stop")).toHaveCount(0);
     await page.goto(`/?area=quests&qcat=awakenPoint1&qpoint=${own[0].id}`);
     await expect(page.locator(".quest-point-card").first()).toBeVisible();
     await expect(page.locator("article.quest-detail")).toHaveCount(0);
     await search(page).fill(own[3].name);
     await expect(page.locator(`#quest-point-${own[3].id}`)).toBeVisible();
-    await expect(page.getByRole("heading", { name: /觉醒1/ })).toContainText("命中");
+    await expect(page.locator(".items-count")).toHaveText(/^共 \d+ 条$/);
     await search(page).fill("绝对没有这样的点数任务");
     await expect(page.getByText("没有匹配的点数任务")).toBeVisible();
     for (const key of ["awakenPoint2", "ultraPoint"]) {

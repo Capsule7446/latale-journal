@@ -142,10 +142,11 @@ test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     const empty = buildQuestPetPackage(databaseSha256, {}, ["itemQuestLinks"]);
     await mount(page, empty);
     await open(page, QUEST_ITEM);
-    await expect(page.getByRole("tab", { name: "关联任务（未接入）" })).toBeDisabled();
+    await expect(page.getByRole("tab", { name: "关联任务" })).toBeDisabled();
     // 共享链接直达：保留该标签并说明原因
     await open(page, QUEST_ITEM, "quests");
-    await expect(page.getByText("资料未接入", { exact: true }).last()).toBeVisible();
+    await expect(panel(page).locator("[data-rule-status=\"unconnected\"]")).toHaveText("—");
+    await expect(panel(page)).not.toContainText("资料未接入");
     await expect(panel(page)).not.toContainText("没有记录");
   });
 

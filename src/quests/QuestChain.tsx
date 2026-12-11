@@ -4,16 +4,18 @@ import type { ChainLayer, ChainNode } from "./quest-display-model";
 
 /**
  * 任务链（评审记录第三十三节）：按层竖排，同一层的任务并排；当前节点深底白字。
- * 相邻两层之间的边画在层与层之间；跨层的边（跳过中间层）走右侧的竖线，不压在节点上。
+ * 相邻两层之间的边画在层与层之间；跨层的边（跳过中间层）从起点节点右侧引出，走右侧的竖线，
+ * 回到目标节点右侧，不压在节点上（原型 odfPK／u873xB）。
  * 线只是辅助：每个节点把前后节点的编号写在 `data-from`／`data-to`，关系不靠画面传达。
  */
 
 type Box = { left: number; right: number; top: number; bottom: number };
 type Drawn = { key: string; d: string; skip: boolean };
 
-/** Lane spacing and the width the right-hand lanes take from the node area. */
+/** Lane spacing, the first lane's distance from the nodes, and the room kept on both sides for lanes. */
 const LANE = 10;
-const LANE_PAD = 14;
+const LANE_GAP = 22;
+const LANE_PAD = 44;
 
 export function QuestChain({
   layers,
@@ -25,7 +27,6 @@ export function QuestChain({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const nodeEls = useRef(new Map<number, HTMLElement>());
-  const layerEls = useRef(new Map<number, HTMLElement>());
   const [drawn, setDrawn] = useState<Drawn[]>([]);
 
   const layerOf = useMemo(() => {
@@ -64,7 +65,12 @@ export function QuestChain({
           bottom: at.bottom - base.top,
         };
       };
-      const laneX = (index: number) => base.width - lanes * LANE - LANE_PAD + LANE_PAD / 2 + index * LANE;
+      // Lanes start just right of the right-most node, so a narrow phone page keeps them inside.
+      const rightMost = Math.max(
+        0,
+        ...[...nodeEls.current.values()].map((el) => el.getBoundingClientRect().right - base.left),
+      );
+      const laneX = (index: number) => rightMost + LANE_GAP + index * LANE;
       const next: Drawn[] = [];
       let lane = 0;
       for (const edge of edges) {
@@ -78,18 +84,13 @@ export function QuestChain({
           next.push({ key, d: `M${fromX} ${from.bottom}L${toX} ${to.top}`, skip: false });
           continue;
         }
-        const below = rect(layerEls.current.get(layerOf.get(edge.from)!));
-        const above = rect(layerEls.current.get(layerOf.get(edge.to)!));
-        if (!below || !above) continue;
         const x = laneX(lane++);
-        // Down into the gap under the source layer, over to the lane, down the lane, back over
-        // in the gap above the target layer, then onto the target.
-        // (The layers are 28px apart, so 12px clears both neighbours.)
-        const gapDown = below.bottom + 12;
-        const gapUp = above.top - 12;
+        // Out of the source's right side, down the lane, back in at the target's right side.
+        const fromY = (from.top + from.bottom) / 2;
+        const toY = (to.top + to.bottom) / 2;
         next.push({
           key,
-          d: `M${fromX} ${from.bottom}V${gapDown}H${x}V${gapUp}H${toX}V${to.top}`,
+          d: `M${from.right} ${fromY}H${x}V${toY}H${to.right}`,
           skip: true,
         });
       }
@@ -105,7 +106,7 @@ export function QuestChain({
     <div
       ref={box}
       className="quest-chain-graph"
-      style={{ paddingRight: lanes ? lanes * LANE + LANE_PAD : 0 }}
+      style={lanes ? { paddingInline: LANE_PAD + (lanes - 1) * LANE } : undefined}
     >
       <svg className="quest-chain-edges" aria-hidden="true" focusable="false">
         <defs>
@@ -138,12 +139,9 @@ export function QuestChain({
             key={layer.layer}
             className="quest-chain-layer"
             data-layer={layer.layer}
-            ref={(el) => {
-              if (el) layerEls.current.set(layer.layer, el);
-              else layerEls.current.delete(layer.layer);
-            }}
           >
             <ul
+              data-count={layer.nodes.length}
               style={{
                 // Branches sit side by side; a very wide layer wraps instead of squeezing.
                 gridTemplateColumns:
