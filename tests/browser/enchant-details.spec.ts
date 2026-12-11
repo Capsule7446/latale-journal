@@ -147,7 +147,7 @@ test.describe("镶嵌（结构测试行）", () => {
 
   test("试算：三种失败后果；成功率 100% 时每轮一次直达；其他加成计入", async ({ page }) => {
     await mountForge(page, rules);
-    await open(page, `${SIM}&enchant-start=1&enchant-start-value=10`);
+    await open(page, `${SIM}&enchant-start=1&enchant-sval=10`);
     const failure = page.getByTestId("enchant-failure");
     await expect(failure.getByRole("radio")).toHaveCount(3);
     await expect(failure.getByRole("radio", { name: "道具损坏，从 Lv1 重来" })).toBeChecked();
@@ -172,7 +172,7 @@ test.describe("镶嵌（结构测试行）", () => {
   test("试算：材料表当场填单价（不存）算总值；手机宽度不横向溢出；刷新后单价清空、选择还在", async ({ page }) => {
     await mountForge(page, rules);
     await page.setViewportSize({ width: 390, height: 844 });
-    await open(page, `${SIM}&enchant-start=1&enchant-start-value=10`);
+    await open(page, `${SIM}&enchant-start=1&enchant-sval=10`);
     await page.getByLabel("其他（%）").fill("5");
     await page.getByTestId("enchant-burst").fill("0");
     await page.getByTestId("sim-rounds").getByRole("radio", { name: "10 次" }).click();
