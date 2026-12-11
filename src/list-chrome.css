@@ -46,6 +46,11 @@
   flex: 1;
   min-width: 0;
 }
+/* 原型里页头与页面同一块灰底（#f5f5f7），只用分隔线隔开 */
+.quests-page .items-head,
+.fashion-page .items-head {
+  background: var(--muted);
+}
 .quests-page .items-head {
   gap: 12px;
 }
