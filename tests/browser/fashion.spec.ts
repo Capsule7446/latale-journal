@@ -41,7 +41,7 @@ async function mount(page: Page, rules: RulesPackage) {
   return transport;
 }
 
-const heading = (page: Page) => page.locator(".results-heading h2");
+const heading = (page: Page) => page.locator("p.items-count");
 const dialog = (page: Page) => page.getByRole("dialog");
 const search = (page: Page) => page.getByRole("textbox", { name: "搜索名称" });
 const cardIds = (page: Page) =>
@@ -123,7 +123,9 @@ test.describe("装扮六类", () => {
   test("伤害数字与脚底特效：只按名字搜；卡片只有图和名称", async ({ page }) => {
     await mount(page, rules);
     await page.goto("/?area=damage");
-    await expect(page.getByRole("radiogroup")).toHaveCount(0);
+    // 筛选没有单选组（分页条的「每页」除外）
+    const filterGroups = page.getByRole("radiogroup").filter({ hasNotText: "每页" });
+    await expect(filterGroups).toHaveCount(0);
     await expect(page.getByRole("toolbar")).toHaveCount(0);
     await expect(page.locator(".fashion-card-caption")).toHaveCount(0);
     await search(page).fill("黑月公主");
@@ -134,7 +136,7 @@ test.describe("装扮六类", () => {
     await page.goto("/?area=footEffect");
     await expect(heading(page)).toHaveText("共 20 款");
     await expect(page.locator(".fashion-card").first()).toBeVisible();
-    await expect(page.getByRole("radiogroup")).toHaveCount(0);
+    await expect(filterGroups).toHaveCount(0);
   });
 
   test("伤害数字·黑月公主：展示、获取方式（激活块＋兑换写全：NPC｜地图｜坐标｜材料）", async ({ page }) => {
@@ -356,7 +358,7 @@ test.describe("装扮六类", () => {
 
   test("网址还原：刷新后搜索、子类、品质、类型和页码都在；不认识的值被忽略", async ({ page }) => {
     await mount(page, rules);
-    await page.goto("/?area=weaponSkin&wt=102&lv=2,3&fsize=10&fpage=2");
+    await page.goto("/?area=weaponSkin&wt=102&lv=2,3&fsize=24&fpage=2");
     await expect(page.getByRole("button", { name: /武器类型/ })).toContainText("短剑");
     await expect(page.getByRole("toolbar", { name: "品质" }).getByRole("button", { name: "特殊" })).toHaveAttribute(
       "aria-pressed",
@@ -369,7 +371,7 @@ test.describe("装扮六类", () => {
       levels: ["2", "3"],
       group: "102",
     }).length;
-    await expect(page.locator(".fashion-card")).toHaveCount(matched > 10 ? Math.min(10, matched - 10) : matched);
+    await expect(page.locator(".fashion-card")).toHaveCount(matched > 24 ? Math.min(24, matched - 24) : matched);
     await page.goto("/?area=mount&lv=1,9&wt=102&sub=4&q=%E8%9D%99");
     await expect(page.getByRole("toolbar", { name: "品质" }).getByRole("button", { name: "普通" })).toHaveAttribute(
       "aria-pressed",
@@ -469,10 +471,10 @@ test("资料包读取失败：显示错误并可重试，不当作没有款", as
   });
   await page.goto("/?area=mount");
   await expect(page.getByText("资料加载失败").first()).toBeVisible();
-  await expect(page.locator(".results-heading h2")).toHaveText("共 — 款");
+  await expect(page.locator("p.items-count")).toHaveText("共 — 款");
   fail = false;
   await page.getByRole("button", { name: "重试" }).click();
-  await expect(page.locator(".results-heading h2")).toHaveText("共 137 款");
+  await expect(page.locator("p.items-count")).toHaveText("共 137 款");
 });
 
 test("没有这一类资料（集合为空）：页面写「—」，首页卡片读清单的真实 0 款，不写资料未接入", async ({ page }) => {
@@ -485,7 +487,7 @@ test("没有这一类资料（集合为空）：页面写「—」，首页卡�
   await expect(page.locator("#home-card-damage")).toContainText("127 款");
   await page.goto("/?area=mount");
   await expect(page.locator("#data-status")).toHaveText("—");
-  await expect(page.locator(".results-heading h2")).toHaveText("共 — 款");
+  await expect(page.locator("p.items-count")).toHaveText("共 — 款");
   expect(await page.locator("body").innerText()).not.toMatch(/资料未接入|共 0 款/);
 });
 
