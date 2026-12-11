@@ -189,13 +189,13 @@ export const equipRows: Rows = {
           hammerRange: null,
           rerollRange: null,
           reference85: null,
-          // 逐档三值（J#128）：第 1 档三项齐全，第 2 档占比有、其余缺失
+          // 逐档三值（J#128）：第 1 档 85% 与占比齐全，第 2 档占比有；刷出读法未证，一律 null
           tiers: [
             {
               optionId: 5000,
               reference85: 2,
               listSharePercent: 36.9003690036,
-              spawnPercent: { value: 3.0750307503, basis: "equalChoiceAmongLists" },
+              spawnPercent: null,
             },
             { optionId: 5001, reference85: null, listSharePercent: 33.21, spawnPercent: null },
           ],

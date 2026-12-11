@@ -36,7 +36,7 @@ type TierRow = {
   reference: string;
   /** 档内占比：`tiers[].listSharePercent`，两位小数；读不到写「—」。 */
   share: string;
-  /** 刷出：`tiers[].spawnPercent.value`，≈ 加两位小数；读不到写「—」。 */
+  /** 刷出：`tiers[].spawnPercent`，≈ 加两位小数；读法未证时契约为 null，写「—」。 */
   spawn: string;
 };
 
@@ -52,7 +52,7 @@ function tierRows(line: Line, options: Map<number, RuleRows["enchantOptions"]>):
       reference:
         stats?.reference85 == null ? "—" : plainValue(line.nameTemplate, stats.reference85),
       share: percentText(stats?.listSharePercent),
-      spawn: spawnText(stats?.spawnPercent?.value),
+      spawn: spawnText(stats?.spawnPercent),
     };
     return option
       ? [
