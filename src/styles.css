@@ -4292,6 +4292,7 @@ section.quest-tier {
   --tag-fg: #525760;
   --slot-bg: #e4e4e7;
   --seg-edge: #7e838a;
+  --seg-track: #ebebed;
   --cell-shadow: 0 3px 10px #1b222e0a;
 }
 :root.dark {
@@ -4301,6 +4302,7 @@ section.quest-tier {
   --tag-fg: #a1a1a6;
   --slot-bg: #303034;
   --seg-edge: #6e6e73;
+  --seg-track: #2c2c2f;
   --cell-shadow: 0 3px 10px #0006;
 }
 .items-page {
@@ -4308,6 +4310,7 @@ section.quest-tier {
   --gutter: max(24px, calc((100% - 1200px) / 2));
 }
 .items-head {
+  background: var(--background);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -4428,16 +4431,13 @@ section.quest-tier {
   padding: 0 22px;
   border-radius: 999px;
   background: var(--background);
-  box-shadow: inset 0 0 0 1px var(--seg-edge);
+  box-shadow: inset 0 0 0 1px var(--cell-edge);
   font-size: 14px;
   font-weight: 500;
 }
+/* 默认浅灰细边；悬停深色 2px 边；展开时仍用中性色。 */
 .filter-toggle[data-hovered] {
-  color: var(--primary);
-}
-.filter-toggle[aria-expanded="true"] {
-  box-shadow: inset 0 0 0 1px var(--primary);
-  color: var(--primary);
+  box-shadow: inset 0 0 0 2px var(--foreground);
 }
 .filter-toggle-arrow {
   transition: transform 0.15s;
@@ -4453,9 +4453,8 @@ section.quest-tier {
   gap: 24px;
   margin-top: 12px;
   padding: 24px;
-  border: 1px solid var(--cell-edge);
   border-radius: 20px;
-  background: var(--background);
+  background: var(--muted);
 }
 .fp-heading {
   display: flex;
@@ -4558,6 +4557,7 @@ section.quest-tier {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
   border: 1px solid var(--cell-edge);
   border-radius: 14px;
+  background: var(--background);
   overflow: hidden;
 }
 .cascade-col {
@@ -4603,6 +4603,13 @@ section.quest-tier {
 .cascade-open[aria-expanded="true"] {
   color: var(--primary);
 }
+.cascade .tick {
+  min-height: 32px;
+}
+.cascade .cascade-open {
+  width: 32px;
+  height: 32px;
+}
 .cascade-second ul {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -4614,7 +4621,20 @@ section.quest-tier {
 .category-tree {
   border: 1px solid var(--cell-edge);
   border-radius: 14px;
+  background: var(--background);
   padding: 4px 8px;
+}
+.category-tree .cascade-open svg {
+  transition: transform 0.15s;
+}
+.category-tree .cascade-open[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.category-tree .tick-text {
+  overflow-wrap: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 .category-tree ul {
   margin-left: 16px;
@@ -4622,7 +4642,7 @@ section.quest-tier {
 }
 .category-tree ul.tree-second {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 4px;
   max-height: 240px;
   overflow: auto;
@@ -4631,23 +4651,29 @@ section.quest-tier {
 
 /* 区间、职业与状态 */
 .fp-levels {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px 32px;
 }
 .range-field {
   display: grid;
   gap: 6px;
   min-width: 0;
+  align-content: start;
 }
 .range-inputs {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+.range-dash {
+  flex: none;
+  color: var(--tag-fg);
+}
 .range-input {
   display: block;
-  width: 110px;
+  flex: 1;
+  min-width: 0;
 }
 .range-input input {
   width: 100%;
@@ -4661,9 +4687,9 @@ section.quest-tier {
   max-width: 280px;
 }
 .fp-states {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
   gap: 16px 28px;
 }
 .job-select,
@@ -4677,8 +4703,7 @@ section.quest-tier {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  width: 220px;
-  max-width: 100%;
+  width: 100%;
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--input);
@@ -4688,27 +4713,41 @@ section.quest-tier {
   text-align: left;
 }
 .select-trigger[data-pressed],
-.select-trigger[data-focus-visible] {
+.select-trigger[data-focus-visible],
+.select-trigger[aria-expanded="true"] {
   border-color: var(--primary);
+}
+.select-arrow {
+  flex: none;
+  transition: transform 0.15s;
+}
+[aria-expanded="true"] > .select-arrow {
+  transform: rotate(180deg);
 }
 .select-popover {
   z-index: 60;
+  /* 一律向下展开：高度由 .select-list 限在约 6 项，不跟随弹层自己算出的剩余空间。 */
+  max-height: none !important;
   min-width: var(--trigger-width);
-  max-height: min(340px, var(--visual-viewport-height, 340px));
-  overflow: auto;
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--background);
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
 }
+/* 下拉限高约 6 项，超出滚动。 */
 .select-list {
+  position: relative;
+  max-height: 228px;
+  overflow: auto;
   outline: 0;
 }
 .select-item {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
   padding: 0 12px;
   border-radius: 8px;
   font-size: 14px;
@@ -4720,9 +4759,12 @@ section.quest-tier {
   background: var(--muted);
 }
 .select-item[data-selected] {
-  background: var(--accent);
   color: var(--primary);
-  font-weight: 600;
+}
+.select-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 .select-item[data-focus-visible] {
   outline: 2px solid var(--primary);
@@ -4758,6 +4800,17 @@ section.quest-tier {
   color: var(--foreground);
   font-weight: 600;
 }
+/* 筛选面板里的三段选择：整行平分，选中项白胶囊、无描边。 */
+.segment-field .segment {
+  display: flex;
+  background: var(--seg-track);
+}
+.segment-field .segment-item {
+  flex: 1;
+}
+.segment-field .segment-item[data-selected] {
+  box-shadow: 0 1px 4px #1b222e16;
+}
 .segment-item[data-focus-visible] {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -4767,24 +4820,17 @@ section.quest-tier {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 28px;
-  padding-top: 16px;
-  border-top: 1px solid var(--cell-edge);
 }
+/* 「重置筛选」是蓝字链接，靠右。 */
 .filter-reset {
   margin-left: auto;
   min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: var(--tag-bg);
-  font-size: 14px;
-  font-weight: 500;
-}
-.filter-reset[data-hovered]:not([data-disabled]) {
+  padding: 0;
   color: var(--primary);
+  font-size: 14px;
 }
-.filter-reset[data-disabled] {
-  opacity: 0.45;
-  cursor: default;
+.filter-reset[data-hovered] {
+  text-decoration: underline;
 }
 
 /* 结果区 */
@@ -4910,13 +4956,19 @@ section.quest-tier {
 }
 
 /* 分页 */
+/* 桌面：页码＋跳页整体居中，每页条数下拉在右侧；手机：页码一行、跳页一行，没有每页控件。 */
 .item-pager {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 16px 24px;
   margin-top: 32px;
+}
+.pager-main {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 0 20px;
 }
 .pager-pages {
   display: flex;
@@ -4973,19 +5025,43 @@ section.quest-tier {
   font-size: 14px;
   font-weight: 600;
 }
-.pager-side {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
+.pager-edge-icon {
+  display: none;
 }
-.pager-jump label,
-.pager-size {
+.pager-jump {
+  padding-left: 20px;
+  border-left: 1px solid var(--cell-edge);
+}
+.pager-jump label {
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 13px;
   color: var(--tag-fg);
+}
+.pager-size {
+  grid-column: 3;
+  justify-self: end;
+}
+.pager-size-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px 0 10px;
+  border-radius: 10px;
+  color: var(--tag-fg);
+  font-size: 13px;
+}
+.pager-size-trigger[data-hovered] {
+  color: var(--foreground);
+}
+.pager-size-trigger[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.pager-size-popover {
+  min-width: 120px;
 }
 .pager-jump input {
   width: 56px;
@@ -4996,9 +5072,6 @@ section.quest-tier {
 }
 .pager-jump .validation {
   margin-top: 4px;
-}
-.pager-size .segment-item {
-  min-width: 48px;
 }
 
 /* 手机 */
@@ -5023,8 +5096,9 @@ section.quest-tier {
   .items-search-key {
     display: none;
   }
+  /* 「分类与条件」按钮按内容宽度，靠右。 */
   .filter-toggle {
-    justify-content: space-between;
+    align-self: flex-end;
     min-height: 50px;
   }
   .filter-panel {
@@ -5033,16 +5107,13 @@ section.quest-tier {
   }
   .fp-levels,
   .fp-states {
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .range-input {
-    flex: 1;
-    width: auto;
-  }
-  .select-trigger {
-    width: 100%;
+  .filter-reset {
+    margin-left: 0;
+    flex-basis: 100%;
+    text-align: left;
   }
   .segment {
     display: flex;
@@ -5072,22 +5143,32 @@ section.quest-tier {
     margin-top: 8px;
   }
   .item-pager {
+    display: block;
+  }
+  .pager-main {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
+    gap: 4px;
   }
   .pager-pages {
     justify-content: space-between;
   }
   .pager-numbers,
-  .pager-step-text {
+  .pager-step-text,
+  .pager-edge-text,
+  .pager-size {
     display: none;
+  }
+  .pager-edge-icon {
+    display: block;
   }
   .pager-compact {
     display: block;
   }
-  .pager-side {
-    justify-content: center;
+  .pager-jump {
+    align-self: center;
+    padding-left: 0;
+    border-left: 0;
   }
   .fp-footer {
     gap: 0 20px;

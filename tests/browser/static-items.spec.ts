@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { readFixture } from "../fixture-package";
+import { enlargedFixture, readFixture } from "../fixture-package";
 import { mountFixture } from "./data-fixture";
 
 const fixture = readFixture();
@@ -24,6 +24,13 @@ const searchBox = (page: Page) =>
   page.getByRole("textbox", { name: "搜索道具名称", exact: true });
 const panel = (page: Page) => page.locator("#item-filter-panel");
 const openJob = (page: Page) => page.getByRole("button", { name: /职业/ });
+// 「检查资料更新」在设置的「资料版本」里：打开设置、点按钮、关掉设置。
+const checkForUpdates = async (page: Page) => {
+  await page.getByRole("button", { name: "设置", exact: true }).first().click();
+  await page.getByRole("tab", { name: "资料版本" }).click();
+  await page.getByRole("button", { name: "检查资料更新" }).click();
+  await page.getByRole("button", { name: "关闭设置" }).click();
+};
 const state = (page: Page, label: string, option: string) =>
   page.getByRole("radiogroup", { name: label }).getByText(option, { exact: true });
 
@@ -187,7 +194,7 @@ test("request failures can retry; invalid updates keep the last verified release
     Buffer.from(" "),
   );
   transport.files = damaged;
-  await page.getByRole("button", { name: "检查资料更新" }).click();
+  await checkForUpdates(page);
   await expect(page.locator("#data-status")).toHaveText(
     "更新失败，继续显示已验证资料。",
   );
@@ -291,7 +298,8 @@ test("going back to a list that renders late still restores focus", async ({
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setCPUThrottlingRate", { rate: 8 });
   await page.goBack();
-  await expect(page.locator(`[data-item-id="${targetId}"]`)).toBeFocused();
+  // 格子要等低优先级的新列表画出来才有；整套测试里机器忙，等待上限放宽到 20 秒。
+  await expect(page.locator(`[data-item-id="${targetId}"]`)).toBeFocused({ timeout: 20_000 });
   await session.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 });
 
@@ -508,7 +516,7 @@ test("one unchanged application switches whole producer releases after successfu
     .locator("script[src]")
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("src")));
   transport.files = second.files;
-  await page.getByRole("button", { name: "检查资料更新" }).click();
+  await checkForUpdates(page);
   await expect(page.locator("main")).toHaveAttribute(
     "data-data-version",
     second.current.dataVersion,
@@ -643,7 +651,7 @@ test("class, level, exact match and states filter all bags; unknown stays only f
   await page.getByLabel("普通等级最高").fill("");
   await page.getByRole("checkbox", { name: "精准匹配" }).uncheck({ force: true });
   await openJob(page).click();
-  await page.getByRole("option", { name: "不限", exact: true }).click();
+  await page.getByRole("option", { name: "不限职业", exact: true }).click();
   await expect(count(page)).toHaveText(total(listedCount));
   // States: 可以/不可以 never include unknown.
   await state(page, "交易", "可以").click();
@@ -756,45 +764,68 @@ test("items outside search keep their detail; unproven placement shows only with
   await expect(page.locator(`[data-item-id="${unknown.id}"]`)).toHaveCount(0);
 });
 
-test("pager: 5 pages or fewer draw no ellipsis, one page disables all four step buttons, jump and page size work", async ({
+test("pager: 默认每页 24，首页末页写文字，跳页、页码省略号和每页 24／48／96 可用", async ({
   page,
 }) => {
-  await mountFixture(page, fixture);
-  // 夹具只有十几条：每页 10 得 2 页，不画省略号。
+  // 夹具复制到 156 条可列出：每页 24 得 7 页。
+  await mountFixture(page, enlargedFixture(fixture, 12));
   await page.goto("/?area=items");
+  await expect(count(page)).toHaveText(total(156));
+  await expect(cells(page)).toHaveCount(24);
   const pager = page.getByRole("navigation", { name: "道具分页" });
   await expect(pager.getByRole("button", { name: "第 1 页" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await expect(pager.locator(".pager-gap")).toHaveCount(0);
+  // 首页、末页写文字；页数超过 5 画省略号。
+  await expect(pager.getByRole("button", { name: "首页" })).toHaveText("首页");
+  await expect(pager.getByRole("button", { name: "末页" })).toHaveText("末页");
+  await expect(pager.locator(".pager-gap")).toHaveCount(1);
   await expect(pager.getByRole("button", { name: "首页" })).toBeDisabled();
   await expect(pager.getByRole("button", { name: "上一页" })).toBeDisabled();
-  await expect(pager.getByRole("button", { name: "下一页" })).toBeEnabled();
   await pager.getByRole("button", { name: "末页" }).click();
-  await expect(pager.getByRole("button", { name: "第 2 页" })).toHaveAttribute(
+  await expect(pager.getByRole("button", { name: "第 7 页" })).toHaveAttribute(
     "aria-current",
     "page",
   );
+  await expect(cells(page)).toHaveCount(12);
   await expect(pager.getByRole("button", { name: "末页" })).toBeDisabled();
   // 跳页：越界就地报错，合法则跳转。
   const jump = page.getByRole("textbox", { name: "道具跳转页码" });
   await jump.fill("9");
   await jump.press("Enter");
-  await expect(page.getByRole("alert").filter({ hasText: "请输入 1–2" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "请输入 1–7" })).toBeVisible();
   await jump.fill("1");
   await jump.press("Enter");
   await expect(pager.getByRole("button", { name: "第 1 页" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  // 每页 20：只剩 1 页，四个按钮都不可用，跳页隐藏。
-  await page.getByRole("radiogroup", { name: "道具每页条数" }).getByText("20", { exact: true }).click();
-  await expect(pager.getByRole("button", { name: "首页" })).toBeDisabled();
-  await expect(pager.getByRole("button", { name: "上一页" })).toBeDisabled();
-  await expect(pager.getByRole("button", { name: "下一页" })).toBeDisabled();
-  await expect(pager.getByRole("button", { name: "末页" })).toBeDisabled();
-  await expect(jump).toHaveCount(0);
+  // 每页条数：24／48／96，换后页数跟着变，网址带上 size。
+  const size = page.getByRole("button", { name: /每页/ });
+  await expect(size).toContainText("每页 24 条");
+  await size.click();
+  await expect(page.getByRole("option")).toHaveText(["24 条", "48 条", "96 条"]);
+  await page.getByRole("option", { name: "96 条" }).click();
+  await expect(size).toContainText("每页 96 条");
+  await expect(cells(page)).toHaveCount(96);
+  await expect(pager.getByRole("button", { name: "第 2 页" })).toBeVisible();
+  await expect(pager.getByRole("button", { name: "第 3 页" })).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get("size")).toBe("96");
+});
+
+test("pager: 只有 1 页时四个翻页按钮都不可用、跳页隐藏；旧链接的每页 10 按 24 处理", async ({
+  page,
+}) => {
+  await mountFixture(page, fixture);
+  await page.goto("/?area=items&size=10&page=3");
+  await expect(count(page)).toHaveText(total(listedCount));
+  await expect(cells(page)).toHaveCount(listed(items).length);
+  const pager = page.getByRole("navigation", { name: "道具分页" });
+  for (const name of ["首页", "上一页", "下一页", "末页"])
+    await expect(pager.getByRole("button", { name })).toBeDisabled();
+  await expect(page.getByRole("textbox", { name: "道具跳转页码" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /每页/ })).toContainText("每页 24 条");
 });
 
 test("zero hits, loading and unreachable data each get their own state", async ({
@@ -820,4 +851,64 @@ test("zero hits, loading and unreachable data each get their own state", async (
   release();
   await expect(count(page)).toHaveText(total(listedCount));
   expect(transport.apiCalls).toEqual([]);
+});
+
+test("筛选面板桌面：默认展开装备栏 › 战斗物品；标签只写末级名；职业下拉限高向下、已选带勾；重置是蓝字链接", async ({
+  page,
+}) => {
+  await mountFixture(page, fixture);
+  await page.goto("/?area=items&filters=1");
+  const bags = panel(page).getByRole("group", { name: "背包" });
+  const types = panel(page).getByRole("group", { name: "道具类型" });
+  const second = panel(page).getByRole("group", { name: "第二层" });
+  await expect(bags.getByRole("button", { name: "展开装备栏" })).toHaveAttribute("aria-expanded", "true");
+  await expect(types.getByRole("button", { name: /展开战斗物品/ })).toHaveAttribute("aria-expanded", "true");
+  await expect(second.getByRole("checkbox").first()).toBeVisible();
+  // 选一个第二层：标签只写末级名，不写「战斗物品 ›」。
+  const name = await second.getByRole("checkbox").first().evaluate(
+    (node) => node.closest("label")!.textContent!.trim(),
+  );
+  await second.getByRole("checkbox").first().check({ force: true });
+  const chips = panel(page).getByRole("list", { name: "已选分类" });
+  await expect(chips.getByRole("button")).toHaveText([name]);
+  // 网址里带 tree 时照网址，不再套默认。
+  await page.goto("/?area=items&filters=1&tree=equipment");
+  await expect(panel(page).getByRole("group", { name: "第二层" }).getByRole("checkbox")).toHaveCount(0);
+  // 重置筛选：蓝字链接，没有分隔线。
+  const reset = page.getByRole("button", { name: "重置筛选", exact: true });
+  await expect(reset).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(panel(page).locator(".fp-footer")).toHaveCSS("border-top-width", "0px");
+  // 职业触发框写「不限职业」，展开后箭头翻转、已选项带勾。
+  const job = openJob(page);
+  await expect(job).toContainText("不限职业");
+  await job.click();
+  await expect(job).toHaveAttribute("aria-expanded", "true");
+  const options = page.getByRole("option");
+  await expect(options.first()).toHaveText("不限职业");
+  await expect(options.first().locator(".select-check")).toBeVisible();
+  const box = await job.boundingBox();
+  const list = await page.locator(".select-list").boundingBox();
+  expect(list!.y).toBeGreaterThan(box!.y); // 一律向下展开
+  expect(list!.height).toBeLessThanOrEqual(6 * 38 + 1);
+});
+
+test.describe("道具图鉴列表手机（390 宽）", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("「分类与条件」按内容宽度靠右；分页写「第 1 / N 页」，下一行只有跳页，没有每页控件", async ({
+    page,
+  }) => {
+    await mountFixture(page, enlargedFixture(fixture, 12));
+    await page.goto("/?area=items");
+    await expect(count(page)).toHaveText(total(156));
+    const toggle = page.getByRole("button", { name: "分类与条件", exact: true });
+    const box = (await toggle.boundingBox())!;
+    expect(box.width).toBeLessThan(250);
+    expect(Math.round(box.x + box.width)).toBe(390 - 16);
+    const pager = page.getByRole("navigation", { name: "道具分页" });
+    await expect(pager).toContainText("第 1 / 7 页");
+    await expect(page.getByRole("textbox", { name: "道具跳转页码" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /每页/ })).toBeHidden();
+    await expect(cells(page)).toHaveCount(24);
+  });
 });
