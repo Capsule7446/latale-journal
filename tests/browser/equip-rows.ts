@@ -179,11 +179,24 @@ export const equipRows: Rows = {
       pools: [{ slot: 1, groupId: 7, lineOrdinal: null, optionIds: [101, 102] }],
       lines: [
         {
+          // 两档都读得到（镶嵌词条定义 5000、5001）：按档拆成两行
           slot: 1,
           group: "initial",
-          optionIds: [1],
+          optionIds: [5000, 5001],
           nameTemplate: "<词条占位> +%d",
           rangeTemplate: "%d～%d",
+          range: { min: 100, max: 400 },
+          hammerRange: null,
+          rerollRange: null,
+          reference85: null,
+        },
+        {
+          // 档读不到：保留整条词条自己的范围，档写「—」
+          slot: 2,
+          group: "initial",
+          optionIds: [1],
+          nameTemplate: "<词条乙> +%d％",
+          rangeTemplate: "%d％～%d％",
           range: { min: 100, max: 400 },
           hammerRange: null,
           rerollRange: null,

@@ -1,8 +1,14 @@
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button, Radio, RadioGroup } from "react-aria-components";
+import {
+  Button,
+  ListBox,
+  ListBoxItem,
+  Popover,
+  Select,
+  SelectValue,
+} from "react-aria-components";
 import type { ItemRef } from "../../../contracts/reading-rules-v1/types.d.ts";
-import { pageWindow } from "../../catalog";
 import { useItemCatalog } from "../../item-catalog";
 import { formatCooldown } from "../shared/format";
 import { MaterialRow } from "../shared/RecipeBlock";
@@ -11,11 +17,17 @@ import { useRelated } from "../shared/rule-data";
 import {
   countedMembers,
   filterMembers,
+  groupPageWindow,
   memberHasNoDetail,
   pageCount,
   pageSlice,
 } from "./cooldown-group";
 import type { GroupContext, GroupFilter } from "./cooldown-group";
+
+const FILTERS: [GroupFilter, string][] = [
+  ["all", "全部"],
+  ["shorter", "冷却时间小于本件"],
+];
 
 function GroupTable({
   groupId,
@@ -84,25 +96,30 @@ function GroupTable({
         </span>
       </div>
       <div className="cooldown-group-tools">
-        <RadioGroup
+        <Select
           className="cooldown-group-filter"
           aria-label="同组道具筛选"
-          orientation="horizontal"
-          value={filter}
-          onChange={(value) => {
-            setFilter(value as GroupFilter);
+          selectedKey={filter}
+          onSelectionChange={(key) => {
+            setFilter(key as GroupFilter);
             setPage(1);
           }}
         >
-          <div className="segment">
-            <Radio value="all" className="segment-item">
-              全部
-            </Radio>
-            <Radio value="shorter" className="segment-item">
-              冷却时间小于本件
-            </Radio>
-          </div>
-        </RadioGroup>
+          <Button className="cooldown-group-select-button">
+            <SelectValue />
+            <ChevronDown aria-hidden="true" />
+          </Button>
+          <Popover className="cooldown-group-popover">
+            <ListBox className="cooldown-group-listbox">
+              {FILTERS.map(([id, label]) => (
+                <ListBoxItem key={id} id={id} textValue={label} className="cooldown-group-option">
+                  {label}
+                  <Check aria-hidden="true" className="cooldown-group-option-check" />
+                </ListBoxItem>
+              ))}
+            </ListBox>
+          </Popover>
+        </Select>
         <form
           className="cooldown-group-search"
           role="search"
@@ -119,8 +136,8 @@ function GroupTable({
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <Button type="submit" className="cooldown-group-submit" aria-label="搜索">
-            <Search aria-hidden="true" />
+          <Button type="submit" className="cooldown-group-submit">
+            搜索
           </Button>
         </form>
       </div>
@@ -160,7 +177,7 @@ function GroupTable({
           >
             <ChevronLeft aria-hidden="true" />
           </Button>
-          {pageWindow(current, pages).map((value, index) =>
+          {groupPageWindow(current, pages).map((value, index) =>
             value === null ? (
               <span key={`gap-${index}`} className="pager-gap" aria-hidden="true">
                 …

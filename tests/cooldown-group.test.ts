@@ -5,6 +5,7 @@ import {
   GROUP_PAGE_SIZE,
   countedMembers,
   filterMembers,
+  groupPageWindow,
   memberHasNoDetail,
   pageCount,
   pageSlice,
@@ -107,4 +108,18 @@ test("分页：每页固定 10 条，至少 1 页", () => {
   const rows = Array.from({ length: 25 }, (_, index) => index);
   assert.deepEqual(pageSlice(rows, 1), rows.slice(0, 10));
   assert.deepEqual(pageSlice(rows, 3), [20, 21, 22, 23, 24]);
+});
+
+test("分页条页码：「‹ 1 2 3 … 13 ›」，最多 5 页全列，空隙只缺一页时补上", () => {
+  assert.deepEqual(groupPageWindow(1, 1), [1]);
+  assert.deepEqual(groupPageWindow(1, 4), [1, 2, 3, 4]);
+  assert.deepEqual(groupPageWindow(3, 5), [1, 2, 3, 4, 5]);
+  assert.deepEqual(groupPageWindow(1, 13), [1, 2, 3, null, 13]);
+  assert.deepEqual(groupPageWindow(2, 13), [1, 2, 3, null, 13]);
+  assert.deepEqual(groupPageWindow(3, 13), [1, 2, 3, 4, null, 13]);
+  assert.deepEqual(groupPageWindow(7, 13), [1, null, 6, 7, 8, null, 13]);
+  assert.deepEqual(groupPageWindow(12, 13), [1, null, 11, 12, 13]);
+  assert.deepEqual(groupPageWindow(13, 13), [1, null, 11, 12, 13]);
+  assert.deepEqual(groupPageWindow(4, 6), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(groupPageWindow(5, 8), [1, null, 4, 5, 6, 7, 8]);
 });

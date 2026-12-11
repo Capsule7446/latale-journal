@@ -1,9 +1,8 @@
-import { Empty } from "../../components";
 import { Gate, ItemRefView, Section, useItemId, useRelated } from "../shared/rule-data";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { ForgeSim } from "./ForgeSim";
 import { RecipeCards } from "./RecipeCards";
-import { SubLink, useSubPage } from "./sub-pages";
+import { SubEntry, useSubPage } from "./sub-pages";
 
 type SpecialUpgrade = RuleRows["itemGrowthLinks"]["specialUpgrades"][number];
 
@@ -56,7 +55,8 @@ function SpecialUpgrades({ rows }: { rows: SpecialUpgrade[] }) {
 }
 
 /**
- * 升阶（评审第十六节）：配方块，没有各级详情，保留「试算」；特效物品另有「特效升级」。
+ * 升阶（评审第十六节）：标题「主件 → 成品」＋灰色「升阶」标记，「试算 →」在标题行右边，下面是配方块，
+ * 没有各级详情；特效物品另有「特效升级」。没有升阶方案也没有特效升级时不画（标签本身不出现）。
  * 升阶＝成品换了名字（如 +8 → [觉醒]），判断规则在 PANELS，不在这里。
  */
 export function AdvanceTab() {
@@ -71,22 +71,23 @@ export function AdvanceTab() {
         if (sub === "sim" && hasAdvance) return <ForgeSim id={id} links={row} kind="升阶" />;
         return (
           <>
-            {hasAdvance && <RecipeCards routes={advance} />}
             {hasAdvance && (
-              <nav className="sub-entries" aria-label="升阶">
-                <SubLink
-                  sub="sim"
-                  testId="entry-sim"
-                  patch={{ "forge-plan": String(advance[0]!.recipeId) }}
-                >
-                  试算
-                </SubLink>
-              </nav>
+              <RecipeCards
+                routes={advance}
+                actions={
+                  <nav className="sub-entries" aria-label="升阶">
+                    <SubEntry
+                      sub="sim"
+                      testId="entry-sim"
+                      patch={{ "forge-plan": String(advance[0]!.recipeId) }}
+                    >
+                      试算
+                    </SubEntry>
+                  </nav>
+                }
+              />
             )}
             <SpecialUpgrades rows={row.specialUpgrades} />
-            {!hasAdvance && row.specialUpgrades.length === 0 && (
-              <Empty title="无记录">本件没有升阶方案记录。</Empty>
-            )}
           </>
         );
       }}

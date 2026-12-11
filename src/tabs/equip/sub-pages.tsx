@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button, Link } from "react-aria-components";
-import { ChevronLeft } from "lucide-react";
+import { ArrowRight, ChevronLeft } from "lucide-react";
 import { useTabEnv } from "../shared/rule-data";
 
 /**
@@ -54,6 +54,17 @@ export function SubLink({
     >
       {children}
     </Link>
+  );
+}
+
+/** 标题行右边的入口：白底描边胶囊，文字后带「→」（强化的「各级详情」「试算」、升阶的「试算」）。 */
+export function SubEntry(props: Omit<Parameters<typeof SubLink>[0], "className">) {
+  const { children, ...rest } = props;
+  return (
+    <SubLink {...rest} className="sub-link sub-link-outline">
+      {children}
+      <ArrowRight aria-hidden="true" />
+    </SubLink>
   );
 }
 

@@ -23,7 +23,7 @@ test.describe("镶嵌（结构测试行）", () => {
     rules = buildEquipPackage(databaseSha256);
   });
 
-  test("主页：只留基础封印次数；每个属性一行（名称、增量条、满级累计、成功率）；拼图重置禁用优先", async ({ page }) => {
+  test("主页：只留基础封印次数；每个属性一行（名称、十根竖柱、满级累计、成功率、试算 →）；没有拼图重置", async ({ page }) => {
     const transport = await mountForge(page, rules);
     await open(page);
     await expect(page.getByTestId("base-seal-count")).toHaveText("2");
@@ -42,15 +42,20 @@ test.describe("镶嵌（结构测试行）", () => {
     await expect(row.getByTestId("enchant-total")).toHaveText("4～8");
     await expect(row.getByTestId("enchant-rate")).toHaveText("5～95%");
     await expect(row.locator(".enchant-bar")).toHaveAttribute("data-levels", "2");
-    // 成功率在表头
+    // 表头：「Lv.1～10 各级增量」「成功率」；Lv.1～10 十根竖柱（没有的级是空格）
+    await expect(page.locator(".enchant-head")).toContainText("Lv.1～10 各级增量");
     await expect(page.locator(".enchant-head")).toContainText("成功率");
-    // 拼图重置：原说明禁用优先，不出费用档
-    await expect(page.locator('[data-eligibility="disabledByText"]')).toContainText("不可重置");
-    await expect(page.locator("[data-fee-band]")).toHaveCount(0);
+    await expect(row.locator(".enchant-bar i")).toHaveCount(10);
+    // 行末「试算 →」胶囊是唯一的链接，整行不是可点的卡片
+    await expect(row.getByRole("link")).toHaveCount(1);
+    await expect(row.getByTestId("enchant-row-100")).toContainText("试算");
+    // 原型没有拼图重置
+    await expect(panel(page)).not.toContainText("拼图重置");
+    await expect(page.locator("[data-eligibility]")).toHaveCount(0);
     expect(transport.apiCalls).toEqual([]);
   });
 
-  test("整行点进试算：网址带子页与词条组；返回回到主页并可前进", async ({ page }) => {
+  test("点「试算 →」进试算：网址带子页与词条组；返回回到主页并可前进", async ({ page }) => {
     await mountForge(page, rules);
     await open(page);
     await page.getByTestId("enchant-row-100").click();

@@ -1,12 +1,7 @@
 import { useState } from "react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
-import {
-  REFERENCE_BASIS,
-  fillRange,
-  formatCount,
-  groupBy,
-  templateName,
-} from "../shared/format";
+import { REFERENCE_BASIS, formatCount, groupBy } from "../shared/format";
+import { plainName, plainRange } from "./affix-format";
 import {
   Gate,
   Rule,
@@ -27,11 +22,108 @@ const GROUP_LABEL: Record<Line["group"], string> = {
 };
 
 export const lineName = (line: Line) =>
-  templateName(line.nameTemplate) ??
-  `词条 #${line.optionIds[0] ?? "?"}（名称未收录）`;
+  plainName(line.nameTemplate) ?? `词条 #${line.optionIds[0] ?? "?"}`;
 
 const range = (line: Line, value: { min: number; max: number } | null) =>
-  value ? fillRange(line.rangeTemplate, value.min, value.max) : "—";
+  value ? plainRange(line.nameTemplate, value.min, value.max) : "—";
+
+type TierRow = {
+  key: number | string;
+  /** 档：来自该选项的镶嵌词条等级；没有对应记录写「—」。 */
+  tier: string;
+  range: string;
+  /** 85% 参考：契约只给宝石单词条（`reference85`），其余档没有来源，写「—」。 */
+  reference: string;
+};
+
+/**
+ * 普通候选词条的一个词条拆成各档（原型 BQyZM）：`optionIds` 逐个对应镶嵌词条定义（`enchantOptions`），
+ * 档取其 `level`，初始范围取其 `initialRange`。档内占比、刷出、各档 85% 参考没有契约字段，写「—」。
+ */
+function tierRows(line: Line, options: Map<number, RuleRows["enchantOptions"]>): TierRow[] {
+  const found = line.optionIds.flatMap((optionId, index): TierRow[] => {
+    const option = options.get(optionId);
+    return option
+      ? [
+          {
+            key: optionId,
+            tier: `Lv${option.level}`,
+            range: plainRange(line.nameTemplate, option.initialRange.min, option.initialRange.max),
+            reference: "—",
+          },
+        ]
+      : [{ key: `${optionId}-${index}`, tier: "—", range: "—", reference: "—" }];
+  });
+  if (found.some((row) => row.range !== "—")) return found;
+  // 没有一档读得到：保留整条词条自己的范围，不丢数据。
+  return [
+    {
+      key: "line",
+      tier: "—",
+      range: range(line, line.range),
+      reference: line.reference85 ? formatCount(line.reference85.value) : "—",
+    },
+  ];
+}
+
+function TierTable({ lines }: { lines: Line[] }) {
+  const { manifest } = useTabEnv();
+  const optionIds = [...new Set(lines.flatMap((line) => line.optionIds))];
+  const result = useRuleRowsByIds("enchantOptions", optionIds, manifest);
+  return (
+    <Gate result={result} what="词条的各档范围">
+      {(options) => (
+        <table className="rule-table affix-lines affix-tiers">
+          <thead>
+            <tr>
+              <th scope="col">词条</th>
+              <th scope="col">档</th>
+              <th scope="col" className="num">
+                初始范围（最小 ~ 最大）
+              </th>
+              <th scope="col" className="num">
+                85% 参考
+              </th>
+              <th scope="col" className="num">
+                档内占比
+              </th>
+              <th scope="col" className="num">
+                刷出
+              </th>
+            </tr>
+          </thead>
+          {lines.map((line) => {
+            const rows = tierRows(line, options);
+            return (
+              <tbody key={line.slot} data-slot={line.slot}>
+                {rows.map((row, index) => (
+                  <tr key={row.key} data-tier={row.tier}>
+                    {index === 0 && (
+                      <th scope="rowgroup" rowSpan={rows.length} className="affix-name">
+                        {lineName(line)}
+                      </th>
+                    )}
+                    <td className="affix-tier">{row.tier}</td>
+                    <td className="num affix-range">{row.range}</td>
+                    <td className="num affix-ref" data-label="85% 参考">
+                      {row.reference}
+                    </td>
+                    <td className="num affix-share" data-label="占比">
+                      —
+                    </td>
+                    <td className="num affix-spawn" data-label="刷出">
+                      —
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            );
+          })}
+        </table>
+      )}
+    </Gate>
+  );
+}
 
 function LineTable({ lines }: { lines: Line[] }) {
   // Gem rows carry the hammer and reroll-scroll ranges; the 85% value only exists when proven.
@@ -105,15 +197,10 @@ function PoolOptions({ optionIds }: { optionIds: number[] }) {
                 <tr key={optionId}>
                   <th scope="row">
                     {option
-                      ? (templateName(option.template) ?? `词条 #${optionId}`)
+                      ? (plainName(option.template) ?? `词条 #${optionId}`)
                       : `词条 #${optionId}`}
-                    {!option && <small className="muted"> · 未收录</small>}
                   </th>
-                  <td>
-                    {option
-                      ? fillRange(option.rangeTemplate, option.min, option.max)
-                      : "—"}
-                  </td>
+                  <td>{option ? plainRange(option.template, option.min, option.max) : "—"}</td>
                 </tr>
               );
             })}
@@ -158,11 +245,14 @@ function AffixBody({ row }: { row: Row }) {
       )}
       {(["initial", "designated"] as const).map((group) => {
         const lines = groups.get(group);
-        return lines ? (
+        if (!lines) return null;
+        // 宝石行带锤子／重洗卷轴范围，沿用多列表；其余按档拆开。
+        const gem = lines.some((line) => line.hammerRange || line.rerollRange);
+        return (
           <Section key={group} title={GROUP_LABEL[group]}>
-            <LineTable lines={lines} />
+            {gem ? <LineTable lines={lines} /> : <TierTable lines={lines} />}
           </Section>
-        ) : null;
+        );
       })}
       {row.pools.length > 0 && (
         <Section title="候选词条池">
