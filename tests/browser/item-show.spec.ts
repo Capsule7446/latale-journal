@@ -442,7 +442,7 @@ test("头部交易状态行：交易、存仓、拍卖三项取道具包，能�
     const [heading, status, tabs] = await Promise.all([
       page.locator("#detail-title").boundingBox(),
       page.locator(".trade-status").boundingBox(),
-      page.locator(".detail-tabs").boundingBox(),
+      page.getByRole("tablist", { name: "道具详情标签" }).boundingBox(),
     ]);
     expect(heading!.y).toBeLessThan(status!.y);
     expect(status!.y).toBeLessThan(tabs!.y);
