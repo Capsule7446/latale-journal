@@ -343,12 +343,12 @@ test("180190104：品质：普通，拍卖分类：综合（只写大类，不�
   await expect(auction).toHaveCSS("color", "rgb(255, 130, 130)");
 });
 
-test("162300006：耐久度没有范围写「—」，属性强化最高等级照写，不画封印与已觉醒", async ({ page }) => {
+test("162300006：耐久度没有范围整行不画，属性强化最高等级照写，不画封印与已觉醒", async ({ page }) => {
   await mount(page, fixture, buildDisplayPackage(databaseSha256));
   await page.goto(`/?item=162300006`);
   await expect(panel(page).locator(".game-name")).toBeVisible();
   await expect(panel(page).locator(".show-quality")).toHaveText("品质：史诗");
-  expect(await lines(page, ".show-info")).toEqual(["强化耐久度：—", "属性强化最高等级：6"]);
+  expect(await lines(page, ".show-info")).toEqual(["属性强化最高等级：6"]);
   await expect(panel(page)).not.toContainText("可封印次数");
   await expect(panel(page)).not.toContainText("已觉醒");
 });
@@ -461,4 +461,46 @@ test("没有属性的道具：不画属性行，也不写「属性无记录」�
   await expect(panel(page).locator(".game-name")).toHaveText(umbrella.name);
   await expect(page.locator(".show-stats")).toHaveCount(0);
   await expect(page.locator(".item-show")).not.toContainText(/属性无记录|无记录|资料未接入|强化形态切换/);
+});
+
+test("详情头部：名称 35／600，编号、名称、路径紧挨（原型 s3l7Yl）；手机 25", async ({ page }) => {
+  await mount(page, fixture);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/?item=${umbrella.id}`);
+  const title = page.locator("#detail-title");
+  await expect(title).toHaveText(umbrella.name);
+  const metrics = () =>
+    page.evaluate(() => {
+      const h2 = document.querySelector("#detail-title")!;
+      const path = document.querySelector(".detail-heading .category-path")!;
+      const style = getComputedStyle(h2);
+      return {
+        size: style.fontSize,
+        weight: style.fontWeight,
+        gap: path.getBoundingClientRect().top - h2.getBoundingClientRect().bottom,
+      };
+    });
+  const desktop = await metrics();
+  expect(desktop.size).toBe("35px");
+  expect(desktop.weight).toBe("600");
+  expect(desktop.gap).toBeLessThanOrEqual(5);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await metrics()).size).toBe("25px");
+});
+
+test("时装没有耐久度范围资料：展示面板不画「强化耐久度」行", async ({ page }) => {
+  await mount(
+    page,
+    fixture,
+    buildDisplayPackage(databaseSha256, (rows) => {
+      for (const row of rows.itemDisplayPanels) {
+        if (Number(row.id) === Number(umbrella.id))
+          row.durability = { row: "drawn", range: { status: "noRange", value: null } };
+      }
+    }),
+  );
+  await page.goto(`/?item=${umbrella.id}`);
+  await expect(panel(page).locator(".game-name")).toHaveText(umbrella.name);
+  await expect(page.locator('.show-info[data-info="durability"]')).toHaveCount(0);
+  await expect(page.locator(".item-show")).not.toContainText("强化耐久度");
 });
