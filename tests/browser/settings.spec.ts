@@ -464,9 +464,10 @@ test.describe("设置 · 试算只显示对应的外交", () => {
 
     await page.goto(`/?item=${BATTLE}&tab=enchant&sub=sim&enchant-group=100`);
     await expect(page.getByTestId("enchant-sim-page")).toBeVisible();
-    const enchant = page.getByTestId("sim-diplomacy");
-    await expect(enchant).toHaveText(/外交 · 玛丽 Lv2\s*—/);
-    await expect(enchant).not.toContainText("巴尔特");
+    const enchant = page.getByTestId("bonus-diplomacy");
+    await expect(enchant).toHaveAccessibleName("外交 · 玛丽");
+    await expect(enchant.getByRole("radio", { name: "Lv2" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("radiogroup", { name: /巴尔特/ })).toHaveCount(0);
   });
 });
 
