@@ -189,6 +189,16 @@ export const equipRows: Rows = {
           hammerRange: null,
           rerollRange: null,
           reference85: null,
+          // 逐档三值（J#128）：第 1 档三项齐全，第 2 档占比有、其余缺失
+          tiers: [
+            {
+              optionId: 5000,
+              reference85: 2,
+              listSharePercent: 36.9003690036,
+              spawnPercent: { value: 3.0750307503, basis: "equalChoiceAmongLists" },
+            },
+            { optionId: 5001, reference85: null, listSharePercent: 33.21, spawnPercent: null },
+          ],
         },
         {
           // 档读不到：保留整条词条自己的范围，档写「—」
@@ -201,6 +211,7 @@ export const equipRows: Rows = {
           hammerRange: null,
           rerollRange: null,
           reference85: null,
+          tiers: [],
         },
       ],
     },
@@ -219,6 +230,7 @@ export const equipRows: Rows = {
           hammerRange: { min: 183, max: 1222 },
           rerollRange: { min: 300, max: 2000 },
           reference85: { value: 1745, basis: "rerollRangeOfAffix" },
+          tiers: [],
         },
       ],
     },

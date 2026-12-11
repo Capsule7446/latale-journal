@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { templateName } from "../src/tabs/shared/format.ts";
-import { plainName, plainRange, templateUnit, totalRange } from "../src/tabs/equip/affix-format.ts";
+import { percentText, plainName, plainRange, plainValue, spawnText, templateUnit, totalRange } from "../src/tabs/equip/affix-format.ts";
 
 test("词条名：全角 ％ 结尾的模板也去掉占位符（不漏出 %+d）", () => {
   assert.equal(templateName("魔法攻击命中率 %+d％"), "魔法攻击命中率");
@@ -29,6 +29,22 @@ test("数值列只写「最小 ~ 最大」，带千分位和单位，相同值�
   assert.equal(plainRange("魔法攻击命中率 %+d％", 1, 2), "1% ~ 2%");
   assert.equal(plainRange("最大生命值 %+d", 1350, 18000), "1,350 ~ 18,000");
   assert.equal(plainRange("最终减伤 %+d%%", 1, 1), "1%");
+});
+
+test("J#128 逐档三值：85% 参考带单位，占比两位小数，刷出前加 ≈，没有值写「—」", () => {
+  assert.equal(plainValue("力量 %+d", 3), "3");
+  assert.equal(plainValue("魔法攻击命中率 %+d％", 2), "2%");
+  assert.equal(plainValue("最大生命值 %+d", 15300), "15,300");
+  assert.equal(percentText(36.9003690036), "36.90%");
+  assert.equal(percentText(29.88929889), "29.89%");
+  assert.equal(percentText(100), "100.00%");
+  assert.equal(percentText(0), "0.00%");
+  assert.equal(spawnText(3.0750307503), "≈3.08%");
+  assert.equal(spawnText(2.4907749), "≈2.49%");
+  for (const missing of [null, undefined, Number.NaN]) {
+    assert.equal(percentText(missing), "—");
+    assert.equal(spawnText(missing), "—");
+  }
 });
 
 test("镶嵌满级累计：只写范围，单位跟在最大值后面", () => {
