@@ -1,3 +1,4 @@
+import type { EnchantFailure, EnchantPlan, EnchantStage } from "../../simulation/enchant.ts";
 import type { SocketPlan, SocketFailure, SocketStage } from "../../simulation/socket.ts";
 import { alternativeSlots } from "./enchant-rules.ts";
 import type { Operation, SeriesRow } from "./enchant-rules.ts";
@@ -166,9 +167,20 @@ export function chargedMaterials(
   operation: Operation,
   choice: SeriesRow["materialChoice"] | undefined,
   scheme: number,
+  prefer?: (material: Operation["materials"][number]) => boolean,
 ): Record<string, number> {
   const alternatives = alternativeSlots(choice);
-  const chosenSlot = alternatives.length > 0 ? alternatives[Math.min(scheme, alternatives.length - 1)] : null;
+  // 二选一：有「优先」判断（镶嵌只取星级拼图块）且某一槽满足，就取它；否则按方案序号。
+  const preferred = prefer
+    ? alternatives.find((slot) => {
+        const material = operation.materials.find((entry) => entry.slot === slot);
+        return material !== undefined && prefer(material);
+      })
+    : undefined;
+  const chosenSlot =
+    alternatives.length === 0
+      ? null
+      : (preferred ?? alternatives[Math.min(scheme, alternatives.length - 1)]);
   const charged: Record<string, number> = {};
   for (const material of operation.materials) {
     if (alternatives.includes(material.slot) && material.slot !== chosenSlot) continue;
@@ -231,6 +243,73 @@ export function buildPlan(
       failure: input.failure,
       startValue,
       targetValue: input.targetValue,
+    },
+  };
+}
+
+export interface EnchantPlanInput {
+  start: number;
+  target: number;
+  pick?: RulePick;
+  /** 二选一方案，从 0 起；界面不提供选择。 */
+  scheme: number;
+  /** 二选一时优先取满足它的槽（镶嵌只取星级拼图块）。 */
+  prefer?: (material: Operation["materials"][number]) => boolean;
+  failure: EnchantFailure;
+  startValue: number | null;
+  /** 强化耐久度。 */
+  durability: number;
+  ignoreDurability: boolean;
+  /** 成功率加成，0～1 小数。 */
+  bonus: number;
+  /** 人品爆发概率，0～1。 */
+  burstChance: number;
+}
+
+export type EnchantPlanResult =
+  | { ok: true; plan: EnchantPlan; rules: SimRule[] }
+  | { ok: false; reason: string };
+
+/** 把选择变成耐久度模型的计划（原型 P65FsS）；走不通时给出原因，不硬凑。 */
+export function buildEnchantPlan(
+  chain: SimChain,
+  series: ReadonlyMap<number, SeriesRow>,
+  input: EnchantPlanInput,
+): EnchantPlanResult {
+  const path = walk(chain, input.start, input.pick);
+  const cut = path.findIndex((rule) => rule.level >= input.target);
+  if (cut < 0 || path[cut]!.level !== input.target) return { ok: false, reason: "—" };
+  const rules = path.slice(0, cut + 1);
+  const stages: EnchantStage[] = rules.map((rule) => {
+    const { operation, option } = rule;
+    const cost = operation.durabilityCost;
+    return {
+      fromLevel: rule.fromLevel,
+      level: rule.level,
+      kind: rule.kind,
+      rateMin: operation.probabilityRange.min,
+      rateMax: operation.probabilityRange.max,
+      banded: operation.probability.shape === "durabilityBand",
+      modifier: operation.probability.modifierRaw,
+      ely: operation.ely,
+      materials: chargedMaterials(operation, series.get(operation.id)?.materialChoice, input.scheme, input.prefer),
+      valueRange: rule.kind === "addOption" ? option.initialRange : option.operationRange,
+      valueLimit: option.enchantLimit,
+      durabilityCost: cost.status === "inferred" ? cost.value : null,
+    };
+  });
+  return {
+    ok: true,
+    rules,
+    plan: {
+      startLevel: input.start,
+      stages,
+      failure: input.failure,
+      startValue: input.start === 0 ? null : input.startValue,
+      durability: input.durability,
+      ignoreDurability: input.ignoreDurability,
+      bonus: input.bonus,
+      burstChance: input.burstChance,
     },
   };
 }

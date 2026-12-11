@@ -44,11 +44,11 @@ function AcquireTable({
               <ItemRefText
                 view={refView(row.item, nameOf)}
                 suffix={
-                  row.count !== null && <span className="fashion-count-inline"> ×{row.count}</span>
+                  <span className="fashion-count-inline"> ×{row.count ?? "—"}</span>
                 }
               />
             </td>
-            <td className="fashion-col-count">{row.count === null ? "" : row.count}</td>
+            <td className="fashion-col-count">{row.count ?? "—"}</td>
             <td className="fashion-col-chance">
               {row.share ? formatShare(row.share.numerator, row.share.denominator) : ""}
             </td>
