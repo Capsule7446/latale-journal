@@ -643,7 +643,7 @@ export function QuestDetails({
                   ) : (
                     <span className="muted">{DASH}</span>
                   )}
-                  <small className="muted"> #{next.questId}</small>
+                  <small className="muted quest-piece-id">#{next.questId}</small>
                 </li>
               );
             })}
