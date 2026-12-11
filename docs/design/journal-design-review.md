@@ -1514,7 +1514,7 @@
   - `MAP_INFO._Map="06-00"`（`_RowId=30`）：艾丽娅斯城市。
 - 「蓝房」是 `MAP_INFO._RowId=6`（`_Map="00-05"`，与白房、黑房同属 00 号场景）：把 `_StageID=6` 当成 `MAP_INFO` 的行号查出来的，两个表的 6 不是同一个键。
 - 库罗斯（NPC 21087844，事件 21087844：场景 6、分组 1、370/848）同理显示「艾丽娅斯城市」是场景名；细分名两表不一致（`MAP_INFO` "06-01" 是「物品保管所」，`WORLD_MAP_GROUP._RowId=36` 的名字是乱码），所以资料仓库一直只用场景名（`world.mjs` NPC 摆放处的注释，口径见 [OUTFITS.md](../features/H25-fashion/OUTFITS.md)）。
-- 原型 `journal-design-desktop.pen`／`journal-design-mobile.pen` 里的「蓝房」两处仍是旧值，以资料为准。
+- 原型 `journal-design-desktop.pen`／`journal-design-mobile.pen` 里的「蓝房」两处已改成「艾丽娅斯城市」（442223c），以资料为准。
 
 ### D27：发型品质里没有「普通」
 
