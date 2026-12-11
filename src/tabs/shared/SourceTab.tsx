@@ -58,10 +58,10 @@ function Recipe({ entry }: { entry: Entry }): ReactNode {
       );
     case "openBoxContents":
       return (
+        // 「[图标] 开启 礼包名」；「× N」由行尾排成一列。
         <span className="source-open">
-          <span>开启</span>
           <ul className="material-rows material-rows-inline">
-            <MaterialRow item={itemRef(id)} />
+            <MaterialRow item={itemRef(id)} verb="开启" />
           </ul>
         </span>
       );
