@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { Button, Link, RouterProvider } from "react-aria-components";
-import { Check, ChevronDown, House, BookOpen, LayoutGrid, Rainbow, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  House,
+  BookOpen,
+  LayoutGrid,
+  Rainbow,
+  Settings as GearIcon,
+  X,
+} from "lucide-react";
 import { viewPatch } from "../beauty";
 import type { ItemsRelease } from "../load-items";
 import type { Update } from "../navigation";
@@ -158,10 +167,14 @@ export function Shell({
         </a>
         <div className="app-frame">
           <header className="site-header">
-            <Link id="shell-brand" className="brand" href={areaHref("home")} aria-label="彩虹岛手札首页">
-              <Rainbow aria-hidden="true" />
-              <strong>彩虹岛手札</strong>
-            </Link>
+            <div className="header-inner">
+            <div className="brand-group">
+              <Link id="shell-brand" className="brand" href={areaHref("home")} aria-label="彩虹岛手札首页">
+                <Rainbow aria-hidden="true" />
+                <strong>彩虹岛手札</strong>
+              </Link>
+              <span className="brand-sub">资料库</span>
+            </div>
             <nav className="top-nav" aria-label="主导航">
               <Link
                 id="shell-nav-items"
@@ -195,8 +208,9 @@ export function Shell({
                 >
                   <div className="sheet-head">
                     <h2>全部功能</h2>
-                    <Button className="icon-button" aria-label="关闭全部功能" onPress={() => closeMenu(true)}>
+                    <Button className="sheet-close" aria-label="关闭全部功能" onPress={() => closeMenu(true)}>
                       <X aria-hidden="true" />
+                      <span>关闭</span>
                     </Button>
                   </div>
                   <AllFeatures area={area} counts={counts} />
@@ -210,25 +224,37 @@ export function Shell({
               aria-haspopup="dialog"
               onPress={() => api.openSettings()}
             >
-              设置
+              <GearIcon aria-hidden="true" />
+              <span>设置</span>
             </Button>
+            </div>
           </header>
           <div className="site-layout">{children}</div>
           <footer className="site-footer">
-            <span>彩虹岛手札</span>
-            <IconsNotice />
-            {api.gameVersion && (
-              <Button className="version-link" onPress={() => api.openSettings("data-version")}>
-                {api.gameVersion}
-              </Button>
-            )}
+            <div className="footer-inner">
+              <span className="footer-brand">
+                <Rainbow aria-hidden="true" />
+                <span>彩虹岛手札</span>
+              </span>
+              <IconsNotice />
+            </div>
           </footer>
         </div>
         <nav className="bottom-bar" aria-label="底栏">
-          <BottomTab id="shell-tab-home" href={areaHref("home")} current={area === "home"} icon={House}>
+          <BottomTab
+            id="shell-tab-home"
+            href={areaHref("home")}
+            current={area === "home" && !menuOpen}
+            icon={House}
+          >
             首页
           </BottomTab>
-          <BottomTab id="shell-tab-items" href={areaHref("items")} current={area === "items"} icon={BookOpen}>
+          <BottomTab
+            id="shell-tab-items"
+            href={areaHref("items")}
+            current={area === "items" && !menuOpen}
+            icon={BookOpen}
+          >
             道具图鉴
           </BottomTab>
           <Button
@@ -237,7 +263,9 @@ export function Shell({
             data-current={allFeaturesCurrent || menuOpen || undefined}
             {...triggerProps(mobileTrigger)}
           >
-            <LayoutGrid aria-hidden="true" />
+            <span className="tab-icon">
+              <LayoutGrid aria-hidden="true" />
+            </span>
             <span>全部功能</span>
           </Button>
         </nav>
@@ -290,7 +318,9 @@ function BottomTab({
       data-current={current || undefined}
       aria-current={current ? "page" : undefined}
     >
-      <Icon aria-hidden="true" />
+      <span className="tab-icon">
+        <Icon aria-hidden="true" />
+      </span>
       <span>{children}</span>
     </Link>
   );
