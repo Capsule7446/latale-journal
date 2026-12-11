@@ -328,6 +328,16 @@ function CategoryTree({ tree, selected, open, select, setOpen }: CategoryProps) 
   );
 }
 
+/** 下拉展开后把已选项滚到列表中间（列表限高约 6 项，已选项可能在可视范围外）。 */
+function scrollSelectedIntoView() {
+  requestAnimationFrame(() => {
+    const item = document.querySelector<HTMLElement>(".select-list [data-selected]");
+    const list = item?.closest<HTMLElement>(".select-list");
+    if (item && list)
+      list.scrollTop = item.offsetTop - (list.clientHeight - item.offsetHeight) / 2;
+  });
+}
+
 /** 桌面默认展开的两层：装备栏 › 战斗物品；没有这两项时退回第一个背包的第一个类型。 */
 function defaultOpen(tree: CategoryNode[]): string[] {
   const bag = tree.find((node) => node.key === "equipment") ?? tree[0];
@@ -451,6 +461,7 @@ export function FilterPanel({
         <Select
           className="job-select"
           selectedKey={job || "any"}
+          onOpenChange={(isOpen) => isOpen && scrollSelectedIntoView()}
           onSelectionChange={(key) =>
             filter({ job: key === "any" ? null : String(key) })
           }

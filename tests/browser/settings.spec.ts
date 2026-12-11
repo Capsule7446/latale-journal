@@ -272,7 +272,8 @@ test.describe("设置 · 桌面抽屉", () => {
     await expect(panel.locator('tr[data-package="icons"] td').first()).toHaveText("—");
     await expect(panel.locator('tr[data-package="total"] [data-label="大小"]')).toHaveText("—");
     await expect(panel.locator('tr[data-package="total"] [data-label="文件数"]')).toHaveText("—");
-    await expect(panel.getByRole("button")).toHaveCount(0); // 下载、切换、移除不在本单
+    // 下载、切换、移除不在本单；只有「检查资料更新」一个按钮（从道具列表状态行挪来的）
+    await expect(panel.getByRole("button")).toHaveText(["检查资料更新"]);
   });
 
   test("没接任何资料：资料版本全是「—」", async ({ page }) => {

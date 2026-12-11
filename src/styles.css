@@ -4542,6 +4542,7 @@ section.quest-tier {
 }
 /* 下拉限高约 6 项，超出滚动。 */
 .select-list {
+  position: relative;
   max-height: 228px;
   overflow: auto;
   outline: 0;
