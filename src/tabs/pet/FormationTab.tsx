@@ -96,7 +96,7 @@ export function FormationTab() {
         return (
           <Section
             title="配合的阵容"
-            note={`本件参与 ${schemes.length} 个加成方案；同一方案只列一次。`}
+            aside={<span className="muted">{schemes.length} 个方案</span>}
           >
             <div className="pet-formations" data-testid="pet-formations">
               <Paged

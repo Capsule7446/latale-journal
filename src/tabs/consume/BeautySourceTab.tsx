@@ -6,7 +6,6 @@ import {
   Limited,
   Rule,
   Section,
-  Unproven,
   useItemId,
   useRelated,
 } from "../shared/rule-data";
@@ -16,7 +15,7 @@ function Vouchers({ row }: { row: ReturnType<typeof activationRows>[number] }) {
   if (row.vouchers.length === 0)
     return (
       <span className="muted">
-        {row.relation.kind === "none" ? "没有激活券" : "券资料缺失"}
+        —
       </span>
     );
   return (
@@ -44,9 +43,6 @@ function StyleSource({ id }: { id: number }) {
                     <th scope="row">{row.label}</th>
                     <td>
                       <Vouchers row={row} />
-                      {row.unproven && (
-                        <Unproven>两张券「都要」还是「任选一」未证</Unproven>
-                      )}
                     </td>
                   </tr>
                 ))}
@@ -74,7 +70,7 @@ export function BeautySourceTab() {
           return <p className="muted">—</p>;
         return (
           <div className="source-groups" data-testid="beauty-sources">
-            <Section title="美容店" note="按款式列出，每款两行；券的数量为资料原值。">
+            <Section title="美容店">
               <ul className="source-list" data-how="beautyShop">
                 <Limited
                   rows={styles.map((style) => <StyleSource key={style} id={style} />)}

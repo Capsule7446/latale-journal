@@ -16,14 +16,7 @@ export function PotentialTab() {
         return (
           <div className="pet-potential" data-testid="pet-potential">
             {row.activationMaterials.length > 0 && (
-              <Section
-                title="激活潜能材料"
-                note={
-                  row.activationMaterials.some((m) => m.count === 0)
-                    ? "数量 0 是资料原值，不当作免费，也不隐藏。"
-                    : undefined
-                }
-              >
+              <Section title="激活潜能材料">
                 <ul className="material-list" data-testid="potential-materials">
                   {row.activationMaterials.map((material) => (
                     <li key={material.slot} data-count={material.count}>
@@ -41,10 +34,7 @@ export function PotentialTab() {
               </Section>
             )}
             {groups.length > 0 && (
-              <Section
-                title="候选潜能"
-                note="这是可能出现的候选，不是已有潜能，不写机率。"
-              >
+              <Section title="候选潜能">
                 {groups.map((group) => (
                   <details
                     className="enchant-group potential-group"

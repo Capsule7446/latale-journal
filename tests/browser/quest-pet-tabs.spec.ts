@@ -122,7 +122,7 @@ test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(rewards.nth(0)).toContainText("奖励档 #7");
     await expect(rewards.nth(1)).toContainText("数量未记录");
     await expect(rewards.nth(1)).not.toContainText("× 0");
-    await expect(panel(page)).toContainText("奖励各档各自独立，不相加");
+    await expect(panel(page)).not.toContainText("不相加");
     // 持有要求：任务无名称时保留编号，不并入四组
     const hold = page.locator('ul[data-role="holdRequirement"]');
     await expect(hold).toContainText("任务 #105");
@@ -170,7 +170,8 @@ test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(page.locator(".box-results .source-row")).toHaveCount(8);
     await expect(page.locator('[data-box-result="8"]')).toContainText("5,000 Ely");
     await expect(page.locator('[data-box-result="1"]')).toContainText("× 1");
-    await expect(panel(page)).toContainText("机率原值未证");
+    await expect(panel(page)).toContainText("8 种结果");
+    await expect(panel(page)).not.toContainText("机率原值未证");
     const text = (await panel(page).textContent()) ?? "";
     expect(text).not.toMatch(/\d+(\.\d+)?%/);
   });
@@ -191,7 +192,7 @@ test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(second).toContainText("怪物 #5002");
     await expect(second).not.toContainText("名称未收录");
     await expect(second).toContainText("不属于图鉴套装");
-    await expect(panel(page)).toContainText("不是掉卡率");
+    await expect(panel(page)).not.toContainText("不是掉卡率");
   });
 
   test("兑换物 4/6：只有展示与兑换成；兑换成一对一、数量未证（null 不写 × 1）、可跳转", async ({ page }) => {
@@ -201,9 +202,9 @@ test.describe("任务栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await page.getByRole("tab", { name: "兑换成" }).click();
     const result = page.getByTestId("exchange-result");
     await expect(result).toContainText("<道具9776001>");
-    // 兑换数量没有来源（null）：不写成 × 1，标「数量未证」。
+    // 兑换数量没有来源（null）：不写成 × 1，不写说明。
     await expect(result).not.toContainText("×");
-    await expect(page.getByTestId("exchange-count-unproven")).toContainText("数量未证");
+    await expect(result).not.toContainText("数量未证");
     await expect(result.locator("a")).toHaveAttribute("href", /item=9776001/);
   });
 });
@@ -248,7 +249,7 @@ test.describe("宠物栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(page.locator('[data-count="3"]')).toContainText("× 3");
     const zero = page.locator('[data-zero-count="true"]');
     await expect(zero).toHaveText(/数量 0（原值）/);
-    await expect(panel(page)).toContainText("数量 0 是资料原值，不当作免费");
+    await expect(panel(page)).not.toContainText("不当作免费");
     const groups = page.locator(".potential-group");
     await expect(groups).toHaveCount(2);
     expect(
@@ -264,7 +265,7 @@ test.describe("宠物栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(
       page.locator('.potential-group[data-mode="normal"] tr[data-level="2"]'),
     ).toContainText("<属性乙> +5‰");
-    await expect(panel(page)).toContainText("不是已有潜能，不写机率");
+    await expect(panel(page)).not.toContainText("不是已有潜能");
     expect((await panel(page).textContent()) ?? "").not.toMatch(/\d+(\.\d+)?%/);
   });
 
@@ -294,7 +295,7 @@ test.describe("宠物栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(page.locator('[data-formation="88"]')).toContainText("方案 88");
     await expect(page.locator('[data-formation="88"]')).toContainText("<特效甲原文>");
     await expect(page.locator('[data-formation="89"]')).toContainText("+89");
-    await expect(panel(page)).toContainText("本件参与 6 个加成方案");
+    await expect(panel(page)).toContainText("6 个方案");
     // 分页写进地址；换每页条数
     await page.getByLabel("详情每页条数").selectOption("10");
     await expect(page.getByTestId("pet-formations").locator("[data-formation]")).toHaveCount(6);
@@ -337,7 +338,7 @@ test.describe("宠物栏标签（结构测试行，见 quest-pet-rows.ts）", ()
     await expect(own.locator("th")).toHaveText("500");
     await expect(card.locator('tr[data-tier="3"]')).toContainText("非公开道具");
     await expect(card.locator('tr[data-tier="3"]')).not.toContainText("#");
-    await expect(panel(page)).toContainText("结果等级与机率没有导出");
+    await expect(panel(page)).not.toContainText("没有导出");
     expect((await panel(page).textContent()) ?? "").not.toMatch(/\d+(\.\d+)?%/);
   });
 

@@ -124,10 +124,9 @@ function Table({
               </th>
               <td>
                 {rate.configured}
-                <small className="muted"> · 效果槽配置，不是实得概率</small>
               </td>
               <td>
-                {rate.stated ?? <span className="muted">说明未写</span>}
+                {rate.stated ?? <span className="muted">—</span>}
                 {note && <small className="muted"> · {note}</small>}
               </td>
             </tr>

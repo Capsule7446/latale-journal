@@ -15,7 +15,7 @@ export function SeedStageTab() {
           <div data-testid="seed-stages">
             <Section
               title="关卡"
-              note={`出现在 ${row.levels.length} 个小关，属于 ${gates.size} 个大关。关卡编号为资料原值。`}
+              aside={<span className="muted">{row.levels.length} 个小关 · {gates.size} 个大关</span>}
             >
               <table className="rule-table seed-stage-table">
                 <thead>
