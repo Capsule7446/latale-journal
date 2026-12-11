@@ -318,14 +318,14 @@ test.describe("任务 → 道具", () => {
     await page.setViewportSize({ width: 375, height: 560 });
     await mount(page, { rules: roleRules(), quests: pack });
     await openQuest(page);
-    // 详情卡自己滚动（下面的列表被锁住）
-    const card = page.locator(".quest-dialog");
+    // 手机详情是整页：整个窗口滚动
+    const scrollY = () => page.evaluate(() => window.scrollY);
     const link = itemLink(page, ROLE_ITEMS.consume).last();
     await expect(link).toBeVisible();
     await link.scrollIntoViewIfNeeded();
-    await card.evaluate((el) => el.scrollBy(0, 80));
-    await expect.poll(() => card.evaluate((el) => el.scrollTop)).toBeGreaterThan(150);
-    const before = await card.evaluate((el) => el.scrollTop);
+    await page.evaluate(() => window.scrollBy(0, 80));
+    await expect.poll(scrollY).toBeGreaterThan(150);
+    const before = await scrollY();
     await link.click();
     await expect(page.locator("#detail-title")).toHaveText(itemName(ROLE_ITEMS.consume));
     // 手机整页：顶栏左上「‹ 返回任务」，没有圆形「×」
@@ -333,9 +333,7 @@ test.describe("任务 → 道具", () => {
     await expect(page.getByRole("button", { name: "关闭", exact: true })).toBeHidden();
     await page.goBack();
     await expect(questTitle(page)).toBeVisible();
-    await expect
-      .poll(() => page.locator(".quest-dialog").evaluate((el) => el.scrollTop), { timeout: 5000 })
-      .toBeGreaterThan(before - 60);
+    await expect.poll(scrollY, { timeout: 5000 }).toBeGreaterThan(before - 60);
   });
 
   test("键盘：焦点到道具链接，Enter 打开；浏览器后退回任务", async ({ page }) => {

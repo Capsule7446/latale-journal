@@ -513,6 +513,12 @@ legend {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+/* 数量右对齐：手机详情、宝箱、点数任务卡里一行一个道具，数量靠右（原型 iMuK6／Qej6f／UTHYE） */
+.quest-item > .quest-count {
+  margin-left: auto;
+  white-space: nowrap;
 }
 .item-icon.quest-item-icon {
   width: 32px;
@@ -1552,8 +1558,47 @@ legend {
   overflow-wrap: anywhere;
 }
 .quest-activity {
-  font-size: 11px;
+  display: contents;
+}
+.quest-activity-value {
+  font-size: 12px;
   color: var(--muted-foreground);
+}
+.quest-activity-value b {
+  font-weight: 600;
+  color: var(--foreground);
+}
+/* 活跃任务池：桌面表头＋分列，手机每行带标签、数值加粗（原型 XIugl／y8G6fr） */
+.quest-stops-head {
+  display: none;
+}
+@media (min-width: 768px) {
+  .quest-stops-head,
+  .quest-stop-item[data-activity] .quest-stop {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 96px 96px 96px;
+    align-items: center;
+    gap: 0 12px;
+  }
+  .quest-stops-head {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .quest-stops-head > :not(:first-child),
+  .quest-stop-item[data-activity] .quest-activity-value,
+  .quest-stop-item[data-activity] .quest-stop-id {
+    text-align: right;
+  }
+  .quest-stop-item[data-activity] .quest-activity-value small {
+    display: none;
+  }
+  .quest-stop-item[data-activity] .quest-activity-value b {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--foreground);
+  }
 }
 @media (max-width: 767px) {
   /* 通栏滑动：两端各留 20px 渐隐区，停在头尾时第一项、最后一项不被遮住。 */
@@ -1587,41 +1632,90 @@ legend {
   margin: 0;
   padding: 0;
 }
-/* 觉醒1／觉醒2／超能点数：一张卡一个点数任务，不分页，没有详情页 */
+/* 觉醒1／觉醒2／超能点数：一张卡一个点数任务，不分页，没有详情页；桌面两列、手机一列 */
 .quest-point-cards {
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+@media (max-width: 767px) {
+  .quest-point-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .quest-point-card {
+  display: grid;
+  gap: 8px;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--background);
 }
-.quest-point-card h3 {
-  margin: 0 0 8px;
-  font-size: 14px;
+.quest-point-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.quest-point-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
-/* 活跃度宝箱：每个等级段一张折叠卡，卡内四个宝箱（50／100／150／200）各占一格 */
+.quest-point-reward {
+  flex: none;
+  white-space: nowrap;
+}
+.quest-point-reward small {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.quest-point-reward b {
+  font-weight: 700;
+}
+.quest-point-description {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.quest-point-card .quest-row {
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+}
+@media (max-width: 767px) {
+  .quest-point-card .quest-item,
+  .quest-chest-box .quest-item {
+    display: flex;
+  }
+}
+/* 活跃度宝箱：每个等级段一张折叠卡，卡内四个宝箱（50／100／150／200）平分卡宽、灰底、数值右对齐 */
 .quest-chests {
   min-width: 0;
 }
 .quest-chest-boxes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   padding: 12px 14px;
 }
+@media (max-width: 767px) {
+  .quest-chest-boxes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .quest-chest-box {
   min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--muted);
 }
 .quest-chest-box h4 {
   margin: 0 0 6px;
@@ -1631,6 +1725,16 @@ legend {
   grid-template-columns: 56px minmax(0, 1fr);
   gap: 8px;
   font-size: 12px;
+}
+.quest-chest-box .quest-row:not(.quest-chest-items) > dd {
+  text-align: right;
+}
+.quest-chest-box .quest-chest-items {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.quest-chest-box .quest-item {
+  display: flex;
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -3013,23 +3117,15 @@ legend {
   outline: none;
 }
 /* 加载中、读取失败、没有此任务：没有头部，自己留边距。 */
-.quest-dialog > :not(.quest-detail, .quest-dialog-bar, .quest-close) {
+.quest-dialog > :not(.quest-detail, .quest-close) {
   margin: 24px 32px;
 }
-/* 桌面：右上角圆形「×」，和名称同一行；顶栏（「‹ 返回」）只在手机出现。 */
+/* 桌面：右上角圆形「×」，和名称同一行；手机整页（.quest-page）不用弹出卡。 */
 .quest-close {
   position: absolute;
   top: 28px;
   right: 28px;
   z-index: 2;
-}
-.quest-dialog-bar {
-  display: none;
-}
-.quest-back {
-  justify-self: start;
-  min-height: 44px;
-  margin-left: -12px;
 }
 .quest-detail {
   display: grid;
@@ -3088,6 +3184,18 @@ legend {
   border-radius: 16px;
   background: var(--background);
   overflow-wrap: anywhere;
+  text-decoration: none;
+}
+/* 「上一项」「下一项」灰色小字；任务名是链接色 */
+.quest-neighbor a small {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.quest-neighbor a .game-name {
+  color: var(--primary);
+}
+.quest-neighbor a > svg {
+  color: var(--muted-foreground);
 }
 .quest-neighbor a > span {
   display: grid;
@@ -3118,15 +3226,9 @@ legend {
   margin: 0;
   font-size: 16px;
 }
-/* 「查看任务链」是灰底上的胶囊按钮，不是一节白卡。 */
-.quest-block[data-section="chain"] {
-  padding: 0;
-  border-radius: 0;
-  background: none;
-}
+/* 「查看任务链」是灰底上的胶囊按钮（C25），不是一节白卡；展开后的任务链才是白卡。 */
 .quest-chain-toggle {
   background: var(--background);
-  border-radius: 999px;
 }
 .quest-rows {
   display: grid;
@@ -3136,12 +3238,19 @@ legend {
 .quest-row {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
-  gap: 12px;
+  gap: 16px;
   font-size: 13px;
   line-height: 1.7;
 }
 .quest-row > dt {
   color: var(--muted-foreground);
+}
+/* 带图标的道具行：标签和第一个道具的图标行同高 */
+.quest-row:has(.quest-item) > dt {
+  line-height: 32px;
+}
+.quest-row:has(.quest-item) .quest-item {
+  min-height: 32px;
 }
 .quest-row > dd {
   display: grid;
@@ -3151,10 +3260,36 @@ legend {
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+/* 一行一个：奖励道具、目标、前置任务都竖排（C20） */
 .quest-pieces {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.quest-piece {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+}
+.quest-piece-id {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 767px) {
+  .quest-pieces {
+    align-items: stretch;
+  }
+  .quest-piece .quest-item {
+    display: flex;
+  }
+  /* 手机：前置任务、直接后续的编号放在名称下一行 */
+  .quest-piece-id {
+    display: block;
+    margin-left: 0;
+  }
 }
 .quest-dash {
   margin: 0;
@@ -3191,13 +3326,30 @@ section.quest-tier {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.quest-chain-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+/* 「查看任务链」胶囊按钮，箭头在右（C25） */
 .quest-chain-toggle {
   justify-self: start;
+  gap: 8px;
   min-height: 44px;
+  padding-inline: 16px;
+  border-radius: 999px;
+}
+.quest-chain-toggle > svg {
+  width: 16px;
+  height: 16px;
 }
 .quest-chain {
   display: grid;
   min-width: 0;
+}
+.quest-chain > h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
 }
 .quest-chain-graph {
   position: relative;
@@ -3228,11 +3380,16 @@ section.quest-tier {
 }
 .quest-chain-layer > ul {
   display: grid;
+  justify-content: center;
   gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
   min-width: 0;
+}
+/* 节点约 270 宽居中：单个节点不拉满卡宽，同层分支并排各占一格 */
+.quest-chain-layer > ul[data-count="1"] {
+  grid-template-columns: minmax(0, 270px) !important;
 }
 .quest-chain-node {
   position: relative;
@@ -3240,17 +3397,24 @@ section.quest-tier {
   flex-wrap: wrap;
   align-content: center;
   align-items: baseline;
-  justify-content: center;
+  justify-content: space-between;
   gap: 2px 8px;
   min-width: 0;
   min-height: 44px;
-  padding: 8px 10px;
+  padding: 8px 14px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--background);
   font-size: 12px;
-  text-align: center;
+  text-align: left;
   overflow-wrap: anywhere;
+}
+.quest-chain-node > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.quest-chain-node > small {
+  flex: none;
 }
 .quest-chain-node > small {
   color: var(--muted-foreground);
@@ -3265,37 +3429,6 @@ section.quest-tier {
   opacity: 0.75;
 }
 @media (max-width: 767px) {
-  .quest-modal-overlay {
-    padding: 0;
-    background: var(--background);
-    backdrop-filter: none;
-  }
-  .quest-modal {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .quest-dialog > :not(.quest-detail, .quest-dialog-bar, .quest-close) {
-    margin: 16px;
-  }
-  .quest-close {
-    display: none;
-  }
-  .quest-dialog {
-    background: var(--muted);
-  }
-  .quest-dialog-bar {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    min-height: 52px;
-    padding: 0 16px;
-    background: var(--background);
-  }
   .quest-detail-header {
     padding: 12px 16px 16px;
   }
@@ -3308,9 +3441,10 @@ section.quest-tier {
   .quest-block {
     padding: 16px;
   }
+  /* 标签放左列、值放右列，同一行（C15） */
   .quest-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
   }
   .quest-neighbors ul {
     grid-template-columns: minmax(0, 1fr);
@@ -3319,8 +3453,55 @@ section.quest-tier {
     grid-column: 1;
   }
   .quest-chain-node {
-    padding: 6px 6px;
+    padding: 6px 12px;
   }
+}
+
+/* —— 手机任务详情整页：顶栏、页脚、底栏保留，左上文字「‹ 返回」（C14，原型 h21wRt／iMuK6） —— */
+.quests-page[data-detail="page"] .data-notice {
+  display: none;
+}
+.quest-page {
+  display: grid;
+  align-content: start;
+  gap: 0;
+  padding: 0 0 24px;
+  background: var(--muted);
+}
+.quest-page-bar {
+  padding: 8px 16px 0;
+  background: var(--background);
+}
+.quest-page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.quest-page-back svg {
+  width: 18px;
+  height: 18px;
+}
+.quest-page .quest-detail {
+  gap: 12px;
+}
+.quest-page .quest-detail-header {
+  padding: 0 16px 16px;
+  background: var(--background);
+}
+.quest-page .quest-detail-header h2 {
+  font-size: 26px;
+  font-weight: 700;
+}
+.quest-page .quest-stage {
+  padding: 12px 16px 0;
 }
 
 /* 模拟共用：运行条、进度、花费分布、历史记录 */
