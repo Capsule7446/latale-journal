@@ -480,7 +480,9 @@ export type DetailPanelProps = ItemDetailsProps & { tab: TabKey };
 /** Mount point: later tickets register their tab content here (#21 展示, #22, #23, #25). */
 export const tabPanels: Partial<Record<TabKey, ComponentType<DetailPanelProps>>> =
   {
-    display: ({ item, manifest }) => <ItemShow item={item} manifest={manifest} />,
+    display: ({ item, manifest, update }) => (
+      <ItemShow item={item} manifest={manifest} onOpenForm={(id) => update({ item: id })} />
+    ),
     ...sharedTabPanels,
     ...equipTabPanels,
     ...consumeTabPanels,
