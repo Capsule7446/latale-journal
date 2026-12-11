@@ -276,6 +276,17 @@
 .sx-facts dt {
   color: var(--muted-foreground);
   font-size: 11px;
+  white-space: nowrap;
+}
+.sx-facts dt .reference {
+  display: inline;
+  font-size: inherit;
+}
+.sx-facts dd:has(> .sx-facts-input) {
+  align-self: end;
+}
+.sx-card[data-narrow-field] > .sx-field {
+  max-width: 190px;
 }
 .sx-facts dd {
   margin: 0;

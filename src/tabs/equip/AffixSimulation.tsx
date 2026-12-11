@@ -286,7 +286,7 @@ function Form({ lists, band }: { lists: readonly WashList[]; band: FeeBand | nul
         </button>
       </SimCard>
 
-      <SimCard step={2} title="品质" testId="affix-quality">
+      <SimCard step={2} title="品质" testId="affix-quality" narrowField>
         <div className="sx-field">
           <span className="sx-label">品质</span>
           <SimSelect label="品质" testId="affix-quality-select" value="" options={[{ value: "", label: "—" }]} onChange={() => undefined} disabled />
