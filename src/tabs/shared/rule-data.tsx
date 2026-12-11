@@ -177,9 +177,7 @@ export function Rule<K extends RuleName>({
   return (
     <InlineState
       result={result}
-      absent={
-        missing ?? <span className="muted">无记录（{name} #{id}）</span>
-      }
+      absent={missing ?? <span className="muted">—</span>}
     />
   );
 }

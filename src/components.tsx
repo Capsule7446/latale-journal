@@ -118,9 +118,7 @@ export function Stats({ rows }: { rows: Stat[] }) {
           <dt>{row.label}</dt>
           <dd>
             {row.value === null ? (
-              <span className="muted" title="该值尚未收录">
-                -
-              </span>
+              <span className="muted">—</span>
             ) : (
               <>
                 {row.value}
@@ -132,7 +130,7 @@ export function Stats({ rows }: { rows: Stat[] }) {
       ))}
     </dl>
   ) : (
-    <p className="muted">暂未收录数值属性。</p>
+    <p className="muted">—</p>
   );
 }
 export function Permissions({ item }: { item: ItemView }) {

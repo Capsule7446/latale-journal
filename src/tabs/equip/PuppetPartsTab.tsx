@@ -27,7 +27,7 @@ export function PuppetPartsTab() {
                   <th scope="row">部位 {part.part}</th>
                   <td>
                     {part.item === null && part.name === null ? (
-                      <span className="muted">名称未收录</span>
+                      <span className="muted">—</span>
                     ) : (
                       <ItemRefView item={part.item} fallbackName={part.name} />
                     )}

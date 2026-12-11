@@ -20,7 +20,7 @@ function Source({ configurationId, currentId }: { configurationId: number; curre
       id={configurationId}
       missing={
         <p className="muted" data-rebirth={configurationId}>
-          转生配置 #{configurationId} 无记录
+          —
         </p>
       }
     >
@@ -36,7 +36,7 @@ function Source({ configurationId, currentId }: { configurationId: number; curre
                 config.material ? (
                   <ItemRefView item={config.material} />
                 ) : (
-                  <span className="muted">无材料记录</span>
+                  <span className="muted">—</span>
                 ),
               ],
             ]}

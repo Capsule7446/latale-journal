@@ -101,7 +101,6 @@ function Rows({
             </td>
             <td data-option-types={row.optionTypes.join(",")}>
               装备类型码 {row.optionTypes.join("、")}
-              <small className="muted block">按部位计件：对照资料未接入，只列规则表里的类型码原值</small>
             </td>
             <td>{range(row.ely.min, row.ely.max)}</td>
             <td>{formatPercentRange(row.probability.min, row.probability.max)}</td>
@@ -145,7 +144,7 @@ function Resolved({
               <Rows rows={mergeOperations(operations, seriesRows)} options={optionRows} />
               {missing.length > 0 && (
                 <p className="muted" data-missing-operations={missing.join(",")}>
-                  规则 {missing.map((id) => `#${id}`).join("、")} 在规则资料里无记录，未列出。
+                  —
                 </p>
               )}
             </>
@@ -170,9 +169,7 @@ export function EnchantMaterialTab() {
       {(row) => {
         const ids = enchantOperationIds(row.entries);
         if (ids.length === 0)
-          return (
-            <Empty title="无记录">本件没有作为镶嵌材料的规则记录；这不表示游戏里没有。</Empty>
-          );
+          return <p className="muted">—</p>;
         return (
           <div data-testid="enchant-material">
             <Section title="可使用的种类">

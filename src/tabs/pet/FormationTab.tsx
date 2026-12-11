@@ -18,11 +18,11 @@ function Bonus({ bonusId }: { bonusId: number }) {
     <Rule
       name="petFormationBonuses"
       id={bonusId}
-      missing={<p className="muted">加成 #{bonusId} 无记录</p>}
+      missing={<p className="muted">—</p>}
     >
       {(bonus) =>
         bonus.attributes.length + bonus.effects.length === 0 ? (
-          <p className="muted">此加成没有数值或特效记录</p>
+          <p className="muted">—</p>
         ) : (
           <>
             {bonus.attributes.length > 0 && (
@@ -66,7 +66,7 @@ function SchemeBody({ entry }: { entry: FormationEntry }) {
     <Rule
       name="petFixedFormations"
       id={entry.formationId}
-      missing={<p className="muted">方案资料无记录</p>}
+      missing={<p className="muted">—</p>}
     >
       {(row) => <Bonus bonusId={row.bonusId} />}
     </Rule>
@@ -74,7 +74,7 @@ function SchemeBody({ entry }: { entry: FormationEntry }) {
     <Rule
       name="petCategoryFormations"
       id={entry.formationId}
-      missing={<p className="muted">方案资料无记录</p>}
+      missing={<p className="muted">—</p>}
     >
       {(row) => <Bonus bonusId={row.bonusId} />}
     </Rule>

@@ -205,7 +205,7 @@ export function ForgeFailure({ failure }: { failure: ForgeRecipe["failure"] }) {
         {failure.hint ? (
           <span className="original-text">{failure.hint}</span>
         ) : (
-          <span className="muted">原文未收录（提示代码 {failure.hintCode}）</span>
+          <span className="muted">—</span>
         )}
       </li>
       <li>
@@ -281,7 +281,7 @@ export function ForgeRows({
               </>
             ) : (
               <td colSpan={5} className="muted">
-                配方 #{route.recipeId} 在资料中没有记录
+                —
               </td>
             )}
           </tr>
@@ -327,7 +327,7 @@ export function RefiningRows({ options }: { options: AbyssCandidate[] }) {
               </>
             ) : (
               <td colSpan={6} className="muted">
-                燃练方案 #{recipeId} 在资料中没有记录
+                —
               </td>
             )}
           </tr>
