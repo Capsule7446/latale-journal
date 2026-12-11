@@ -1,0 +1,56 @@
+/* 弹出卡与底部弹层的共用外壳（见 modal-shell.tsx）。 */
+
+/* 卡顶位置（约 y=150，不垂直居中）写在各弹层自己的规则里：styles.css 的 .item-modal-overlay、.quest-modal-overlay、.fashion-overlay。 */
+.modal-head {
+  position: relative;
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
+}
+.modal-stage {
+  background: var(--muted);
+  padding: 24px 28px 28px;
+}
+.modal-card {
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--background);
+}
+
+.modal-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--secondary);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.modal-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sheet-grip {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .modal-stage {
+    padding: 16px 12px 22px;
+  }
+  .modal-card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  /* 手机底部弹层：顶端拖动条。 */
+  .sheet-grip {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 2px;
+    background: var(--border);
+  }
+}

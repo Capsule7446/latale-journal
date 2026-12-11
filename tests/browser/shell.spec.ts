@@ -137,11 +137,110 @@ test.describe("首页", () => {
       expect(left.y + left.height).toBeCloseTo(right.y + right.height, 0);
       expect(left.x - frame.x).toBeCloseTo(frame.x + frame.width - (right.x + right.width), 0);
       for (const deco of [left, right])
-        expect(deco.x + deco.width <= status.x || deco.x >= status.x + status.width).toBe(true);
+        expect(
+          deco.x + deco.width <= status.x ||
+            deco.x >= status.x + status.width ||
+            deco.y >= status.y + status.height,
+        ).toBe(true);
       if (width === 390) {
-        expect(await page.locator(".deco-left").boundingBox()).toMatchObject({ width: 72 });
+        expect(await page.locator(".deco-left").boundingBox()).toMatchObject({ x: 0, width: 90 });
+        // 手机装饰图在状态行下方，贴屏幕两边。
+        expect(left.y).toBeGreaterThanOrEqual(status.y + status.height);
+        expect(right.x + right.width).toBeCloseTo(390, 0);
+      } else {
+        expect(left).toMatchObject({ x: 0, width: 480 });
+        expect(right.x + right.width).toBeCloseTo(1280, 0);
       }
     }
+  });
+});
+
+test.describe("桌面外壳（原型 xLMks、LEYoN、lVJUc）", () => {
+  test.use({ viewport: { width: 1440, height: 1000 } });
+
+  test("外框铺满 1440，顶栏高 52，品牌对齐 1200 内容区，导航居中，当前项深色加下划线", async ({ page }) => {
+    await mount(page, true);
+    await page.goto("/?area=items");
+    const frame = (await page.locator(".app-frame").boundingBox())!;
+    expect(frame).toMatchObject({ x: 0, width: 1440 });
+    expect((await page.locator(".site-header").boundingBox())!.height).toBe(52);
+    expect((await page.locator("#shell-brand").boundingBox())!.x).toBeCloseTo(120, 0);
+    await expect(page.locator(".brand-sub")).toHaveText("资料库");
+    const nav = (await page.locator(".top-nav").boundingBox())!;
+    expect(nav.x + nav.width / 2).toBeCloseTo(720, 0);
+    await expect(page.locator("#shell-settings svg")).toHaveCount(1);
+    const link = page.locator("#shell-nav-items");
+    await expect(link).toHaveCSS("font-size", "14px");
+    await expect(link).toHaveCSS("color", "rgb(29, 29, 31)");
+    await expect(link).toHaveCSS("font-weight", "400");
+    expect(await link.evaluate((node) => getComputedStyle(node, "::after").opacity)).toBe("1");
+    // 悬停同样深色加下划线，不用蓝色。
+    await page.goto("/?area=quests");
+    const other = page.locator("#shell-nav-items");
+    await expect(other).toHaveCSS("color", "rgb(82, 87, 96)");
+    await other.hover();
+    await expect(other).toHaveCSS("color", "rgb(29, 29, 31)");
+  });
+
+  test("全部功能下拉对齐 1200 内容区；当前项整行浅灰底、白图标块、蓝图标并打勾", async ({ page }) => {
+    await mount(page, true);
+    await page.goto("/?area=quests");
+    await trigger(page).click();
+    const first = (await menu(page).locator("#shell-menu-items").boundingBox())!;
+    expect(first.x).toBeCloseTo(120, 0);
+    const current = menu(page).locator("#shell-menu-quests");
+    await expect(current).toHaveCSS("background-color", "rgb(245, 245, 247)");
+    await expect(current.locator(".feature-icon")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(current.locator(".feature-icon")).toHaveCSS("color", "rgb(0, 102, 204)");
+    await expect(current.locator(".feature-check")).toBeVisible();
+    await expect(menu(page).locator("#shell-menu-items")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  });
+
+  test("页脚：彩虹小图标加「彩虹岛手札」，浅灰底，没有版本号", async ({ page }) => {
+    await mount(page);
+    await page.goto("/");
+    const footer = page.locator(".site-footer");
+    await expect(footer.locator(".footer-brand")).toHaveText("彩虹岛手札");
+    await expect(footer.locator("svg")).toHaveCount(1);
+    await expect(footer.getByRole("button")).toHaveCount(0);
+    await expect(footer).toHaveCSS("background-color", "rgb(245, 245, 247)");
+  });
+
+  test("首页：竖卡 280×196、资料与成长同一行、「浏览资料库」标题、首屏白底下半浅灰、状态行蓝点", async ({ page }) => {
+    await mount(page, true);
+    await page.goto("/");
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    const items = await box("#home-card-items");
+    expect(items.width).toBeCloseTo(282, 0);
+    expect(items.height).toBeGreaterThanOrEqual(196);
+    expect(items.height).toBeLessThanOrEqual(200);
+    const bond = await box("#home-card-bond");
+    expect(bond.y).toBeCloseTo((await box("#home-card-quests")).y, 0);
+    expect(bond.y).toBeCloseTo(items.y, 0);
+    expect((await box("#home-card-beauty")).y).toBeGreaterThan(items.y + items.height);
+    await expect(page.getByRole("heading", { name: "浏览资料库", level: 2 })).toBeVisible();
+    await expect(page.locator(".home-heading h1")).toHaveCSS("font-size", "64px");
+    await expect(page.locator(".home-hero")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(page.locator(".home-page")).toHaveCSS("background-color", "rgb(245, 245, 247)");
+    await expect(page.locator("#data-status .status-dot")).toHaveCount(1);
+    const version = page.locator("#data-status .version-link");
+    await expect(version).toHaveCSS("font-weight", "700");
+    await expect(version).toHaveCSS("color", "rgb(29, 29, 31)");
+    // 卡片里：图标块和「↗」在上，名称在下，条数最后。
+    const card = page.locator("#home-card-items");
+    await expect(card.locator(".feature-name")).toHaveCSS("font-size", "24px");
+    // 悬停：白底不变，「↗」变深色实心圆。
+    await card.hover();
+    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(card.locator(".home-arrow")).toHaveCSS("background-color", "rgb(29, 29, 31)");
+  });
+
+  test("「任务」图标是带勾的剪贴板（首页和全部功能一致）", async ({ page }) => {
+    await mount(page, true);
+    await page.goto("/");
+    await expect(page.locator("#home-card-quests svg.lucide-clipboard-check")).toHaveCount(1);
+    await trigger(page).click();
+    await expect(menu(page).locator("#shell-menu-quests svg.lucide-clipboard-check")).toHaveCount(1);
   });
 });
 
@@ -267,41 +366,48 @@ test.describe("桌面顶栏与全部功能", () => {
 test.describe("手机 390 宽", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("底栏三项固定在屏幕底部，当前项底色 #ebf3fc；顶栏没有桌面导航", async ({ page }) => {
+  test("底栏三项固定在屏幕底部，当前项只在图标下垫 #ebf3fc 小胶囊；顶栏没有桌面导航", async ({ page }) => {
     await mount(page);
     await page.goto("/");
     const bar = page.getByRole("navigation", { name: "底栏" });
     await expect(bar.getByRole("link").or(bar.getByRole("button"))).toHaveText(["首页", "道具图鉴", "全部功能"]);
-    await expect(page.locator("#shell-tab-home")).toHaveCSS("background-color", "rgb(235, 243, 252)");
-    await expect(page.locator("#shell-tab-items")).not.toHaveCSS("background-color", "rgb(235, 243, 252)");
+    await expect(page.locator("#shell-tab-home")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(page.locator("#shell-tab-home .tab-icon")).toHaveCSS("background-color", "rgb(235, 243, 252)");
+    await expect(page.locator("#shell-tab-home")).toHaveCSS("color", "rgb(0, 102, 204)");
+    await expect(page.locator("#shell-tab-items .tab-icon")).not.toHaveCSS("background-color", "rgb(235, 243, 252)");
     await expect(page.locator(".top-nav")).toBeHidden();
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     const box = (await bar.boundingBox())!;
     expect(box.y + box.height).toBeCloseTo(844, 0);
     await page.locator("#shell-tab-items").click();
     await expect(page).toHaveURL(/\?area=items$/);
-    await expect(page.locator("#shell-tab-items")).toHaveCSS("background-color", "rgb(235, 243, 252)");
+    await expect(page.locator("#shell-tab-items .tab-icon")).toHaveCSS("background-color", "rgb(235, 243, 252)");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
-  test("全部功能是底部弹层，底栏仍固定；按 Esc 关闭、焦点回到底栏按钮", async ({ page }) => {
+  test("全部功能弹层从顶部 44 铺到屏底并盖住底栏；底栏只高亮「全部功能」；按 Esc 关闭、焦点回到底栏按钮", async ({ page }) => {
     await mount(page, true);
     await page.goto("/");
     await page.locator("#shell-tab-all").click();
     await expect(menu(page)).toBeVisible();
     const sheet = (await menu(page).boundingBox())!;
     const bar = (await page.getByRole("navigation", { name: "底栏" }).boundingBox())!;
-    expect(sheet.y + sheet.height).toBeCloseTo(bar.y, 0);
+    expect(sheet.y).toBeCloseTo(44, 0);
+    expect(sheet.y + sheet.height).toBeCloseTo(844, 0);
     expect(bar.y + bar.height).toBeCloseTo(844, 0);
+    // 弹层盖住底栏：底栏中心点上命中的是弹层。
+    expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("#all-features"), [195, bar.y + 30])).toBe(true);
     await expect(page.locator("#shell-tab-all")).toHaveAttribute("data-current", "true");
+    await expect(page.locator("#shell-tab-home")).not.toHaveAttribute("data-current", /.*/);
+    await expect(menu(page).locator(".sheet-head h2")).toHaveCSS("font-size", "30px");
+    await expect(menu(page).locator(".sheet-close")).toHaveText("关闭");
+    await expect(page.locator(".shell-mask")).toHaveCSS("backdrop-filter", "blur(4px)");
+    await expect(menu(page).locator(".feature-check")).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(menu(page)).toHaveCount(0);
     await expect(page.locator("#shell-tab-all")).toBeFocused();
     await page.locator("#shell-tab-all").click();
     await menu(page).getByRole("button", { name: "关闭全部功能" }).click();
-    await expect(menu(page)).toHaveCount(0);
-    await page.locator("#shell-tab-all").click();
-    await page.locator("#shell-tab-all").click();
     await expect(menu(page)).toHaveCount(0);
     await page.locator("#shell-tab-all").click();
     await menu(page).locator("#shell-menu-quests").click();

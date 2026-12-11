@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, PackageOpen } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, PackageOpen } from "lucide-react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useCardScroll, usePageScroll } from "../card-scroll";
+import { ModalClose } from "../modal-shell";
 import { GameIcon } from "../icons/GameIcon";
 import type { QuestIndexRow } from "../../contracts/quests-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
@@ -273,7 +274,6 @@ export function DetailModal({
 }) {
   const card = useRef<HTMLElement>(null);
   useCardScroll(card, scrollKey);
-  const fromItem = originOf() === "item";
   return (
     <ModalOverlay
       className="quest-modal-overlay"
@@ -285,17 +285,8 @@ export function DetailModal({
     >
       <Modal className="quest-modal">
         <Dialog className="quest-dialog" aria-label="任务详情" ref={card}>
-          <div className="quest-dialog-bar">
-            <button
-              type="button"
-              className="button quest-back"
-              id="quest-back"
-              onClick={() => leaveDetail(category, update)}
-            >
-              <ArrowLeft aria-hidden="true" />
-              {fromItem ? "返回道具" : "返回"}
-            </button>
-          </div>
+          {/* 桌面：右上角圆形「×」，和名称同一行；手机整页另走 DetailPage。 */}
+          <ModalClose className="quest-close" onClick={() => leaveDetail(category, update)} />
           {children}
         </Dialog>
       </Modal>
@@ -593,6 +584,7 @@ export function QuestDetails({
         </h2>
         <CategoryTags owned={owned} />
       </header>
+      <div className="quest-stage">
       {sections.map((section) => (
         <SectionView key={section.key} section={section} links={links} />
       ))}
@@ -700,6 +692,7 @@ export function QuestDetails({
           </ul>
         </nav>
       )}
+      </div>
     </article>
   );
 }

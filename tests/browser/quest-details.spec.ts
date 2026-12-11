@@ -360,7 +360,9 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     expect((await card.boundingBox())!.width).toBe(720);
     // 列表还在下面（没有被卸载）
     await expect(page.locator(`#quest-link-${first}`)).toBeAttached();
-    await expect(page.locator("#quest-back")).toHaveText("返回");
+    // 桌面：右上角圆形「×」，没有「返回」（手机才有顶栏返回）
+    await expect(page.getByRole("button", { name: "关闭", exact: true })).toBeVisible();
+    await expect(page.locator("#quest-back")).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(card).toHaveCount(0);
     await expect(page).toHaveURL(listUrl);
@@ -410,7 +412,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     // the list stays under the card: same scroll, nothing re-rendered
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 40);
     // the in-page button goes back through history, so the list comes back as it was
-    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(page).toHaveURL(listUrl);
     await expect(page.locator("#quest-search")).toHaveValue("的");
     expect(await page.locator(".quest-result").evaluateAll((list) => list.map((row) => Number((row as HTMLElement).dataset.questId)))).toEqual(ids);
@@ -639,7 +641,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await page.goBack();
     await expect(detail(page)).toHaveAttribute("data-quest-id", String(target.questId));
     // the in-page button goes back to the directory the reader came from
-    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(page).toHaveURL(directoryUrl);
     await expect(page.locator(`[id="quest-stop-${target.key}"]`)).toBeFocused();
   });
@@ -699,7 +701,7 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await expect(page.getByText("这个资料包里没有此任务")).toBeVisible();
     await expect(page.getByText("不表示它在游戏里不存在或已删除")).toBeVisible();
     await expect(detail(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(page).not.toHaveURL(/quest=/);
   });
 

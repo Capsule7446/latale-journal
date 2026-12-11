@@ -1,0 +1,53 @@
+/* 分段标签（见 SegmentedTabs.tsx）：灰底胶囊，当前项黑底白字，14px。 */
+.seg-tablist {
+  display: flex;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--secondary);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.seg-tablist::-webkit-scrollbar {
+  display: none;
+}
+.seg-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+}
+.seg-tab:hover:not([aria-selected="true"], [data-selected], :disabled, [data-disabled]) {
+  color: var(--foreground);
+}
+.seg-tab[aria-selected="true"],
+.seg-tab[data-selected] {
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 600;
+}
+.seg-tab:disabled,
+.seg-tab[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+/* 键盘移动焦点时仍看得见；框画在胶囊里面，不被滚动容器裁掉。 */
+.seg-tab:focus-visible,
+.seg-tab[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
