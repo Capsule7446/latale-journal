@@ -2353,11 +2353,21 @@ legend {
   overscroll-behavior-x: contain;
   position: relative; /* 打开时按 offsetLeft 把当前项滚进来 */
 }
+/* 手机放不下七项：还能往哪边滑，哪边渐隐；滑到头那一端不渐隐（FashionNav 按滚动位置设 data-fade-l／data-fade-r）。 */
+.fashion-nav {
+  --fade-l: 0px;
+  --fade-r: 0px;
+}
+.fashion-nav[data-fade-l] {
+  --fade-l: 32px;
+}
+.fashion-nav[data-fade-r] {
+  --fade-r: 32px;
+}
 @media (max-width: 767px) {
-  /* 手机放不下七项：两端渐隐，提示还能横滑。 */
   .fashion-nav {
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 28px), transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 28px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
   }
 }
 .fashion-nav::-webkit-scrollbar {
@@ -2580,9 +2590,17 @@ legend {
 .fashion-tab-panel {
   padding: 24px;
   background: var(--muted);
-  font-size: 12px;
-  line-height: 1.8;
+  font-size: 14px;
+  line-height: 1.6;
   outline: 0;
+}
+/* 获取方式、染色：每一块各是一张白色圆角卡（激活、兑换、副本、染色上下分开），卡间 16。 */
+.fashion-cards {
+  display: grid;
+  gap: 16px;
+}
+.fashion-modal .modal-head {
+  border-bottom: 0;
 }
 .fashion-tab-panel:focus-visible {
   outline: 2px solid var(--primary);
@@ -2601,7 +2619,9 @@ legend {
   border-radius: 12px;
   background: var(--muted);
 }
+/* 框里各段紧挨着（只有名称和说明之间空一行）；名片没有名称时框顶不空行。 */
 .fashion-show .game-panel > p {
+  margin-top: 0;
   white-space: pre-line;
 }
 .fashion-show .game-panel > p.game-name {
@@ -2624,49 +2644,52 @@ legend {
   padding: 0 16px;
   border-radius: 12px;
   background: var(--background);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted-foreground);
 }
 .fashion-show-outside dd {
   margin: 0;
   color: var(--foreground);
 }
+/* 小标题 17／600（原型 UOQ6G）。 */
 .fashion-section {
-  margin-bottom: 8px;
-  font-size: 13px;
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 /* 染色：小标题「染色」加粗，后面跟灰色小字「N 色」。 */
 .fashion-dye-title b {
-  font-weight: 700;
+  font-weight: 600;
 }
 .fashion-dye-title small {
   margin-left: 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--muted-foreground);
 }
 .fashion-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 14px;
 }
 .fashion-table th {
-  padding: 6px 8px;
+  padding: 8px 12px;
   background: var(--muted); /* 表头灰底 */
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
   text-align: left;
   white-space: nowrap;
 }
 .fashion-table th:first-child {
-  border-radius: 6px 0 0 6px;
+  border-radius: 8px 0 0 8px;
 }
 .fashion-table th:last-child {
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 8px 8px 0;
 }
 .fashion-table td {
-  padding: 10px 8px;
+  padding: 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
   overflow-wrap: anywhere;
@@ -2749,11 +2772,6 @@ legend {
   text-decoration: underline;
 }
 /* J#65：说明原文、获取方式的兑换／副本两节、武器类型下拉。 */
-.fashion-dialog .fashion-section:not(:first-child),
-.fashion-tab-panel section + section,
-.fashion-tab-panel .fashion-table + section {
-  margin-top: 16px;
-}
 .fashion-cost {
   margin: 0;
   padding: 0;
@@ -2871,7 +2889,7 @@ legend {
   .fashion-dungeon td::before {
     content: attr(data-label);
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: 14px;
     text-align: left;
   }
   .fashion-exchange .fashion-cost,
@@ -2908,8 +2926,46 @@ legend {
   .fashion-tab-list {
     margin: 0 16px 14px;
   }
+  /* 手机弹层内容区是白底直排（原型 PwLDk／XfiNi／RpXqq）：卡片不画底，展示框放在灰色内嵌块里。 */
   .fashion-tab-panel {
-    padding: 16px 12px 22px;
+    padding: 8px 16px 24px;
+    background: var(--background);
+  }
+  .fashion-cards > .modal-card {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .fashion-select-button {
+    min-width: 94px;
+    padding: 0 14px;
+  }
+  /* 子类、品质：标签加芯片一行，放不下横滑，不折行。 */
+  .fashion-controls .list-field {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  .fashion-controls .list-field-label {
+    flex: none;
+  }
+  .fashion-controls .fashion-chips {
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .fashion-controls .fashion-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .fashion-controls .fashion-chip {
+    flex: none;
+  }
+  .fashion-col-chance,
+  .fashion-col-renewal,
+  .fashion-table th.fashion-col-chance,
+  .fashion-table th.fashion-col-renewal {
+    text-align: right;
   }
   /* 手机放不下五列：方式写在道具名上方，数量并进道具名，只留 道具｜概率｜焕新值。 */
   .fashion-col-method,
@@ -2921,16 +2977,16 @@ legend {
   .fashion-method-inline {
     display: block;
     color: var(--muted-foreground);
-    font-size: 10px;
+    font-size: 12px;
   }
   .fashion-count-inline {
     display: inline;
   }
   .fashion-col-chance {
-    width: 52px;
+    width: 76px;
   }
   .fashion-col-renewal {
-    width: 48px;
+    width: 64px;
   }
   .fashion-table td,
   .fashion-table th {
