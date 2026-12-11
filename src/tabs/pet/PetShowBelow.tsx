@@ -32,7 +32,7 @@ function Skill({ id, manifest }: { id: number; manifest: Manifest | undefined })
         what={`技能 ${id}`}
         absent={
           <span className="show-note" data-rule-status="absent">
-            技能 #{id}：原文无记录
+            技能 #{id}：—
           </span>
         }
       >
@@ -125,7 +125,6 @@ function GrowthForms({
                   </li>
                 ))}
             </ol>
-            <p className="muted">形态名称资料未接入，只显示形态编号。</p>
           </Block>
         )
       }

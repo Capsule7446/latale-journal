@@ -1,4 +1,3 @@
-import { Empty } from "../../components";
 import { Gate, Rule, Section, useItemId, useRelated } from "../shared/rule-data";
 import { fragmentStages, stagesLine } from "./dreamling";
 
@@ -18,10 +17,7 @@ export function DreamlingTab() {
               name="dreamlings"
               id={row.dreamlingId}
               missing={
-                <span data-dreamling={row.dreamlingId}>
-                  梦灵 #{row.dreamlingId}
-                  <small className="muted"> · 梦灵资料无记录</small>
-                </span>
+                <span data-dreamling={row.dreamlingId}>梦灵 #{row.dreamlingId}</span>
               }
             >
               {(dreamling) => {
@@ -52,7 +48,7 @@ export function DreamlingTab() {
                         </tbody>
                       </table>
                     ) : (
-                      <Empty title="阶段数量未收录">该梦灵没有碎片数量记录。</Empty>
+                      <p className="muted">—</p>
                     )}
                   </div>
                 );

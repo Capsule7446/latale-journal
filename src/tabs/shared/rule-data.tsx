@@ -177,9 +177,7 @@ export function Rule<K extends RuleName>({
   return (
     <InlineState
       result={result}
-      absent={
-        missing ?? <span className="muted">无记录（{name} #{id}）</span>
-      }
+      absent={missing ?? <span className="muted">—</span>}
     />
   );
 }
@@ -329,8 +327,3 @@ export function Limited({
     </>
   );
 }
-
-/** Fixed note about where a value stops being data. */
-export const Unproven = ({ children }: { children: ReactNode }) => (
-  <span className="unproven">〔{children}〕</span>
-);

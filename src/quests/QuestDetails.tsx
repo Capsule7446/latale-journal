@@ -494,7 +494,7 @@ export function QuestDetails({
   if (!ready || !quest)
     return (
       <Empty title="这个资料包里没有此任务">
-        编号 #{id} 不在当前资料包的任务里；这不表示它在游戏里不存在或已删除。
+        编号 #{id} 不在当前资料包的任务里。
       </Empty>
     );
 

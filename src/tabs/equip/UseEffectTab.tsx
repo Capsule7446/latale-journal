@@ -77,7 +77,7 @@ export function UseEffects({ row }: { row: Row }) {
                 <Rule
                   name="skills"
                   id={skill.skillId}
-                  missing={<span>技能 #{skill.skillId}<small className="muted"> · 名称未收录</small></span>}
+                  missing={<span>技能 #{skill.skillId}</span>}
                 >
                   {(info) => <span>{info.name ?? `技能 #${skill.skillId}`}</span>}
                 </Rule>

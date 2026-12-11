@@ -333,7 +333,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
       .locator('.gem-window li[data-linked="true"]')
       .evaluateAll((cells) => cells.map((cell) => (cell as HTMLElement).dataset.slot));
     expect(linked).toEqual(["4", "5"]);
-    await expect(panel(page)).toContainText("开启顺序资料未证");
+    await expect(panel(page)).not.toContainText("开启顺序");
     await expect(page.locator(".gem-members a").nth(1)).toHaveAttribute("href", /item=40101901/);
   });
 

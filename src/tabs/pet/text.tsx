@@ -8,17 +8,15 @@ export function EffectText({ id }: { id: number }) {
       name="growthEffects"
       id={id}
       missing={
-        <span data-effect-id={id}>
-          效果 #{id}
-          <small className="muted"> · 原文无记录</small>
+        <span data-effect-id={id} className="muted">
+          —
         </span>
       }
     >
       {(row) =>
         row.name === null && row.description === null ? (
-          <span data-effect-id={id}>
-            效果 #{id}
-            <small className="muted"> · 原文缺失</small>
+          <span data-effect-id={id} className="muted">
+            —
           </span>
         ) : (
           <span data-effect-id={id}>
@@ -53,7 +51,6 @@ export function StatRange({
       missing={
         <span data-stat-code={code}>
           属性 #{code} {min === max ? min : `${min}～${max}`}
-          <small className="muted"> · 模板未收录</small>
         </span>
       }
     >
