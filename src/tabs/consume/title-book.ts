@@ -28,7 +28,7 @@ export function titleRate(row: Row, grant: Grant): TitleRate {
 
 /**
  * 称号目标缺失（`targetPresent` 为 false）时只留编号，不造链接也不造名称；
- * 目标在场但名称读不出时由调用方写「名称未收录」。
+ * 目标在场但名称读不出时由调用方只写编号。
  */
 export const grantTitleLabel = (grant: Grant, name: string | null | undefined) =>
   grant.targetPresent ? (name ?? `称号 #${grant.titleId}`) : `称号 #${grant.titleId}（目标缺失）`;

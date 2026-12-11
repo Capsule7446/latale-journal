@@ -61,7 +61,7 @@ function StyleSource({ id }: { id: number }) {
 
 /**
  * 获取方式（美容券 2/3）：美容店两行——暂时激活｜永久激活，各列所需券 × 数量。
- * 只列美容店款式；没有这类记录不表示无法获得。
+ * 只列美容店款式；没有这类记录写「—」。
  */
 export function BeautySourceTab() {
   const id = useItemId();

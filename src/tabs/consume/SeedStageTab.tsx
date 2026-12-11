@@ -2,7 +2,7 @@ import { Gate, Section, useItemId, useRelated } from "../shared/rule-data";
 
 /**
  * 关卡（种子，小游戏）：出现在几个小关、属于哪几个大关、每关上限。
- * 关卡编号写资料原值，不配名称；上限缺失写「未收录」，不写成 0 或不限。
+ * 关卡编号写资料原值，不配名称；上限缺失写「—」，不写成 0 或不限。
  */
 export function SeedStageTab() {
   const id = useItemId();
