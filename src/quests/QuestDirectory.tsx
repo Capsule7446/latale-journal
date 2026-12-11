@@ -22,14 +22,15 @@ import {
   nodeName,
   openCards,
   parseStopKey,
-  pointGoalText,
   searchPointMissions,
   stopKey,
   toggleCard,
 } from "./directory-model";
 import type { DirectoryGroup, GroupNode, LeafRef, Stop } from "./directory-model";
-import { DASH, levelBandText, restoreLineBreaks } from "./quest-display-model";
-import { QuestLink, placeOf } from "./QuestDetails";
+import { DASH, itemPiece, levelBandText, pointView } from "./quest-display-model";
+import type { Lookup } from "./quest-display-model";
+import { PieceView, QuestLink, RowList, placeOf } from "./QuestDetails";
+import type { Links } from "./QuestDetails";
 import { useQuestsQuery } from "./use-quests";
 import type { Category } from "./quest-catalog";
 
@@ -138,7 +139,7 @@ function StopRow({
 }) {
   const activity = activityLine(stop.member);
   return (
-    <li className="quest-stop-item">
+    <li className="quest-stop-item" data-activity={activity ? "" : undefined}>
       <QuestLink
         id={stop.questId}
         categoryKey={category.key}
@@ -150,11 +151,19 @@ function StopRow({
       >
         <span className="game-name">{quest?.name ?? "—"}</span>
         {activity && (
-          <small className="quest-activity">
-            活跃值 {activity.value} · 随机权重 {activity.weight}
-          </small>
+          <span className="quest-activity">
+            <span className="quest-activity-value">
+              <small>活跃值</small> <b>{activity.value}</b>
+            </span>
+            <span className="quest-activity-value">
+              <small>随机权重</small> <b>{activity.weight}</b>
+            </span>
+          </span>
         )}
-        <small className="quest-stop-id">#{stop.questId}</small>
+        <small className="quest-stop-id">
+          {activity ? "" : "#"}
+          {stop.questId}
+        </small>
       </QuestLink>
     </li>
   );
@@ -167,6 +176,7 @@ export function QuestDirectory({
   search,
   params,
   update,
+  hasItem,
 }: {
   category: Category;
   catalog: CatalogsRow | undefined;
@@ -174,6 +184,7 @@ export function QuestDirectory({
   search: { groups: DirectoryGroup[]; rows: number } | null;
   params: URLSearchParams;
   update: Update;
+  hasItem?: (id: number) => boolean;
 }) {
   const leaves = useMemo(() => (catalog ? leavesOf(catalog) : []), [catalog]);
   // 活跃 has a fourth chip, 活跃度宝箱: its own screen, not mixed with the three quest pools.
@@ -195,6 +206,15 @@ export function QuestDirectory({
   });
   const rows = (leaf: LeafRef, members: Member[]) => (
     <ol className="quest-stops" aria-label={`${category.label}任务`}>
+      {members.some((member) => member.activity) && (
+        // Desktop column header of the 活跃 pools; the phone writes the labels in each row.
+        <li className="quest-stops-head" aria-hidden="true">
+          <span>任务</span>
+          <span>活跃值</span>
+          <span>随机权重</span>
+          <span>编号</span>
+        </li>
+      )}
       {members.map((member) => (
         <StopRow
           key={member.questId}
@@ -292,6 +312,7 @@ export function QuestDirectory({
           items={chestData.status === "ready" ? chestData.value.items : []}
           params={params}
           update={update}
+          hasItem={hasItem}
         />
       )}
       {!onChests && direct && direct.members.length > 0 && rows(direct, direct.members)}
@@ -325,24 +346,50 @@ export function QuestDirectory({
   );
 }
 
+/** Item links in the directory screens: no quest targets, items open when the items package has them. */
+const itemLinks = (
+  update: Update,
+  params: URLSearchParams,
+  hasItem: ((id: number) => boolean) | undefined,
+): Links => ({
+  update,
+  params,
+  item: (id) => hasItem?.(id) ?? false,
+  quest: () => null,
+});
+
 /**
  * 觉醒1／觉醒2／超能点数: point missions as cards (their own identity, not QUEST). Each card carries
- * name, 说明, 目标 and 奖励点数 and nothing else: there is no detail page. Name search only; the
- * largest category has a few dozen cards, so there is no paging.
+ * name, 奖励点数 (top right), the description (no label) and the goals, and nothing else: there is
+ * no detail page. Name search only; the largest category has a few dozen cards, so there is no
+ * paging. Two columns on desktop, one on the phone.
  */
-export function PointMissionList({ category, query }: { category: Category; query: string }) {
+export function PointMissionList({
+  category,
+  query,
+  params,
+  update,
+  hasItem,
+}: {
+  category: Category;
+  query: string;
+  params: URLSearchParams;
+  update: Update;
+  hasItem?: (id: number) => boolean;
+}) {
   const data = useQuestsQuery("points", async (source) => ({
     rows: await source.all("pointMissions"),
     items: await source.all("items"),
   }));
-  const names = useMemo(
-    () => (data.status === "ready" ? new Map(data.value.items.map((item) => [item.id, item.name])) : new Map<number, string>()),
-    [data],
-  );
+  const lookup = useMemo<Lookup>(() => {
+    const names = data.status === "ready" ? new Map(data.value.items.map((item) => [item.id, item.name])) : new Map<number, string>();
+    return { questName: () => undefined, itemName: (id) => names.get(id) };
+  }, [data]);
   const found = useMemo(
     () => (data.status === "ready" ? searchPointMissions(data.value.rows, category.id, query) : []),
     [data, category.id, query],
   );
+  const links = useMemo(() => itemLinks(update, params, hasItem), [update, params, hasItem]);
   if (data.status === "error")
     return (
       <Empty title="任务资料加载失败" error action={<Retry onClick={data.retry} />}>
@@ -355,10 +402,7 @@ export function PointMissionList({ category, query }: { category: Category; quer
   return (
     <ol className="quest-point-cards" aria-label={`${category.label}点数任务`}>
       {found.map((row) => {
-        const description =
-          row.description.state === "present" && row.description.value.trim() !== ""
-            ? restoreLineBreaks(row.description.value).trimEnd()
-            : null;
+        const view = pointView(row, lookup);
         return (
           <li
             key={row.id}
@@ -366,29 +410,14 @@ export function PointMissionList({ category, query }: { category: Category; quer
             data-point-id={row.id}
             className="quest-point-card"
           >
-            <h3 className="game-name">{row.name}</h3>
-            <dl className="quest-rows">
-              {description && (
-                <div className="quest-row">
-                  <dt>说明</dt>
-                  <dd>{description}</dd>
-                </div>
-              )}
-              {row.goals.length > 0 && (
-                <div className="quest-row">
-                  <dt>目标</dt>
-                  <dd>
-                    {row.goals.map((goal) => (
-                      <span key={goal.slot}>{pointGoalText(goal, names)}</span>
-                    ))}
-                  </dd>
-                </div>
-              )}
-              <div className="quest-row">
-                <dt>奖励点数</dt>
-                <dd>{row.rewardPoints}</dd>
-              </div>
-            </dl>
+            <div className="quest-point-head">
+              <h3 className="game-name">{view.name}</h3>
+              <span className="quest-point-reward">
+                <small>奖励点数</small> <b>{view.rewardPoints}</b>
+              </span>
+            </div>
+            {view.description && <p className="quest-point-description">{view.description}</p>}
+            {view.goals.length > 0 && <RowList rows={view.goals} links={links} />}
           </li>
         );
       })}
@@ -405,13 +434,20 @@ function ChestScreen({
   items,
   params,
   update,
+  hasItem,
 }: {
   chests: ActiveChestsRow[];
   items: { id: number; name: string }[];
   params: URLSearchParams;
   update: Update;
+  hasItem?: (id: number) => boolean;
 }) {
   const names = useMemo(() => new Map(items.map((item) => [item.id, item.name])), [items]);
+  const lookup = useMemo<Lookup>(
+    () => ({ questName: () => undefined, itemName: (id) => names.get(id) }),
+    [names],
+  );
+  const links = useMemo(() => itemLinks(update, params, hasItem), [update, params, hasItem]);
   const cards = chests.map((chest) => ({ path: String(chest.id), chest }));
   const open = openCards(params.get("qopen"), cards, null);
   return (
@@ -445,16 +481,37 @@ function ChestScreen({
                     >
                       <h4>活跃度 {box.threshold}</h4>
                       <dl className="quest-rows">
-                        {chestRows(box, names).map((row) => (
-                          <div className="quest-row" key={row.label}>
-                            <dt>{row.label}</dt>
-                            <dd>
-                              {row.values.map((value, at) => (
-                                <span key={at}>{value}</span>
-                              ))}
-                            </dd>
-                          </div>
-                        ))}
+                        {chestRows(box, names)
+                          .filter((row) => row.label !== "道具")
+                          .map((row) => (
+                            <div className="quest-row" key={row.label}>
+                              <dt>{row.label}</dt>
+                              <dd>
+                                {row.values.map((value, at) => (
+                                  <span key={at}>{value}</span>
+                                ))}
+                              </dd>
+                            </div>
+                          ))}
+                        <div className="quest-row quest-chest-items">
+                          <dt>道具</dt>
+                          <dd>
+                            {box.items.length ? (
+                              <span className="quest-pieces">
+                                {box.items.map((entry) => {
+                                  const piece = itemPiece(entry.item, entry.count, lookup);
+                                  return (
+                                    <span className="quest-piece" key={entry.slot}>
+                                      {piece ? <PieceView piece={piece} links={links} /> : DASH}
+                                    </span>
+                                  );
+                                })}
+                              </span>
+                            ) : (
+                              DASH
+                            )}
+                          </dd>
+                        </div>
                       </dl>
                     </section>
                   ))}

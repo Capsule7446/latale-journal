@@ -22,7 +22,7 @@ type Level = { key: number; label: string };
 export type CategoryDef = {
   kind: FashionKind;
   label: string;
-  /** 名字搜索框的占位字；没有名字搜索的类别（个人名片、动作美化）不写。 */
+  /** 名字搜索框的占位字；没有名字搜索的类别（个人名片）不写。 */
   search?: string;
   /** 子类，单选必选，默认第一个；只有一个也照样显示（动作美化「坐下」）。 */
   subs?: Level[];
@@ -65,6 +65,7 @@ export const CATEGORIES: Record<FashionKind, CategoryDef> = {
   motion: {
     kind: "motion",
     label: "动作美化",
+    search: "搜索名称",
     subs: [{ key: 1, label: "坐下" }],
     levels: TIERS,
     named: true,
