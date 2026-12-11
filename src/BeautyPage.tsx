@@ -277,7 +277,7 @@ export function BeautyPage({
           ? "资料加载失败"
           : rules.status === "absent"
             ? "—"
-            : "资料未接入";
+            : "—";
   const unavailable = !manifest ? (
     itemsUnavailable
   ) : rules.status === "loading" ? (
