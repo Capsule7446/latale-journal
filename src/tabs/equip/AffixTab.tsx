@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { REFERENCE_BASIS, formatCount, groupBy } from "../shared/format";
-import { plainName, plainRange } from "./affix-format";
+import { percentText, plainName, plainRange, plainValue, spawnText } from "./affix-format";
 import {
   Gate,
   Rule,
@@ -32,27 +32,38 @@ type TierRow = {
   /** 档：来自该选项的镶嵌词条等级；没有对应记录写「—」。 */
   tier: string;
   range: string;
-  /** 85% 参考：契约只给宝石单词条（`reference85`），其余档没有来源，写「—」。 */
+  /** 85% 参考：该档的 `tiers[].reference85`（生产者算好的整数），带词条模板的单位；读不到写「—」。 */
   reference: string;
+  /** 档内占比：`tiers[].listSharePercent`，两位小数；读不到写「—」。 */
+  share: string;
+  /** 刷出：`tiers[].spawnPercent.value`，≈ 加两位小数；读法未证时生产者写 null，写「—」。 */
+  spawn: string;
 };
 
 /**
  * 普通候选词条的一个词条拆成各档（原型 BQyZM）：`optionIds` 逐个对应镶嵌词条定义（`enchantOptions`），
- * 档取其 `level`，初始范围取其 `initialRange`。档内占比、刷出、各档 85% 参考没有契约字段，写「—」。
+ * 档取其 `level`，初始范围取其 `initialRange`；85% 参考、档内占比、刷出取同一 `optionId` 的 `line.tiers`（J#128），没有就写「—」。
  */
 function tierRows(line: Line, options: Map<number, RuleRows["enchantOptions"]>): TierRow[] {
   const found = line.optionIds.flatMap((optionId, index): TierRow[] => {
     const option = options.get(optionId);
+    const stats = line.tiers.find((tier) => tier.optionId === optionId);
+    const values = {
+      reference:
+        stats?.reference85 == null ? "—" : plainValue(line.nameTemplate, stats.reference85),
+      share: percentText(stats?.listSharePercent),
+      spawn: spawnText(stats?.spawnPercent?.value),
+    };
     return option
       ? [
           {
             key: optionId,
             tier: `Lv${option.level}`,
             range: plainRange(line.nameTemplate, option.initialRange.min, option.initialRange.max),
-            reference: "—",
+            ...values,
           },
         ]
-      : [{ key: `${optionId}-${index}`, tier: "—", range: "—", reference: "—" }];
+      : [{ key: `${optionId}-${index}`, tier: "—", range: "—", ...values }];
   });
   if (found.some((row) => row.range !== "—")) return found;
   // 没有一档读得到：保留整条词条自己的范围，不丢数据。
@@ -62,6 +73,8 @@ function tierRows(line: Line, options: Map<number, RuleRows["enchantOptions"]>):
       tier: "—",
       range: range(line, line.range),
       reference: line.reference85 ? formatCount(line.reference85.value) : "—",
+      share: "—",
+      spawn: "—",
     },
   ];
 }
@@ -109,10 +122,10 @@ function TierTable({ lines }: { lines: Line[] }) {
                       {row.reference}
                     </td>
                     <td className="num affix-share" data-label="占比">
-                      —
+                      {row.share}
                     </td>
                     <td className="num affix-spawn" data-label="刷出">
-                      —
+                      {row.spawn}
                     </td>
                   </tr>
                 ))}

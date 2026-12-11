@@ -32,3 +32,19 @@ export function totalRange(template: string | null, min: number, max: number): s
   const unit = templateUnit(template);
   return min === max ? `${min}${unit}` : `${min}～${max}${unit}`;
 }
+
+/** 单个数值（85% 参考）：千分位加模板单位，与「初始范围」列同一写法。 */
+export function plainValue(template: string | null, value: number): string {
+  return `${formatCount(value)}${templateUnit(template)}`;
+}
+
+/** 百分比两位小数（档内占比：36.90%）；没有值写「—」。 */
+export function percentText(value: number | null | undefined): string {
+  return value == null || !Number.isFinite(value) ? "—" : `${value.toFixed(2)}%`;
+}
+
+/** 刷出：前面加 ≈（原型写「≈3.08%」）；没有值写「—」。 */
+export function spawnText(value: number | null | undefined): string {
+  const text = percentText(value);
+  return text === "—" ? text : `≈${text}`;
+}

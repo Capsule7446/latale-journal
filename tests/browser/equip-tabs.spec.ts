@@ -125,10 +125,14 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(first.nth(0).locator(".affix-tier")).toHaveText("Lv1");
     await expect(first.nth(0).locator(".affix-range")).toHaveText("1 ~ 2");
     await expect(first.nth(1).locator(".affix-tier")).toHaveText("Lv2");
-    // 没有字段的值写「—」，不写说明
-    await expect(first.nth(0).locator(".affix-ref")).toHaveText("—");
-    await expect(first.nth(0).locator(".affix-share")).toHaveText("—");
+    // 逐档三值（J#128）：85% 参考取整数、占比两位小数；刷出读法未证，契约为 null，写「—」
+    await expect(first.nth(0).locator(".affix-ref")).toHaveText("2");
+    await expect(first.nth(0).locator(".affix-share")).toHaveText("36.90%");
     await expect(first.nth(0).locator(".affix-spawn")).toHaveText("—");
+    // 没有值的写「—」，不写说明，也不写 0
+    await expect(first.nth(1).locator(".affix-ref")).toHaveText("—");
+    await expect(first.nth(1).locator(".affix-share")).toHaveText("33.21%");
+    await expect(first.nth(1).locator(".affix-spawn")).toHaveText("—");
     // 档读不到：档写「—」，范围用词条自己的（％ 写成 %）
     const second = page.locator('.affix-lines tbody[data-slot="2"] tr');
     await expect(second.locator(".affix-tier")).toHaveText("—");
