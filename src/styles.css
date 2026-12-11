@@ -5132,6 +5132,13 @@ section.quest-tier {
 .item-dialog .detail-heading h2 {
   font-size: 32px;
 }
+/* 交易状态行的插槽（#113 填内容）：空着不占位；有内容时与标签栏隔 20px。 */
+.item-dialog .detail-status:empty {
+  display: none;
+}
+.item-dialog .detail-status {
+  margin: -4px 0 20px;
+}
 .item-dialog .detail-heading .modal-close {
   margin: -6px -8px 0 auto;
 }
