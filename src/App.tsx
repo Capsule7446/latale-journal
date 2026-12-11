@@ -65,11 +65,7 @@ export function App() {
       params={params}
       update={update}
       items={data.release}
-      updateCheck={
-        data.status === "unconnected"
-          ? undefined
-          : { loading: data.status === "loading", check: data.retry }
-      }
+      itemsCheck={{ status: data.status, error: data.error, retry: data.retry }}
     >
       {area === "home" ? (
         <HomePage items={data} />

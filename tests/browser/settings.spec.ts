@@ -81,6 +81,7 @@ async function mount(page: Page, extra: Parameters<typeof buildEquipPackage>[1] 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "设置" });
 const choice = (page: Page, text: string | RegExp) => dialog(page).locator("label.set-radio", { hasText: text });
 const rowOf = (page: Page, label: string) => dialog(page).locator(".set-row", { hasText: label });
+const card = (page: Page, group: string) => dialog(page).locator(`.set-card[data-group="${group}"]`);
 const openSettings = async (page: Page) => {
   await page.locator("#shell-settings").click();
   await expect(dialog(page)).toBeVisible();
@@ -169,24 +170,129 @@ test.describe("设置 · 桌面抽屉", () => {
     await balt.locator("label", { hasText: "Lv4" }).click();
     await expect(balt.getByRole("radio", { name: "Lv4" })).toBeChecked();
     await expect(mary.getByRole("radio", { name: "Lv1" })).toBeChecked();
-    for (const label of ["面具", "外交 · 巴尔特", "外交 · 玛丽", "时尚值", "用 20% / 5% 镶嵌石补到 100%", "人品爆发概率"]) {
+    for (const label of ["巴尔特", "玛丽", "用 20% / 5% 镶嵌石补到 100%"]) {
       const row = rowOf(page, label);
       await expect(row).toHaveAttribute("data-unproven", "true");
       await expect(row.locator(".set-row-value")).toHaveText("—");
     }
-    await expect(dialog(page).getByRole("switch", { name: "面具" })).toBeDisabled();
+    // 面具只有一张卡；这份规则包没有面具来源，整卡置灰写「—」，也没有第二个「面具」开关
+    await expect(dialog(page).getByText("面具", { exact: true })).toHaveCount(1);
+    const mask = card(page, "other");
+    await expect(mask).toHaveAttribute("data-unproven", "true");
+    await expect(mask).toHaveText("面具—");
+    await expect(dialog(page).getByRole("switch", { name: "面具" })).toHaveCount(0);
+    // 时尚值：置灰、输入框里写「—」；人品爆发：置灰、带「%」单位
+    await expect(card(page, "fashion")).toHaveAttribute("data-unproven", "true");
+    await expect(dialog(page).getByLabel("时尚值")).toHaveAttribute("placeholder", "—");
     await expect(dialog(page).getByRole("switch", { name: /镶嵌石补到 100%/ })).toBeDisabled();
     await expect(dialog(page).getByLabel("人品爆发概率")).toBeDisabled();
+    await expect(dialog(page).getByLabel("人品爆发概率")).toHaveAttribute("placeholder", "—");
+    await expect(dialog(page).getByLabel("人品爆发概率").locator("xpath=following-sibling::span")).toHaveText("%");
     // 合计只含已证来源：外交等级、时尚值怎么改都不动
     await dialog(page).getByLabel("时尚值").fill("999");
     await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+6%");
+  });
+
+  test("版式（#110）：宽 560、「× 关闭」胶囊、黑底分段页签；显示在前、模拟设置在后，各类一张灰卡", async ({ page }) => {
+    await mount(page);
+    await page.goto("/?area=items");
+    await openSettings(page);
+    const box = (await page.locator(".settings-modal").boundingBox())!;
+    expect(box.width).toBeCloseTo(560, 0);
+    const close = dialog(page).getByRole("button", { name: "关闭设置" });
+    await expect(close).toHaveText("关闭");
+    expect(await close.evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).not.toBe("0px");
+    const selected = dialog(page).getByRole("tab", { name: "本机配置" });
+    await expect(selected).toHaveCSS("background-color", "rgb(29, 29, 31)");
+    await expect(selected).toHaveCSS("color", "rgb(255, 255, 255)");
+
+    await expect(dialog(page).locator(".set-section > h3")).toHaveText(["显示", "模拟设置"]);
+    await expect(dialog(page).locator(".set-sub-heading")).toHaveText([
+      "成功率加成",
+      "保证成功率 100%（保底石）",
+      "人品爆发概率",
+      "人民币兑 Ely",
+    ]);
+    // 主题顺序，主题、密度各占一整行
+    await expect(dialog(page).locator('[aria-labelledby="set-theme-label"] > *')).toHaveText(["跟随系统", "浅色", "深色"]);
+    for (const id of ["set-theme-label", "set-density-label"]) {
+      const group = (await dialog(page).locator(`[aria-labelledby="${id}"]`).boundingBox())!;
+      expect(group.width).toBeGreaterThan(480);
+    }
+    // 每类一张灰卡，顺序固定；称号第一项写「不使用称号」
+    expect(await dialog(page).locator(".set-card").evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.group))).toEqual([
+      "title",
+      "enchantTonic",
+      "enchantElixir",
+      "other",
+      "diplomacy",
+      "fashion",
+    ]);
+    await expect(card(page, "title").locator("label.set-radio").first()).toHaveText("不使用称号");
+    // 外交：一张卡，写「巴尔特」＋小灰字；Lv 一条胶囊分段，选中项黑底
+    await expect(card(page, "diplomacy").locator(".set-diplomacy-name")).toHaveText(["巴尔特锻造成功率", "玛丽镶嵌成功率"]);
+    await expect(card(page, "diplomacy").locator(".set-level-list")).toHaveCount(2);
+    await expect(card(page, "diplomacy").locator(".set-level[data-selected]").first()).toHaveCSS("background-color", "rgb(29, 29, 31)");
+    // 人民币：1 元人民币 = [ ] Ely
+    await expect(dialog(page).locator(".set-inline").last()).toHaveText("1 元人民币 =Ely");
+  });
+
+  test("同名称号分得出来（同名称号 · ID）；面具是一张勾选卡", async ({ page }) => {
+    const title = (id: number) => ({ id, name: "幸运之术", description: null, attributes: [], effects: [] });
+    await mount(page, {
+      titles: [title(903), title(9030)],
+      successRateBonusSources: [
+        ...BONUSES,
+        bonus({
+          id: 6,
+          source: { kind: "title", sourceId: 903 },
+          appliesTo: "enchant",
+          addedPercent: "2",
+          exclusiveGroup: { status: "inferred", value: "title" },
+        }),
+        bonus({
+          id: 7,
+          source: { kind: "title", sourceId: 9030 },
+          appliesTo: "enchant",
+          addedPercent: "2",
+          exclusiveGroup: { status: "inferred", value: "title" },
+        }),
+        bonus({
+          id: 8,
+          source: { kind: "item", item: ref(40101901), mergedEffectId: null },
+          appliesTo: "enchant",
+          addedPercent: "2",
+        }),
+      ],
+    } as never);
+    await page.goto("/?area=items");
+    await openSettings(page);
+    await expect(choice(page, /幸运之术 同名称号 · ID 903 \+2%/)).toHaveCount(1);
+    await expect(choice(page, /幸运之术 同名称号 · ID 9030 \+2%/)).toHaveCount(1);
+    await choice(page, /ID 9030/).click();
+    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+2%");
+
+    await expect(dialog(page).getByText("面具", { exact: true })).toHaveCount(1);
+    const mask = card(page, "other");
+    await expect(mask).not.toHaveAttribute("data-unproven");
+    const check = mask.locator("label.set-check");
+    await check.click();
+    await expect(check).toHaveAttribute("data-selected", "true");
+    await expect(mask.getByRole("checkbox")).toBeChecked();
+    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+4%");
+    await check.click();
+    await expect(check).not.toHaveAttribute("data-selected");
+    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+2%");
   });
 
   test("没接规则资料：加成行写「—」，合计也是「—」，不写 0", async ({ page }) => {
     await mount(page, {}, false);
     await page.goto("/?area=items");
     await page.locator("#shell-settings").click();
-    await expect(rowOf(page, "称号").first().locator(".set-row-value")).toHaveText("—");
+    for (const group of ["title", "enchantTonic", "enchantElixir", "other"]) {
+      await expect(card(page, group)).toHaveAttribute("data-unproven", "true");
+      await expect(card(page, group)).toContainText("—");
+    }
     await expect(rowOf(page, "加成合计 · 强化").locator(".set-row-value")).toHaveText("—");
     await expect(rowOf(page, "加成合计 · 镶嵌").locator(".set-row-value")).toHaveText("—");
     await expect(dialog(page)).not.toContainText("资料未接入");
@@ -199,7 +305,7 @@ test.describe("设置 · 桌面抽屉", () => {
     await choice(page, /称号 720/).click();
     await dialog(page).getByRole("radiogroup", { name: /玛丽/ }).locator("label", { hasText: "Lv3" }).click();
     await dialog(page).getByLabel("时尚值").fill("1234");
-    await dialog(page).getByLabel("1 元人民币兑 Ely").fill("800");
+    await dialog(page).getByLabel("人民币兑 Ely").fill("800");
     await dialog(page).getByRole("radio", { name: "深色" }).click();
 
     const [download] = await Promise.all([
@@ -213,7 +319,7 @@ test.describe("设置 · 桌面抽屉", () => {
     await expect(page.locator("html")).not.toHaveClass(/dark/);
     await expect(choice(page, /称号 720/)).not.toHaveAttribute("data-selected");
     await expect(dialog(page).getByLabel("时尚值")).toHaveValue("");
-    await expect(dialog(page).getByLabel("1 元人民币兑 Ely")).toHaveValue("");
+    await expect(dialog(page).getByLabel("人民币兑 Ely")).toHaveValue("");
     await expect(dialog(page).getByRole("radiogroup", { name: /玛丽/ }).getByRole("radio", { name: "Lv1" })).toBeChecked();
     await expect(rowOf(page, "加成合计 · 强化")).toContainText("+0%");
 
@@ -222,7 +328,7 @@ test.describe("设置 · 桌面抽屉", () => {
     await expect(rowOf(page, "加成合计 · 强化")).toContainText("+5%");
     await expect(dialog(page).getByRole("radiogroup", { name: /玛丽/ }).getByRole("radio", { name: "Lv3" })).toBeChecked();
     await expect(dialog(page).getByLabel("时尚值")).toHaveValue("1234");
-    await expect(dialog(page).getByLabel("1 元人民币兑 Ely")).toHaveValue("800");
+    await expect(dialog(page).getByLabel("人民币兑 Ely")).toHaveValue("800");
     await expect(page.locator("html")).toHaveClass(/dark/);
     await expect(dialog(page).getByRole("alert")).toHaveCount(0);
     // 刷新后仍在本机
@@ -259,21 +365,39 @@ test.describe("设置 · 桌面抽屉", () => {
     await page.goto("/");
     await page.locator("#data-status").getByRole("button", { name: fixture.manifest.gameVersion }).click();
     const panel = dialog(page).getByRole("tabpanel");
-    await expect(panel.locator(".set-current")).toContainText(fixture.manifest.gameVersion);
-    await expect(panel.locator(".set-current")).toContainText(fixture.manifest.dataVersion.slice(0, 8));
-    await expect(panel.locator(".set-current > div", { hasText: "日期" }).locator("dd")).toHaveText("—");
+    // 当前使用：大号版本号＋日期（清单没有日期，写「—」）；哈希在资料包表里
+    await expect(panel.locator(".set-current-version")).toHaveText(fixture.manifest.gameVersion);
+    await expect(panel.locator(".set-current-date")).toHaveText("—");
+    expect(await panel.locator(".set-current-version").evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(36);
+    // 资料包表的列：名称（哈希在名称下）｜格式版本｜文件数｜大小
+    await expect(panel.locator("thead th")).toHaveText(["名称", "格式版本", "文件数", "大小"]);
     const items = panel.locator('tr[data-package="items"]');
-    await expect(items).toContainText("道具");
-    await expect(items).toContainText(fixture.manifest.dataVersion.slice(0, 8));
-    await expect(items).toContainText(fixture.manifest.formatVersion);
+    await expect(items.locator("th .set-package-name")).toHaveText("道具");
+    await expect(items.locator("th .set-hash")).toHaveText(fixture.manifest.dataVersion.slice(0, 8));
+    await expect(items.locator("td").first()).toHaveText(fixture.manifest.formatVersion);
     await expect(panel.locator('tr[data-package="rules"] .set-hash')).not.toHaveText("—");
     // 任务包、图标包没接：整行「—」，合计也不给（不把缺的当 0）
-    await expect(panel.locator('tr[data-package="quests"] td').first()).toHaveText("—");
-    await expect(panel.locator('tr[data-package="icons"] td').first()).toHaveText("—");
+    await expect(panel.locator('tr[data-package="quests"] td')).toHaveText(["—", "—", "—"]);
+    await expect(panel.locator('tr[data-package="icons"] td')).toHaveText(["—", "—", "—"]);
+    // 哈希位：没读到的包写「—」（读取中）或「读取失败」，都不是哈希
+    await expect(panel.locator('tr[data-package="quests"] .set-hash')).toHaveText(/^(—|读取失败)$/);
+    await expect(panel.locator('tr[data-package="icons"] .set-hash')).toHaveText(/^(—|读取失败)$/);
     await expect(panel.locator('tr[data-package="total"] [data-label="大小"]')).toHaveText("—");
     await expect(panel.locator('tr[data-package="total"] [data-label="文件数"]')).toHaveText("—");
-    // 下载、切换、移除不在本单；只有「检查资料更新」一个按钮（从道具列表状态行挪来的）
+    // 下载、切换、移除不在本单；只有「检查资料更新」
     await expect(panel.getByRole("button")).toHaveText(["检查资料更新"]);
+  });
+
+  test("资料版本：点「检查资料更新」重新读取资料入口", async ({ page }) => {
+    const transport = await mount(page, {}, true);
+    await page.goto("/");
+    await page.locator("#data-status").getByRole("button", { name: fixture.manifest.gameVersion }).click();
+    const button = dialog(page).getByRole("button", { name: "检查资料更新" });
+    const before = transport.requests.length;
+    await button.click();
+    await expect.poll(() => transport.requests.length).toBeGreaterThan(before);
+    await expect(button).toBeEnabled();
+    await expect(dialog(page).locator(".set-current-version")).toHaveText(fixture.manifest.gameVersion);
   });
 
   test("没接任何资料：资料版本全是「—」", async ({ page }) => {
@@ -282,8 +406,11 @@ test.describe("设置 · 桌面抽屉", () => {
     await page.locator("#shell-settings").click();
     await dialog(page).getByRole("tab", { name: "资料版本" }).click();
     const panel = dialog(page).getByRole("tabpanel");
-    await expect(panel.locator(".set-current dd")).toHaveText(["—", "—", "—"]);
-    await expect(panel.locator('tr[data-package="items"] td')).toHaveText(["—", "—", "—", "—"]);
+    await expect(panel.locator(".set-current-version")).toHaveText("—");
+    await expect(panel.locator(".set-current-date")).toHaveText("—");
+    await expect(panel.getByRole("button")).toHaveCount(0); // 没接资料，没有可检查的
+    await expect(panel.locator('tr[data-package="items"] td')).toHaveText(["—", "—", "—"]);
+    await expect(panel.locator('tr[data-package="items"] .set-hash')).toHaveText("—");
   });
 });
 
@@ -403,7 +530,7 @@ test.describe("截图", () => {
       await expect(rowOf(page, "加成合计 · 强化")).toContainText("+0%");
       await choice(page, /称号 720/).click();
       await dialog(page).getByRole("radiogroup", { name: /巴尔特/ }).locator("label", { hasText: "Lv3" }).click();
-      await dialog(page).getByLabel("1 元人民币兑 Ely").fill("800");
+      await dialog(page).getByLabel("人民币兑 Ely").fill("800");
       await page.locator(".settings-panel").evaluate((node) => node.scrollTo(0, 0));
       await shot("local-top");
       await page.locator(".settings-panel").evaluate((node) => node.scrollTo(0, node.scrollHeight));
