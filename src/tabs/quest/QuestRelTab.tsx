@@ -12,7 +12,6 @@ import {
   Limited,
   Rule,
   Section,
-  Unproven,
   useItemId,
   useRelated,
   useTabEnv,
@@ -128,7 +127,6 @@ function QuestLinks({ row }: { row: RuleRows["itemQuestLinks"] }) {
         <Section title="所属任务">
           <p data-owner-quest={row.ownerQuestRaw}>
             任务编号原值 {row.ownerQuestRaw}
-            <Unproven>读法待证</Unproven>
           </p>
         </Section>
       )}
@@ -136,7 +134,6 @@ function QuestLinks({ row }: { row: RuleRows["itemQuestLinks"] }) {
         <Section
           key={group.role}
           title={group.label}
-          note={group.role === "reward" ? "奖励各档各自独立，不相加。" : undefined}
         >
           <ul className="source-list" data-role={group.role}>
             <Limited
@@ -156,7 +153,7 @@ function QuestLinks({ row }: { row: RuleRows["itemQuestLinks"] }) {
         </Section>
       ))}
       {holds.length > 0 && (
-        <Section title={HOLD_LABEL} note="只要求持有，不等于任务会扣除，也不并入上面四组。">
+        <Section title={HOLD_LABEL}>
           <ul className="source-list" data-role="holdRequirement">
             <Limited
               rows={holds.map((link) => (

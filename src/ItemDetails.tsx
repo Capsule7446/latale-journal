@@ -242,11 +242,6 @@ export function Relations({
                     <ChevronDown aria-hidden="true" />
                   </button>
                 </h3>
-                {route.incomplete && (
-                  <p className="route-incomplete muted">
-                    途径资料不全，此方案单独显示。
-                  </p>
-                )}
                 <div
                   className="route-schemes"
                   id={`${scope}-schemes`}
@@ -350,7 +345,6 @@ export function Attributes({ props }: { props: Props }) {
           <h3>普通词条候选</h3>
           {item.affixes.some((affix) => affix.min !== undefined) ? (
             <>
-              <p className="muted">初始候选池 · 80% 是区间参考位置，非概率。</p>
               <table className="affix-table">
                 <thead>
                   <tr>
@@ -393,7 +387,6 @@ export function Attributes({ props }: { props: Props }) {
       {!!item.awakening?.length && (
         <section>
           <h3>武器觉醒词条</h3>
-          <p className="muted">候选阶段与强化版本独立；各阶段完整展开。</p>
           {item.awakening.map((stage) => (
             <section className="awakening-stage" key={stage.stage}>
               <h4>{stage.stage}</h4>

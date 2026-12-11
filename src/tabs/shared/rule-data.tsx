@@ -327,8 +327,3 @@ export function Limited({
     </>
   );
 }
-
-/** Fixed note about where a value stops being data. */
-export const Unproven = ({ children }: { children: ReactNode }) => (
-  <span className="unproven">〔{children}〕</span>
-);

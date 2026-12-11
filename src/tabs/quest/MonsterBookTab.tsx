@@ -97,7 +97,6 @@ export function MonsterBookTab() {
     <Gate result={result} what="本件的图鉴">
       {(row) => (
         <>
-          <p className="muted">收录率是效果的配置率，不是掉卡率。</p>
           <table className="rule-table monster-book" data-testid="monster-book">
             <thead>
               <tr>

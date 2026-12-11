@@ -12,7 +12,7 @@ export function PuppetPartsTab() {
       {(row) => (
         <Section
           title="包含部件"
-          note={`共 ${row.parts.length} 个部件；非公开部件只显示名称。`}
+          aside={<span className="muted">{row.parts.length} 个部件</span>}
         >
           <table className="rule-table puppet-parts">
             <thead>

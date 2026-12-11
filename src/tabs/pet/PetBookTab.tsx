@@ -78,7 +78,7 @@ export function PetBookTab() {
       {(row) => (
         <Section
           title="宠物图鉴"
-          note={`本件对应 ${row.codexIds.length} 个图鉴。`}
+          aside={<span className="muted">{row.codexIds.length} 个图鉴</span>}
         >
           <div className="pet-codex" data-testid="pet-codex">
             {row.codexIds.map((codexId) => (

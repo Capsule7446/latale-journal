@@ -4,7 +4,6 @@ import {
   ItemRefView,
   Rule,
   Section,
-  Unproven,
   useItemId,
   useRelated,
 } from "../shared/rule-data";
@@ -81,14 +80,7 @@ export function RebirthTab() {
   return (
     <Gate result={result} what="本件的转生来源">
       {(row) => (
-        <Section
-          title="转生"
-          note={
-            <>
-              评价值是配置原值<Unproven>读法待证</Unproven>；结果等级与机率没有导出，不推算。
-            </>
-          }
-        >
+        <Section title="转生">
           <div className="pet-rebirth" data-testid="pet-rebirth">
             {[...row.sources]
               .sort((a, b) => a.slot - b.slot)
