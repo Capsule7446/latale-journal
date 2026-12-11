@@ -389,7 +389,7 @@ export function HistogramCard({
   return (
     <figure className="sx-chart" data-testid={testId} ref={holder}>
       <figcaption>{title}</figcaption>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="sx-histogram">
+      <svg style={{ width: W, height: H }} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="sx-histogram">
         <text className="sx-axis-title" x={4} y={TOP - 14}>
           占比
         </text>

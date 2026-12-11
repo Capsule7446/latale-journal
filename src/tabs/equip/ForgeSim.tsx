@@ -103,10 +103,14 @@ function ForgeResults({
   const used = materialKeys.filter((key) => (stats.materials[key]?.max ?? 0) > 0);
   const allPriced = used.every((key) => prices[key] !== undefined);
   // 总值＝Ely ＋ 已定价材料；没定价的材料不计入，表下注「未定价 N 种」（原型 e3SF1）。
+  // 一项都没有可加的（没有 Ely 资料、材料全没定价）就写「—」，不按 0 计。
+  const counted = (hasEly ? 1 : 0) + used.filter((key) => prices[key] !== undefined).length;
   const liveMean =
-    used.reduce((sum, key) => sum + (prices[key] === undefined ? 0 : stats.materials[key]!.mean * prices[key]!), 0) +
-    (hasEly ? stats.ely.mean : 0);
-  const fresh = stats.value !== null && used.every((key) => runPrices[key] === prices[key]);
+    counted === 0
+      ? null
+      : used.reduce((sum, key) => sum + (prices[key] === undefined ? 0 : stats.materials[key]!.mean * prices[key]!), 0) +
+        (hasEly ? stats.ely.mean : 0);
+  const fresh = counted > 0 && stats.value !== null && used.every((key) => runPrices[key] === prices[key]);
   const rows: TableRow[] = materialKeys
     .filter((key) => stats.materials[key])
     .map((key) => {
@@ -125,9 +129,9 @@ function ForgeResults({
     key: "total",
     head: "总值",
     strong: true,
-    stats: fresh ? stats.value : { min: NaN, median: NaN, p90: NaN, max: NaN, mean: liveMean },
+    stats: fresh ? stats.value : liveMean === null ? null : { min: NaN, median: NaN, p90: NaN, max: NaN, mean: liveMean },
     price: "—",
-    value: tableNumber(liveMean),
+    value: liveMean === null ? "—" : tableNumber(liveMean),
   });
   const unfinished = [
     { label: "到达上限", count: stats.status.limit },

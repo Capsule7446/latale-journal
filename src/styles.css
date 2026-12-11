@@ -3654,6 +3654,10 @@ section.quest-tier {
   font-size: 20px;
   overflow-wrap: anywhere;
 }
+.recipe-card .recipe-title-part {
+  display: inline-block;
+  max-width: 100%;
+}
 .recipe-block {
   border: 0;
   border-radius: 16px;
@@ -3749,10 +3753,13 @@ section.quest-tier {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 8px;
   }
+  .recipe-block {
+    padding: 16px 14px;
+  }
   .recipe-cell {
     display: grid;
-    grid-template-columns: 56px minmax(0, 1fr);
-    column-gap: 8px;
+    grid-template-columns: 48px minmax(0, 1fr);
+    column-gap: 12px;
     align-items: start;
   }
   .recipe-cell dt {
@@ -3770,7 +3777,7 @@ section.quest-tier {
     display: none;
   }
   .recipe-stages .recipe-block[data-staged="true"] .recipe-cell.recipe-target {
-    grid-template-columns: 56px minmax(0, 1fr);
+    grid-template-columns: 48px minmax(0, 1fr);
   }
   .recipe-stages .recipe-target dd {
     grid-column: 2;
@@ -4111,6 +4118,9 @@ section.quest-tier {
   }
   .enchant-try {
     grid-area: try;
+    /* 第三列只有 64px，胶囊比它宽：不折行，靠右对齐后向左伸出（原型 hEpSI 一行）。 */
+    justify-self: end;
+    white-space: nowrap;
   }
   .awakening-entry {
     justify-content: flex-start;
