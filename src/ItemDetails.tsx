@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { ComponentType } from "react";
-import { ChevronDown, Link2, PackageOpen } from "lucide-react";
-import { shareUrl } from "./detail-layout";
+import { ChevronDown, PackageOpen } from "lucide-react";
+import { ModalClose, ModalHead, ModalStage } from "./modal-shell";
+import { SEGMENTED_TAB, SEGMENTED_TABLIST } from "./SegmentedTabs";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import { categoryPath } from "./item-data";
 import type { Item } from "./item-data";
@@ -565,7 +566,7 @@ function DetailTabBar({
     else if (box.right > area.right) bar.scrollLeft += box.right - area.right + 12;
   }, [active, tabs.length]);
   return (
-    <div className="detail-tabs" role="tablist" aria-label="道具详情标签" ref={strip}>
+    <div className={SEGMENTED_TABLIST} role="tablist" aria-label="道具详情标签" ref={strip}>
       {tabs.map((tab) => {
         const disabled = tab.status === "unconnected";
         const index = enabled.indexOf(tab);
@@ -573,6 +574,7 @@ function DetailTabBar({
           <button
             key={tab.key}
             id={`detail-tab-${tab.key}`}
+            className={SEGMENTED_TAB}
             role="tab"
             type="button"
             aria-selected={tab.key === active}
@@ -626,81 +628,58 @@ function Panel(props: DetailPanelProps & { detail: ReturnType<typeof useDetailTa
   );
 }
 
-/** 复制分享链接：只含道具、标签、目标阶和所选方案。 */
-function CopyLink({ params }: { params: URLSearchParams }) {
-  const [copied, setCopied] = useState<"done" | "failed" | null>(null);
-  const url = shareUrl(params, location.href);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(null), 2500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return (
-    <button
-      type="button"
-      className="button"
-      data-share-url={url}
-      onClick={() =>
-        navigator.clipboard
-          ?.writeText(url)
-          .then(() => setCopied("done"), () => setCopied("failed")) ?? setCopied("failed")
-      }
-    >
-      <Link2 aria-hidden="true" />
-      <span role="status">
-        {copied === "done" ? "已复制链接" : copied === "failed" ? "复制失败，请从地址栏复制" : "复制链接"}
-      </span>
-    </button>
-  );
-}
-
 export function ItemDetails(props: ItemDetailsProps) {
   const { item, manifest, params, update, back } = props;
   const detail = useDetailTabs(item, manifest, params.get(TAB_PARAM));
   const { active } = detail;
   return (
     <div className="detail-inner">
-      <DetailBar onClose={back}>
-        <CopyLink params={params} />
-      </DetailBar>
-      <header className="detail-heading">
-        <GameIcon
-          target={{ kind: "item", id: Number(item.id) }}
-          placeholder={<PackageOpen />}
-          unconnectedText="图标资料未接入"
-        />
-        <div>
-          <span className="eyebrow">道具 #{item.id}</span>
-          <h2 id="detail-title" tabIndex={-1}>
-            {item.name}
-          </h2>
-          <p
-            className="category-path"
-            data-category-status={item.category.status}
-          >
-            {categoryPath(item)}
-          </p>
+      <ModalHead>
+        <DetailBar onClose={back} />
+        <header className="detail-heading">
+          <GameIcon
+            target={{ kind: "item", id: Number(item.id) }}
+            placeholder={<PackageOpen />}
+            unconnectedText="图标资料未接入"
+          />
+          <div>
+            <span className="eyebrow">道具 #{item.id}</span>
+            <h2 id="detail-title" tabIndex={-1}>
+              {item.name}
+            </h2>
+            <p
+              className="category-path"
+              data-category-status={item.category.status}
+            >
+              {categoryPath(item)}
+            </p>
+          </div>
+          <ModalClose onClick={back} />
+        </header>
+        {/* 交易状态行的位置（#113 第 21 条填「× 不可交易」等标签）：头部下方、标签栏上方；空着不占高度。 */}
+        <div className="detail-status" data-slot="trade-status">
+          <TradeStatus item={item} />
         </div>
-      </header>
-      {/* #113 第 21 条：名称下方的交易状态行；头部外壳归 #111，合并时以 #111 的结构为准。 */}
-      <TradeStatus item={item} />
-      <DetailTabBar
-        tabs={detail.shown}
-        active={active}
-        onChange={(key) =>
-          update({ [TAB_PARAM]: key === "display" ? null : key, sub: null })
-        }
-      />
-      <div
-        className="detail-body"
-        id="detail-panel"
-        role="tabpanel"
-        aria-labelledby={`detail-tab-${active}`}
-        data-tab={active}
-        data-type-known={detail.known}
-      >
-        <Panel {...props} tab={active} detail={detail} />
-      </div>
+        <DetailTabBar
+          tabs={detail.shown}
+          active={active}
+          onChange={(key) =>
+            update({ [TAB_PARAM]: key === "display" ? null : key, sub: null })
+          }
+        />
+      </ModalHead>
+      <ModalStage>
+        <div
+          className="detail-body"
+          id="detail-panel"
+          role="tabpanel"
+          aria-labelledby={`detail-tab-${active}`}
+          data-tab={active}
+          data-type-known={detail.known}
+        >
+          <Panel {...props} tab={active} detail={detail} />
+        </div>
+      </ModalStage>
     </div>
   );
 }

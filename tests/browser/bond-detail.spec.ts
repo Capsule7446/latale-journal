@@ -213,7 +213,7 @@ test.describe("羁绊支援者详情", () => {
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByRole("heading", { name: "森生", level: 2 })).toBeVisible();
     await expect(dialog(page).locator(".bond-topbar")).toBeHidden();
-    await expect(dialog(page).locator(".bond-tablist")).toBeHidden();
+    await expect(dialog(page).locator(".bond-tabbar")).toBeHidden();
     await expect(dialog(page).locator(".bond-pager")).toBeHidden();
     await expect(dialog(page).locator(".bond-gift-search")).toBeHidden();
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
@@ -231,7 +231,7 @@ test.describe("羁绊支援者详情", () => {
     await expect(dialog(page).getByRole("button", { name: "关闭" })).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await dialog(page).evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-    for (const control of await dialog(page).locator(".bond-segment-item, .bond-tab, .bond-back, .bond-icon-button").all()) {
+    for (const control of await dialog(page).locator(".bond-segment-item, .seg-tab, .bond-back, .bond-icon-button").all()) {
       if (!(await control.isVisible())) continue;
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
