@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { currentCardScroll } from "./card-scroll.ts";
 import { SIM_PARAMS } from "./routes.ts";
 
 export type Patch = Record<string, string | null>;
@@ -89,6 +90,9 @@ export function useNavigation() {
     const next = params.size ? `?${params}` : location.pathname;
     if (push) {
       const depth = history.state?.journal?.depth || 0;
+      // The open card's scroll is stored with the entry being left, read now: waiting for its scroll
+      // event (a frame later) loses it when the reader follows a link right after scrolling.
+      const cardScroll = currentCardScroll();
       history.replaceState(
         {
           ...history.state,
@@ -97,6 +101,7 @@ export function useNavigation() {
             depth,
             scroll: window.scrollY,
             focus: (document.activeElement as HTMLElement)?.id,
+            ...(cardScroll === undefined ? {} : { cardScroll }),
           },
         },
         "",

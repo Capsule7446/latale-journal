@@ -597,6 +597,28 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     expect(params(page).has("qchain")).toBe(false);
   });
 
+  test("任务链里刚滚完就点节点（同一帧内），返回后滚动位置仍回来", async ({ page }) => {
+    await mount(page, pack);
+    const chain = chains.find((candidate) => candidate.nodes.length > 100)!;
+    const start = chain.edges[10].from;
+    const next = chain.edges.find((edge) => edge.from === start)!.to;
+    await openQuest(page, start, "&qchain=1");
+    const card = page.locator(".quest-dialog");
+    // 滚动和点击发生在同一个任务里：浏览器还没来得及派发 scroll 事件，历史记录里的滚动位置只能在点击时现取。
+    const scrolled = await page.evaluate((id) => {
+      const el = document.querySelector<HTMLElement>(".quest-dialog")!;
+      el.scrollTo(0, 700);
+      const top = el.scrollTop;
+      document.querySelector<HTMLElement>(`.quest-chain-node[data-quest-id="${id}"] a`)!.click();
+      return top;
+    }, next);
+    expect(scrolled).toBeGreaterThan(600);
+    await expect(detail(page)).toHaveAttribute("data-quest-id", String(next));
+    await page.goBack();
+    await expect(detail(page)).toHaveAttribute("data-quest-id", String(start));
+    await expect.poll(() => card.evaluate((el) => el.scrollTop)).toBeGreaterThan(scrolled - 60);
+  });
+
   test("目录型大类：上一项／下一项来自 #4 目录模型的阅读顺序，不是前置", async ({ page }) => {
     await mount(page, pack);
     const stops = stopsOf(catalogs.find((row) => row.id === category("main").id)!);
