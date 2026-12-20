@@ -33,9 +33,9 @@ const query = (patch: Partial<BeautyQuery> = {}): BeautyQuery => ({
 });
 const noName = () => null;
 
-test("三个子类的款数与资料包一致：发型 1191／脸型 401／肤色 19", () => {
-  assert.equal(styles.length, 1611);
-  assert.equal(filterStyles(styles, query({ part: "hair" })).length, 1191);
+test("三个子类的款数与资料包一致：发型 1211／脸型 401／肤色 19", () => {
+  assert.equal(styles.length, 1631);
+  assert.equal(filterStyles(styles, query({ part: "hair" })).length, 1211);
   assert.equal(filterStyles(styles, query({ part: "face" })).length, 401);
   assert.equal(filterStyles(styles, query({ part: "skin" })).length, 19);
 });
@@ -43,7 +43,7 @@ test("三个子类的款数与资料包一致：发型 1191／脸型 401／肤�
 test("默认款（isDefault）不列，也不计数", () => {
   const withDefault = structuredClone(styles);
   withDefault[0]!.isDefault = true;
-  assert.equal(listedStyles(withDefault).length, 1610);
+  assert.equal(listedStyles(withDefault).length, 1630);
   assert.ok(!filterStyles(withDefault, query({ part: "hair" })).some((style) => style.id === withDefault[0]!.id));
 });
 
@@ -89,7 +89,7 @@ test("搜「挑染」能找到颜色名含「挑染」的款式；名称按 NFKC
 test("品质多选取并集，只列本子类实有的品质，按 _CategoryDetail 排", () => {
   assert.deepEqual(
     levelOptions(styles, "hair").map((level) => level.label),
-    ["专家", "特殊", "闪耀"],
+    ["普通", "专家", "特殊", "闪耀"],
   );
   assert.deepEqual(
     levelOptions(styles, "face").map((level) => level.label),
@@ -108,6 +108,29 @@ test("品质多选取并集，只列本子类实有的品质，按 _CategoryDeta
       (style) => style.category === 3 && style.gender !== 2,
     ),
     "不同筛选同时满足",
+  );
+});
+
+test("发型「普通」（journal#173）：男女各 10 款，与脸型「普通」同为码 0，芯片同一个键；条数随资料包", () => {
+  const normal = filterStyles(styles, query({ levels: ["0"] }));
+  assert.deepEqual(
+    normal.map((style) => style.id),
+    [
+      ...Array.from({ length: 10 }, (_, i) => 11101 + i),
+      ...Array.from({ length: 10 }, (_, i) => 12101 + i),
+    ],
+  );
+  assert.ok(normal.every((style) => style.categoryName === "普通" && style.position === 3));
+  assert.deepEqual(levelOptions(styles, "hair")[0], { key: "0", label: "普通" });
+  assert.deepEqual(levelOptions(styles, "hair")[0], levelOptions(styles, "face")[0]);
+  assert.equal(filterStyles(styles, query({ levels: ["0"], gender: "2" })).length, 10);
+  // 图标是美容图集里的格子：12101 小可爱马尾巴是 10002104 第 1 格
+  assert.deepEqual(beautyRow(12101).icon, { resourceId: 10002104, index: 1 });
+  // 条数随资料包：去掉这 20 款，芯片也跟着没有
+  const without = styles.filter((style) => !(style.position === 3 && style.category === 0));
+  assert.deepEqual(
+    levelOptions(without, "hair").map((level) => level.label),
+    ["专家", "特殊", "闪耀"],
   );
 });
 
