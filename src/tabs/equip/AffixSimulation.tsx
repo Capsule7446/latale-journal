@@ -15,6 +15,8 @@ import {
   SimSelect,
 } from "../../simulation/SimParts.tsx";
 import type { TableRow } from "../../simulation/SimParts.tsx";
+import { PriceInput } from "../../simulation/PriceInput.tsx";
+import { useSimSettings } from "../../simulation/settings.ts";
 import { formatCount } from "../shared/format";
 import { Gate, ItemRefView, Rule, useItemId, useRelated, useRuleRowsByIds, useTabEnv } from "../shared/rule-data";
 import { plainName } from "./affix-format";
@@ -118,6 +120,10 @@ function Form({ choices, band }: { choices: Choice[]; band: FeeBand | null }) {
     setRows(rows.map((row, at) => (at === index ? { ...row, ...change } : row)));
   const names = rows.map((row) => bySlot.get(row.slot)!.name).join("、");
   const material: ItemRef | null = band?.material && band.count > 0 ? band.material : null;
+  // 单价只是界面输入（不预填；没填按「未定价」计）。洗练没有抽取模型，所以填了也不推算任何数。
+  const { settings } = useSimSettings();
+  const prices = settings.prices;
+  const materialId = material?.id != null ? String(material.id) : null;
 
   return (
     <>
@@ -214,16 +220,8 @@ function Form({ choices, band }: { choices: Choice[]; band: FeeBand | null }) {
             <dd>—</dd>
           </div>
           <div data-fact="material">
-            <dt>每次材料</dt>
-            <dd>
-              {material ? (
-                <>
-                  <ItemRefView item={material} /> × {formatCount(band!.count)}
-                </>
-              ) : (
-                "—"
-              )}
-            </dd>
+            <dt>{material ? <>每次 <ItemRefView item={material} /></> : "每次材料"}</dt>
+            <dd>{material ? `× ${formatCount(band!.count)}` : "—"}</dd>
           </div>
           <div data-fact="ely">
             <dt>每次 Ely</dt>
@@ -236,7 +234,10 @@ function Form({ choices, band }: { choices: Choice[]; band: FeeBand | null }) {
 
       <section className="sx-results" data-testid="affix-result">
         <ResultHeading step={4} />
-        <ResultCaption>{names}</ResultCaption>
+        {/* 说明行「品质 · 词条 · N 轮」（原型 c1IYiH）：品质没有已证的值，写「—」，与上面置灰的品质一致。 */}
+        <ResultCaption>
+          — · {names} · {formatCount(rounds)} 轮
+        </ResultCaption>
         <KpiRow
           title="洗练次数"
           testId="sim-kpis"
@@ -248,11 +249,16 @@ function Form({ choices, band }: { choices: Choice[]; band: FeeBand | null }) {
             { value: "—", label: "单次概率", testId: "sim-single-chance" },
           ]}
         />
-        <div className="sx-block" data-testid="sim-distribution">
-          <h5 className="sx-block-title">次数分布</h5>
+        <figure className="sx-chart" data-testid="sim-distribution">
+          <figcaption>次数分布</figcaption>
           <p className="sx-foot">—</p>
-        </div>
-        <ResultTable title="材料与 Ely" testId="sim-material-table" rows={emptyRows(material)} />
+        </figure>
+        <ResultTable
+          title="材料与 Ely"
+          testId="sim-material-table"
+          rows={emptyRows(material, materialId)}
+          foot={material && materialId !== null && prices[materialId] === undefined ? "未定价 1 种" : undefined}
+        />
       </section>
     </>
   );
@@ -268,10 +274,19 @@ function valueRange(tiers: readonly TierRow[]): string {
 }
 
 /** 结果表：没有抽取方式，统计列全部写「—」；材料行带名称。 */
-function emptyRows(material: ItemRef | null): TableRow[] {
+function emptyRows(material: ItemRef | null, materialId: string | null): TableRow[] {
   const blank = { stats: null, price: "—", value: "—" } as const;
   return [
-    ...(material ? [{ key: "material", head: <MaterialHead item={material} />, ...blank }] : []),
+    ...(material
+      ? [
+          {
+            key: "material",
+            head: <MaterialHead item={material} />,
+            ...blank,
+            price: materialId === null ? "—" : <PriceInput id={materialId} label={`材料 ${materialId}`} />,
+          },
+        ]
+      : []),
     { key: "ely", head: "Ely", ...blank },
     { key: "total", head: "总值", strong: true, ...blank },
   ];

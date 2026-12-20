@@ -82,7 +82,7 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
     for (const label of ["成功", "失败", "降级"]) await expect(page.getByTestId("sim-averages")).toContainText(label);
     await expect(page.locator('[data-testid="sim-stage-bars"] li')).toHaveCount(2);
     await expect(page.getByTestId("sim-distribution")).toBeVisible();
-    await expect(page.getByTestId("sim-material-table")).toContainText("单价 (Ely)");
+    await expect(page.getByTestId("sim-material-table")).toContainText("单价（Ely）");
     await expect(page.getByTestId("sim-rules")).toContainText("逐阶规则");
     // 不放说明句、不写「资料未接入」「未收录」「无记录」
     for (const text of ["只存在此浏览器", "折算总值未给", "横轴改为", "资料未接入", "未收录", "无记录", "人民币兑 Ely", "清空本机设置", "历史记录", "种子"]) {
@@ -431,5 +431,11 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+    // design-fixes#153 B-R1：页面没有横向滚动条不等于没溢出（详情卡会把右侧裁掉）。
+    // 试算页里每个卡片、结果区的右缘都不能超出 390 视口。
+    const widest = await page.evaluate(() =>
+      Math.max(...[...document.querySelectorAll(".sx-page, .sx-page .sx-card, .sx-page .sx-results, .sx-page .sx-block")].map((element) => element.getBoundingClientRect().right)),
+    );
+    expect(widest).toBeLessThanOrEqual(390);
   });
 });

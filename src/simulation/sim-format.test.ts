@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { tableNumber, tickText } from "./sim-format.ts";
+import { kpiNumber, tableNumber, tickText } from "./sim-format.ts";
+
+test("同一个平均值：KPI 与表格取整一致（13.35、12.45 两处都不差 0.1）", () => {
+  // 10～99.9 两处都是一位小数，必须相同；10 以下表格写两位小数（4.96），本来就不同。
+  for (const value of [13.35, 12.45, 14.85, 20.15, 33.45, 61.35]) {
+    assert.equal(tableNumber(value), kpiNumber(value), String(value));
+  }
+  assert.equal(tableNumber(13.35), "13.4");
+  assert.equal(tableNumber(12.45), "12.5");
+  assert.equal(tableNumber(4.96), "4.96");
+  assert.equal(tableNumber(999.6), "1000");
+});
 
 test("表格数字：Ely 大数按原型写「亿」「万」，带千分位", () => {
   // 原型 Z9CeQ7／c1IYiH／P65FsS 的写法
