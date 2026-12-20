@@ -1,4 +1,4 @@
-import { ArrowRight, Search, X } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Button } from "react-aria-components";
@@ -168,24 +168,10 @@ export function ListSearch({
           setDraft(event.currentTarget.value);
         }}
       />
-      {draft ? (
-        <button
-          className="items-search-clear"
-          type="button"
-          aria-label="清空搜索"
-          onClick={() => {
-            setDraft("");
-            latest.current("");
-            input.current?.focus();
-          }}
-        >
-          <X />
-        </button>
-      ) : (
-        <kbd className="items-search-key" aria-hidden="true">
-          /
-        </kbd>
-      )}
+      {/* 原型：有字时「/」不换成「×」（C-N3）；清空靠删字，空串照常提交。 */}
+      <kbd className="items-search-key" aria-hidden="true">
+        /
+      </kbd>
       <button className="items-search-submit" type="submit" aria-label="搜索" disabled={disabled}>
         <ArrowRight aria-hidden="true" />
       </button>

@@ -478,9 +478,26 @@
   font-weight: 500;
   color: var(--muted-foreground);
 }
-.set-check-update {
+/* 联网状态胶囊：灰底小字；读取出错时是红字的重试按钮。 */
+.set-net-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
   border-radius: 999px;
-  padding: 9px 16px;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  font-size: 12px;
+  font-weight: 500;
+}
+button.set-net-pill {
+  min-height: 44px;
+  background: transparent;
+  color: var(--error);
+  cursor: pointer;
+}
+button.set-net-pill[data-hovered] {
+  text-decoration: underline;
 }
 .set-current-version {
   font-size: 44px;

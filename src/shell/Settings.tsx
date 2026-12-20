@@ -315,6 +315,29 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
     return names;
   }, [rows, release]);
 
+  // 面具卡的副文案前面加「穿戴物 · 有效 N 天」：穿戴物取自道具放在装备栏，有效期取自使用效果的有效期（小时）。
+  const itemIds = useMemo(
+    () => rows.flatMap((row) => (row.source.kind === "item" && row.source.item.id !== null ? [row.source.item.id] : [])),
+    [rows],
+  );
+  const useEffects = useRuleRowsByIds("itemUseEffects", itemIds, itemIds.length ? manifest : undefined);
+  const wornItems = useMemo(() => {
+    const wanted = new Set(itemIds.map(String));
+    const worn = new Set<string>();
+    if (wanted.size)
+      for (const item of release?.items ?? [])
+        if (wanted.has(item.id) && item.placement.status === "success" && item.placement.bag === "equipment") worn.add(item.id);
+    return worn;
+  }, [itemIds, release]);
+  const maskFacts = (row: BonusRow): string[] => {
+    if (row.source.kind !== "item" || row.source.item.id === null) return [];
+    const facts: string[] = [];
+    if (wornItems.has(String(row.source.item.id))) facts.push("穿戴物");
+    const hours = useEffects.status === "ready" ? useEffects.value.get(row.source.item.id)?.validityHours : null;
+    if (typeof hours === "number") facts.push(hours % 24 === 0 ? `有效 ${hours / 24} 天` : `有效 ${hours} 小时`);
+    return facts;
+  };
+
   const baseName = (row: BonusRow) => {
     const source = row.source;
     if (source.kind === "title")
@@ -336,10 +359,7 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
   const total = (scene: "forge" | "enchant") =>
     ready ? percentText(totalBonus(sources.value, scene, settings.bonuses).percentagePoints) : DASH;
 
-  return (
-    <>
-      <div className="set-sub-heading">成功率加成</div>
-      {GROUPS.map(({ key, label, none }) => {
+  const renderGroup = ({ key, label, none }: (typeof GROUPS)[number]) => {
         const members = rows.filter((row) => groupOf(row) === key);
         const keys = members.map(bonusKey);
         // 固定的几类没有来源时仍画一张卡，值写「—」，整卡置灰。
@@ -362,7 +382,7 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
                     onChange={(next) => store.update((s) => chooseBonus(s, keys, next ? rowKey : null))}
                   >
                     <span className="set-option-box" aria-hidden="true" />
-                    <OptionText row={row} name={nameOf(row)} />
+                    <OptionText row={row} name={nameOf(row)} facts={maskFacts(row)} />
                   </Checkbox>
                 );
               })}
@@ -402,12 +422,19 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
             </RadioGroup>
           </Card>
         );
-      })}
+  };
+
+  // 卡片顺序照原型：称号、妙药、神药、外交、时尚值、面具。
+  return (
+    <>
+      <div className="set-sub-heading">成功率加成</div>
+      {GROUPS.filter((group) => group.key !== "other").map(renderGroup)}
       <Card group="diplomacy" title="外交" unproven>
         <DiplomacyGroup who="balt" name="巴尔特" hint="锻造成功率" />
         <DiplomacyGroup who="mary" name="玛丽" hint="镶嵌成功率" />
       </Card>
       <FashionCard />
+      {GROUPS.filter((group) => group.key === "other").map(renderGroup)}
       <Row label="加成合计 · 强化" value={total("forge")} />
       <Row label="加成合计 · 镶嵌" value={total("enchant")} />
     </>
@@ -415,7 +442,18 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
 }
 
 /** 一个选项的两行：名称加成数；下面一行小灰字（原文写了加成就用原文，没有就写适用的场景）。 */
-function OptionText({ row, name, valueFirst }: { row: BonusRow; name: string; valueFirst?: boolean }) {
+function OptionText({
+  row,
+  name,
+  valueFirst,
+  facts = [],
+}: {
+  row: BonusRow;
+  name: string;
+  valueFirst?: boolean;
+  /** 放在副文案前面的事实（面具卡的「穿戴物」「有效 30 天」）。 */
+  facts?: string[];
+}) {
   const value = <span className="set-radio-value">{percentText(Number(row.addedPercent))}</span>;
   return (
     <span className="set-radio-name">
@@ -430,7 +468,9 @@ function OptionText({ row, name, valueFirst }: { row: BonusRow; name: string; va
           </>
         )}
       </span>
-      <span className="set-radio-sub">{row.statedText ?? SCOPE_TEXT[row.appliesTo]}</span>
+      <span className="set-radio-sub">
+        {[...facts, row.statedText ?? SCOPE_TEXT[row.appliesTo]].join(" · ")}
+      </span>
     </span>
   );
 }
@@ -458,7 +498,6 @@ function DiplomacyGroup({ who, name, hint }: { who: "balt" | "mary"; name: strin
           ))}
         </div>
       </RadioGroup>
-      <div className="set-row-value">{DASH}</div>
     </div>
   );
 }
@@ -660,14 +699,21 @@ function DataVersion({ release, check }: { release: ItemsRelease | undefined; ch
       <section className="set-current" aria-labelledby="set-current-label">
         <div className="set-current-head">
           <h3 id="set-current-label">当前使用</h3>
-          {release && check.status !== "unconnected" && (
-            <Button
-              className="button set-check-update"
-              isDisabled={check.status === "loading"}
-              onPress={check.retry}
-            >
-              {check.status === "error" ? "重试" : "检查资料更新"}
+          {/* 联网状态胶囊（原型 uA2tu）：读取出错时胶囊本身是重试按钮；其余状态只是标签。 */}
+          {release && check.status === "error" && (
+            <Button className="set-net-pill" data-state="error" aria-label="读取出错，点按重试" onPress={check.retry}>
+              读取出错
             </Button>
+          )}
+          {release && check.status === "loading" && (
+            <span className="set-net-pill" data-state="loading">
+              读取中
+            </span>
+          )}
+          {release && check.status === "ready" && (
+            <span className="set-net-pill" data-state="ready">
+              联网
+            </span>
           )}
         </div>
         <p className="set-current-version">{manifest?.gameVersion ?? DASH}</p>

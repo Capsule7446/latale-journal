@@ -416,6 +416,7 @@ export const equipRows: Rows = {
           type: 1,
           attributeId: 7,
           range: { min: -5, max: 10 },
+          reference85: 8,
           nameTemplate: "<觉醒词条占位> +%d",
           rangeTemplate: "%d～%d",
         },

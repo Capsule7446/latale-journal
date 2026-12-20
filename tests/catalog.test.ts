@@ -630,12 +630,14 @@ test("page buttons: no ellipsis up to 5 pages, otherwise first, last and the cur
   assert.deepEqual(pageWindow(1, 1), [1]);
   assert.deepEqual(pageWindow(3, 4), [1, 2, 3, 4]);
   assert.deepEqual(pageWindow(5, 5), [1, 2, 3, 4, 5]);
-  assert.deepEqual(pageWindow(1, 6), [1, 2, null, 6]);
+  assert.deepEqual(pageWindow(1, 6), [1, 2, 3, null, 6]);
+  assert.deepEqual(pageWindow(1, 3513), [1, 2, 3, null, 3513]);
+  assert.deepEqual(pageWindow(3513, 3513), [1, null, 3511, 3512, 3513]);
   // 只隔一页时直接画出那一页，不用省略号占位。
   assert.deepEqual(pageWindow(3, 6), [1, 2, 3, 4, 5, 6]);
   assert.deepEqual(pageWindow(4, 6), [1, 2, 3, 4, 5, 6]);
   assert.deepEqual(pageWindow(4, 8), [1, 2, 3, 4, 5, null, 8]);
-  assert.deepEqual(pageWindow(6, 6), [1, null, 5, 6]);
+  assert.deepEqual(pageWindow(6, 6), [1, null, 4, 5, 6]);
   assert.deepEqual(pageWindow(50, 100), [1, null, 49, 50, 51, null, 100]);
   for (let pages = 1; pages <= 5; pages++)
     for (let page = 1; page <= pages; page++)

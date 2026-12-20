@@ -111,24 +111,9 @@ export function SearchBar({
           setDraft(event.currentTarget.value);
         }}
       />
-      {draft ? (
-        <button
-          className="items-search-clear"
-          type="button"
-          aria-label="清空搜索"
-          onClick={() => {
-            setDraft("");
-            update({ q: null, page: "1" });
-            input.current?.focus();
-          }}
-        >
-          <X />
-        </button>
-      ) : (
-        <kbd className="items-search-key" aria-hidden="true">
-          /
-        </kbd>
-      )}
+      <kbd className="items-search-key" aria-hidden="true">
+        /
+      </kbd>
       <button
         className="items-search-submit"
         type="submit"

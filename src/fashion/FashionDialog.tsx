@@ -10,7 +10,7 @@ export type DialogTab = { id: string; label: string; content: ReactNode };
 
 /**
  * 装扮弹窗（pen 组件 T3Iyi／IyGfK）：白底头部（图｜类别 #编号｜名称｜标签｜关闭）加分段标签栏，
- * 下面是 #f5f5f7 的内容区；除「展示」外，各标签的内容放在白色圆角卡里。
+ * 下面是 #f5f5f7 的内容区；除「展示」外，各标签的内容分块放在白色圆角卡里（每块自带 `.modal-card`，块间 16）。
  * 桌面是卡顶约 y=150 的 640 宽卡，手机是带拖动条的底部弹层（样式见 `styles.css` 的 `.fashion-modal`）。
  * Esc、点遮罩、关闭按钮都收起；打开和收起由调用方用网址里的参数驱动，所以浏览器后退也能关。
  */
@@ -79,7 +79,7 @@ export function FashionDialog({
             </ModalHead>
             {tabs.map((entry) => (
               <TabPanel key={entry.id} id={entry.id} className="fashion-tab-panel">
-                {entry.id === "show" ? entry.content : <div className="modal-card">{entry.content}</div>}
+                {entry.id === "show" ? entry.content : <div className="fashion-cards">{entry.content}</div>}
               </TabPanel>
             ))}
           </Tabs>

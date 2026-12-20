@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { AWAKEN_PARAMS, readInteger } from "../../routes.ts";
 import { formatCount } from "../shared/format";
-import { plainName, plainRange } from "./affix-format";
+import { plainName, plainRange, plainValue } from "./affix-format";
 import { MaterialRows } from "../shared/RecipeBlock";
 import { AwakeningSimulation } from "./AwakeningSimulation";
 import { SubLink, useSubPage } from "./sub-pages";
@@ -15,7 +15,7 @@ type Candidate = RuleRows["equipmentAwakeningPools"]["candidates"][number];
 export const candidateName = (candidate: Candidate) =>
   plainName(candidate.nameTemplate) ?? `属性 #${candidate.attributeId}`;
 
-/** 候选表（原型 znKjI）：词条｜范围（最小 ~ 最大）｜85% 参考。85% 参考契约里觉醒词条为 null，写「—」。 */
+/** 候选表（原型 znKjI）：词条｜范围（最小 ~ 最大）｜85% 参考。85% 参考是生产者算好的 `reference85`（journal#146），读不到写「—」。 */
 function PoolTable({ candidates }: { candidates: Candidate[] }) {
   return (
     <table className="rule-table awakening-pool">
@@ -37,7 +37,9 @@ function PoolTable({ candidates }: { candidates: Candidate[] }) {
             <td className="num">
               {plainRange(candidate.nameTemplate, candidate.range.min, candidate.range.max)}
             </td>
-            <td className="num">—</td>
+            <td className="num" data-testid="awakening-reference85">
+              {candidate.reference85 == null ? "—" : plainValue(candidate.nameTemplate, candidate.reference85)}
+            </td>
           </tr>
         ))}
       </tbody>

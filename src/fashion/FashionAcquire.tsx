@@ -25,6 +25,7 @@ function AcquireTable({
   renewal: Map<number, number> | undefined;
 }) {
   return (
+    <section className="modal-card">
     <table className="fashion-table" data-testid="fashion-acquire">
       <thead>
         <tr>
@@ -59,6 +60,7 @@ function AcquireTable({
         ))}
       </tbody>
     </table>
+    </section>
   );
 }
 
@@ -69,7 +71,7 @@ function ActivateBlocks({ rows, nameOf }: { rows: AcquireRow[]; nameOf: NameOf }
   return (
     <>
       {rows.map((row) => (
-        <section key={row.key} aria-label={ACTIVATE_TITLE[row.method] ?? row.method}>
+        <section key={row.key} className="modal-card" aria-label={ACTIVATE_TITLE[row.method] ?? row.method}>
           <h3 className="fashion-section">{ACTIVATE_TITLE[row.method] ?? row.method}</h3>
           <div className="fashion-activate" data-testid="fashion-activate">
             <ItemRefText view={refView(row.item, nameOf)} />
@@ -160,13 +162,13 @@ function Sources({ manifest, items, nameOf }: { manifest: Manifest | undefined; 
   return (
     <>
       {exchange.length > 0 && (
-        <section aria-labelledby="fashion-exchange-title">
+        <section className="modal-card" aria-labelledby="fashion-exchange-title">
           <h3 className="fashion-section" id="fashion-exchange-title">兑换</h3>
           <ExchangeTable rows={exchange} nameOf={nameOf} showGain={items.length > 1} />
         </section>
       )}
       {dungeons.length > 0 && (
-        <section aria-labelledby="fashion-dungeon-title">
+        <section className="modal-card" aria-labelledby="fashion-dungeon-title">
           <h3 className="fashion-section" id="fashion-dungeon-title">副本</h3>
           <table className="fashion-table fashion-dungeon" data-testid="fashion-dungeon">
             <thead>

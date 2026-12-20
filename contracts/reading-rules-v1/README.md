@@ -24,7 +24,7 @@
 | `itemQuestLinks`、`openBoxContents`、`itemExchangeResults`、`seedStages` | 关联任务四组（另有持有要求，不并入四组）、所属任务原值、开包内容（无机率）、兑换成、种子关卡 | #7、#9 |
 | `battlePetProfiles`、`petPotentials`、`petCodexEntries`、`petCodexLinks`、`petFormationLinks`、`spiritGrowthForms`、`spiritRebirthSources` | 战斗宠物段、潜力、图鉴、阵容入口、灵宠成长形态与转生来源 | #10 |
 
-85% 参考值：`reference85.value` 由生产者按“最小＋(最大−最小)×0.85，有小数向上进一位”算出整数；`basis` 区分宝石单词条重洗范围与整件重洗候选范围；觉醒石、觉醒词条、奈落词条为 `null`。它不是几率。镶嵌适用操作、二选一、适用装备类型和成功率加成来源不在本批，见下节（J#15）；美容券部位／等级／性别归 J#14。
+85% 参考值：`reference85.value` 由生产者按“最小＋(最大−最小)×0.85，有小数向上进一位”算出整数；`basis` 区分宝石单词条重洗范围与整件重洗候选范围；觉醒石、奈落词条为 `null`（装备觉醒词条不在此处，见文末「J#146 修订」）。它不是几率。镶嵌适用操作、二选一、适用装备类型和成功率加成来源不在本批，见下节（J#15）；美容券部位／等级／性别归 J#14。
 
 ## 锻造／镶嵌模拟字段（2026-12-05 增补，兼容追加，J#15）
 
@@ -487,3 +487,15 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 校验（`validate.mjs` 的结构校验）只检查形状；`reference85` 为整数，`basis` 为已定枚举，其余数字不做范围校验（数值正确性由 wiki-data 独立核对）。样本见 `samples.mjs` 的 `affixCandidateSets`（第 2 行带三个值，第 3 档为 `null`），错误样本见同文件。
 
 给 wiki-data 的导出清单：重锁契约后，`affixCandidateSets` 每行 `lines[].tiers` 按上表导出，其余集合不变。
+
+## J#146 修订（2026-12-11，journal#146，epic journal#107）：觉醒候选词条的「85% 参考」
+
+觉醒词条候选表（原型 znKjI）的「85% 参考」列。**兼容性判断**：`equipmentAwakeningPools.candidates[]` 增加必填字段 `reference85`（整数或 `null`），既有集合的形状有变，按旧形状生成的 `equipmentAwakeningPools` 分片不再通过校验，须由资料仓库重锁契约后重导（只有这一个集合变）。reading-rules-v1 尚未发布，不升格式版本，入口仍是 `reading-rules-v1`，身份以内容哈希为准；哈希的文件清单不变（不含 `samples.mjs`）。
+
+| 字段 | 含义 | 为 `null` 时 |
+|---|---|---|
+| `reference85` | 该候选 `range` 的 最小＋(最大−最小)×0.85，有小数向上进一位，整数；生产者算好写入，前端不再算。只是对已证范围做算术，不依赖抽取规则（条数组合、取值分布均未证），**不是几率** | 范围倒置或超出安全整数 |
+
+界面只放数值：千分位整数，带词条模板的单位；`null` 写「—」。
+
+给 wiki-data 的导出清单：重锁契约后，`equipmentAwakeningPools` 每个候选按上表导出，其余集合不变。

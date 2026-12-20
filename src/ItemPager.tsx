@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Check, ChevronDown, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import {
   Button,
@@ -53,7 +53,7 @@ export function ItemPager({
             isDisabled={single || page <= 1}
             onPress={() => go(1)}
           >
-            <ChevronsLeft aria-hidden="true" className="pager-edge-icon" />
+            <ChevronFirst aria-hidden="true" className="pager-edge-icon" />
             <span className="pager-edge-text" aria-hidden="true">
               首页
             </span>
@@ -104,7 +104,7 @@ export function ItemPager({
             isDisabled={single || page >= pages}
             onPress={() => go(pages)}
           >
-            <ChevronsRight aria-hidden="true" className="pager-edge-icon" />
+            <ChevronLast aria-hidden="true" className="pager-edge-icon" />
             <span className="pager-edge-text" aria-hidden="true">
               末页
             </span>

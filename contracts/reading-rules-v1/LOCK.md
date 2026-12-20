@@ -3,8 +3,8 @@
 供 `latale-wiki-data` 锁版本（wiki-data#42、#43、#46、#50、#51、#57 的统一重导；J#50 起另有 wiki-data#61～#65，J#97 另有第 2 步导出，J#95 起另有清单计数导出）。身份算法与文件清单见 [README](README.md)「R3 修订」的「契约身份」：13 个文件，不含 `samples.mjs`，也不含本文件（记录身份本身，含它会自引用）。
 
 - 格式入口：`reading-rules-v1`
-- 契约内容身份：`b9e889583b12c1209f240b41acfddd3ffd7c85e64102f0b36c090f5505d38875`
-- 契约提交：`2d0f5562f3ab31c23e9aa82e394e70e4e64a4ca2`
+- 契约内容身份：`9af790a71321935a3773e74a6f91621b7cfa51738c16e7a9d5075f09e73e40b3`
+- 契约提交：`1d5714272a862e5bfe8242294d35120504b29c72`
 
 ## 使用方式
 
@@ -19,3 +19,7 @@
 ## J#128 更新（2026-12-11）
 
 本锁在上一把（契约提交 `3ce683b`、身份 `37090b82…91adb`）之上，只改 `affixCandidateSets.lines[]`：新增必填 `tiers`（逐档 `reference85`、`listSharePercent`、`spawnPercent`，见 README「J#128 修订」）。按旧形状生成的 `affixCandidateSets` 分片不再通过校验，wiki-data 须重锁并重导该集合（其余集合内容不变，但清单的契约身份与 `dataVersion` 随之变化）。契约提交 `2d0f556` 在分支 `feature/design-fixes/df128-affix-stats`，合入 `epic/design-fixes` 用保留祖先的合并，提交号不会变；若 squash 或变基，须重新锁定。
+
+## J#146 更新（2026-12-11）
+
+本锁在上一把（契约提交 `2d0f556`、身份 `b9e88958…8875`）之上，只改 `equipmentAwakeningPools.candidates[]`：新增必填 `reference85`（觉醒候选的 85% 参考，整数或 null，见 README「J#146 修订」）。按旧形状生成的 `equipmentAwakeningPools` 分片不再通过校验，wiki-data 须重锁并重导该集合（其余集合内容不变，但清单的契约身份与 `dataVersion` 随之变化）。契约提交 `1d57142` 在分支 `feature/design-fixes/df146-awaken`，合入 `epic/design-fixes` 用保留祖先的合并，提交号不会变；若 squash 或变基，须重新锁定。

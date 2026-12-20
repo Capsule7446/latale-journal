@@ -70,8 +70,13 @@
 .fashion-page .items-head {
   gap: 12px;
 }
+/* 状态行到装扮导航的间距按原型（D-N5）：状态行 32 高（手机 24），版本链接不撑到 44。 */
 .fashion-page .items-status {
-  margin-bottom: 6px;
+  min-height: 32px;
+  margin-bottom: 0;
+}
+.fashion-page .items-status .version-link {
+  min-height: 32px;
 }
 .fashion-filters {
   display: grid;
@@ -145,8 +150,10 @@
   }
   .fashion-nav {
     width: 100%;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
+  }
+  .fashion-page .items-status,
+  .fashion-page .items-status .version-link {
+    min-height: 24px;
   }
   .quests-page .items-head,
   .fashion-page .items-head {

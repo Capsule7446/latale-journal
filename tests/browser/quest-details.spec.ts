@@ -449,6 +449,27 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await expect(detail(page)).toHaveAttribute("data-quest-id", String(next.questId));
   });
 
+  test("详情字号与手机任务链节点（C-N1、C24）：标签 14、值 15；手机节点编号在名称下一行", async ({ page }) => {
+    await mount(page, pack);
+    const fork = chains.find((chain) => chain.nodes.length > 100)!;
+    const current = fork.edges[40].to;
+    await openQuest(page, current);
+    const row = detail(page).locator("div.quest-row").first();
+    await expect(row.locator("dt")).toHaveCSS("font-size", "14px");
+    await expect(row.locator("dd")).toHaveCSS("font-size", "15px");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: `查看任务链（${fork.nodes.length} 项）` }).click();
+    const here = page.locator('.quest-chain-node[aria-current="step"]');
+    await expect(here).toBeVisible();
+    const lines = await here.evaluate((el) => {
+      const name = el.firstElementChild!.getBoundingClientRect();
+      const id = el.querySelector("small")!.getBoundingClientRect();
+      return { idBelow: id.top >= name.bottom - 1, idLeft: id.left - name.left };
+    });
+    expect(lines.idBelow).toBe(true);
+    expect(Math.abs(lines.idLeft)).toBeLessThanOrEqual(1);
+  });
+
   test("任务链：「查看任务链（N 项）」默认收起，展开按层竖排，当前节点深底白字，分叉与合流保留成边", async ({ page }) => {
     await mount(page, pack);
     const fork = chains.find((chain) => chain.nodes.length > 100)!;

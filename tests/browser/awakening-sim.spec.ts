@@ -30,6 +30,8 @@ const candidate = (id: number, attributeId: number, weight: number, min: number,
   type: 1,
   attributeId,
   range: { min, max },
+  // 生产者算好的 85% 参考：最小＋(最大−最小)×0.85，有小数进一位（journal#146）。
+  reference85: min + Math.floor(((max - min) * 85 + 99) / 100),
   nameTemplate: `${name} +%d`,
   rangeTemplate: "%d～%d",
 });
@@ -51,7 +53,7 @@ const rows = {
       candidates: [
         candidate(1, 7, 20, 1, 5, "<词条甲>"),
         candidate(2, 8, 20, 1, 3, "<词条乙>"),
-        { ...candidate(3, 9, 0, 1, 3, "<词条丙>"), checkCode: 2 },
+        { ...candidate(3, 9, 0, 1, 3, "<词条丙>"), checkCode: 2, reference85: null },
       ],
     },
   ],
@@ -116,7 +118,10 @@ test.describe("觉醒词条（结构测试行）", () => {
     const firstCandidate = step.locator("[data-candidate]").first();
     await expect(firstCandidate.locator("th")).toHaveText("<词条甲>");
     await expect(firstCandidate.locator("td").first()).toHaveText("1 ~ 5");
-    await expect(firstCandidate.locator("td").nth(1)).toHaveText("—");
+    // 85% 参考：1 + ⌈4 × 0.85⌉ = 5；第三个候选契约为 null，写「—」
+    await expect(firstCandidate.getByTestId("awakening-reference85")).toHaveText("5");
+    await expect(step.locator("[data-candidate]").nth(1).getByTestId("awakening-reference85")).toHaveText("3");
+    await expect(step.locator("[data-candidate]").nth(2).getByTestId("awakening-reference85")).toHaveText("—");
     // 洗练试算：白底描边胶囊
     const entry = page.getByTestId("entry-awakening-sim");
     await expect(entry).toHaveText("洗练试算");
