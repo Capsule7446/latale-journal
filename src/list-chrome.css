@@ -86,10 +86,15 @@
   display: grid;
   gap: 16px;
 }
-/* 没有排序的六页：计数行只有「共 N 款」一行字，高 20（原型 JXRl9、y26wHJ、SXcs1、Gn2Gr 的工具行；手机 HqoSu、e04sW 的计数行），
-   不撑到列表页共用的 50／44；到网格的间距仍是 24／16。 */
+/* 装扮计数行高度跟内容走（评审记录第三十二节 D6），不撑到列表页共用的 50／44；到网格的间距仍是 24／16。
+   只有「共 N 款」一行字时高 20（原型 JXRl9、y26wHJ、SXcs1、Gn2Gr 的工具行；手机 HqoSu、e04sW 的计数行）；
+   美容带排序时由 44 高的排序芯片撑到 44（桌面 lUvrB›BMvdk、手机 RGVTC›xp5H8）。 */
 .fashion-page .fashion-count {
   min-height: 20px;
+}
+/* 排序：标签到芯片 8、芯片之间 8（lUvrB›K4WKgx）；手机都是 6（RGVTC›NP8Qa），见下方手机段。 */
+.fashion-sort {
+  column-gap: 8px;
 }
 /* 分隔线是 1px 内描边、不占位：线顶到计数行 47.52（手机 22），所以边框 1 加上内边距 46.52（手机 21）
    （原型 JXRl9›x6LMr、y26wHJ›lMCfB、SXcs1›fr74v 的上内边距；手机 HqoSu›aMzXB、e04sW›L4njtG）。 */
@@ -138,7 +143,11 @@
     flex-wrap: nowrap;
     gap: 8px;
   }
-  /* 手机美容：排序和计数同一行，排序靠右 */
+  /* 手机美容：排序和计数同一行，排序靠右；标签到芯片、芯片之间都是 6，
+     芯片左右 12、字 14（同桌面），宽 52／80／80（原型 RGVTC›NP8Qa 的 vGc0N、BSVml、jYQhW）。 */
+  .fashion-sort.list-field {
+    gap: 6px;
+  }
   .fashion-sort .fashion-chips {
     flex-wrap: nowrap;
     gap: 6px;
@@ -146,7 +155,6 @@
   .fashion-sort .fashion-chip {
     min-width: 0;
     padding: 0 12px;
-    font-size: 13px;
   }
   .fashion-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

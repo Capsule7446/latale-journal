@@ -2352,7 +2352,7 @@ legend {
 .fashion-page {
   --fashion-dark: #191c21;
 }
-/* 装扮导航：当前页深底白字，手机横向滑动。条内边距 3、项间距 2（原型 ABKFc／ogwzA）；
+/* 装扮导航：当前页深底白字，手机横向滑动。条内边距 3、项间距 2、底色 #ebedf0（原型 ABKFc／ogwzA，Q5ifLU、sFDax）；
    条高 50，下面到搜索框 18：页头间距 8 再加 10（lUvrB：导航底 292.54 → 搜索框 310.53）。 */
 .fashion-nav {
   display: flex;
@@ -2362,7 +2362,7 @@ legend {
   margin-bottom: 10px;
   padding: 3px;
   border-radius: 999px;
-  background: var(--secondary);
+  background: var(--tag-bg);
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -2723,7 +2723,8 @@ legend {
 }
 .fashion-table td {
   padding: 12px;
-  border-bottom: 1px solid var(--border);
+  /* 行分隔线 #ebedf0（原型获取 f8nAtL›YucNL、兑换 gKgZV、副本 JhSif、染色 a6Orq 的行）。 */
+  border-bottom: 1px solid var(--tag-bg);
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
@@ -2959,7 +2960,7 @@ legend {
     gap: 8px;
     min-height: 44px;
     padding: 6px 8px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--tag-bg); /* 同桌面行分隔线 #ebedf0（RpXqq›z3Wsc、Pe8ge›K0nTtL） */
     text-align: right;
   }
   .fashion-exchange td::before,
@@ -3051,10 +3052,13 @@ legend {
   .fashion-table th.fashion-col-count {
     display: none;
   }
+  /* 方式字 12、行高 17，下面隔 2 才是道具链接（PwLDk›YS7n2 的 gap 2、S2ccwT 高 17）。 */
   .fashion-method-inline {
     display: block;
+    margin-bottom: 2px;
     color: var(--muted-foreground);
     font-size: 12px;
+    line-height: 17px;
   }
   .fashion-count-inline {
     display: inline;
@@ -3073,6 +3077,10 @@ legend {
   .fashion-acquire td,
   .fashion-acquire th {
     padding-inline: 3px;
+  }
+  /* 数据行高 67，含底边 1px 分隔线（原型 PwLDk›um4J2：padding [12,8]、内描边）：上 12、内容 43（方式 17＋2＋图标 24）、下 11。 */
+  .fashion-acquire td {
+    padding-block: 12px 11px;
   }
   /* 方式列在手机上隐藏，紧跟它的道具列成了第一个看得见的格，左边同样 8（原型 PwLDk›um4J2 的 padding [12,8]）。 */
   .fashion-acquire td:first-child,
@@ -4642,7 +4650,8 @@ section.quest-tier {
 /* 原型分隔线是 1px 内描边、不占位：线顶到计数行 47.52（手机 22），这里边框 1 加上内边距 46.52／21（Am5LA›n4Np0、Q7HbS›ZnegR）。 */
 .bond-results {
   padding: 46.52px var(--bond-pad) 66px;
-  border-top: 1px solid var(--border);
+  /* 分隔线同装扮页（.items-workspace）：#d7dbe09e（Am5LA›n4Np0、Q7HbS›ZnegR）。 */
+  border-top: 1px solid #d7dbe09e;
   background: var(--muted);
 }
 /* 计数行只有一行字，高 20（原型 Am5LA›SWhUf、Q7HbS›f0Mb5）。 */
