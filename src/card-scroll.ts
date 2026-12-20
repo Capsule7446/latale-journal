@@ -26,10 +26,25 @@ const pageScroller = (): Scroller => ({
   events: window,
 });
 
+/** The scroller being followed right now and whether its restore is over (the reader's own position). */
+let active: { scroller: Scroller; settled: () => boolean } | null = null;
+
+/**
+ * Where the open card (or detail page) is scrolled, read at this very moment; undefined while nothing
+ * is followed or while a restore is still under way (then the position is not the reader's yet).
+ * 离开当前历史记录之前现取：scroll 事件要等下一帧才派发，存档又排在它之后的一帧，
+ * 刚滚完就点链接时两者都来不及，返回后位置就丢成 0。
+ */
+export function currentCardScroll(): number | undefined {
+  return active?.settled() ? active.scroller.get() : undefined;
+}
+
 function follow(scroller: Scroller) {
   const saved: number = history.state?.journal?.cardScroll ?? 0;
   scroller.set(0);
   let settled = saved <= 0;
+  const self = { scroller, settled: () => settled };
+  active = self;
   let frame = 0;
   let frames = 0;
   const settle = () => {
@@ -60,6 +75,7 @@ function follow(scroller: Scroller) {
   };
   scroller.events.addEventListener("scroll", save, { passive: true });
   return () => {
+    if (active === self) active = null;
     cancelAnimationFrame(frame);
     cancelAnimationFrame(queued);
     scroller.events.removeEventListener("scroll", save);
