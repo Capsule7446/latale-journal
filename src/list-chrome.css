@@ -68,26 +68,33 @@
 
 /* 装扮：筛选行与格子里的图标 */
 .fashion-page .items-head {
-  gap: 12px;
-  /* 筛选行到分隔线 44.64（原型 TUw7W 的下内边距），不是列表页共用的 24。 */
+  /* 标题、状态行、导航、筛选块之间 8（原型 TUw7W、nE1s3 等的 gap 7.99）；
+     筛选行到分隔线 44.64（下内边距），不是列表页共用的 24。 */
+  gap: 8px;
   padding-bottom: 44.64px;
 }
-/* 状态行到装扮导航的间距按原型（D-N5）：状态行 32 高（手机 24），版本链接不撑到 44。 */
+/* 状态行高 37.08（手机 29.06），版本链接 32（手机 24）在行里居中、不撑高（原型 lUvrB›rva2f、JXRl9›EfYF4；手机 HqoSu›eJ5V1）。 */
 .fashion-page .items-status {
-  min-height: 32px;
+  min-height: 37.08px;
   margin-bottom: 0;
 }
 .fashion-page .items-status .version-link {
   min-height: 32px;
 }
+/* 搜索框到下面的筛选行 16（原型 SXcs1：搜索块底 364.53 → 筛选行 380.52，即间距 7.99 加上内边距 8）。 */
 .fashion-filters {
   display: grid;
-  gap: 12px;
+  gap: 16px;
 }
 /* 没有排序的六页：计数行只有「共 N 款」一行字，高 20（原型 JXRl9、y26wHJ、SXcs1、Gn2Gr 的工具行；手机 HqoSu、e04sW 的计数行），
    不撑到列表页共用的 50／44；到网格的间距仍是 24／16。 */
 .fashion-page .fashion-count {
   min-height: 20px;
+}
+/* 分隔线是 1px 内描边、不占位：线顶到计数行 47.52（手机 22），所以边框 1 加上内边距 46.52（手机 21）
+   （原型 JXRl9›x6LMr、y26wHJ›lMCfB、SXcs1›fr74v 的上内边距；手机 HqoSu›aMzXB、e04sW›L4njtG）。 */
+.fashion-page .items-workspace {
+  padding-top: 46.52px;
 }
 .fashion-filters .items-bar {
   display: flex;
@@ -158,25 +165,32 @@
   .fashion-nav {
     width: 100%;
   }
-  .fashion-page .items-status,
+  .fashion-page .items-status {
+    min-height: 29.06px;
+  }
   .fashion-page .items-status .version-link {
     min-height: 24px;
   }
-  .quests-page .items-head,
-  .fashion-page .items-head {
+  .quests-page .items-head {
     gap: 10px;
   }
-  /* 装扮手机页头区是白底，分隔线以下才是灰底（原型 RGVTC、HqoSu、e04sW）；下内边距回到 23。 */
+  /* 装扮手机页头区是白底，分隔线以下才是灰底（原型 RGVTC、HqoSu、e04sW）；下内边距回到 23。
+     标题、状态行、导航之间 8（HqoSu›tyZbE 的 gap）。 */
   .fashion-page .items-head {
+    gap: 8px;
     background: var(--background);
     padding-bottom: 23px;
+  }
+  .fashion-page .items-workspace {
+    padding-top: 21px;
   }
   .bond-head {
     background: var(--background);
   }
-  /* 导航 46 高、到筛选 10、筛选行之间 8（原型 uCmyw／LpR2Y）。项高 40、左右 16、字 14，条宽 578（ogwzA）。 */
+  /* 导航 46 高；导航、搜索框、筛选块之间 10（页头间距 8 再加 2），筛选行之间 8（原型 uCmyw／LpR2Y、J0srI›P3QzO）。
+     项高 40、左右 16、字 14，条宽 578（ogwzA）。 */
   .fashion-page .fashion-nav {
-    margin-bottom: 0;
+    margin-bottom: 2px;
   }
   .fashion-page .fashion-nav-link {
     min-height: 40px;
@@ -184,7 +198,7 @@
     font-size: 14px;
   }
   .fashion-filters {
-    gap: 8px;
+    gap: 10px;
   }
   .fashion-page .fashion-controls {
     row-gap: 8px;

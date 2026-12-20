@@ -2353,13 +2353,13 @@ legend {
   --fashion-dark: #191c21;
 }
 /* 装扮导航：当前页深底白字，手机横向滑动。条内边距 3、项间距 2（原型 ABKFc／ogwzA）；
-   条高 50，下面到搜索框 18（lUvrB：导航底 293 → 搜索框 311）。 */
+   条高 50，下面到搜索框 18：页头间距 8 再加 10（lUvrB：导航底 292.54 → 搜索框 310.53）。 */
 .fashion-nav {
   display: flex;
   gap: 2px;
   width: fit-content;
   max-width: 100%;
-  margin-bottom: 6px;
+  margin-bottom: 10px;
   padding: 3px;
   border-radius: 999px;
   background: var(--secondary);
@@ -2388,13 +2388,15 @@ legend {
 .fashion-nav::-webkit-scrollbar {
   display: none;
 }
-/* 项高 44、左右 20、字 15（ABKFc 的 pEJFr 等）；手机见 list-chrome.css。 */
+/* 项高 44、左右 20、字 15（ABKFc 的 pEJFr 等）；手机见 list-chrome.css。
+   原型的字框两字 31、四字 61（Q5ifLU›JbCn8、qAdD6），浏览器同字号量出 30／60，左右各补 0.5，
+   项宽才是原型的 71／101、条宽 665，七项的左缘与原型一致。 */
 .fashion-nav-link {
   flex: none;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 20px;
+  padding: 0 20.5px;
   border-radius: 999px;
   background: transparent;
   color: var(--muted-foreground);
@@ -4637,8 +4639,9 @@ section.quest-tier {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+/* 原型分隔线是 1px 内描边、不占位：线顶到计数行 47.52（手机 22），这里边框 1 加上内边距 46.52／21（Am5LA›n4Np0、Q7HbS›ZnegR）。 */
 .bond-results {
-  padding: 48px var(--bond-pad) 66px;
+  padding: 46.52px var(--bond-pad) 66px;
   border-top: 1px solid var(--border);
   background: var(--muted);
 }
@@ -4749,7 +4752,7 @@ section.quest-tier {
     pointer-events: none;
   }
   .bond-results {
-    padding: 22px var(--bond-pad) 32px;
+    padding: 21px var(--bond-pad) 32px;
   }
   .bond-count {
     margin-bottom: 16px;
