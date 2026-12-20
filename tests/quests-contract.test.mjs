@@ -159,17 +159,21 @@ test('R5 裁决：地点只放原文字，领取候选 NPC 带 npcId 与 name，
   assert.equal(q.cityNameRaw, 5);
 });
 
-test('J#49：NPC 坐标——一处、多处、没有摆放（空数组，不写 0）；未解析的提交 NPC 不带 positions', () => {
+test('J#49／J#159：NPC 摆放——一处、多处、没有摆放（空数组，不写 0），每处带地图编号与地图名；未解析的提交 NPC 不带 positions', () => {
   const [multi, none, one] = quest(100310).giver.candidates;
-  assert.deepEqual(multi.positions, [{ x: 120, y: 480 }, { x: 2210, y: 365 }]);
+  assert.deepEqual(multi.positions, [{ mapId: '198-0', mapName: '样例·场景甲', x: 120, y: 480 }, { mapId: '419-0', mapName: '样例·场景乙', x: 2210, y: 365 }]);
   assert.deepEqual(none.positions, []);
-  assert.deepEqual(one.positions, [{ x: 640, y: 1355 }]);
+  assert.deepEqual(one.positions, [{ mapId: '419-0', mapName: null, x: 640, y: 1355 }]); // 地图名查不到：null，编号照给
+  for (const at of [...multi.positions, ...one.positions]) assert.deepEqual(Object.keys(at).sort(), ['mapId', 'mapName', 'x', 'y']);
   for (const c of quest(100310).giver.candidates) assert.deepEqual(Object.keys(c).sort(), ['name', 'npcId', 'positions']);
   const submitted = (npc) => ({ ...clone(validPackage.quests[0]), submission: { ...quest(100310).submission, npc } });
   assert.doesNotThrow(() => assertRow('quests', submitted({ state: 'resolved', id: 24710002, name: null, positions: [] })));
   assert.throws(() => assertRow('quests', submitted({ state: 'resolved', id: 24710002, name: null })), /quests-v1/);
   assert.throws(() => assertRow('quests', submitted({ state: 'missing', id: 10020, name: null, positions: [] })), /quests-v1/);
-  assert.throws(() => assertRow('quests', submitted({ state: 'resolved', id: 24710002, name: null, positions: [{ x: 0, y: 0, stageId: 1 }] })), /quests-v1/);
+  assert.throws(() => assertRow('quests', submitted({ state: 'resolved', id: 24710002, name: null, positions: [{ mapId: '1-0', mapName: null, x: 0, y: 0, stageId: 1 }] })), /quests-v1/);
+  assert.throws(() => assertRow('quests', submitted({ state: 'resolved', id: 24710002, name: null, positions: [{ x: 0, y: 0 }] })), /quests-v1/); // 旧包（只有 x／y）被拒收
+  for (const mapId of ['198-00', '198', '-1-0', '198-', 'a-0', ' 198-0']) assert.throws(() => assertRow('quests', submitted({ state: 'resolved', id: 24710002, name: null, positions: [{ mapId, mapName: null, x: 0, y: 0 }] })), /quests-v1/, mapId);
+  for (const mapId of ['0-0', '88-10', '198-0']) assert.doesNotThrow(() => assertRow('quests', submitted({ state: 'resolved', id: 24710002, name: null, positions: [{ mapId, mapName: null, x: 0, y: 0 }] })), mapId);
 });
 
 test('R6：相关副本只记配置依据，没有关系的任务是空数组而不是“无关”', () => {

@@ -6,7 +6,6 @@ import {
   Limited,
   Rule,
   Section,
-  Unproven,
   useItemId,
   useRelated,
 } from "../shared/rule-data";
@@ -16,7 +15,7 @@ function Vouchers({ row }: { row: ReturnType<typeof activationRows>[number] }) {
   if (row.vouchers.length === 0)
     return (
       <span className="muted">
-        {row.relation.kind === "none" ? "没有激活券" : "券资料缺失"}
+        —
       </span>
     );
   return (
@@ -44,9 +43,6 @@ function StyleSource({ id }: { id: number }) {
                     <th scope="row">{row.label}</th>
                     <td>
                       <Vouchers row={row} />
-                      {row.unproven && (
-                        <Unproven>两张券「都要」还是「任选一」未证</Unproven>
-                      )}
                     </td>
                   </tr>
                 ))}
@@ -61,7 +57,7 @@ function StyleSource({ id }: { id: number }) {
 
 /**
  * 获取方式（美容券 2/3）：美容店两行——暂时激活｜永久激活，各列所需券 × 数量。
- * 只列美容店款式；没有这类记录不表示无法获得。
+ * 只列美容店款式；没有这类记录写「—」。
  */
 export function BeautySourceTab() {
   const id = useItemId();
@@ -71,14 +67,10 @@ export function BeautySourceTab() {
       {(row) => {
         const styles = beautyStyleIds(row.entries);
         if (styles.length === 0)
-          return (
-            <Empty title="无美容店记录">
-              本件没有美容店激活记录；这不表示游戏里没有。
-            </Empty>
-          );
+          return <p className="muted">—</p>;
         return (
           <div className="source-groups" data-testid="beauty-sources">
-            <Section title="美容店" note="按款式列出，每款两行；券的数量为资料原值。">
+            <Section title="美容店">
               <ul className="source-list" data-how="beautyShop">
                 <Limited
                   rows={styles.map((style) => <StyleSource key={style} id={style} />)}

@@ -17,13 +17,13 @@ function Codex({ id }: { id: number }) {
       id={id}
       missing={
         <p className="muted" data-codex={id}>
-          图鉴 #{id} 无记录
+          —
         </p>
       }
     >
       {(entry) => (
         <article className="relation-card" data-codex={id}>
-          <h4>{entry.name ?? `图鉴 #${id}（名称未收录）`}</h4>
+          <h4>{entry.name ?? `图鉴 #${id}`}</h4>
           <Facts
             rows={[
               [
@@ -44,7 +44,7 @@ function Codex({ id }: { id: number }) {
                     ))}
                   </ul>
                 ) : (
-                  <span className="muted">无加成记录</span>
+                  <span className="muted">—</span>
                 ),
               ],
               [
@@ -58,7 +58,7 @@ function Codex({ id }: { id: number }) {
                     ))}
                   </ul>
                 ) : (
-                  <span className="muted">无开启条件记录</span>
+                  <span className="muted">—</span>
                 ),
               ],
             ]}
@@ -78,7 +78,7 @@ export function PetBookTab() {
       {(row) => (
         <Section
           title="宠物图鉴"
-          note={`本件对应 ${row.codexIds.length} 个图鉴。`}
+          aside={<span className="muted">{row.codexIds.length} 个图鉴</span>}
         >
           <div className="pet-codex" data-testid="pet-codex">
             {row.codexIds.map((codexId) => (

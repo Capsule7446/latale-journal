@@ -18,7 +18,7 @@ function describeRoute(relation: Relation) {
   switch (route?.kind) {
     case "exchange":
     case "purchase": {
-      const name = route.npc?.name || "NPC姓名未收录";
+      const name = route.npc?.name || "—";
       description =
         route.kind === "exchange" ? `[兑换]${name}` : `[购买][${name}]`;
       if (hasId(route.npc?.id)) identity = [route.kind, "npc", route.npc.id];
@@ -26,8 +26,8 @@ function describeRoute(relation: Relation) {
     }
     case "life-skill": {
       const labels =
-        route.path?.map((node) => node.name || "分类名称未收录") || [];
-      description = `[${route.category?.name || "生活技能类别未收录"}][Lv${route.level ?? "-"}]${labels.join(" > ") || "制造分类路径未收录"}`;
+        route.path?.map((node) => node.name || "—") || [];
+      description = `[${route.category?.name || "—"}][Lv${route.level ?? "-"}]${labels.join(" > ") || "—"}`;
       if (
         hasId(route.category?.id) &&
         route.level !== null &&
@@ -47,12 +47,12 @@ function describeRoute(relation: Relation) {
     case "decomposition":
     case "upgrade": {
       const kind = route.kind === "decomposition" ? "分解" : "升级";
-      description = `[${kind}][${input?.name || "主输入未收录"}]`;
+      description = `[${kind}][${input?.name || "—"}]`;
       if (hasId(input?.id)) identity = [route.kind, "item", input.id];
       break;
     }
     default:
-      description = `[${relation.group}]${relation.title || "途径名称未收录"}`;
+      description = `[${relation.group}]${relation.title || "—"}`;
   }
   return {
     description,
@@ -115,11 +115,12 @@ export function toggleRoute(
 export type SimGroup = "forge" | "refine";
 export type FailChoice = "stay" | "restart";
 
-/** 每个模拟组用 `<组>-target`（目标阶，1 起）、`<组>-plan`（所选配方 ID，逗号分隔）、`<组>-fail`。 */
+/** 每个模拟组用 `<组>-target`（目标阶，1 起）、`<组>-plan`（所选配方 ID，逗号分隔）。失败后的行为按资料逐阶决定，没有 URL 参数。 */
 export const simParamNames = (group: SimGroup) => ({
   target: `${group}-target`,
+  /** 起点：路线上第几阶的主件（0 起；缺省从第 1 阶的主件开始）。 */
+  start: `${group}-start`,
   plan: `${group}-plan`,
-  fail: `${group}-fail`,
   /** 配置区间内选的成功率：`配方ID:百分数,…`。 */
   rate: `${group}-rate`,
 });
@@ -135,12 +136,22 @@ export const ENCHANT_PARAMS = {
   /** 初始数值、目标数值（可不填；填了才有数值判断）。 */
   startValue: "enchant-sval",
   targetValue: "enchant-tval",
+  /** 强化耐久度、无视耐久度、人品爆发概率（%）。 */
+  durability: "enchant-dur",
+  ignoreDurability: "enchant-ign",
+  burst: "enchant-burst",
 } as const;
 /** 觉醒标签的选择：阶段、目标词条、目标数值。 */
 export const AWAKEN_PARAMS = {
   stage: "awaken-stage",
   attribute: "awaken-attr",
   value: "awaken-value",
+  /** 指定词条（可多条）：`属性=最低数值` 用 `;` 连接，数值可空。 */
+  targets: "awaken-targets",
+} as const;
+/** 普通候选词条洗练试算：指定词条（`候选行:最低档:最低数值`，`;` 连接，后两项可空）。 */
+export const WASH_PARAMS = {
+  targets: "wash-targets",
 } as const;
 
 /** 换道具时要清掉的参数：别的道具的方案没有意义。也是分享链接里保留的模拟参数。 */
@@ -150,6 +161,7 @@ export const SIM_PARAMS = [
   ...(["forge", "refine"] as const).flatMap((group) => Object.values(simParamNames(group))),
   ...Object.values(ENCHANT_PARAMS),
   ...Object.values(AWAKEN_PARAMS),
+  ...Object.values(WASH_PARAMS),
 ];
 
 /** 从 URL 读非负整数（含 0）；缺失或不合法返回 null。 */
@@ -187,9 +199,8 @@ export function readSimParams(params: URLSearchParams, group: SimGroup) {
     .filter((id): id is number => id !== null);
   return {
     target: positiveInteger(params.get(names.target)),
+    start: readInteger(params, names.start) ?? 0,
     picks: [...new Set(picks)],
-    // 默认留在本阶；其他取值都按默认。
-    fail: (params.get(names.fail) === "restart" ? "restart" : "stay") as FailChoice,
     percents: readRates(params.get(names.rate)),
   };
 }

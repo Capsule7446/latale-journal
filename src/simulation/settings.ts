@@ -271,6 +271,48 @@ export function bonusKey(row: BonusRow): string {
   return source.kind === "item" ? `item:${source.item.id ?? "excluded"}` : `${source.kind}:${source.sourceId}`;
 }
 
+/**
+ * 合并键：同一个互斥组里，`mergedEffectId` 和 `addedPercent` 都相同的道具来源是同一个增益（用哪个结果一样），
+ * 设置里合成一项。没有互斥组或没有合并效果的来源不合并（返回 null）。规则只看资料，不按名称。
+ */
+export function mergeKey(row: BonusRow): string | null {
+  const group = row.exclusiveGroup.value;
+  const source = row.source;
+  if (group === null || source.kind !== "item" || source.mergedEffectId === null) return null;
+  return `${group}|${source.mergedEffectId}|${hundredths(row.addedPercent) ?? row.addedPercent}`;
+}
+
+/** 设置里的一个选项：一个或几个同增益来源。选项键＝第一个成员的键；存储里只存这一个键。 */
+export interface BonusOption {
+  key: string;
+  /** 全部成员的键（含选项键）；旧本机配置里选了其中任何一个，都算选中这一项。 */
+  keys: string[];
+  rows: BonusRow[];
+}
+
+/** 把一组（同互斥组）来源按合并键合成选项，顺序按第一次出现。 */
+export function bonusOptions(rows: readonly BonusRow[]): BonusOption[] {
+  const options: BonusOption[] = [];
+  const byMerge = new Map<string, BonusOption>();
+  for (const row of rows) {
+    const merge = mergeKey(row);
+    const existing = merge === null ? undefined : byMerge.get(merge);
+    if (existing) {
+      existing.keys.push(bonusKey(row));
+      existing.rows.push(row);
+      continue;
+    }
+    const option: BonusOption = { key: bonusKey(row), keys: [bonusKey(row)], rows: [row] };
+    options.push(option);
+    if (merge !== null) byMerge.set(merge, option);
+  }
+  return options;
+}
+
+/** 已勾选的选项（成员里任何一个在勾选里就算）。 */
+export const chosenOption = (options: readonly BonusOption[], selected: readonly string[]): BonusOption | undefined =>
+  options.find((option) => option.keys.some((key) => selected.includes(key)));
+
 /** 十进制字符串（至多两位小数）→ 百分点的百分之一（整数），避免浮点累加误差。 */
 export function hundredths(percent: string): number | null {
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(percent);
@@ -312,11 +354,18 @@ export function totalBonus(rows: readonly BonusRow[], scene: SimScene, selected:
   const applied: string[] = [];
   const ignored: string[] = [];
   const exclusionNotes: BonusTotal["exclusionNotes"] = [];
+  const counted = new Set<string>();
   for (const key of new Set(selected)) {
     const row = available.get(key);
     if (!row) {
       ignored.push(key);
       continue;
+    }
+    // 合并项里的几个来源是同一个增益：旧配置或导入文件里同时带了几个，也只算一次。
+    const merge = mergeKey(row);
+    if (merge !== null) {
+      if (counted.has(merge)) continue;
+      counted.add(merge);
     }
     sum += hundredths(row.addedPercent)!;
     applied.push(key);
@@ -331,6 +380,24 @@ export function totalBonus(rows: readonly BonusRow[], scene: SimScene, selected:
     // 只有同时勾选了两项及以上，互斥原文才有提示的意义。
     exclusionNotes: applied.length > 1 ? exclusionNotes : [],
   };
+}
+
+export interface BonusFormula {
+  /** 参与合计的来源，顺序同勾选顺序；每项的 `points` 是该来源的加值（百分点）。 */
+  terms: { key: string; row: BonusRow; points: number }[];
+  /** 合计，百分点。 */
+  percentagePoints: number;
+}
+
+/** 设置页「加成合计」的算式：哪些来源、各加多少、合计多少。没选或都不适用时 `terms` 为空。 */
+export function bonusFormula(rows: readonly BonusRow[], scene: SimScene, selected: readonly string[]): BonusFormula {
+  const total = totalBonus(rows, scene, selected);
+  const byKey = new Map(rows.map((row) => [bonusKey(row), row]));
+  const terms = total.applied.flatMap((key) => {
+    const row = byKey.get(key);
+    return row ? [{ key, row, points: hundredths(row.addedPercent)! / 100 }] : [];
+  });
+  return { terms, percentagePoints: total.percentagePoints };
 }
 
 export function toggleBonus(settings: SimSettings, key: string, on: boolean): SimSettings {

@@ -57,6 +57,14 @@ const rows = (page: Page) => page.locator(".quest-result");
 const rowIds = (page: Page) =>
   rows(page).evaluateAll((list) => list.map((row) => Number((row as HTMLElement).dataset.questId)));
 const search = (page: Page) => page.locator("#quest-search");
+const pager = (page: Page) => page.getByRole("navigation", { name: "任务分页" });
+const next = (page: Page) => pager(page).getByRole("button", { name: "下一页" });
+const currentPage = (page: Page) => pager(page).locator('[aria-current="page"]');
+const size = (page: Page) => page.getByRole("button", { name: /每页/ });
+const pickSize = async (page: Page, count: number) => {
+  await size(page).click();
+  await page.getByRole("option", { name: `${count} 条` }).click();
+};
 
 test.describe("任务页（真实任务包测试子集，见 tests/fixtures/quests-v1）", () => {
   test("主导航「任务」进入，18 大类按表序排成一行，默认主线，没有 Wiki 说明和标签来源", async ({ page }) => {
@@ -96,30 +104,33 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await expect(page.getByText("目录浏览尚未接入")).toHaveCount(0);
     await expect(search(page)).toBeEnabled();
     await expect(page.locator(".quest-stop").first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: /主线/ })).toContainText(`成员 ${category("main").memberCount}`);
+    await expect(page.locator(".items-count")).toHaveText(/^[\d,]+ 节 · [\d,]+ 条$/);
   });
 
-  test("每日：分页列表每页 10 条，一行写名称、大类标签、编号，摘要开关默认开", async ({ page }) => {
+  test("每日：分页列表每页 24 条，一行写名称、大类标签、编号，摘要开关默认开", async ({ page }) => {
     const state = await mount(page, pack);
     await open(page, "&qcat=everyday");
     const everyday = membersOf("everyday");
-    await expect(page.getByRole("heading", { name: /每日/ })).toContainText(`成员 ${everyday.length}`);
-    await expect(rows(page)).toHaveCount(10);
-    expect(await rowIds(page)).toEqual(everyday.slice(0, 10).map((row) => row.id));
+    await expect(page.locator(".items-count-bar > span")).toHaveText(`共 ${everyday.length.toLocaleString("zh-CN")} 条`);
+    await expect(rows(page)).toHaveCount(24);
+    expect(await rowIds(page)).toEqual(everyday.slice(0, 24).map((row) => row.id));
     const first = rows(page).first();
     await expect(first.locator(".game-name")).toHaveText(everyday[0].name);
-    await expect(first.locator(".quest-id")).toHaveText(`#${everyday[0].id}`);
+    await expect(first.locator(".quest-id")).toHaveText(String(everyday[0].id));
     const tags = await first.locator(".quest-tag").allTextContents();
     expect(tags).toEqual(
       everyday[0].categories.map((id) => categories.find((row) => row.id === id)!.label),
     );
     expect(tags).toContain("每日");
-    // 摘要开关在工具行右边、搜索框同一行，默认开
+    // 摘要开关在「共 N 条」那一行的右边（文字在开关左边），默认开
     const toggle = page.getByRole("switch", { name: "摘要" });
     await expect(toggle).toBeChecked();
-    const [box, bar] = await Promise.all([toggle.boundingBox(), search(page).boundingBox()]);
-    expect(Math.abs((box!.y + box!.height / 2) - (bar!.y + bar!.height / 2))).toBeLessThan(30);
-    expect(box!.x).toBeGreaterThan(bar!.x + bar!.width / 2);
+    const [box, count] = await Promise.all([
+      page.locator(".quest-switch").boundingBox(),
+      page.locator(".items-count-bar > span").boundingBox(),
+    ]);
+    expect(Math.abs((box!.y + box!.height / 2) - (count!.y + count!.height / 2))).toBeLessThan(20);
+    expect(box!.x).toBeGreaterThan(count!.x + count!.width);
     // purpose summary: on by default, original text; off hides it
     const purpose = everyday.find((row) => row.purpose.state === "present")!;
     const target = page.locator(`#quest-row-${purpose.id}`);
@@ -133,13 +144,13 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await expect(page).not.toHaveURL(/qpurpose/);
     await expect(page.locator(".quest-purpose").first()).toBeVisible();
     // page sizes
-    await page.getByLabel("任务每页条数").selectOption("40");
-    await expect(rows(page)).toHaveCount(40);
-    await page.getByLabel("任务每页条数").selectOption("20");
-    await expect(rows(page)).toHaveCount(20);
-    await page.getByRole("button", { name: "任务下一页" }).click();
+    await pickSize(page, 48);
+    await expect(rows(page)).toHaveCount(48);
+    await pickSize(page, 24);
+    await expect(rows(page)).toHaveCount(24);
+    await next(page).click();
     await expect(page).toHaveURL(/qpage=2/);
-    expect(await rowIds(page)).toEqual(everyday.slice(20, 40).map((row) => row.id));
+    expect(await rowIds(page)).toEqual(everyday.slice(24, 48).map((row) => row.id));
     expect(state.apiCalls).toEqual([]);
     expect(state.errors).toEqual([]);
   });
@@ -163,7 +174,7 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await open(page, "&qcat=normal");
     await search(page).fill(String(target.id));
     await expect(rows(page)).toHaveCount(1);
-    await expect(rows(page).first().locator(".quest-id")).toHaveText(`#${target.id}`);
+    await expect(rows(page).first().locator(".quest-id")).toHaveText(String(target.id));
     await expect(page).toHaveURL(/qq=\d+/);
     // the same number in another category finds nothing there, and says so as 没有匹配
     await page.locator("#quest-cat-field").click();
@@ -214,26 +225,26 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
 
   test("切大类、改搜索都回第一页", async ({ page }) => {
     await mount(page, pack);
-    await open(page, "&qcat=normal&qpage=3&qsize=10");
-    await expect(page.getByText("第 3 /")).toBeVisible();
+    await open(page, "&qcat=normal&qpage=3&qsize=24");
+    await expect(currentPage(page)).toHaveText("3");
     await page.locator("#quest-cat-field").click();
     await expect(page).not.toHaveURL(/qpage/);
-    await expect(page.getByText("第 1 /")).toBeVisible();
-    await page.getByRole("button", { name: "任务下一页" }).click();
-    await page.getByRole("button", { name: "任务下一页" }).click();
-    await expect(page.getByText("第 3 /")).toBeVisible();
+    await expect(currentPage(page)).toHaveText("1");
+    await next(page).click();
+    await next(page).click();
+    await expect(currentPage(page)).toHaveText("3");
     await search(page).fill("的");
     await expect(page).toHaveURL(/qq=/);
     await expect(page).not.toHaveURL(/qpage/);
-    await expect(page.getByText("第 1 /")).toBeVisible();
+    await expect(currentPage(page)).toHaveText("1");
   });
 
   test("离开再返回：恢复大类、搜索、页码、滚动与焦点；前进后退走浏览器历史", async ({ page }) => {
     await mount(page, pack);
-    await open(page, "&qcat=normal&qsize=10");
+    await open(page, "&qcat=normal");
     await search(page).fill("的");
     await expect(page).toHaveURL(/qq=/);
-    await page.getByRole("button", { name: "任务下一页" }).click();
+    await next(page).click();
     await expect(page).toHaveURL(/qpage=2/);
     await page.evaluate(() => window.scrollTo(0, 240));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
@@ -250,7 +261,7 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await expect(page).toHaveURL(url);
     await expect(page.locator("#quest-cat-normal")).toHaveAttribute("aria-pressed", "true");
     await expect(search(page)).toHaveValue("的");
-    await expect(page.getByText("第 2 /")).toBeVisible();
+    await expect(currentPage(page)).toHaveText("2");
     expect(await rowIds(page)).toEqual(ids);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 40);
     await expect(page.locator("#shell-nav-items")).toBeFocused();
@@ -296,7 +307,7 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await page.locator("#quest-cat-everyday").focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/qcat=everyday/);
-    await expect(rows(page)).toHaveCount(10);
+    await expect(rows(page)).toHaveCount(24);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.keyboard.press("Tab");
     await expect(page.locator(":focus")).toBeVisible();

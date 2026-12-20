@@ -1,12 +1,11 @@
 import { useState } from "react";
+import { ArrowRight } from "lucide-react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
-import {
-  REFERENCE_BASIS,
-  fillRange,
-  formatCount,
-  groupBy,
-  templateName,
-} from "../shared/format";
+import { REFERENCE_BASIS, formatCount, groupBy } from "../shared/format";
+import { AffixSimulation } from "./AffixSimulation";
+import { plainName, plainRange } from "./affix-format";
+import { range, tierRows } from "./affix-tiers";
+import { SubLink, useSubPage } from "./sub-pages";
 import {
   Gate,
   Rule,
@@ -27,11 +26,66 @@ const GROUP_LABEL: Record<Line["group"], string> = {
 };
 
 export const lineName = (line: Line) =>
-  templateName(line.nameTemplate) ??
-  `词条 #${line.optionIds[0] ?? "?"}（名称未收录）`;
+  plainName(line.nameTemplate) ?? `词条 #${line.optionIds[0] ?? "?"}`;
 
-const range = (line: Line, value: { min: number; max: number } | null) =>
-  value ? fillRange(line.rangeTemplate, value.min, value.max) : "—";
+function TierTable({ lines }: { lines: Line[] }) {
+  const { manifest } = useTabEnv();
+  const optionIds = [...new Set(lines.flatMap((line) => line.optionIds))];
+  const result = useRuleRowsByIds("enchantOptions", optionIds, manifest);
+  return (
+    <Gate result={result} what="词条的各档范围">
+      {(options) => (
+        <table className="rule-table affix-lines affix-tiers">
+          <thead>
+            <tr>
+              <th scope="col">词条</th>
+              <th scope="col">档</th>
+              <th scope="col" className="num">
+                初始范围（最小 ~ 最大）
+              </th>
+              <th scope="col" className="num">
+                85% 参考
+              </th>
+              <th scope="col" className="num">
+                档内占比
+              </th>
+              <th scope="col" className="num">
+                刷出
+              </th>
+            </tr>
+          </thead>
+          {lines.map((line) => {
+            const rows = tierRows(line, options);
+            return (
+              <tbody key={line.slot} data-slot={line.slot}>
+                {rows.map((row, index) => (
+                  <tr key={row.key} data-tier={row.tier}>
+                    {index === 0 && (
+                      <th scope="rowgroup" rowSpan={rows.length} className="affix-name">
+                        {lineName(line)}
+                      </th>
+                    )}
+                    <td className="affix-tier">{row.tier}</td>
+                    <td className="num affix-range">{row.range}</td>
+                    <td className="num affix-ref" data-label="85% 参考">
+                      {row.reference}
+                    </td>
+                    <td className="num affix-share" data-label="占比">
+                      {row.share}
+                    </td>
+                    <td className="num affix-spawn" data-label="刷出">
+                      {row.spawn}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            );
+          })}
+        </table>
+      )}
+    </Gate>
+  );
+}
 
 function LineTable({ lines }: { lines: Line[] }) {
   // Gem rows carry the hammer and reroll-scroll ranges; the 85% value only exists when proven.
@@ -105,15 +159,10 @@ function PoolOptions({ optionIds }: { optionIds: number[] }) {
                 <tr key={optionId}>
                   <th scope="row">
                     {option
-                      ? (templateName(option.template) ?? `词条 #${optionId}`)
+                      ? (plainName(option.template) ?? `词条 #${optionId}`)
                       : `词条 #${optionId}`}
-                    {!option && <small className="muted"> · 未收录</small>}
                   </th>
-                  <td>
-                    {option
-                      ? fillRange(option.rangeTemplate, option.min, option.max)
-                      : "—"}
-                  </td>
+                  <td>{option ? plainRange(option.template, option.min, option.max) : "—"}</td>
                 </tr>
               );
             })}
@@ -158,11 +207,14 @@ function AffixBody({ row }: { row: Row }) {
       )}
       {(["initial", "designated"] as const).map((group) => {
         const lines = groups.get(group);
-        return lines ? (
+        if (!lines) return null;
+        // 宝石行带锤子／重洗卷轴范围，沿用多列表；其余按档拆开。
+        const gem = lines.some((line) => line.hammerRange || line.rerollRange);
+        return (
           <Section key={group} title={GROUP_LABEL[group]}>
-            <LineTable lines={lines} />
+            {gem ? <LineTable lines={lines} /> : <TierTable lines={lines} />}
           </Section>
-        ) : null;
+        );
       })}
       {row.pools.length > 0 && (
         <Section title="候选词条池">
@@ -175,10 +227,39 @@ function AffixBody({ row }: { row: Row }) {
   );
 }
 
-/** 普通候选词条：初始／指定附加词条（范围、锤子与重洗卷轴范围、85% 参考值），候选池折叠。 */
+/**
+ * 「洗练试算 →」入口（原型 c1IYiH）：右上角白底描边胶囊。只有本件有拼图重置候选组、原说明没有明确禁用时才出现；
+ * 读取中、没有记录都不占位。
+ */
+function AffixEntry() {
+  const result = useRelated("puzzleResetCandidates", useItemId());
+  if (result.status !== "ready") return null;
+  const { groupId, eligibility } = result.value;
+  if (groupId === null || eligibility === "disabledByText") return null;
+  return (
+    <div className="awakening-entry affix-entry">
+      <SubLink sub="sim" testId="entry-affix-sim" className="sub-link sub-link-capsule">
+        洗练试算
+        <ArrowRight aria-hidden="true" />
+      </SubLink>
+    </div>
+  );
+}
+
+/** 普通候选词条：初始／指定附加词条（范围、锤子与重洗卷轴范围、85% 参考值），候选池折叠；右上角进洗练试算。 */
 export function AffixTab() {
   const id = useItemId();
   const result = useRelated("itemAffixCandidates", id);
+  if (useSubPage() === "sim") return <AffixSimulation />;
+  return (
+    <>
+      <AffixEntry />
+      <AffixList result={result} />
+    </>
+  );
+}
+
+function AffixList({ result }: { result: ReturnType<typeof useRelated<"itemAffixCandidates">> }) {
   return (
     <Gate result={result} what="本件的候选词条">
       {(link) => (

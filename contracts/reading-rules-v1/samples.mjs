@@ -63,7 +63,13 @@ export const validSamples = {
     // 体力：锤子 183～1222，重洗卷轴 300～2000，85% = 300 + 1700 × 0.85 = 1745。
     lines: [{ slot: 1, group: 'initial', optionIds: [1], nameTemplate: null, rangeTemplate: null, range: null,
       hammerRange: { min: 183, max: 1222 }, rerollRange: { min: 300, max: 2000 },
-      reference85: { value: 1745, basis: 'rerollRangeOfAffix' } }] },
+      reference85: { value: 1745, basis: 'rerollRangeOfAffix' }, tiers: [] },
+    // 初始词条按档：optionIds 每个等级一项；权重 100/90/81、12 个列表（84905009 的组），第 3 档缺值写 null。
+    { slot: 2, group: 'initial', optionIds: [2, 3, 4], nameTemplate: null, rangeTemplate: null, range: null,
+      hammerRange: null, rerollRange: null, reference85: null,
+      tiers: [{ optionId: 2, reference85: 3, listSharePercent: 36.9, spawnPercent: { value: 3.075, basis: 'equalChoiceAmongLists' } },
+        { optionId: 3, reference85: 6, listSharePercent: 33.21, spawnPercent: { value: 2.7675, basis: 'equalChoiceAmongLists' } },
+        { optionId: 4, reference85: null, listSharePercent: null, spawnPercent: null }] }] },
   abyssWashPools: { id: 15, optionIds: [101, 102, 103] },
   itemGrowthLinks: { id: 1224101, refiningRecipeIds: [], routes: [{ slot: 1, recipeId: 9001, kind: 'strengthen', partChange: 'same' }],
     // R3：5 张布局相同的表按表分别保留；同一（成品，材料）在不同表里概率可不同，不挑最大值、不相加；适用表未证。
@@ -165,6 +171,11 @@ export const validSamples = {
 
 // 同一集合的补充合法变体，覆盖 validSamples 没有展示的分支：{ collection, why, row }。
 export const validVariants = [
+  // J#146：觉醒候选带生产者算好的 85% 参考（240～420：240 + 180 × 0.85 = 393）；倒置范围写 null。
+  { collection: 'equipmentAwakeningPools', why: '觉醒候选 reference85 为整数；范围倒置时为 null',
+    row: { id: 30601, candidates: [
+      { id: 1, checkCode: 1, weight: 20, type: 1, attributeId: 26, range: { min: 240, max: 420 }, reference85: 393, nameTemplate: null, rangeTemplate: null },
+      { id: 2, checkCode: 2, weight: 0, type: 1, attributeId: 27, range: { min: 10, max: 5 }, reference85: null, nameTemplate: null, rangeTemplate: null }] } },
   { collection: 'successRateBonusSources', why: '道具来源经公开道具字典引用，互斥关系保留原文',
     row: { id: 2, source: { kind: 'item', item: ref(170171328), mergedEffectId: 13005701 }, appliesTo: 'enchant', addedPercent: '2.5', evidence: 'unverified',
       statedText: '<原文占位>', exclusion: { state: 'stated', text: '<原文占位>' }, exclusiveGroup: known('enchantElixir'), appliesToEvidence: 'verified' } },
@@ -396,6 +407,7 @@ export const validVariants = [
 ];
 
 // 典型错误：每条必须被 assertChunk 拒绝。
+const awakenCandidate = { id: 1, checkCode: 1, weight: 20, type: 1, attributeId: 26, range: { min: 240, max: 420 }, reference85: 393, nameTemplate: null, rangeTemplate: null };
 export const invalidSamples = [
   { collection: 'itemDisplayPanels', why: '没有要求时不能带值',
     row: { ...validSamples.itemDisplayPanels, requirements: { ...validSamples.itemDisplayPanels.requirements, level: { state: 'none', value: 5 } } } },
@@ -407,6 +419,18 @@ export const invalidSamples = [
     row: { ...validSamples.affixCandidateSets, lines: [{ ...validSamples.affixCandidateSets.lines[0], reference85: { value: 1744.5, basis: 'rerollRangeOfAffix' } }] } },
   { collection: 'affixCandidateSets', why: '85% 口径只能是已定的两种',
     row: { ...validSamples.affixCandidateSets, lines: [{ ...validSamples.affixCandidateSets.lines[0], reference85: { value: 1745, basis: 'guess' } }] } },
+  { collection: 'affixCandidateSets', why: 'J#128：刷出的口径只能是已定的一种',
+    row: { ...validSamples.affixCandidateSets, lines: [{ ...validSamples.affixCandidateSets.lines[0], tiers: [{ optionId: 1, reference85: 3, listSharePercent: 36.9, spawnPercent: { value: 3.08, basis: 'guess' } }] }] } },
+  { collection: 'affixCandidateSets', why: 'J#128：85% 参考必须是整数',
+    row: { ...validSamples.affixCandidateSets, lines: [{ ...validSamples.affixCandidateSets.lines[0], tiers: [{ optionId: 1, reference85: 2.5, listSharePercent: null, spawnPercent: null }] }] } },
+  { collection: 'affixCandidateSets', why: 'J#128：每档必须带齐三个值（缺值写 null，不能省略字段）',
+    row: { ...validSamples.affixCandidateSets, lines: [{ ...validSamples.affixCandidateSets.lines[0], tiers: [{ optionId: 1, reference85: 3 }] }] } },
+  { collection: 'affixCandidateSets', why: 'J#128：行必须有 tiers（没有逐档数值写空表）',
+    row: { ...validSamples.affixCandidateSets, lines: [(({ tiers, ...rest }) => rest)(validSamples.affixCandidateSets.lines[0])] } },
+  { collection: 'equipmentAwakeningPools', why: 'J#146：觉醒候选必须带 reference85（缺值写 null，不能省略字段）',
+    row: { id: 30601, candidates: [(({ reference85, ...rest }) => rest)(awakenCandidate)] } },
+  { collection: 'equipmentAwakeningPools', why: 'J#146：觉醒候选的 85% 参考必须是整数',
+    row: { id: 30601, candidates: [{ ...awakenCandidate, reference85: 392.5 }] } },
   { collection: 'itemAffixCandidates', why: 'R2：每件只存词条组号，不能再内嵌 lines／pools',
     row: { id: 1, setId: 1, lines: [], pools: [], statedMaxLines: null } },
   { collection: 'itemAffixCandidates', why: 'R2：词条组号缺失（省略字段）',

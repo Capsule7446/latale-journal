@@ -1,0 +1,185 @@
+/* 列表页共用外观（latale-journal#112）：任务、装扮七页、羁绊与道具图鉴同一套页头、搜索、计数行。
+   页头、搜索、分页的基础样式在 styles.css 的 `.items-*`、`.item-pager`；这里只放它们之上的补充。 */
+
+/* 筛选行里「标签＋一组芯片」：标签是灰色小字（子类、品质、章、种类…） */
+.list-field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.list-field-label {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+/* 计数行：「共 N 条」单独一行，放在分隔线下面；右边可放开关或排序 */
+.items-count-bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.items-count-bar > p {
+  margin: 0;
+}
+.items-count-bar .list-field-label {
+  color: var(--tag-fg);
+}
+
+/* 任务：章／种类芯片放在头部区，由目录页面经插槽放进来 */
+.quest-chip-slot {
+  min-width: 0;
+}
+.quest-chip-slot:empty {
+  display: none;
+}
+/* 标签在芯片左边，芯片自己折行（手机两行） */
+.quest-chip-slot .list-field {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.quest-chip-slot .list-field-label {
+  padding-top: 14px;
+}
+.quest-chip-slot .quest-chips {
+  flex: 1;
+  min-width: 0;
+}
+/* 原型里页头与页面同一块灰底（#f5f5f7），只用分隔线隔开 */
+.quests-page .items-head,
+.fashion-page .items-head {
+  background: var(--muted);
+}
+.quests-page .items-head {
+  gap: 12px;
+}
+.quests-page .items-status {
+  margin-bottom: 6px;
+}
+.quests-page .items-results,
+.fashion-page .items-results {
+  min-width: 0;
+}
+.quests-page .items-workspace .empty-state {
+  background: var(--background);
+  border-radius: 20px;
+}
+
+/* 装扮：筛选行与格子里的图标 */
+.fashion-page .items-head {
+  gap: 12px;
+  /* 筛选行到分隔线 44.64（原型 TUw7W 的下内边距），不是列表页共用的 24。 */
+  padding-bottom: 44.64px;
+}
+/* 状态行到装扮导航的间距按原型（D-N5）：状态行 32 高（手机 24），版本链接不撑到 44。 */
+.fashion-page .items-status {
+  min-height: 32px;
+  margin-bottom: 0;
+}
+.fashion-page .items-status .version-link {
+  min-height: 32px;
+}
+.fashion-filters {
+  display: grid;
+  gap: 12px;
+}
+.fashion-filters .items-bar {
+  display: flex;
+}
+.fashion-controls {
+  margin-top: 0;
+}
+.fashion-card .item-icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  background: var(--slot-bg);
+}
+.fashion-card .item-icon.has-image {
+  background: transparent;
+}
+.fashion-card .item-icon img.pixel-icon {
+  width: 64px;
+  height: 64px;
+}
+.fashion-card .item-icon > svg {
+  width: 28px;
+  height: 28px;
+}
+.fashion-card:focus-visible {
+  outline-offset: 2px;
+}
+
+/* 羁绊：页头区同样是灰底，提交钮是「→」 */
+.bond-head {
+  background: var(--muted);
+}
+
+@media (max-width: 767px) {
+  .list-field {
+    width: 100%;
+  }
+  .items-count-bar .list-field {
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  /* 手机美容：排序和计数同一行，排序靠右 */
+  .fashion-sort .fashion-chips {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .fashion-sort .fashion-chip {
+    min-width: 0;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .fashion-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .fashion-card {
+    padding: 16px 10px 14px;
+  }
+  .fashion-card-name {
+    margin-top: 12px;
+    font-size: 14px;
+  }
+  .fashion-card-caption {
+    margin-top: 8px;
+  }
+  .fashion-nav {
+    width: 100%;
+  }
+  .fashion-page .items-status,
+  .fashion-page .items-status .version-link {
+    min-height: 24px;
+  }
+  .quests-page .items-head,
+  .fashion-page .items-head {
+    gap: 10px;
+  }
+  /* 装扮手机页头区是白底，分隔线以下才是灰底（原型 RGVTC、HqoSu、e04sW）；下内边距回到 23。 */
+  .fashion-page .items-head {
+    background: var(--background);
+    padding-bottom: 23px;
+  }
+  .bond-head {
+    background: var(--background);
+  }
+  /* 导航 46 高、到筛选 10、筛选行之间 8（原型 uCmyw／LpR2Y）。 */
+  .fashion-page .fashion-nav {
+    margin-bottom: 0;
+  }
+  .fashion-page .fashion-nav-link {
+    min-height: 38px;
+  }
+  .fashion-filters {
+    gap: 8px;
+  }
+  .fashion-page .fashion-controls {
+    row-gap: 8px;
+  }
+}

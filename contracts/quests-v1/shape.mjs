@@ -11,6 +11,8 @@ export const Null = { type: 'null' };
 // 十进制字符串：精确保存超过安全整数或带小数的原值（经验值有 2563533398.5 这类小数）。
 export const Decimal = { type: 'string', pattern: '^(0|[1-9][0-9]*)(\\.[0-9]+)?$' };
 export const Dec2 = { type: 'string', pattern: '^(0|[1-9][0-9]*)(\\.[0-9]{1,2})?$' };
+// 地图编号：MAPEVENT 的 <_StageID>-<_MapGroupID>，按数字规范化（无前导零），如 "198-0"、"88-10"。
+export const MapId = { type: 'string', pattern: '^(0|[1-9][0-9]*)-(0|[1-9][0-9]*)$' };
 export const Hash = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 export const Commit = { type: 'string', pattern: '^[a-f0-9]{40}$' };
 

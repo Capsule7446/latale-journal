@@ -179,15 +179,39 @@ export const equipRows: Rows = {
       pools: [{ slot: 1, groupId: 7, lineOrdinal: null, optionIds: [101, 102] }],
       lines: [
         {
+          // 两档都读得到（镶嵌词条定义 5000、5001）：按档拆成两行
           slot: 1,
           group: "initial",
-          optionIds: [1],
+          optionIds: [5000, 5001],
           nameTemplate: "<词条占位> +%d",
           rangeTemplate: "%d～%d",
           range: { min: 100, max: 400 },
           hammerRange: null,
           rerollRange: null,
           reference85: null,
+          // 逐档三值（J#128）：第 1 档 85% 与占比齐全，第 2 档占比有；刷出读法未证，一律 null
+          tiers: [
+            {
+              optionId: 5000,
+              reference85: 2,
+              listSharePercent: 36.9003690036,
+              spawnPercent: null,
+            },
+            { optionId: 5001, reference85: null, listSharePercent: 33.21, spawnPercent: null },
+          ],
+        },
+        {
+          // 档读不到：保留整条词条自己的范围，档写「—」
+          slot: 2,
+          group: "initial",
+          optionIds: [1],
+          nameTemplate: "<词条乙> +%d％",
+          rangeTemplate: "%d％～%d％",
+          range: { min: 100, max: 400 },
+          hammerRange: null,
+          rerollRange: null,
+          reference85: null,
+          tiers: [],
         },
       ],
     },
@@ -206,6 +230,7 @@ export const equipRows: Rows = {
           hammerRange: { min: 183, max: 1222 },
           rerollRange: { min: 300, max: 2000 },
           reference85: { value: 1745, basis: "rerollRangeOfAffix" },
+          tiers: [],
         },
       ],
     },
@@ -391,6 +416,7 @@ export const equipRows: Rows = {
           type: 1,
           attributeId: 7,
           range: { min: -5, max: 10 },
+          reference85: 8,
           nameTemplate: "<觉醒词条占位> +%d",
           rangeTemplate: "%d～%d",
         },
@@ -412,6 +438,8 @@ export const equipRows: Rows = {
           evidence: "verified" as const,
         })),
         { slot: 6, how: "mallShop", source: "clientShopBundles", sourceId: 3, count: 1, evidence: "unverified" },
+        // 只用来看组头：活动 NPC 兑换默认收起（B49），不展开所以不读兑换行
+        { slot: 7, how: "eventExchange", source: "npcExchangeGoods", sourceId: 9002, count: null, evidence: "verified" },
       ],
     },
   ],

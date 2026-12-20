@@ -4,7 +4,6 @@ import {
   ItemRefView,
   Limited,
   Section,
-  Unproven,
   useItemId,
   useRelated,
 } from "../shared/rule-data";
@@ -34,12 +33,7 @@ export function BoxTab() {
           )}
           <Section
             title="开出结果"
-            note={
-              <>
-                共 {row.results.length} 种结果
-                <Unproven>机率原值未证，不显示也不换算</Unproven>
-              </>
-            }
+            aside={<span className="muted">{row.results.length} 种结果</span>}
           >
             <ul className="source-list box-results">
               <Limited

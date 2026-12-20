@@ -10,19 +10,15 @@ function MonsterName({ id }: { id: number | null }) {
       name="monsters"
       id={id}
       missing={
-        <span data-monster-id={id}>
-          怪物 #{id}
-          <small className="muted"> · 怪物资料无记录</small>
+        <span data-monster-id={id} className="muted">
+          —
         </span>
       }
     >
       {(monster) => (
         <span data-monster-id={id}>
           {monster.name ?? (
-            <>
-              怪物 #{id}
-              <small className="muted"> · 名称未收录</small>
-            </>
+            <>怪物 #{id}</>
           )}
         </span>
       )}
@@ -35,11 +31,11 @@ function CollectionSet({ id }: { id: number }) {
     <Rule
       name="monsterCollectionSets"
       id={id}
-      missing={<span className="muted">图鉴套装 #{id} 无记录</span>}
+      missing={<span className="muted">—</span>}
     >
       {(set) => (
         <div data-collection-set={id}>
-          <strong>{set.name ?? `图鉴套装 #${id}（名称未收录）`}</strong>
+          <strong>{set.name ?? `图鉴套装 #${id}`}</strong>
           <small className="muted"> · 集齐 {set.requiredCount} 张</small>
           {set.bonuses.length > 0 && (
             <ul className="plain-list">
@@ -65,7 +61,7 @@ function Member({ id, part }: { id: number | null; part: "bonus" | "set" }): Rea
     <Rule
       name="monsterCollectionMembers"
       id={id}
-      missing={<span className="muted">图鉴成员 #{id} 无记录</span>}
+      missing={<span className="muted">—</span>}
     >
       {(member) =>
         part === "bonus" ? (
@@ -78,7 +74,7 @@ function Member({ id, part }: { id: number | null; part: "bonus" | "set" }): Rea
               ))}
             </ul>
           ) : (
-            <span className="muted">无加成记录</span>
+            <span className="muted">—</span>
           )
         ) : member.setId === null ? (
           <span className="muted">不属于图鉴套装</span>
@@ -101,7 +97,6 @@ export function MonsterBookTab() {
     <Gate result={result} what="本件的图鉴">
       {(row) => (
         <>
-          <p className="muted">收录率是效果的配置率，不是掉卡率。</p>
           <table className="rule-table monster-book" data-testid="monster-book">
             <thead>
               <tr>

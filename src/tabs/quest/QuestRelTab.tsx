@@ -12,7 +12,6 @@ import {
   Limited,
   Rule,
   Section,
-  Unproven,
   useItemId,
   useRelated,
   useTabEnv,
@@ -58,10 +57,7 @@ function QuestName({ id, target }: { id: number; target: QuestTarget | undefined
       name="quests"
       id={id}
       missing={
-        <span data-quest-id={id}>
-          任务 #{id}
-          <small className="muted"> · 任务资料无记录</small>
-        </span>
+        <span data-quest-id={id}>任务 #{id}</span>
       }
     >
       {(quest) => (
@@ -71,10 +67,7 @@ function QuestName({ id, target }: { id: number; target: QuestTarget | undefined
               {quest.name}
             </QuestOpen>
           ) : (
-            <>
-              任务 #{id}
-              <small className="muted"> · 名称未收录</small>
-            </>
+            <>任务 #{id}</>
           )}
         </span>
       )}
@@ -134,7 +127,6 @@ function QuestLinks({ row }: { row: RuleRows["itemQuestLinks"] }) {
         <Section title="所属任务">
           <p data-owner-quest={row.ownerQuestRaw}>
             任务编号原值 {row.ownerQuestRaw}
-            <Unproven>读法待证</Unproven>
           </p>
         </Section>
       )}
@@ -142,7 +134,6 @@ function QuestLinks({ row }: { row: RuleRows["itemQuestLinks"] }) {
         <Section
           key={group.role}
           title={group.label}
-          note={group.role === "reward" ? "奖励各档各自独立，不相加。" : undefined}
         >
           <ul className="source-list" data-role={group.role}>
             <Limited
@@ -162,7 +153,7 @@ function QuestLinks({ row }: { row: RuleRows["itemQuestLinks"] }) {
         </Section>
       ))}
       {holds.length > 0 && (
-        <Section title={HOLD_LABEL} note="只要求持有，不等于任务会扣除，也不并入上面四组。">
+        <Section title={HOLD_LABEL}>
           <ul className="source-list" data-role="holdRequirement">
             <Limited
               rows={holds.map((link) => (
@@ -176,9 +167,7 @@ function QuestLinks({ row }: { row: RuleRows["itemQuestLinks"] }) {
         </Section>
       )}
       {groups.length === 0 && holds.length === 0 && (
-        <Empty title="无任务关系">
-          本件只有所属任务编号，没有已证的任务关系；这不表示游戏里没有。
-        </Empty>
+        <p className="muted">—</p>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { auctionYesText } from "../../src/item-show/auction-text";
 import { DATA_PREFIX, readFixture } from "../fixture-package";
 import type { Fixture } from "../fixture-package";
 import { mountFixture } from "./data-fixture";
@@ -56,13 +57,14 @@ const stat = (type: number, value: number) =>
     .template.replace(/%\+d/, (value >= 0 ? "+" : "") + value)
     .trim();
 
-test("规则资料未接入：名称、类型、原说明照常，面板其余部分写资料未接入", async ({ page }) => {
+test("规则资料未接入：名称、类型、原说明照常，面板其余部分写「—」", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const transport = await mount(page, fixture);
   await page.goto(`/?item=${umbrella.id}`);
   await expect(panel(page).locator(".game-name")).toHaveText(umbrella.name);
-  await expect(panel(page).getByText("展示面板资料未接入")).toBeVisible();
+  await expect(panel(page).locator("[data-rule-status=\"unconnected\"]")).toHaveText("—");
+  await expect(panel(page)).not.toContainText("资料未接入");
   await expect(panel(page).locator('[data-description-status="success"]')).toHaveText(
     umbrella.description.value,
   );
@@ -138,6 +140,10 @@ test("装备面板：名称色｜[类型 - 种类]｜品质｜红字要求｜属
   await expect(panel(page).locator('[data-description-status="success"]')).toHaveText(
     umbrella.description.value,
   );
+  // 说明开头的换行不画出来：四状态后只空一行（B18）。
+  expect(
+    await panel(page).locator(".show-description").evaluate((element) => element.textContent),
+  ).toBe(umbrella.description.value.trimStart());
   await expect(page.locator(".set-panel")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("心之力");
   expect(errors).toEqual([]);
@@ -200,7 +206,7 @@ test("名称颜色：资料有色用资料色，没有就跟品质色；任何�
   }
 });
 
-test("特效原文缺失单独说明，不写成空；名称色取自资料", async ({ page }) => {
+test("特效原文缺失写「—」，不写成空；名称色取自资料", async ({ page }) => {
   await mount(page, fixture, buildDisplayPackage(databaseSha256));
   await page.goto(`/?item=${medal.id}`);
   const row = displayRow("itemDisplayPanels", 9020200)!;
@@ -210,9 +216,7 @@ test("特效原文缺失单独说明，不写成空；名称色取自资料", as
   );
   const effectId = row.equipmentEffects[0].effectId;
   expect(displayRow("growthEffects", effectId)!.name).toBeNull();
-  await expect(page.locator(`[data-effect-id="${effectId}"]`)).toHaveText(
-    `效果 ${effectId}：原文缺失`,
-  );
+  await expect(page.locator(`[data-effect-id="${effectId}"]`)).toHaveText("—");
   await expect(page.locator(`[data-effect-id="${effectId}"] [data-rule-status="missing-text"]`)).toBeVisible();
 });
 
@@ -221,6 +225,7 @@ test("非装备栏：没有属性与特效行；品质每件都有（J#53），�
   await page.goto(`/?item=${potion.id}`);
   await expect(panel(page).locator(".game-name")).toHaveText(potion.name);
   await expect(page.locator(".show-stats, .show-effects, .show-form-switch")).toHaveCount(0);
+  await expect(page.locator(".item-show")).not.toContainText("强化形态切换");
   const row = displayRow("itemDisplayPanels", 1044408)!;
   await expect(page.locator(".show-quality")).toHaveText(
     displayRow("panelStrings", 1)!.quality.find((tier) => tier.quality === row.quality)!.text!,
@@ -273,6 +278,12 @@ test("套装并排：套名｜(2)～(5)套装｜紫字全套装属性；(4)套�
   );
   const title = setPanel.locator(".show-set-full-title");
   await expect(title).toHaveText("全套装属性");
+  // 原型顺序（B19）：套名、全套装属性、再是 (2)～(5) 件档位。
+  const [fullBox, tiersBox] = await Promise.all([
+    setPanel.locator(".show-set-full").boundingBox(),
+    setPanel.locator(".show-set-tiers").boundingBox(),
+  ]);
+  expect(fullBox!.y + fullBox!.height).toBeLessThanOrEqual(tiersBox!.y);
   // panelColors.set.header (154, 65, 176)
   await expect(title).toHaveCSS("color", "rgb(154, 65, 176)");
   // 51000644 的名称色 255,204,100 来自资料；套装面板与道具面板同宽。
@@ -342,12 +353,12 @@ test("180190104：品质：普通，拍卖分类：综合（只写大类，不�
   await expect(auction).toHaveCSS("color", "rgb(255, 130, 130)");
 });
 
-test("162300006：耐久度没有范围写「—」，属性强化最高等级照写，不画封印与已觉醒", async ({ page }) => {
+test("162300006：耐久度没有范围整行不画，属性强化最高等级照写，不画封印与已觉醒", async ({ page }) => {
   await mount(page, fixture, buildDisplayPackage(databaseSha256));
   await page.goto(`/?item=162300006`);
   await expect(panel(page).locator(".game-name")).toBeVisible();
   await expect(panel(page).locator(".show-quality")).toHaveText("品质：史诗");
-  expect(await lines(page, ".show-info")).toEqual(["强化耐久度：—", "属性强化最高等级：6"]);
+  expect(await lines(page, ".show-info")).toEqual(["属性强化最高等级：6"]);
   await expect(panel(page)).not.toContainText("可封印次数");
   await expect(panel(page)).not.toContainText("已觉醒");
 });
@@ -383,7 +394,7 @@ test("无记录、读取失败、未接入互相区分", async ({ page }) => {
   );
   await page.goto(`/?item=${axe.id}`);
   const note = panel(page).locator("[data-rule-status]").first();
-  await expect(note).toHaveText("展示面板无记录");
+  await expect(note).toHaveText("—");
   await expect(note).toHaveAttribute("data-rule-status", "absent");
   await expect(panel(page).locator('[data-description-status="success"]')).toBeVisible();
 });
@@ -421,4 +432,85 @@ test("窄屏：面板与套装面板上下排列，不横向溢出", async ({ pa
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
+});
+
+test("头部交易状态行：交易、存仓、拍卖三项取道具包，能写 ✓、不能写 ×，缺值写「—」", async ({ page }) => {
+  await mount(page, fixture);
+  const wording = {
+    trade: { yes: "可交易", no: "不可交易", unknown: "交易 —" },
+    storage: { yes: "可存仓", no: "不可存仓", unknown: "存仓 —" },
+    // 可拍卖：写「拍卖分类：大类 > 小类」（见下面按道具计算的期望值）
+    auction: { yes: "", no: "不能拍卖", unknown: "拍卖 —" },
+  } as const;
+  for (const item of [umbrella, potion]) {
+    await page.goto(`/?item=${item.id}`);
+    const chips = page.locator(".trade-status .trade-status-chip");
+    await expect(chips).toHaveCount(3);
+    const expected = (["trade", "storage", "auction"] as const).map((key) =>
+      key === "auction" && item.states.auction === "yes"
+        ? auctionYesText(item.auctionCategory)
+        : wording[key][item.states[key]],
+    );
+    expect((await chips.allTextContents()).map((text) => text.trim())).toEqual(expected);
+    // 状态行在名称下面、标签条上面
+    const [heading, status, tabs] = await Promise.all([
+      page.locator("#detail-title").boundingBox(),
+      page.locator(".trade-status").boundingBox(),
+      page.getByRole("tablist", { name: "道具详情标签" }).boundingBox(),
+    ]);
+    expect(heading!.y).toBeLessThan(status!.y);
+    expect(status!.y).toBeLessThan(tabs!.y);
+  }
+});
+
+test("没有属性的道具：不画属性行，也不写「属性无记录」；没有强化系列资料不画形态切换", async ({ page }) => {
+  await mount(page, fixture, buildDisplayPackage(databaseSha256, (rows) => {
+    rows.itemEconomyDetails = rows.itemEconomyDetails.filter((row) => row.id !== Number(umbrella.id));
+  }));
+  await page.goto(`/?item=${umbrella.id}`);
+  await expect(panel(page).locator(".game-name")).toHaveText(umbrella.name);
+  await expect(page.locator(".show-stats")).toHaveCount(0);
+  await expect(page.locator(".item-show")).not.toContainText(/属性无记录|无记录|资料未接入|强化形态切换/);
+});
+
+test("详情头部：名称 35／600，编号、名称、路径紧挨（原型 s3l7Yl）；手机 25", async ({ page }) => {
+  await mount(page, fixture);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/?item=${umbrella.id}`);
+  const title = page.locator("#detail-title");
+  await expect(title).toHaveText(umbrella.name);
+  const metrics = () =>
+    page.evaluate(() => {
+      const h2 = document.querySelector("#detail-title")!;
+      const path = document.querySelector(".detail-heading .category-path")!;
+      const style = getComputedStyle(h2);
+      return {
+        size: style.fontSize,
+        weight: style.fontWeight,
+        gap: path.getBoundingClientRect().top - h2.getBoundingClientRect().bottom,
+      };
+    });
+  const desktop = await metrics();
+  expect(desktop.size).toBe("35px");
+  expect(desktop.weight).toBe("600");
+  expect(desktop.gap).toBeLessThanOrEqual(5);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await metrics()).size).toBe("25px");
+});
+
+test("时装没有耐久度范围资料：展示面板不画「强化耐久度」行", async ({ page }) => {
+  await mount(
+    page,
+    fixture,
+    buildDisplayPackage(databaseSha256, (rows) => {
+      for (const row of rows.itemDisplayPanels) {
+        if (Number(row.id) === Number(umbrella.id))
+          row.durability = { row: "drawn", range: { status: "noRange", value: null } };
+      }
+    }),
+  );
+  await page.goto(`/?item=${umbrella.id}`);
+  await expect(panel(page).locator(".game-name")).toHaveText(umbrella.name);
+  await expect(page.locator('.show-info[data-info="durability"]')).toHaveCount(0);
+  await expect(page.locator(".item-show")).not.toContainText("强化耐久度");
 });

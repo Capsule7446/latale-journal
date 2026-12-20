@@ -130,6 +130,9 @@ export function filterCount(items: Item[], params: URLSearchParams): number {
 export function pageWindow(page: number, pages: number): (number | null)[] {
   if (pages <= 5) return Array.from({ length: pages }, (_, i) => i + 1);
   const shown = new Set([1, pages, page - 1, page, page + 1]);
+  // 原型：第 1 页写「1 2 3 … 末页」，当前页贴着两端时也留三个页码（A-N6）。
+  if (page <= 2) shown.add(3);
+  if (page >= pages - 1) shown.add(pages - 2);
   const list = [...shown]
     .filter((value) => value >= 1 && value <= pages)
     .sort((a, b) => a - b);
@@ -374,6 +377,9 @@ export function toggleCategory(
   }
   return next;
 }
+
+/** 道具图鉴每页条数：都是 6 列网格的整行数，默认 24。旧链接里的 10／20／40 一律按 24 处理。 */
+export const PAGE_SIZES = [24, 48, 96];
 
 export function pageState(
   params: URLSearchParams,

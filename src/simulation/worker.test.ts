@@ -235,3 +235,37 @@ test("real Worker: cancelling mid-run produces no result", async () => {
     await worker.terminate();
   }
 });
+
+test("controller: awakening progress carries the attempts of the rounds finished so far", async () => {
+  let clock = 0;
+  const messages: WorkerResponse[] = [];
+  await new Promise<void>((resolve) => {
+    const controller = createSimulationController(
+      (message) => {
+        messages.push(message);
+        if (message.type === "done-awakening") resolve();
+      },
+      () => (clock += 60),
+    );
+    controller.handle({
+      type: "run-awakening",
+      id: 1,
+      candidates: [
+        { id: 1, weight: 10, type: 1, attributeId: 1, range: { min: 1, max: 5 } },
+        { id: 2, weight: 10, type: 1, attributeId: 2, range: { min: 1, max: 5 } },
+      ],
+      thresholds: [100, 50],
+      target: [{ attribute: "1:1", value: 1 }],
+      rounds: 40,
+      seed: 7,
+    });
+  });
+  const partials = messages.flatMap((m) => (m.type === "progress" && m.partialAwakening ? [{ done: m.done, ...m.partialAwakening }] : []));
+  assert.ok(partials.length >= 1, "至少带一次已跑轮次的洗练次数");
+  for (const partial of partials) {
+    assert.equal(partial.attempts.length, partial.done);
+    assert.equal(partial.last, partial.attempts[partial.attempts.length - 1]);
+  }
+  const done = messages.at(-1)!;
+  assert.equal(done.type, "done-awakening");
+});

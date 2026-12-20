@@ -8,7 +8,7 @@ import { ItemRefView, itemRef, useTabEnv } from "./rule-data";
 /* ---------------------------------------------------------------------------------------------
  * 配方块（评审第十五、十六节；J#58）：强化、升阶、强化各级详情、获取方式「由升阶得到」共用。
  * 行依次是：成功率、主件、材料、角色等级、超越等级；配了失败结果的配方多一行「失败后／失败产物」。
- * 空项写「—」。材料行：24px 图标、蓝色名称链接、「× N」，行高 44。
+ * 空项写「—」。材料行：24px 图标、蓝色名称链接、「× N」，行高 32；配方块浅灰底、无边框。
  * ------------------------------------------------------------------------------------------- */
 
 export type ForgeRecipeRow = RuleRows["forgeRecipes"];
@@ -16,7 +16,16 @@ export type ForgeRecipeRow = RuleRows["forgeRecipes"];
 const EMPTY = <span className="recipe-empty">—</span>;
 
 /** 24px 图标 + 蓝色名称链接 +「× N」。没有道具时写「—」。 */
-export function MaterialRow({ item, count }: { item: ItemRef | null; count?: number | null }) {
+export function MaterialRow({
+  item,
+  count,
+  verb,
+}: {
+  item: ItemRef | null;
+  count?: number | null;
+  /** 图标和名称之间的固定动词，如获取方式里的「开启」。 */
+  verb?: string;
+}) {
   if (!item) return <li className="material-row">{EMPTY}</li>;
   return (
     <li className="material-row">
@@ -31,6 +40,7 @@ export function MaterialRow({ item, count }: { item: ItemRef | null; count?: num
       ) : (
         <span className="item-icon material-icon" aria-hidden="true" />
       )}
+      {verb && <span className="material-verb">{verb}</span>}
       <ItemRefView item={item} count={count} />
     </li>
   );
@@ -130,9 +140,9 @@ export function RecipeBlock({
       <dl className="recipe-grid">
         {staged && (
           <Cell label="目标道具" className="recipe-target">
-            <ul className="material-rows">
-              <MaterialRow item={target} />
-            </ul>
+            <span className="recipe-target-name">
+              {target?.state === "resolved" ? <ItemTitle id={target.id} /> : EMPTY}
+            </span>
             {(marks?.current || marks?.advance) && (
               <span className="recipe-marks">
                 {marks.current && <span className="recipe-mark recipe-mark-current">本件</span>}

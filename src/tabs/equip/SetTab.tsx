@@ -1,4 +1,3 @@
-import { Empty } from "../../components";
 import { formatStat, groupBy, piecesForPartialSlot } from "../shared/format";
 import {
   Gate,
@@ -58,13 +57,12 @@ function SetBody({ setId, currentId }: { setId: number; currentId: number }) {
   const rules = useRelated("equipmentSetRules", setId);
   return (
     <>
-      {/* 上面是套名和成员，下面是件数｜效果（评审第十二节）；缺效果规则时成员照常显示。 */}
+      {/* 套名 → 套装效果（件数｜效果）→ 套装成员（2026-12-11 用户裁定，原型 Wk578／cPMph）；缺效果规则时成员照常显示。 */}
       {rules.status === "ready" && (
         <h3 className="set-name" data-testid="set-name">
           {rules.value.name ?? `套装 #${rules.value.id}`}
         </h3>
       )}
-      <SetMembers setId={setId} currentId={currentId} />
       <Gate result={rules} what={`套装 ${setId} 的效果`}>
         {(set) => {
           const tiers = [...groupBy(set.partial, (entry) => entry.slot)].sort(
@@ -97,10 +95,7 @@ function SetBody({ setId, currentId }: { setId: number; currentId: number }) {
                     ))}
                     {set.full.length > 0 && (
                       <tr className="set-full" data-pieces="full">
-                        <th scope="row">
-                          全套装属性
-                          <small className="muted"> · {set.fullCount} 件</small>
-                        </th>
+                        <th scope="row">全套装属性 · {set.fullCount} 件</th>
                         <td>
                           <ul className="plain-list">
                             {set.full.map((entry) => (
@@ -119,11 +114,12 @@ function SetBody({ setId, currentId }: { setId: number; currentId: number }) {
           );
         }}
       </Gate>
+      <SetMembers setId={setId} currentId={currentId} />
     </>
   );
 }
 
-/** 套装：套名、成员（当前件高亮、点成员跳转），下面是件数｜效果，满套单独一行。 */
+/** 套装：套名、件数｜效果（满套单独一行）、成员（两列网格，当前件高亮、点成员跳转）。 */
 export function SetTab() {
   const id = useItemId();
   const economy = useRelated("itemEconomyDetails", id);
@@ -131,7 +127,9 @@ export function SetTab() {
     <Gate result={economy}>
       {(row) =>
         row.setId === null ? (
-          <Empty title="无记录">本件没有套装记录；这不表示游戏里没有。</Empty>
+          <p className="muted" data-rule-status="absent">
+            —
+          </p>
         ) : (
           <SetBody setId={row.setId} currentId={id} />
         )

@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
-import { Switch, ToggleButton } from "react-aria-components";
-import { Empty, Loading, Pager, Retry } from "../components";
-import { pageState } from "../catalog";
+import { useEffect, useMemo, useState } from "react";
+import { Button, Switch, ToggleButton } from "react-aria-components";
+import { Empty, Loading, Retry } from "../components";
+import { ItemPager } from "../ItemPager";
+import { LIST_SIZES, ListHead, ListSearch, ListStatus, useListPage } from "../ListChrome";
 import type { Update } from "../navigation";
 import { CategoryName } from "./CategoryName";
 import {
   DETAIL_KEYS,
   DetailModal,
+  DetailPage,
+  useNarrow,
   QuestDetails,
   QuestLink,
   positiveId,
@@ -40,7 +42,6 @@ export const QUESTS_KEYS = [
   ...DIRECTORY_KEYS,
 ] as const;
 const PAGER = "q";
-const SIZES = [10, 20, 40];
 
 function CategoryBar({
   categories,
@@ -70,70 +71,6 @@ function CategoryBar({
   );
 }
 
-function SearchBox({
-  query,
-  category,
-  placeholder,
-  update,
-}: {
-  query: string;
-  category: Category;
-  placeholder: string;
-  update: Update;
-}) {
-  const [draft, setDraft] = useState(query);
-  const [composing, setComposing] = useState(false);
-  const latestUpdate = useRef(update);
-  latestUpdate.current = update;
-  useEffect(() => setDraft(query), [query]);
-  useEffect(() => {
-    if (composing || draft === query) return;
-    const timer = setTimeout(
-      () => latestUpdate.current({ qq: draft, qpage: null }),
-      220,
-    );
-    return () => clearTimeout(timer);
-  }, [draft, composing, query]);
-  return (
-    <form
-      className="search-box"
-      role="search"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!composing) update({ qq: draft, qpage: null });
-      }}
-    >
-      <Search aria-hidden="true" />
-      <input
-        id="quest-search"
-        aria-label={`在「${category.label}」内搜索任务`}
-        placeholder={placeholder}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onCompositionStart={() => setComposing(true)}
-        onCompositionEnd={(event) => {
-          setComposing(false);
-          setDraft(event.currentTarget.value);
-        }}
-      />
-      {draft && (
-        <button
-          className="icon-button"
-          type="button"
-          aria-label="清空搜索"
-          onClick={() => {
-            setDraft("");
-            update({ qq: null, qpage: null });
-            document.getElementById("quest-search")?.focus();
-          }}
-        >
-          <X />
-        </button>
-      )}
-    </form>
-  );
-}
-
 export function QuestsPage({
   params,
   update,
@@ -159,6 +96,7 @@ export function QuestsPage({
   const category = categories && currentCategory(categories, params.get("qcat"));
   const questId = positiveId(params.get("quest"));
   const detailMode = questId !== null;
+  const narrow = useNarrow();
   const directory = !!category && isDirectory(category);
   const pointList = !!category && isPointList(category);
   // Quest categories (everything except the three point-mission ones) read the search index.
@@ -211,7 +149,9 @@ export function QuestsPage({
     () => (catalog && hits ? searchDirectory(catalog, hits) : null),
     [catalog, hits],
   );
-  const page = pageState(params, found?.length ?? 0, PAGER, SIZES);
+  const { listParams, page } = useListPage(params, found?.length ?? 0, PAGER);
+  // 章／种类芯片在头部区，由目录页面经这个插槽放进来。
+  const [chipSlot, setChipSlot] = useState<HTMLElement | null>(null);
   const showPurpose = params.get("qpurpose") !== "0";
   const manifest = base.status === "ready" ? base.value.manifest : undefined;
 
@@ -226,10 +166,14 @@ export function QuestsPage({
       qopen: null,
     });
 
-  const headingCount = query
-    ? `命中 ${(directoryView ? directoryView.rows : (found?.length ?? 0)).toLocaleString("zh-CN")}`
-    : `成员 ${category?.memberCount.toLocaleString("zh-CN")}`;
-  // 状态行只放范围标签和版本；测试子集、候选包仍标出来，不冒充全量。
+  // 状态行：「已接入 N 条」（任务索引＋点数任务）和版本；测试子集、候选包仍标出来，不冒充全量。
+  const collectionCount = (name: string) =>
+    manifest?.collections.find((entry) => entry.name === name)?.count;
+  const total =
+    collectionCount("questIndex") === undefined || collectionCount("pointMissions") === undefined
+      ? undefined
+      : collectionCount("questIndex")! + collectionCount("pointMissions")!;
+  const joined = total === undefined ? "—" : `已接入 ${total.toLocaleString("zh-CN")} 条`;
   const notice = !manifest
     ? base.status === "unconnected"
       ? "—"
@@ -237,10 +181,11 @@ export function QuestsPage({
         ? "任务资料加载失败"
         : "正在读取任务资料…"
     : manifest.scope === "producer-test-subset"
-      ? `测试子集 · 任务资料 ${manifest.gameVersion}`
+      ? `测试子集 · ${joined}`
       : manifest.kind === "workspace-candidate"
-        ? `候选包 · 任务资料 ${manifest.gameVersion}`
-        : `任务资料 ${manifest.gameVersion}`;
+        ? `候选包 · ${joined}`
+        : joined;
+  const countText = (rows: number) => `共 ${rows.toLocaleString("zh-CN")} 条`;
 
   let body;
   if (base.status === "unconnected") body = <Empty title="—" />;
@@ -253,7 +198,15 @@ export function QuestsPage({
     );
   else if (!category) body = <Empty title="此资料包没有任务大类" />;
   else if (pointList)
-    body = <PointMissionList category={category} query={query} />;
+    body = (
+      <PointMissionList
+        category={category}
+        query={query}
+        params={params}
+        update={update}
+        hasItem={hasItem}
+      />
+    );
   else if (index.status === "error")
     body = (
       <Empty title="任务资料加载失败" error action={<Retry onClick={index.retry} />}>
@@ -282,11 +235,26 @@ export function QuestsPage({
         search={directoryView}
         params={params}
         update={update}
+        chipSlot={chipSlot}
+        hasItem={hasItem}
       />
     );
   else
     body = (
       <>
+        <p className="items-count items-count-bar">
+          <span>{countText(found.length)}</span>
+          {paged && (
+            <Switch
+              className="quest-switch"
+              isSelected={showPurpose}
+              onChange={(value) => update({ qpurpose: value ? null : "0" })}
+            >
+              摘要
+              <span className="quest-switch-track" aria-hidden="true" />
+            </Switch>
+          )}
+        </p>
         <ol className="quest-results" aria-label={`${category.label}任务`}>
           {found.slice(page.start, page.start + page.size).map((row) => (
             <li
@@ -316,7 +284,7 @@ export function QuestsPage({
                     ) : null;
                   })}
                 </span>
-                <small className="quest-id">#{row.id}</small>
+                <small className="quest-id">{row.id}</small>
               </div>
               {showPurpose && row.purpose.state === "present" && (
                 <p className="quest-purpose">{row.purpose.value}</p>
@@ -325,60 +293,82 @@ export function QuestsPage({
           ))}
         </ol>
         {!found.length && <Empty title="没有匹配的任务" />}
-        <Pager
-          total={found.length}
-          params={params}
-          update={update}
-          prefix={PAGER}
-          sizes={SIZES}
-          label="任务"
-        />
+        {found.length > 0 && (
+          <ItemPager
+            total={found.length}
+            params={listParams}
+            update={update}
+            prefix={PAGER}
+            sizes={LIST_SIZES}
+            label="任务"
+          />
+        )}
       </>
+    );
+
+  const detailCategory =
+    categories?.find((row) => row.key === params.get("qcat")) ?? category ?? undefined;
+  const detail =
+    detailMode &&
+    (base.status === "ready" && categories ? (
+      <QuestDetails
+        id={questId!}
+        params={params}
+        update={update}
+        categories={categories}
+        hasItem={hasItem}
+      />
+    ) : (
+      body
+    ));
+
+  // Phone: the detail is a page of its own inside the shell, not a layer over the list (C14).
+  if (detailMode && narrow)
+    return (
+      <main
+        id="main-content"
+        className="site-content quests-page"
+        data-detail="page"
+        data-data-version={manifest?.dataVersion}
+      >
+        <DetailPage category={detailCategory} update={update} scrollKey={`${questId ?? ""}`}>
+          {detail}
+        </DetailPage>
+      </main>
     );
 
   return (
     <main
       id="main-content"
-      className="site-content quests-page"
+      className="site-content items-page quests-page"
       data-data-version={manifest?.dataVersion}
     >
-      <div className="data-notice">
-        <div className="data-feedback">
-          <p id="data-status" role="status">
-            {notice}
-          </p>
-        </div>
-        {base.status === "error" && (
-          <button className="button" onClick={base.retry}>
-            重试
-          </button>
-        )}
-      </div>
       {detailMode && (
         <DetailModal
-          category={
-            categories?.find((row) => row.key === params.get("qcat")) ?? category ?? undefined
-          }
+          category={detailCategory}
           update={update}
           scrollKey={`${questId ?? ""}`}
         >
-          {base.status === "ready" && categories ? (
-            <QuestDetails
-              id={questId!}
-              params={params}
-              update={update}
-              categories={categories}
-              hasItem={hasItem}
-            />
-          ) : (
-            body
-          )}
+          {detail}
         </DetailModal>
       )}
-      <section className="search-area" aria-label="任务搜索">
-        <div className="page-heading">
-          <h1>任务</h1>
-        </div>
+      <ListHead
+        title="任务"
+        label="任务搜索"
+        status={
+          <ListStatus
+            text={notice}
+            version={manifest?.gameVersion}
+            action={
+              base.status === "error" && (
+                <Button className="status-action" onPress={base.retry}>
+                  重试
+                </Button>
+              )
+            }
+          />
+        }
+      >
         {categories && category && (
           <>
             <CategoryBar
@@ -386,40 +376,24 @@ export function QuestsPage({
               selected={category}
               select={selectCategory}
             />
-            <div className="quest-toolbar">
-              <SearchBox
-                query={params.get("qq") || ""}
-                category={category}
-                placeholder={pointList ? "点数任务名" : "任务名／编号／任务链／奖励道具"}
-                update={update}
+            <div className="items-bar">
+              <ListSearch
+                id="quest-search"
+                label={`在「${category.label}」内搜索任务`}
+                placeholder={pointList ? "搜索点数任务名称" : "搜索任务名称或编号"}
+                value={params.get("qq") || ""}
+                onCommit={(next) => update({ qq: next || null, qpage: null })}
               />
-              {paged && (
-                <Switch
-                  className="quest-switch"
-                  isSelected={showPurpose}
-                  onChange={(value) => update({ qpurpose: value ? null : "0" })}
-                >
-                  <span className="quest-switch-track" aria-hidden="true" />
-                  摘要
-                </Switch>
-              )}
             </div>
+            <div className="quest-chip-slot" ref={setChipSlot} />
           </>
         )}
-      </section>
-      <section className="quests-panel" aria-label="任务列表">
-        {category && (
-          <div className="results-heading">
-            <h2>
-              <CategoryName category={category} />
-              <span>
-                {headingCount}
-              </span>
-            </h2>
-          </div>
-        )}
-        {body}
-      </section>
+      </ListHead>
+      <div className="items-workspace">
+        <section className="items-results" aria-label="任务列表">
+          {body}
+        </section>
+      </div>
     </main>
   );
 }

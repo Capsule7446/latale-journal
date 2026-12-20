@@ -10,8 +10,6 @@ import {
   Modal,
   ModalOverlay,
   SearchField,
-  Tab,
-  TabList,
   TabPanel,
   Tabs,
   ToggleButton,
@@ -21,6 +19,7 @@ import { ChevronLeft, ChevronRight, PackageOpen, Printer, Search, X } from "luci
 import type { Manifest } from "../../contracts/items-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
 import { GameIcon } from "../icons/GameIcon";
+import { SegmentedTab, SegmentedTabList } from "../SegmentedTabs";
 import type { Update } from "../navigation";
 import type { Supporter } from "./bond-model";
 import {
@@ -546,16 +545,12 @@ export function BondDetail({
             selectedKey={tab}
             onSelectionChange={(key) => update({ tab: key === "gifts" ? "gifts" : null, gq: null, gpage: null, gsize: null })}
           >
-            <TabList aria-label="支援者信息" className="bond-tablist no-print">
-              <Tab id="ability" className="bond-tab">
-                支援能力
-              </Tab>
-              {hasGifts && (
-                <Tab id="gifts" className="bond-tab">
-                  喜爱礼物
-                </Tab>
-              )}
-            </TabList>
+            <div className="bond-tabbar no-print">
+              <SegmentedTabList aria-label="支援者信息">
+                <SegmentedTab id="ability">支援能力</SegmentedTab>
+                {hasGifts && <SegmentedTab id="gifts">喜爱礼物</SegmentedTab>}
+              </SegmentedTabList>
+            </div>
             <TabPanel id="ability" className="bond-body">
               <AbilityPanel
                 supporter={supporter}

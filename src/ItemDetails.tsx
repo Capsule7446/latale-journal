@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { ComponentType } from "react";
-import { ChevronDown, ChevronRight, Link2, PackageOpen } from "lucide-react";
-import { shareUrl } from "./detail-layout";
+import { ChevronDown, PackageOpen } from "lucide-react";
+import { ModalClose, ModalHead, ModalStage } from "./modal-shell";
+import { SEGMENTED_TAB, SEGMENTED_TABLIST } from "./SegmentedTabs";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import { categoryPath } from "./item-data";
 import type { Item } from "./item-data";
@@ -9,6 +10,7 @@ import type { ItemView, Reference, Relation } from "./display-model";
 import { DetailBar } from "./ItemDetailCard";
 import type { Update } from "./navigation";
 import { ItemShow } from "./item-show/ItemShow";
+import { TradeStatus } from "./item-show/TradeStatus";
 import { PreviewLink } from "./ItemPreview";
 import {
   EVIDENCE_COLLECTIONS,
@@ -53,7 +55,7 @@ export type Props = {
 };
 const descriptions = (item: ItemView) => (
   <p className="original-text">
-    {item.description || <span className="muted">-（说明暂未收录）</span>}
+    {item.description || <span className="muted">—</span>}
   </p>
 );
 
@@ -90,12 +92,10 @@ export function ItemLink({
           }}
         >
           {reference.name}
-          <ChevronRight aria-hidden="true" />
         </PreviewLink>
       ) : (
         <span>
           {reference.name}
-          <small className="muted"> · 目标未收录</small>
         </span>
       )}
       {reference.quantity && <small>× {reference.quantity}</small>}
@@ -242,11 +242,6 @@ export function Relations({
                     <ChevronDown aria-hidden="true" />
                   </button>
                 </h3>
-                {route.incomplete && (
-                  <p className="route-incomplete muted">
-                    途径资料不全，此方案单独显示。
-                  </p>
-                )}
                 <div
                   className="route-schemes"
                   id={`${scope}-schemes`}
@@ -270,11 +265,7 @@ export function Relations({
           prefix={prefix}
         />
       ) : (
-        <Empty title={incoming ? "暂未收录此类来源" : "暂未收录此类用途"}>
-          {incoming
-            ? "没有收录来源，不代表无法获得。"
-            : "没有用途记录，不代表无法使用。"}
-        </Empty>
+        <p className="muted">—</p>
       )}
     </>
   );
@@ -354,7 +345,6 @@ export function Attributes({ props }: { props: Props }) {
           <h3>普通词条候选</h3>
           {item.affixes.some((affix) => affix.min !== undefined) ? (
             <>
-              <p className="muted">初始候选池 · 80% 是区间参考位置，非概率。</p>
               <table className="affix-table">
                 <thead>
                   <tr>
@@ -397,7 +387,6 @@ export function Attributes({ props }: { props: Props }) {
       {!!item.awakening?.length && (
         <section>
           <h3>武器觉醒词条</h3>
-          <p className="muted">候选阶段与强化版本独立；各阶段完整展开。</p>
           {item.awakening.map((stage) => (
             <section className="awakening-stage" key={stage.stage}>
               <h4>{stage.stage}</h4>
@@ -429,7 +418,6 @@ export function Effects({ item }: { item: ItemView }) {
           </p>
           <Stats rows={item.title.stats} />
           <p className="original-text">{item.title.effect}</p>
-          <p className="muted">称号独立页面尚未接入。</p>
         </section>
       )}
       {!!item.buffs?.length && (
@@ -485,7 +473,9 @@ export type DetailPanelProps = ItemDetailsProps & { tab: TabKey };
 /** Mount point: later tickets register their tab content here (#21 展示, #22, #23, #25). */
 export const tabPanels: Partial<Record<TabKey, ComponentType<DetailPanelProps>>> =
   {
-    display: ({ item, manifest }) => <ItemShow item={item} manifest={manifest} />,
+    display: ({ item, manifest, update }) => (
+      <ItemShow item={item} manifest={manifest} onOpenForm={(id) => update({ item: id })} />
+    ),
     ...sharedTabPanels,
     ...equipTabPanels,
     ...consumeTabPanels,
@@ -565,7 +555,7 @@ function DetailTabBar({
     else if (box.right > area.right) bar.scrollLeft += box.right - area.right + 12;
   }, [active, tabs.length]);
   return (
-    <div className="detail-tabs" role="tablist" aria-label="道具详情标签" ref={strip}>
+    <div className={SEGMENTED_TABLIST} role="tablist" aria-label="道具详情标签" ref={strip}>
       {tabs.map((tab) => {
         const disabled = tab.status === "unconnected";
         const index = enabled.indexOf(tab);
@@ -573,12 +563,12 @@ function DetailTabBar({
           <button
             key={tab.key}
             id={`detail-tab-${tab.key}`}
+            className={SEGMENTED_TAB}
             role="tab"
             type="button"
             aria-selected={tab.key === active}
             aria-controls="detail-panel"
             disabled={disabled}
-            title={disabled ? "资料未接入" : undefined}
             tabIndex={tab.key === active ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={(event) => {
@@ -594,7 +584,7 @@ function DetailTabBar({
               document.getElementById(`detail-tab-${enabled[next].key}`)?.focus();
             }}
           >
-            {disabled ? `${tab.label}（未接入）` : tab.label}
+            {tab.label}
           </button>
         );
       })}
@@ -606,7 +596,12 @@ function Panel(props: DetailPanelProps & { detail: ReturnType<typeof useDetailTa
   const { tab, detail } = props;
   const current = detail.resolved.find((entry) => entry.key === tab)!;
   if (current.status === "unconnected")
-    return <Empty title="资料未接入">此标签的资料来源尚未接入。</Empty>;
+    // 资料还没接入的标签：模板写「—」，不写说明句（#68 裁决 2）。
+    return (
+      <p className="muted" data-rule-status="unconnected">
+        —
+      </p>
+    );
   if (current.status === "loading") return <Loading />;
   if (current.status === "error")
     return (
@@ -618,35 +613,9 @@ function Panel(props: DetailPanelProps & { detail: ReturnType<typeof useDetailTa
   return Content ? (
     <Content {...props} />
   ) : (
-    <Empty title="标签内容待接入">此标签的内容由后续任务接入。</Empty>
-  );
-}
-
-/** 复制分享链接：只含道具、标签、目标阶和所选方案。 */
-function CopyLink({ params }: { params: URLSearchParams }) {
-  const [copied, setCopied] = useState<"done" | "failed" | null>(null);
-  const url = shareUrl(params, location.href);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(null), 2500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return (
-    <button
-      type="button"
-      className="button"
-      data-share-url={url}
-      onClick={() =>
-        navigator.clipboard
-          ?.writeText(url)
-          .then(() => setCopied("done"), () => setCopied("failed")) ?? setCopied("failed")
-      }
-    >
-      <Link2 aria-hidden="true" />
-      <span role="status">
-        {copied === "done" ? "已复制链接" : copied === "failed" ? "复制失败，请从地址栏复制" : "复制链接"}
-      </span>
-    </button>
+    <p className="muted" data-rule-status="unconnected">
+      —
+    </p>
   );
 }
 
@@ -656,45 +625,52 @@ export function ItemDetails(props: ItemDetailsProps) {
   const { active } = detail;
   return (
     <div className="detail-inner">
-      <DetailBar onClose={back}>
-        <CopyLink params={params} />
-      </DetailBar>
-      <header className="detail-heading">
-        <GameIcon
-          target={{ kind: "item", id: Number(item.id) }}
-          placeholder={<PackageOpen />}
-          unconnectedText="图标资料未接入"
-        />
-        <div>
-          <span className="eyebrow">道具 #{item.id}</span>
-          <h2 id="detail-title" tabIndex={-1}>
-            {item.name}
-          </h2>
-          <p
-            className="category-path"
-            data-category-status={item.category.status}
-          >
-            {categoryPath(item)}
-          </p>
+      <ModalHead>
+        <DetailBar onClose={back} />
+        <header className="detail-heading">
+          <GameIcon
+            target={{ kind: "item", id: Number(item.id) }}
+            placeholder={<PackageOpen />}
+            unconnectedText="图标资料未接入"
+          />
+          <div>
+            <span className="eyebrow">道具 #{item.id}</span>
+            <h2 id="detail-title" tabIndex={-1}>
+              {item.name}
+            </h2>
+            <p
+              className="category-path"
+              data-category-status={item.category.status}
+            >
+              {categoryPath(item)}
+            </p>
+          </div>
+          <ModalClose onClick={back} />
+        </header>
+        {/* 交易状态行的位置（#113 第 21 条填「× 不可交易」等标签）：头部下方、标签栏上方；空着不占高度。 */}
+        <div className="detail-status" data-slot="trade-status">
+          <TradeStatus item={item} />
         </div>
-      </header>
-      <DetailTabBar
-        tabs={detail.shown}
-        active={active}
-        onChange={(key) =>
-          update({ [TAB_PARAM]: key === "display" ? null : key, sub: null })
-        }
-      />
-      <div
-        className="detail-body"
-        id="detail-panel"
-        role="tabpanel"
-        aria-labelledby={`detail-tab-${active}`}
-        data-tab={active}
-        data-type-known={detail.known}
-      >
-        <Panel {...props} tab={active} detail={detail} />
-      </div>
+        <DetailTabBar
+          tabs={detail.shown}
+          active={active}
+          onChange={(key) =>
+            update({ [TAB_PARAM]: key === "display" ? null : key, sub: null })
+          }
+        />
+      </ModalHead>
+      <ModalStage>
+        <div
+          className="detail-body"
+          id="detail-panel"
+          role="tabpanel"
+          aria-labelledby={`detail-tab-${active}`}
+          data-tab={active}
+          data-type-known={detail.known}
+        >
+          <Panel {...props} tab={active} detail={detail} />
+        </div>
+      </ModalStage>
     </div>
   );
 }
