@@ -65,7 +65,7 @@ test("real basic fields load through static files, ids no longer match, and reti
   await expect(page.locator("#detail-title")).toHaveText(anchor.name);
   expect(
     await page.locator('[data-description-status="success"]').textContent(),
-  ).toBe(anchor.description.value);
+  ).toBe(anchor.description.value.trimStart()); // 开头的换行不画（B18）
   await expect(
     page.getByRole("tab", { name: "获取方式" }),
   ).toBeDisabled();

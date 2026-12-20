@@ -361,8 +361,8 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(card(page, `0.${transcend}`)).toContainText(/^超越 Lv\d+–\d+/);
     await expect(card(page, "0.0")).not.toContainText("超越");
     // 默认只展开第一段（C33）；其余分类仍展开前两段
-    await expect(card(page, "0.0")).toHaveAttribute("data-expanded", "true");
-    await expect(card(page, "0.1")).not.toHaveAttribute("data-expanded", "true");
+    await expect(card(page, "0.0")).toHaveAttribute("aria-expanded", "true");
+    await expect(card(page, "0.1")).toHaveAttribute("aria-expanded", "false");
     const first = kind.children[0].members[0];
     const row = stopEl(page, "0.0", first.questId);
     await expect(row).toContainText(`活跃值 ${first.activity!.activityValueRaw}`);
