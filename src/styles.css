@@ -2337,6 +2337,12 @@ legend {
   font-size: 12px;
   font-weight: 400;
 }
+/* B-R4-2：紫字「全套装属性」下一行紧挨着效果（原型 p1STYC→H5u9Ts、vhcOT→G54TaC 都是 15 px 一行、无间距）；
+   这个 ul 不在列表里，浏览器默认上下各 1em 外边距要清掉；标题也不吃 `.detail-body h4` 的下边距 5。 */
+.show-set-full > .show-set-full-title,
+.show-set-full > .show-lines {
+  margin: 0;
+}
 .show-below {
   max-width: 760px;
 }
@@ -4140,6 +4146,14 @@ section.quest-tier {
 /* 镶嵌：属性行（名称｜Lv.1～10 十根竖柱｜满级累计｜成功率｜试算 →），行本身不是链接（原型 O31jj）。 */
 .enchant-counts {
   margin-bottom: 0;
+}
+/* B-R4-5：「基础封印次数 2」14/400、行高 1.6、#525760，标签和数值之间一个空格宽（原型 nDoFi、UffYY：整段一个文字节点，宽 95）。 */
+.enchant-top .enchant-counts {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.enchant-top .enchant-counts > div {
+  gap: 4px;
 }
 /* 顶部一行：左基础封印次数，右「普通｜超级」分段（原型 O31jj：灰底胶囊，当前项 #191c21 白字）。 */
 .enchant-top {
@@ -6940,6 +6954,44 @@ section.quest-tier {
   flex: 0 1 340px;
   min-width: 0;
 }
+/* B-R4-3：开包行照原型 a3BmK（桌面）／YmSLl（手机）。
+   名称和「× N」同一行：桌面数量在 x=350 成列；手机名称占满、数量在行尾 x=298；放不下 340 时名称这一格收窄，数量不换行。
+   行高 44 含底线 1（上留 1，图标在 y=10 居中），文字行高 1.5；「开启」16/400、「× N」15/600，都是 #191c21（OecSb、wXNSx、HNbSh），
+   深色主题仍用 --foreground。「开启」与名称隔 6（开包来源 gap 6）；图标与「开启」桌面隔 10（开包来源 x=34）、手机隔 8（YmSLl gap 8）。
+   行与行隔 2（ul os9jG／uURO7 gap 2）。 */
+.source-group .source-row[data-source="openBoxContents"] {
+  flex-wrap: nowrap;
+  min-height: 44px;
+  padding: 1px 0 0;
+  line-height: 1.5;
+}
+.source-group .source-row[data-source="openBoxContents"] + .source-row[data-source="openBoxContents"] {
+  margin-top: 2px;
+}
+.source-group .source-row[data-source="openBoxContents"] .material-row {
+  gap: 6px;
+}
+.source-group .source-row[data-source="openBoxContents"] .material-icon {
+  margin-right: 4px;
+}
+.source-group .source-row[data-source="openBoxContents"] .material-verb {
+  font-size: 16px;
+  font-weight: 400;
+  color: #191c21;
+}
+.source-group .source-row[data-source="openBoxContents"] .quantity {
+  flex: none;
+  color: #191c21;
+}
+:root.dark .source-group .source-row[data-source="openBoxContents"] .material-verb,
+:root.dark .source-group .source-row[data-source="openBoxContents"] .quantity {
+  color: var(--foreground);
+}
+@media (max-width: 719px) {
+  .source-group .source-row[data-source="openBoxContents"] .material-icon {
+    margin-right: 2px;
+  }
+}
 .source-group .source-row:has(> .recipe-block) {
   border-bottom: 0;
 }
@@ -6999,6 +7051,28 @@ section.quest-tier {
   font-size: 12px;
   font-weight: 400;
 }
+/* B-R4-4：普通候选词条桌面表（原型 BQyZM）：表头 13/600（N6Bdn 等），数值 15（jNyt7、jGPLf）；
+   「85% 参考」「刷出」两列灰 #525760（cZrkS、zxSvq），范围与档内占比是正文色。
+   这些文字节点行高 1.65（数据行 15×1.65＋上下 8＋线 1＝41.75，同原型），不吃 .detail-body 的 1.9。
+   深色字照原型 #191c21（力量 r7Jcn、范围 jNyt7、占比 jGPLf；手机 rq71i、RVdl7），不是全站 --foreground 的 #1d1d1f；
+   深色主题仍用 --foreground。 */
+.affix-tiers {
+  font-size: 15px;
+  line-height: 1.65;
+  color: #191c21;
+}
+:root.dark .affix-tiers {
+  color: var(--foreground);
+}
+.affix-tiers thead th {
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.affix-tiers .affix-ref,
+.affix-tiers .affix-spawn {
+  color: var(--muted-foreground);
+}
 .affix-tiers .num,
 .awakening-pool .num {
   text-align: right;
@@ -7012,10 +7086,18 @@ section.quest-tier {
   font-weight: 600;
   vertical-align: middle;
 }
+/* 单元格内边距照原型 [8,10]（表头 JVTCD 的 bcki7 等、数据行 vvoHS 的 P0jpkz 等），最后一列「刷出」[8,16,8,10]（wmo1Y、WX3Bo）；
+   表头行 13×1.65＋上下 8＝37.94，同原型。手机卡片在下面另排。 */
 .affix-tiers td,
 .affix-tiers th.affix-name {
-  padding: 8px;
+  padding: 8px 10px;
   vertical-align: middle;
+}
+@media (min-width: 720px) {
+  .affix-tiers thead th:last-child,
+  .affix-tiers td:last-child {
+    padding-right: 16px;
+  }
 }
 .affix-tiers .affix-tier {
   color: var(--muted-foreground);
@@ -7061,28 +7143,42 @@ section.quest-tier {
   .affix-tiers thead {
     display: none;
   }
+  /* B-R4-4：卡片照原型 EYwH5 的 yGfVV：内边距 [12,14]、圆角 14、卡间 10（ol gap 10）；
+     「力量」15/600 行高 1.38 在 y=12（v7wUj4），下隔 4 是档位列表（Kyq7d）。
+     每档（IUSlE 等）上线 1、上留 6、下留 6，档间 2：档位行 24.75，隔 1 是「85% 参考 · 刷出」12 行高 1.55（IxnKR）。
+     第一张卡 12＋20.7＋4＋3×57.34＋2×2＋12≈224.72，同原型。 */
   .affix-tiers tbody {
-    margin-bottom: 12px;
-    padding: 12px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 14px;
     background: var(--muted);
   }
   .affix-tiers th.affix-name {
     grid-area: name;
-    padding: 0 0 8px;
+    margin-bottom: 6px;
+    padding: 0 0 4px;
     border: 0;
+    border-bottom: 1px solid var(--border);
     font-size: 15px;
+    line-height: 1.38;
   }
+  /* 档位列 39.2：范围在 x=47（rq71i），「85% 参考」行从 x=39.2 起（N1L8pT 左内边距 39.2）。 */
   .affix-tiers tbody tr {
     display: grid;
-    grid-template-columns: 40px max-content minmax(0, 1fr) auto;
+    grid-template-columns: 39.2px max-content minmax(0, 1fr) auto;
     grid-template-areas:
       "name name name name"
       "tier range range share"
       ". ref spawn spawn";
     column-gap: 8px;
-    padding: 8px 0;
+    padding: 6px 0 8px;
+  }
+  .affix-tiers tbody tr:first-child {
+    padding-top: 0;
+  }
+  .affix-tiers tbody tr:last-child {
+    padding-bottom: 6px;
   }
   .affix-tiers tbody tr + tr {
     border-top: 1px solid var(--border);
@@ -7106,6 +7202,7 @@ section.quest-tier {
   }
   .affix-tiers .affix-ref {
     grid-area: ref;
+    margin-left: -8px;
   }
   .affix-tiers .affix-spawn {
     grid-area: spawn;
@@ -7119,13 +7216,17 @@ section.quest-tier {
     color: var(--muted-foreground);
     font-size: 12px;
   }
-  /* 原型 EYwH5：「占比」13 在右上；范围下一行左对齐「85% 参考 3 · 刷出 ≈3.08%」12。 */
+  /* 原型 EYwH5：「占比」13 在右上；范围下一行左对齐「85% 参考 3 · 刷出 ≈3.08%」12。
+     B-R4-4：「占比 36.90%」是正文色（RVdl7 #191c21），下一行仍灰（IxnKR #525760）。 */
   .affix-tiers .affix-share {
     font-size: 13px;
+    color: inherit;
   }
   .affix-tiers .affix-ref,
   .affix-tiers .affix-spawn {
+    margin-top: 1px;
     text-align: left;
+    line-height: 1.55;
   }
   .affix-tiers td[data-label]::before {
     content: attr(data-label) " ";
