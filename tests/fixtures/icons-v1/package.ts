@@ -6,18 +6,25 @@ import { ICONS_CONTRACT } from "../../../src/icons/icons-contract-lock.ts";
 export const ICONS_PREFIX = "/data/icons-v1/";
 const sha256 = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-// Two SYNTHETIC lossless 32×32 WebP files (checkerboards made with sharp, exact alpha). They are not game
-// icons and carry no game data: they only prove the front end's read, verify and render chain. Real icons
-// are checked against the producer's package by hand (journal#36), never from this fixture.
+// SYNTHETIC lossless WebP files (checkerboards, exact alpha): red and blue are 32×32 (made with sharp), green
+// is 54×54 like a beauty atlas cell (made with Pillow, lossless, exact). They are not game icons and carry no
+// game data: they only prove the front end's read, verify and render chain. Real icons are checked against
+// the producer's package by hand (journal#36), never from this fixture.
 const WEBP = {
   red: Buffer.from("UklGRjQAAABXRUJQVlA4TCgAAAAvH8AHEDUgattGdMaf4BG4/uOhjfnvwI1HBVVQBVXz5ps337z55v0P", "base64"),
   blue: Buffer.from("UklGRjQAAABXRUJQVlA4TCgAAAAvH8AHEDUgattGtMf+CFz/8cAO2fx34I6HCqqgCqrmzTdvvnnzzfsf", "base64"),
+  green54: Buffer.from("UklGRjoAAABXRUJQVlA4TC4AAAAvNUANEIWatpEY/iyO6dep//QaxOGcfwVpGzCdgasCdyI4RXrYkfoersFr838c", "base64"),
 };
-// The reader checks bytes (length, SHA-256, container), not pixels, so any distinct 64-hex names do.
-const PIXEL = { red: sha256("fixture-red"), blue: sha256("fixture-blue") };
+type ImageName = keyof typeof WEBP;
+const NAMES = Object.keys(WEBP) as ImageName[];
+// The reader checks bytes (length, SHA-256, container and size), not pixels, so any distinct 64-hex names do.
+const PIXEL = { red: sha256("fixture-red"), blue: sha256("fixture-blue"), green54: sha256("fixture-green-54") };
 
-/** Names of the two image files every fixture serves (`files/<name>`). */
-export const ICON_FILES = { red: `${PIXEL.red}.webp`, blue: `${PIXEL.blue}.webp` };
+/**
+ * Names of the image files every fixture serves (`files/<name>`). A frame row that uses `green54` must say
+ * `width: 54, height: 54` (a beauty atlas frame); `red` and `blue` are 32×32.
+ */
+export const ICON_FILES = { red: `${PIXEL.red}.webp`, blue: `${PIXEL.blue}.webp`, green54: `${PIXEL.green54}.webp` };
 
 export type IconsFixtureOptions = {
   items: ItemIconsRow[];
@@ -28,7 +35,7 @@ export type IconsFixture = ReturnType<typeof buildIconsFixture>;
 
 /** A complete icons-v1 version (workspace-candidate, one shard per collection) under the pinned contract. */
 export function buildIconsFixture({ items, frames, scope = "producer-test-subset" }: IconsFixtureOptions) {
-  const images: ImagesRow[] = (["red", "blue"] as const)
+  const images: ImagesRow[] = NAMES
     .map((name) => ({ pixelSha256: PIXEL[name], bytes: WEBP[name].byteLength, sha256: sha256(WEBP[name]) }))
     .sort((a, b) => (a.pixelSha256 < b.pixelSha256 ? -1 : 1));
   const rows = { frames, images, itemIcons: items };
@@ -78,6 +85,6 @@ export function buildIconsFixture({ items, frames, scope = "producer-test-subset
     [`${ICONS_PREFIX}${base}manifest.json`, manifestBytes],
   ]);
   for (const [name, bytes] of shards) files.set(`${ICONS_PREFIX}${base}${name}/0.json`, bytes);
-  for (const name of ["red", "blue"] as const) files.set(`${ICONS_PREFIX}files/${PIXEL[name]}.webp`, WEBP[name]);
-  return { files, manifest, file: { red: `${PIXEL.red}.webp`, blue: `${PIXEL.blue}.webp` } };
+  for (const name of NAMES) files.set(`${ICONS_PREFIX}files/${PIXEL[name]}.webp`, WEBP[name]);
+  return { files, manifest, file: ICON_FILES };
 }

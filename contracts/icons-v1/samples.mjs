@@ -9,21 +9,22 @@ const sha = text => createHash('sha256').update(text).digest('hex');
 const clone = value => structuredClone(value);
 const zero = '0'.repeat(64);
 
-// ---- 合法整包：每种缺图原因各一例（帧层六种、道具层两种）-------------------------------------------------
-const pixelA = sha('样例·像素A'), pixelB = sha('样例·像素B');
+// ---- 合法整包：每种缺图原因各一例（帧层六种、道具层两种），32×32 与 54×54（美容图集）各有 ok 帧 ------------------
+const pixelA = sha('样例·像素A'), pixelB = sha('样例·像素B'), pixelC = sha('样例·像素C（54×54）');
 const image = (pixelSha256, bytes) => ({ pixelSha256, bytes, sha256: sha(`样例·文件${pixelSha256}`) });
-const ok = pixelSha256 => ({ state: 'ok', file: `${pixelSha256}.webp`, width: 32, height: 32 });
+const ok = (pixelSha256, size = 32) => ({ state: 'ok', file: `${pixelSha256}.webp`, width: size, height: size });
 const missing = reason => ({ state: 'missing', reason });
 const frame = (resourceId, index, value) => ({ resourceId, index, frame: value });
 const byKey = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
 export const validPackage = {
-  images: [image(pixelA, 118), image(pixelB, 142)].sort((a, b) => byKey(a.pixelSha256, b.pixelSha256)),
+  images: [image(pixelA, 118), image(pixelB, 142), image(pixelC, 196)].sort((a, b) => byKey(a.pixelSha256, b.pixelSha256)),
   frames: [
     frame(0, 0, missing('notConfigured')),
     frame(0, 1, missing('noResource')),
     frame(10001116, 6, ok(pixelB)),
     frame(10001117, 1, missing('noAtlas')),
+    frame(10002105, 59, ok(pixelC, 54)), // 美容图集 54×54、每行 9 格：beautyStyles 11303 的 icon 在第 59 格
     frame(22002102, 15, ok(pixelA)),
     frame(22002102, 16, ok(pixelA)), // 两个帧键解码后像素相同：共用同一个文件
     frame(22002102, 40, missing('badIndex')),
@@ -66,8 +67,10 @@ const itemRow = validPackage.itemIcons[1];
 const withFrame = patch => ({ ...clone(frameRow), frame: { ...clone(frameRow.frame), ...patch } });
 const withIcon = icon => ({ ...clone(itemRow), icon });
 export const invalidSamples = [
-  { collection: 'frames', why: '帧固定 32×32（宽）', row: withFrame({ width: 64 }) },
-  { collection: 'frames', why: '帧固定 32×32（高）', row: withFrame({ height: 16 }) },
+  { collection: 'frames', why: '帧只有 32×32 与 54×54（宽）', row: withFrame({ width: 64, height: 64 }) },
+  { collection: 'frames', why: '帧只有 32×32 与 54×54（高）', row: withFrame({ height: 16 }) },
+  { collection: 'frames', why: '帧是正方形：54×32 拒绝', row: withFrame({ width: 54 }) },
+  { collection: 'frames', why: '帧是正方形：32×54 拒绝', row: withFrame({ height: 54 }) },
   { collection: 'frames', why: '文件名必须是 64 位小写十六进制 + .webp', row: withFrame({ file: `${pixelB.toUpperCase()}.webp` }) },
   { collection: 'frames', why: '只收 WebP：.png 扩展名拒绝', row: withFrame({ file: `${pixelB}.png` }) },
   { collection: 'frames', why: '文件名不得带目录', row: withFrame({ file: `files/${pixelB}.webp` }) },
@@ -89,7 +92,8 @@ export const invalidSamples = [
   { collection: 'itemIcons', why: '不收按名称猜的图标字段', row: { ...clone(itemRow), iconName: '样例' } },
 ];
 
-// ---- 整包错误：对合法样本做一处破坏，assertPackage 必须拒绝 ----------------------------------------------------
+// ---- 整包错误：对合法样本做一处破坏，assertPackage 必须拒绝（error 为报错须含的字样）-------------------------------
+const at = (rows, resourceId, index) => rows.frames.findIndex(row => row.resourceId === resourceId && row.index === index);
 export const invalidPackages = [
   { why: 'ok 帧指向的图片不在 images', mutate: rows => { rows.images = rows.images.filter(row => row.pixelSha256 !== pixelB); } },
   { why: '孤儿图片：没有任何 ok 帧使用', mutate: rows => { rows.images.push(image('f'.repeat(64), 100)); } },
@@ -99,6 +103,14 @@ export const invalidPackages = [
   { why: '道具未按编号升序', mutate: rows => { rows.itemIcons.reverse(); } },
   { why: '图片未按像素哈希升序', mutate: rows => { rows.images.reverse(); } },
   { why: '缺少集合', mutate: rows => { delete rows.images; } },
+  { why: '同一图集的帧有两种尺寸（54×54 图集里混进 32×32 帧）', error: /two sizes/,
+    mutate: rows => { rows.frames.splice(at(rows, 10002105, 59) + 1, 0, frame(10002105, 60, ok(pixelB))); } },
+  { why: '54×54 帧格号超出 1..81', error: /outside 1[.][.]81/, mutate: rows => { rows.frames[at(rows, 10002105, 59)].index = 82; } },
+  { why: '54×54 帧格号不能是 0', error: /outside 1[.][.]81/, mutate: rows => { rows.frames[at(rows, 10002105, 59)].index = 0; rows.frames.sort((a, b) => a.resourceId - b.resourceId || a.index - b.index); } },
+  { why: '同一图片被两种尺寸的帧使用', error: /used at two sizes/, mutate: rows => {
+    rows.frames[at(rows, 10002105, 59)].frame = ok(pixelB, 54);
+    rows.images = rows.images.filter(row => row.pixelSha256 !== pixelC);
+  } },
 ];
 
 // ---- WebP 头部样本：只有 RIFF／VP8L 头与占位负载，不是可解码图像，只证明头部检查 -------------------------------
@@ -126,8 +138,10 @@ const vp8l = (width, height) => {
 const vp8x = (width, height, flags = 0x10) => chunk('VP8X', Uint8Array.of(flags, 0, 0, 0, (width - 1) & 255, ((width - 1) >> 8) & 255, 0, (height - 1) & 255, ((height - 1) >> 8) & 255, 0));
 export const webpSamples = {
   valid: [
-    { why: '简单无损 32×32（仅 VP8L）', bytes: riff(vp8l(32, 32)) },
-    { why: '扩展格式 VP8X + VP8L，画布与图像一致', bytes: riff(vp8x(32, 32), vp8l(32, 32)) },
+    { why: '简单无损 32×32（仅 VP8L）', size: 32, bytes: riff(vp8l(32, 32)) },
+    { why: '扩展格式 VP8X + VP8L，画布与图像一致', size: 32, bytes: riff(vp8x(32, 32), vp8l(32, 32)) },
+    { why: '美容图集 54×54 无损（仅 VP8L）', size: 54, bytes: riff(vp8l(54, 54)) },
+    { why: '美容图集 54×54，VP8X + VP8L', size: 54, bytes: riff(vp8x(54, 54), vp8l(54, 54)) },
   ],
   invalid: [
     { why: '有损 VP8 拒绝', bytes: riff(chunk('VP8 ', Uint8Array.of(1, 2, 3, 4, 5, 6))) },
@@ -140,4 +154,5 @@ export const webpSamples = {
     { why: 'VP8L 签名错误', bytes: (() => { const b = riff(vp8l(32, 32)); b[20] = 0; return b; })() },
   ],
   wrongSize: { why: '无损但是 16×16', bytes: riff(vp8l(16, 16)) },
+  nonSquare: { why: '无损但宽高不同（54×32）', bytes: riff(vp8l(54, 32)) },
 };
