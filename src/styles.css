@@ -1441,7 +1441,7 @@ legend {
 }
 .quest-result-head .quest-link {
   color: var(--foreground);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 .quest-tags {
@@ -1621,6 +1621,7 @@ legend {
   .quest-result-head .quest-id {
     flex-basis: 100%;
     margin-left: 0;
+    font-size: 12px;
   }
   .quest-card-trigger,
   .quest-hits-heading {
@@ -1639,6 +1640,10 @@ legend {
     grid-column: 1 / -1;
   }
   .quest-stop-item[data-activity] .quest-activity-value {
+    font-size: 12px;
+  }
+  /* 标签 12（原型 y8G6fr）：<small> 默认再缩一级会变成 10 */
+  .quest-stop-item[data-activity] .quest-activity-value small {
     font-size: 12px;
   }
   .quest-stop-item[data-activity] .quest-activity-value b {
@@ -3437,6 +3442,35 @@ legend {
 .quest-row:has(.quest-item) .quest-item {
   min-height: 32px;
 }
+/* 任务详情的行（原型 nwLHK／iMuK6）：值 15／1.5、标签 14／1.6；道具行图标 24、行高 24，
+   行距桌面 38（24＋14）、手机 36（24＋12）；同一格里的道具相隔 8，行距 32。 */
+.quest-detail .quest-rows {
+  gap: 14px;
+}
+.quest-detail .quest-row {
+  line-height: 1.5;
+}
+.quest-detail .quest-row > dt {
+  line-height: 1.6;
+}
+.quest-detail .quest-row:has(.quest-item) > dt {
+  line-height: 24px;
+}
+.quest-detail .quest-row:has(.quest-item) .quest-item {
+  min-height: 24px;
+}
+.quest-detail .quest-row:has(.quest-item) .quest-pieces {
+  gap: 8px;
+}
+.quest-detail .item-icon.quest-item-icon,
+.quest-detail .item-icon.quest-item-icon img.pixel-icon {
+  width: 24px;
+  height: 24px;
+}
+.quest-detail .item-icon.quest-item-icon > svg {
+  width: 16px;
+  height: 16px;
+}
 .quest-row > dd {
   display: grid;
   gap: 2px;
@@ -3523,7 +3557,7 @@ section.quest-tier {
 }
 .quest-successors a .game-name,
 .quest-row a .game-name,
-.quest-chain-node a .game-name {
+.quest-chain-node .game-name {
   font-weight: 600;
 }
 .quest-chain-section {
@@ -3574,9 +3608,10 @@ section.quest-tier {
 .quest-chain-arrow {
   fill: var(--muted-foreground);
 }
+/* 层与层之间 36（原型 odfPK／u873xB 的连线高度） */
 .quest-chain-layers {
   display: grid;
-  gap: 28px;
+  gap: 36px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -3626,9 +3661,9 @@ section.quest-tier {
   background: var(--foreground);
   color: var(--background);
 }
+/* 当前节点：名称 15／600 白，编号 70% 白（原型 #ffffffb3） */
 .quest-chain-node.is-current > small {
-  color: inherit;
-  opacity: 0.75;
+  color: color-mix(in srgb, var(--background) 70%, transparent);
 }
 @media (max-width: 767px) {
   .quest-detail-header {
@@ -3646,6 +3681,9 @@ section.quest-tier {
   /* 标签放左列、值放右列，同一行（C15） */
   .quest-row {
     grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .quest-detail .quest-rows {
     gap: 12px;
   }
   .quest-neighbors ul {
