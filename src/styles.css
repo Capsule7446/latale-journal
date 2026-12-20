@@ -2337,6 +2337,12 @@ legend {
   font-size: 12px;
   font-weight: 400;
 }
+/* B-R4-2：紫字「全套装属性」下一行紧挨着效果（原型 p1STYC→H5u9Ts、vhcOT→G54TaC 都是 15 px 一行、无间距）；
+   这个 ul 不在列表里，浏览器默认上下各 1em 外边距要清掉；标题也不吃 `.detail-body h4` 的下边距 5。 */
+.show-set-full > .show-set-full-title,
+.show-set-full > .show-lines {
+  margin: 0;
+}
 .show-below {
   max-width: 760px;
 }
@@ -4140,6 +4146,14 @@ section.quest-tier {
 /* 镶嵌：属性行（名称｜Lv.1～10 十根竖柱｜满级累计｜成功率｜试算 →），行本身不是链接（原型 O31jj）。 */
 .enchant-counts {
   margin-bottom: 0;
+}
+/* B-R4-5：「基础封印次数 2」14/400、行高 1.6、#525760，标签和数值之间一个空格宽（原型 nDoFi、UffYY：整段一个文字节点，宽 95）。 */
+.enchant-top .enchant-counts {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.enchant-top .enchant-counts > div {
+  gap: 4px;
 }
 /* 顶部一行：左基础封印次数，右「普通｜超级」分段（原型 O31jj：灰底胶囊，当前项 #191c21 白字）。 */
 .enchant-top {
@@ -6932,6 +6946,14 @@ section.quest-tier {
   flex: 0 1 340px;
   min-width: 0;
 }
+/* B-R4-3：开包行名称和「× N」同一行（原型 a3BmK：桌面数量在 x=350 成列；手机 YmSLl：名称占满、数量在行尾 x=298）。
+   放不下 340 时名称这一格收窄，数量不换行。 */
+.source-group .source-row[data-source="openBoxContents"] {
+  flex-wrap: nowrap;
+}
+.source-group .source-row[data-source="openBoxContents"] .quantity {
+  flex: none;
+}
 .source-group .source-row:has(> .recipe-block) {
   border-bottom: 0;
 }
@@ -6990,6 +7012,21 @@ section.quest-tier {
   border-bottom: 1px solid var(--border);
   font-size: 12px;
   font-weight: 400;
+}
+/* B-R4-4：普通候选词条桌面表（原型 BQyZM）：表头 13/600（N6Bdn 等），数值 15（jNyt7、jGPLf）；
+   「85% 参考」「刷出」两列灰 #525760（cZrkS、zxSvq），范围与档内占比是正文色。
+   这些文字节点行高 1.65（数据行 15×1.65＋上下 8＋线 1＝41.75，同原型），不吃 .detail-body 的 1.9。 */
+.affix-tiers {
+  font-size: 15px;
+  line-height: 1.65;
+}
+.affix-tiers thead th {
+  font-size: 13px;
+  font-weight: 600;
+}
+.affix-tiers .affix-ref,
+.affix-tiers .affix-spawn {
+  color: var(--muted-foreground);
 }
 .affix-tiers .num,
 .awakening-pool .num {
@@ -7111,9 +7148,11 @@ section.quest-tier {
     color: var(--muted-foreground);
     font-size: 12px;
   }
-  /* 原型 EYwH5：「占比」13 在右上；范围下一行左对齐「85% 参考 3 · 刷出 ≈3.08%」12。 */
+  /* 原型 EYwH5：「占比」13 在右上；范围下一行左对齐「85% 参考 3 · 刷出 ≈3.08%」12。
+     B-R4-4：「占比 36.90%」是正文色（RVdl7 #191c21），下一行仍灰（IxnKR #525760）。 */
   .affix-tiers .affix-share {
     font-size: 13px;
+    color: var(--foreground);
   }
   .affix-tiers .affix-ref,
   .affix-tiers .affix-spawn {

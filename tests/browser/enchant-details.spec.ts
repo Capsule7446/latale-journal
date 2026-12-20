@@ -27,6 +27,13 @@ test.describe("镶嵌（结构测试行）", () => {
     const transport = await mountForge(page, rules);
     await open(page);
     await expect(page.getByTestId("base-seal-count")).toHaveText("2");
+    // B-R4-5：「基础封印次数 2」14/400、行高 1.6、灰 #525760（原型 nDoFi／UffYY）
+    for (const part of [page.locator(".enchant-counts dt"), page.getByTestId("base-seal-count")]) {
+      await expect(part).toHaveCSS("font-size", "14px");
+      await expect(part).toHaveCSS("font-weight", "400");
+      await expect(part).toHaveCSS("line-height", "22.4px");
+      await expect(part).toHaveCSS("color", "rgb(82, 87, 96)");
+    }
     // 没有「可镶嵌次数」，也没有按类型折叠的规则表
     await expect(panel(page)).not.toContainText("可镶嵌次数");
     await expect(page.getByTestId("enchantable-count")).toHaveCount(0);
@@ -300,6 +307,8 @@ test.describe("镶嵌（结构测试行）", () => {
       await mountForge(page, withSuper(databaseSha256));
       await page.setViewportSize({ width: 390, height: 844 });
       await open(page);
+      // B-R4-5：手机同样 14（原型 UffYY）
+      await expect(page.locator(".enchant-counts dt")).toHaveCSS("font-size", "14px");
       await page.getByTestId("enchant-kind").getByRole("radio", { name: "超级" }).click();
       await expect(page.getByTestId("enchant-super")).toBeVisible();
       const overflow = await page.evaluate(

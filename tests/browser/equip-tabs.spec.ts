@@ -133,6 +133,18 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(first.nth(1).locator(".affix-ref")).toHaveText("—");
     await expect(first.nth(1).locator(".affix-share")).toHaveText("33.21%");
     await expect(first.nth(1).locator(".affix-spawn")).toHaveText("—");
+    // B-R4-4 桌面（原型 BQyZM）：表头 13/600 灰；数值 15；85% 参考、刷出灰（cZrkS、zxSvq），范围、占比正文色
+    const head = page.getByRole("columnheader", { name: "85% 参考", exact: true });
+    await expect(head).toHaveCSS("font-size", "13px");
+    await expect(head).toHaveCSS("font-weight", "600");
+    await expect(head).toHaveCSS("color", "rgb(82, 87, 96)");
+    for (const cell of ["affix-range", "affix-ref", "affix-share", "affix-spawn"])
+      await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("font-size", "15px");
+    await expect(first.nth(0).locator(".affix-name")).toHaveCSS("font-size", "15px");
+    for (const cell of ["affix-ref", "affix-spawn"])
+      await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("color", "rgb(82, 87, 96)");
+    for (const cell of ["affix-range", "affix-share"])
+      await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("color", "rgb(29, 29, 31)");
     // 档读不到：档写「—」，范围用词条自己的（％ 写成 %）
     const second = page.locator('.affix-lines tbody[data-slot="2"] tr');
     await expect(second.locator(".affix-tier")).toHaveText("—");
@@ -153,6 +165,21 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(cells.nth(3)).toHaveAttribute("data-reference85", "1745");
     // 界面是模板：不写「不是几率」之类的说明句
     await expect(panel(page)).not.toContainText("不是几率");
+  });
+
+  test("普通候选词条手机卡片：「占比 36.90%」13 正文色，下一行「85% 参考 · 刷出」12 灰（B-R4-4，原型 RVdl7／IxnKR）", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mount(page, rules);
+    await open(page, BATTLE, "candidates");
+    const tier = page.locator('.affix-lines tbody[data-slot="1"] tr').first();
+    const share = tier.locator(".affix-share");
+    await expect(share).toHaveText("36.90%"); // 「占比 」是 ::before
+    await expect(share).toHaveCSS("font-size", "13px");
+    await expect(share).toHaveCSS("color", "rgb(29, 29, 31)");
+    for (const cell of ["affix-ref", "affix-spawn"]) {
+      await expect(tier.locator(`.${cell}`)).toHaveCSS("font-size", "12px");
+      await expect(tier.locator(`.${cell}`)).toHaveCSS("color", "rgb(82, 87, 96)");
+    }
   });
 
   test("使用效果：时间读法、授予技能、效果概率写百分比、说明持续冲突并列、取消槽不列", async ({ page }) => {
@@ -297,6 +324,35 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator('[data-how="openBox"]')).toBeVisible();
     for (const word of ["待证", "读法", "只列得到", "不表示"]) await expect(panel(page)).not.toContainText(word);
+  });
+
+  test("开包行带数量：名称与「× N」同一行；桌面数量在 350 成列，手机在行尾（B-R4-3，原型 a3BmK／YmSLl）", async ({ page }) => {
+    const counted = buildEquipPackage(databaseSha256, {
+      itemSources: [
+        {
+          id: BATTLE,
+          entries: [
+            { slot: 1, how: "openBox", source: "openBoxContents", sourceId: 40101901, count: 90, evidence: "verified" },
+          ],
+        },
+      ],
+    });
+    await mount(page, counted);
+    for (const size of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await open(page, BATTLE, "sources");
+      const row = page.locator('[data-how="openBox"] .source-row').first();
+      await expect(row.locator(".quantity")).toHaveText("× 90");
+      const [rowBox, nameBox, countBox] = await Promise.all([
+        row.boundingBox(),
+        row.locator("a[data-item-ref]").boundingBox(),
+        row.locator(".quantity").boundingBox(),
+      ]);
+      // 同一行：数量与名称垂直中线对齐，不另起一行
+      expect(Math.abs(countBox!.y + countBox!.height / 2 - (nameBox!.y + nameBox!.height / 2))).toBeLessThan(2);
+      if (size.width > 760) expect(Math.abs(countBox!.x - rowBox!.x - 350)).toBeLessThan(1);
+      else expect(Math.abs(countBox!.x + countBox!.width - (rowBox!.x + rowBox!.width))).toBeLessThan(1);
+    }
   });
 
   test("材料：用材料行写「主件 → 成品」，数量跟在后面；主件不算材料；没有说明句和证据标签", async ({ page }) => {
