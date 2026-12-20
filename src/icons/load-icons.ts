@@ -125,11 +125,17 @@ async function fetchBytes(
   return bytes;
 }
 
+/** A frame's real size from its row: 32×32, or 54×54 for beauty atlases. */
+export type FrameSize = { width: number; height: number };
+
 export type IconsReader = {
   manifest: Manifest;
   page<K extends IconsName>(name: K, ordinal: number): Promise<CollectionRows[K][]>;
-  /** The verified bytes of `files/<pixelSha256>.webp` (length, SHA-256 and 32×32 lossless WebP header). */
-  image(row: ImagesRow): Promise<Uint8Array<ArrayBuffer>>;
+  /**
+   * The verified bytes of `files/<pixelSha256>.webp`: length, SHA-256 and a lossless WebP header of a
+   * contract size (32×32 or 54×54); with `size` (the frame row's width/height) the header must match it.
+   */
+  image(row: ImagesRow, size?: FrameSize): Promise<Uint8Array<ArrayBuffer>>;
 };
 
 /**
@@ -214,7 +220,7 @@ export async function openIconsRelease({
       return fail("document", "图标资料分片不符合 icons-v1 格式，未使用该分片。");
     }
   };
-  const image = async (row: ImagesRow) => {
+  const image = async (row: ImagesRow, size?: FrameSize) => {
     const bytes = await fetchBytes(
       fetcher,
       new URL(`files/${imageName(row.pixelSha256)}`, base),
@@ -223,9 +229,9 @@ export async function openIconsRelease({
       "force-cache",
     );
     try {
-      assertImageFile(bytes, row);
+      assertImageFile(bytes, row, size);
     } catch {
-      return fail("integrity", "图标图片不是契约规定的 32×32 无损 WebP，未使用该图标。");
+      return fail("integrity", "图标图片不是契约规定尺寸的无损 WebP，未使用该图标。");
     }
     if ((await hash(bytes)) !== row.sha256) return fail("integrity", "图标图片内容校验失败，未使用该图标。");
     return bytes;
@@ -235,7 +241,7 @@ export async function openIconsRelease({
 
 /** What the package says about one icon: a verified image, or a missing reason from the fixed vocabulary. */
 export type IconLookup =
-  | { state: "ok"; file: string; bytes: Uint8Array<ArrayBuffer> }
+  | { state: "ok"; file: string; bytes: Uint8Array<ArrayBuffer>; width: number; height: number }
   | { state: "missing"; reason: ItemMissingReason | FrameMissingReason }
   /** A test subset that does not cover the key: shown as 图标资料未接入, not as a missing reason. */
   | { state: "uncovered" };
@@ -251,6 +257,7 @@ export type ItemMissingReason = Extract<ItemValue, { state: "missing" }>["reason
 export function createIconsSource(options: IconsSourceOptions) {
   let opened: Promise<IconsReader> | undefined;
   const pages = new Map<string, Promise<unknown[]>>();
+  // Keyed by file and size: an image is verified against the size of the frame that asked for it.
   const images = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
   const reader = () =>
     (opened ??= openIconsRelease(options).catch((error) => {
@@ -290,19 +297,20 @@ export function createIconsSource(options: IconsSourceOptions) {
       : name === "images"
         ? (row as ImagesRow).pixelSha256
         : (row as ItemIconsRow).id;
-  const image = async (file: string): Promise<Uint8Array<ArrayBuffer>> => {
-    let bytes = images.get(file);
+  const image = async (file: string, size?: FrameSize): Promise<Uint8Array<ArrayBuffer>> => {
+    const key = size ? `${file}@${size.width}x${size.height}` : file;
+    let bytes = images.get(key);
     if (!bytes) {
       bytes = (async () => {
         const name = file.replace(/\.webp$/, "");
         const row = (await find("images", name)) as ImagesRow | undefined;
         if (!row) return fail("incomplete", "图标包缺少图片登记，未使用该图标。");
-        return (await reader()).image(row);
+        return (await reader()).image(row, size);
       })().catch((error) => {
-        images.delete(file);
+        images.delete(key);
         throw error;
       });
-      images.set(file, bytes);
+      images.set(key, bytes);
     }
     return bytes;
   };
@@ -315,7 +323,8 @@ export function createIconsSource(options: IconsSourceOptions) {
       return fail("incomplete", "图标包缺少该图标的帧记录，图标资料不完整。");
     }
     if (row.frame.state === "missing") return { state: "missing", reason: row.frame.reason };
-    return { state: "ok", file: row.frame.file, bytes: await image(row.frame.file) };
+    const { file, width, height } = row.frame;
+    return { state: "ok", file, width, height, bytes: await image(file, { width, height }) };
   };
   /** An item's icon: its itemIcons row, then the frame key it points to. */
   const item = async (id: number): Promise<IconLookup> => {
