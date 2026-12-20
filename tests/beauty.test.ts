@@ -134,22 +134,85 @@ test("发型「普通」（journal#173）：男女各 10 款，与脸型「普�
   );
 });
 
-test("默认顺序：品质 → 性别 → 游戏列表顺序（没有的排后）→ 款式编号", () => {
-  const rows = filterStyles(styles, query());
-  for (let at = 1; at < rows.length; at++) {
-    const [a, b] = [rows[at - 1]!, rows[at]!];
-    assert.ok(
-      a.category < b.category ||
-        (a.category === b.category &&
-          (a.gender < b.gender || (a.gender === b.gender && a.id < b.id))),
+test("默认顺序：品质 → 性别 → 游戏美容店顺序 listOrder（没有的排后）→ 款式编号", () => {
+  // wiki-data#90：每款都有 listOrder，是收录款式在同一页（性别、子类、品质）里的名次，16 页各自正好 1..n。
+  assert.ok(styles.every((style) => Number.isInteger(style.listOrder) && style.listOrder! > 0));
+  const pages = new Map<string, number[]>();
+  for (const style of styles) {
+    const page = `${style.gender}/${style.position}/${style.category}`;
+    pages.set(page, [...(pages.get(page) ?? []), style.listOrder!]);
+  }
+  assert.equal(pages.size, 16);
+  for (const [page, orders] of pages)
+    assert.deepEqual(
+      orders.sort((a, b) => a - b),
+      orders.map((_, at) => at + 1),
+      `页 ${page} 不是 1..${orders.length}`,
+    );
+  // 特殊发型两页：不收录的 _PositionIndex 2、3（11202／11201、12202／12201）不占名次，其后各款前移 2 位。
+  for (const [gender, head, second, last] of [
+    ["1", 11203, 59701, 59751],
+    ["2", 12203, 59702, 59752],
+  ] as const) {
+    const special = filterStyles(styles, query({ levels: ["2"], gender }));
+    assert.equal(special.length, 30);
+    assert.deepEqual(
+      [special[0]!.id, special[1]!.id, special.at(-1)!.id, special.at(-1)!.listOrder],
+      [head, second, last, 30],
     );
   }
+  for (const part of ["hair", "face", "skin"] as const) {
+    const rows = filterStyles(styles, query({ part }));
+    for (let at = 1; at < rows.length; at++) {
+      const [a, b] = [rows[at - 1]!, rows[at]!];
+      assert.ok(
+        a.category < b.category ||
+          (a.category === b.category &&
+            (a.gender < b.gender || (a.gender === b.gender && a.listOrder! < b.listOrder!))),
+        `${part}: ${a.id} 应在 ${b.id} 前`,
+      );
+    }
+  }
+  // 「全部」性别：同一品质先男后女，各自从 listOrder 1 起。
+  const expert = filterStyles(styles, query({ levels: ["1"] }));
+  const firstFemale = expert.findIndex((style) => style.gender === 2);
+  assert.deepEqual([expert[0]!.gender, expert[0]!.listOrder], [1, 1]);
+  assert.deepEqual([expert[firstFemale]!.id, expert[firstFemale]!.listOrder], [45011, 1]);
+  assert.ok(expert.slice(firstFemale).every((style) => style.gender === 2));
+  // 没有 listOrder 的排在本组最后，再按编号。
   const ordered = structuredClone(styles);
-  const [x, y] = ordered.filter((style) => style.position === 3 && style.category === 1 && style.gender === 1);
-  x!.listOrder = 9;
-  y!.listOrder = 1;
-  const list = filterStyles(ordered, query({ levels: ["1"], gender: "1" }));
-  assert.ok(list.findIndex((s) => s.id === y!.id) < list.findIndex((s) => s.id === x!.id), "有游戏顺序的按它排");
+  const female = ordered.filter((style) => style.position === 3 && style.category === 1 && style.gender === 2);
+  const [x, y] = female.sort((a, b) => a.listOrder! - b.listOrder!);
+  x!.listOrder = null;
+  y!.listOrder = null;
+  const list = filterStyles(ordered, query({ levels: ["1"], gender: "2" }));
+  assert.deepEqual(
+    list.slice(-2).map((style) => style.id),
+    [x!.id, y!.id].sort((a, b) => a - b),
+  );
+  assert.equal(list[0]!.listOrder, 3);
+});
+
+test("发型「专家」女款按游戏美容店顺序：与 2026-12-21 游戏截图的前 42 格逐格一致（wiki-data#90）", () => {
+  // 截图逐格配对得到的款式编号（截图只放本机，不进仓库）；正是 _PositionIndex 1～42。
+  const game = [
+    45011, 45010, 45009, 45008, 45006, 45007, 45004, 45005, 45002, 45003, 45000, 45001, 12576, 12551,
+    12547, 12545, 12546, 12542, 12534, 12504, 12505, 12506, 12507, 12498, 12482, 12483, 12477, 12478,
+    12471, 12472, 12468, 12469, 12470, 12465, 12466, 12467, 12459, 12456, 12457, 12451, 12449, 12446,
+  ];
+  const list = filterStyles(styles, query({ levels: ["1"], gender: "2" }));
+  assert.equal(list.length, 124);
+  assert.deepEqual(list.slice(0, 42).map((style) => style.id), game);
+  assert.deepEqual(list.slice(0, 42).map((style) => style.listOrder), game.map((_, at) => at + 1));
+  assert.deepEqual(
+    list.slice(0, 4).map((style) => style.name),
+    ["莱菲卡", "柔柔", "小恶魔女", "萤灵"],
+  );
+  // 「普通」女款 12101～12110 是 1～10。
+  assert.deepEqual(
+    filterStyles(styles, query({ levels: ["0"], gender: "2" })).map((style) => [style.id, style.listOrder]),
+    Array.from({ length: 10 }, (_, at) => [12101 + at, at + 1]),
+  );
 });
 
 test("排序只在品质只选闪耀时出现；概率升序、降序，没有概率的排最后", () => {

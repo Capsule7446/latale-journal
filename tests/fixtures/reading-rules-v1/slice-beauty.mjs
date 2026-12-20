@@ -7,6 +7,13 @@
 // J#173: until wiki-data#89 the producer dropped the 20 hair 普通 styles, so this program used to run the producer's
 // projector with a widened inclusion pass. wiki-data#89 includes them itself (wiki-data 8a79f06); the override is gone
 // and the rows now come from the producer's own package. The program still checks that all 20 are there.
+//
+// wiki-data#90: the producer fills `listOrder` from `BEAUTY_SHOP._PositionIndex`, the order of one beauty-shop page
+// (same `_Gender`, part, `_CategoryDetail`): the rank of each public style in its page by `_PositionIndex`, so every
+// page is 1..n. It equals `_PositionIndex` where the whole page is public; the two 特殊 hair pages drop the unlisted
+// 11202/11201, 12202/12201 (positions 2, 3) and the 29 styles after them move up by 2, order unchanged.
+// Current input: the wiki-data#90 versioned export (producer 1440493, dataVersion 077cc144…4045,
+// artifacts/order-1221/rules). The program checks that every page (gender, part, quality) is exactly 1..n.
 //   node tests/fixtures/reading-rules-v1/slice-beauty.mjs --package <package>/versions/<dataVersion> [--out beauty-rows.json]
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -43,6 +50,16 @@ const NORMAL_HAIR = [
 const normal = rows.filter((row) => NORMAL_HAIR.includes(row.id));
 assert.deepEqual(normal.map((row) => row.id), NORMAL_HAIR, "a hair 普通 style is missing (wiki-data#89)");
 assert(normal.every((row) => row.position === 3 && row.category === 0), "a hair 普通 row is not hair 普通");
+const pages = new Map();
+for (const row of rows) {
+  assert(Number.isInteger(row.listOrder) && row.listOrder > 0, `${row.id}: no listOrder (wiki-data#90)`);
+  const page = `${row.gender}/${row.position}/${row.category}`;
+  const seen = pages.get(page) ?? new Set();
+  assert(!seen.has(row.listOrder), `${row.id}: listOrder ${row.listOrder} repeats in page ${page}`);
+  pages.set(page, seen.add(row.listOrder));
+}
+for (const [page, seen] of pages)
+  assert(Math.max(...seen) === seen.size, `page ${page}: listOrder is not 1..${seen.size} (wiki-data#90)`);
 
 const wanted = new Set();
 const note = (ref) => {

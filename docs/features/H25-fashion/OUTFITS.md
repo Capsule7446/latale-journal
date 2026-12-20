@@ -91,7 +91,7 @@
 
 ## 夹具
 
-两份夹具都是生产方真实行，不手写：`beauty-rows.json`（`slice-beauty.mjs`，美容，J#173 起从 wiki-data#89 的 rules 正式导出包整份切出 beautyStyles 与其引用的 publicItems，数据库仍是 2026-12-07 快照，七类公共字段全是生产方的值）、`fashion-rows.json`（`slice-fashion.mjs`，其余六类）。契约 README 的 J#50 一节仍写着「夹具里的新字段是占位」，已过时；改契约文字会改变契约身份，等下次重新锁定时一并订正。
+两份夹具都是生产方真实行，不手写：`beauty-rows.json`（`slice-beauty.mjs`，美容，J#173 起从 wiki-data#89 的 rules 正式导出包整份切出 beautyStyles 与其引用的 publicItems，wiki-data#90 起改用带 `listOrder` 的重导包（producer 1440493、dataVersion 077cc144…4045，与 #89 包相比只有 `listOrder` 变化，每页 1..n），数据库仍是 2026-12-07 快照，七类公共字段全是生产方的值）、`fashion-rows.json`（`slice-fashion.mjs`，其余六类）。契约 README 的 J#50 一节仍写着「夹具里的新字段是占位」，已过时；改契约文字会改变契约身份，等下次重新锁定时一并订正。
 
 ## 验收
 
