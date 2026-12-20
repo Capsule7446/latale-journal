@@ -431,5 +431,11 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+    // design-fixes#153 B-R1：页面没有横向滚动条不等于没溢出（详情卡会把右侧裁掉）。
+    // 试算页里每个卡片、结果区的右缘都不能超出 390 视口。
+    const widest = await page.evaluate(() =>
+      Math.max(...[...document.querySelectorAll(".sx-page, .sx-page .sx-card, .sx-page .sx-results, .sx-page .sx-block")].map((element) => element.getBoundingClientRect().right)),
+    );
+    expect(widest).toBeLessThanOrEqual(390);
   });
 });
