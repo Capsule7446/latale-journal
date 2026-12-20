@@ -1,4 +1,4 @@
-import { I, nonneg, pos, between, S, NonEmpty, Null, Decimal, Dec2, Hash, Commit, enm, opt, union, list, obj, tag, define } from './shape.mjs';
+import { I, nonneg, pos, between, S, NonEmpty, MapId, Null, Decimal, Dec2, Hash, Commit, enm, opt, union, list, obj, tag, define } from './shape.mjs';
 
 export const formatVersion = 'quests-v1';
 export const gameVersion = '11.2.1.1';
@@ -93,11 +93,13 @@ export const Conditions = define('Conditions', obj({
   completionLimits: list(obj({ slot: between(1, 5), questId: pos, state: QuestRefState, limit: nonneg, self: enm(true, false) })),
 }));
 
-// ---- 领取方与提交方（R5：只放原地点文字，不含地图名／链接）-----------------------------------------------------
+// ---- 领取方与提交方（R5：原地点文字；NPC 摆放带地图编号与地图名，不含链接）-----------------------------------------------------
 // NPC 摆放坐标：MAPEVENT 中 _EventType=1 且 _EventTypeID 为该 NPC 编号的行，每处摆放一条，按 MAPEVENT._RowId 升序。
-// 空数组＝NPC 有编号但没有摆放（页面写“—”），不是 (0, 0)。不带地图名、StageID／MapID（沿用 2026-12-05 裁决）。
+// 空数组＝NPC 有编号但没有摆放（页面写“—”），不是 (0, 0)。
+// J#159（C19）：每处摆放带 mapId（"<Stage>-<Group>"，MAPEVENT._StageID／_MapGroupID）与 mapName（MAP_INFO._Name 原样，
+// 查不到为 null，页面写“—”）。不带 _MapID（组内碎片号）；地图名不推断、不回填。
 // 不用 QUEST_PS._QuestNpc_X/Y（wiki-data#17：与 NPC 实际摆放冲突）。
-export const NpcPosition = define('NpcPosition', obj({ x: I, y: I }));
+export const NpcPosition = define('NpcPosition', obj({ mapId: MapId, mapName: opt(NonEmpty), x: I, y: I }));
 export const Giver = define('Giver', obj({
   text: Text, // _NPC_Info1 原文字
   place: Text, // _Place_Info1 原地点文字
