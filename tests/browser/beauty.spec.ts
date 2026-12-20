@@ -175,6 +175,25 @@ test.describe("美容", () => {
     expect(await look(faceChip)).toEqual(hairOn);
   });
 
+  test("发型「专家」女款按游戏美容店顺序（wiki-data#90）：前 4 款莱菲卡、柔柔、小恶魔女、萤灵", async ({ page }) => {
+    await mount(page, rules);
+    await page.goto("/?area=beauty&lv=1&gender=2");
+    await expect(heading(page)).toHaveText("共 124 款");
+    const female = expected({ levels: ["1"], gender: "2" });
+    expect(await cardIds(page)).toEqual(female.slice(0, 24).map((style) => String(style.id)));
+    expect((await cardIds(page)).slice(0, 4)).toEqual(["45011", "45010", "45009", "45008"]);
+    await expect(page.locator(".fashion-card-name").nth(0)).toHaveText("莱菲卡");
+    await expect(page.locator(".fashion-card-name").nth(1)).toHaveText("柔柔");
+    await expect(page.locator(".fashion-card-name").nth(2)).toHaveText("小恶魔女");
+    await expect(page.locator(".fashion-card-name").nth(3)).toHaveText("萤灵");
+    // 「全部」性别：先男后女，男款也从游戏顺序第 1 款起。
+    await page.getByRole("radiogroup", { name: "性别" }).getByRole("radio", { name: "全部" }).click();
+    await expect(heading(page)).toHaveText("共 197 款");
+    const both = expected({ levels: ["1"] });
+    expect(await cardIds(page)).toEqual(both.slice(0, 24).map((style) => String(style.id)));
+    expect(both[0]).toMatchObject({ gender: 1, listOrder: 1 });
+  });
+
   test("发型「普通」芯片随资料包：包里没有发型普通款时不出现，也不计数", async ({ page }) => {
     const without = buildBeautyPackage(fixture.manifest.databaseSha256, (rows) => {
       rows.beautyStyles = rows.beautyStyles.filter((style) => !(style.position === 3 && style.category === 0));
