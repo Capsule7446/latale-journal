@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { templateName } from "../src/tabs/shared/format.ts";
-import { percentText, plainName, plainRange, plainValue, spawnText, templateUnit, totalRange } from "../src/tabs/equip/affix-format.ts";
+import { percentText, plainName, plainRange, plainValue, spawnText, stripOrdinal, templateUnit, totalRange } from "../src/tabs/equip/affix-format.ts";
 
 test("词条名：全角 ％ 结尾的模板也去掉占位符（不漏出 %+d）", () => {
   assert.equal(templateName("魔法攻击命中率 %+d％"), "魔法攻击命中率");
@@ -14,6 +14,11 @@ test("词条名：去掉镶嵌词条定义的「2. 」等级序号前缀", () =>
   assert.equal(plainName("2. 力量 %+d"), "力量");
   assert.equal(plainName("1. 多属性发生概率 %+d％"), "多属性发生概率");
   assert.equal(plainName(null), null);
+  // 超级视图的规则名（B-R4-1）：只去序号，「增加／变化」留着。
+  assert.equal(stripOrdinal("1. 力量 增加"), "力量 增加");
+  assert.equal(stripOrdinal("10. 地伤害(物理攻击时) 变化"), "地伤害(物理攻击时) 变化");
+  assert.equal(stripOrdinal("力量 增加"), "力量 增加");
+  assert.equal(stripOrdinal("3."), "3.");
 });
 
 test("单位取自模板结尾：％／%% → %，‰ 照写", () => {

@@ -695,7 +695,9 @@ test.describe("任务详情（真实任务包测试子集）", () => {
       section(page, "submission").locator("div.quest-row", { has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) });
     const line = (npc: { name: string | null; id: number; positions: { mapName: string | null; x: number; y: number }[] }) => {
       const head = `${npc.name ?? "—"}(#${npc.id})`;
-      return npc.positions.length ? `${head} ${npc.positions.map((at) => `${at.mapName ?? "—"}(${at.x},${at.y})`).join("、")}` : head;
+      // 同场景同坐标的重复摆放只写一次（C-R4-4）
+      const places = [...new Set(npc.positions.map((at) => `${at.mapName ?? "—"}(${at.x},${at.y})`))];
+      return places.length ? `${head} ${places.join("、")}` : head;
     };
     // 901000007：远程提交标记 1、没有提交 NPC（不画 NPC 行）、有上一项和下一项
     await openQuest(page, 901000007, "&qcat=main");

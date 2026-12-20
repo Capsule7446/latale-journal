@@ -215,7 +215,7 @@ test.describe("镶嵌（结构测试行）", () => {
           ...equipRows.enchantOperations!,
           {
             id: 9100,
-            label: "<超级规则占位>",
+            label: "1. <超级规则占位> 增加",
             type: 2,
             action: "unverified",
             prerequisite: { optionType: 11, optionClass: 1, group: 0, level: 0, groupCheck: 0 },
@@ -279,7 +279,7 @@ test.describe("镶嵌（结构测试行）", () => {
       const list = page.getByTestId("enchant-super");
       await expect(list.locator("li")).toHaveCount(1); // 别的装备类型的规则不列
       const row = list.locator('li[data-operation="9100"]');
-      await expect(row.locator(".enchant-name")).toHaveText("<超级规则占位>");
+      await expect(row.locator(".enchant-name")).toHaveText("<超级规则占位> 增加"); // B-R4-1：不带「1.」序号
       await expect(row.locator('[data-cell="level"]')).toHaveText("Lv.3");
       await expect(row.locator('[data-cell="initial"]')).toHaveText("2～4");
       await expect(row.locator('[data-cell="operation"]')).toHaveText("5～9");

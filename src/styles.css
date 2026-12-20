@@ -3462,6 +3462,11 @@ legend {
 .quest-piece .quest-item {
   vertical-align: top;
 }
+/* NPC 的每处摆放（场景名＋坐标）整段不拆，窄屏只在两处之间换行 */
+.quest-npc-place {
+  display: inline-block;
+  max-width: 100%;
+}
 .quest-piece-id {
   margin-left: 8px;
   font-size: 13px;

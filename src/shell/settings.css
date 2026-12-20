@@ -163,8 +163,18 @@
   font-variant-numeric: tabular-nums;
 }
 /* 加成合计：值是一行算式（原型 BjfYN，14px 粗体），窄屏折行靠右。 */
+.set-row[data-total] {
+  align-items: flex-start;
+}
+/* 标签单行、不收缩（原型 q5ymYc／OyM6g：15/600）；放不下时让值折行。 */
+.set-row[data-total] .set-row-label {
+  flex: none;
+  font-size: 15px;
+  white-space: nowrap;
+}
 .set-row[data-total] .set-row-value {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
   font-weight: 600;
   color: var(--foreground);
   overflow-wrap: anywhere;

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   DASH,
   npcLine,
+  npcPiece,
   thousands,
   basicSection,
   chainLayers,
@@ -393,8 +394,17 @@ test("NPC line (C19): 「名(#编号) 地图(x,y)」, placements joined by 、, 
     npcLine("甲", 1, [at("地图甲", 1, 2), at("地图乙", 3, 4)]),
     "甲(#1) 地图甲(1,2)、地图乙(3,4)",
   );
-  // The same name and the same map twice stay twice: nothing is merged.
-  assert.equal(npcLine("甲", 1, [at("地图甲", 1, 2), at("地图甲", 1, 2)]), "甲(#1) 地图甲(1,2)、地图甲(1,2)");
+  // 同一 NPC 同场景同坐标（地图编号不同）的摆放只写一次（C-R4-4）；坐标不同仍逐处列出。
+  assert.equal(
+    npcLine("甲", 1, [at("地图甲", 1, 2), { ...at("地图甲", 1, 2), mapId: "1-2" }]),
+    "甲(#1) 地图甲(1,2)",
+  );
+  assert.equal(npcLine("甲", 1, [at("地图甲", 1, 2), at("地图甲", 3, 4)]), "甲(#1) 地图甲(1,2)、地图甲(3,4)");
+  assert.deepEqual(npcPiece("甲", 1, [at("地图甲", 1, 2), at("地图乙", 3, 4)]), {
+    kind: "text",
+    text: "甲(#1) 地图甲(1,2)、地图乙(3,4)",
+    npc: { head: "甲(#1)", places: ["地图甲(1,2)", "地图乙(3,4)"] },
+  });
   assert.equal(npcLine("托尼奥", 8100, [at(null, 5, 6)]), "托尼奥(#8100) —(5,6)");
   assert.equal(npcLine("托尼奥", 8100, []), "托尼奥(#8100)");
   assert.equal(npcLine(null, 8100, []), `${DASH}(#8100)`);
