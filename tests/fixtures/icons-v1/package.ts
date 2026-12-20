@@ -21,7 +21,8 @@ const NAMES = Object.keys(WEBP) as ImageName[];
 const PIXEL = { red: sha256("fixture-red"), blue: sha256("fixture-blue"), green54: sha256("fixture-green-54") };
 
 /**
- * Names of the image files every fixture serves (`files/<name>`). A frame row that uses `green54` must say
+ * Names of the image files a fixture can serve (`files/<name>`); only those an ok frame uses are registered
+ * and served, so the package has no orphan image. A frame row that uses `green54` must say
  * `width: 54, height: 54` (a beauty atlas frame); `red` and `blue` are 32×32.
  */
 export const ICON_FILES = { red: `${PIXEL.red}.webp`, blue: `${PIXEL.blue}.webp`, green54: `${PIXEL.green54}.webp` };
@@ -35,7 +36,9 @@ export type IconsFixture = ReturnType<typeof buildIconsFixture>;
 
 /** A complete icons-v1 version (workspace-candidate, one shard per collection) under the pinned contract. */
 export function buildIconsFixture({ items, frames, scope = "producer-test-subset" }: IconsFixtureOptions) {
-  const images: ImagesRow[] = NAMES
+  const used = new Set(frames.flatMap((row) => (row.frame.state === "ok" ? [row.frame.file] : [])));
+  const served = NAMES.filter((name) => used.has(ICON_FILES[name]));
+  const images: ImagesRow[] = served
     .map((name) => ({ pixelSha256: PIXEL[name], bytes: WEBP[name].byteLength, sha256: sha256(WEBP[name]) }))
     .sort((a, b) => (a.pixelSha256 < b.pixelSha256 ? -1 : 1));
   const rows = { frames, images, itemIcons: items };
@@ -85,6 +88,6 @@ export function buildIconsFixture({ items, frames, scope = "producer-test-subset
     [`${ICONS_PREFIX}${base}manifest.json`, manifestBytes],
   ]);
   for (const [name, bytes] of shards) files.set(`${ICONS_PREFIX}${base}${name}/0.json`, bytes);
-  for (const name of NAMES) files.set(`${ICONS_PREFIX}files/${PIXEL[name]}.webp`, WEBP[name]);
+  for (const name of served) files.set(`${ICONS_PREFIX}files/${PIXEL[name]}.webp`, WEBP[name]);
   return { files, manifest, file: ICON_FILES };
 }
