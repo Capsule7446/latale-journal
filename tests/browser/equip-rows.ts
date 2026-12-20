@@ -438,6 +438,8 @@ export const equipRows: Rows = {
           evidence: "verified" as const,
         })),
         { slot: 6, how: "mallShop", source: "clientShopBundles", sourceId: 3, count: 1, evidence: "unverified" },
+        // 只用来看组头：活动 NPC 兑换默认收起（B49），不展开所以不读兑换行
+        { slot: 7, how: "eventExchange", source: "npcExchangeGoods", sourceId: 9002, count: null, evidence: "verified" },
       ],
     },
   ],

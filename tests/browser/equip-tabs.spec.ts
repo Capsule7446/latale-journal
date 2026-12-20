@@ -266,8 +266,11 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await page.getByRole("button", { name: /开包等 1 条/ }).click();
     await expect(page.locator('[data-how="openBox"] .source-row')).toHaveCount(4);
     // 顺序：强化 → 开包 → 商城；组头写「N 项」
-    expect(await page.locator(".source-group-title").allTextContents()).toEqual(["由上一阶强化", "开包", "商城"]);
-    expect(await page.locator(".source-group-count").allTextContents()).toEqual(["1 项", "4 项", "1 项"]);
+    expect(await page.locator(".source-group-title").allTextContents()).toEqual(["由上一阶强化", "开包", "商城", "活动 NPC 兑换"]);
+    expect(await page.locator(".source-group-count").allTextContents()).toEqual(["1 项", "4 项", "1 项", "1 项"]);
+    // 活动 NPC 兑换默认收起，其余组展开（B49）
+    await expect(page.locator('[data-group="eventExchange"] .source-group-trigger')).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator('[data-group="openBox"] .source-group-trigger')).toHaveAttribute("aria-expanded", "true");
     // 开包行：「开启」后接带图标的礼包链接
     const open0 = page.locator('[data-how="openBox"] .source-row').first();
     await expect(open0).toContainText("开启");

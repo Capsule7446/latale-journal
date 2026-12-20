@@ -216,7 +216,8 @@ function PanelBody({
 function Description({ item }: { item: Item }) {
   return item.description.status === "success" ? (
     <p className="original-text show-description" data-description-status="success">
-      {item.description.value}
+      {/* 原说明常以换行开头；面板已在四状态后空一行，再带一行就成了两行（B18）。 */}
+      {item.description.value.trimStart()}
     </p>
   ) : (
     <p className="muted show-description" data-description-status="missing">

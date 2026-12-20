@@ -68,7 +68,7 @@ test.describe("首页", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "彩虹岛手札", level: 1 })).toBeVisible();
     await expect(page.locator("#data-status")).toHaveText(
-      `已接入 ${count(coverage.count)} / ${count(coverage.fullPublicCount)} 条 · ${fixture.manifest.gameVersion}`,
+      `已接入 ${count(coverage.count)} / ${count(coverage.fullPublicCount)} 条基础道具 · ${fixture.manifest.gameVersion}`,
     );
     await expect(page.locator("#home-card-items")).toContainText(`${count(coverage.count)} 条`);
     await expect(page.locator("#home-card-quests")).toContainText(

@@ -14,7 +14,9 @@ import { Empty, Loading, Retry } from "../components";
 import { ListField } from "../ListChrome";
 import type { Update } from "../navigation";
 import {
+  ACTIVITY_OPEN_CARDS,
   CHESTS_GROUP,
+  DEFAULT_OPEN_CARDS,
   activityLine,
   browsePosition,
   cardsOf,
@@ -288,7 +290,12 @@ export function QuestDirectory({
   const direct = group.children.length === 0 ? leaves.find((leaf) => leaf.groupIndex === groupIndex) : undefined;
   const cards = direct ? [] : cardsOf(catalog, groupIndex);
   const selected = parseStopKey(params.get("qsel"));
-  const open = openCards(params.get("qopen"), cards, selected ? selected.path : null);
+  const open = openCards(
+    params.get("qopen"),
+    cards,
+    selected ? selected.path : null,
+    category.key === "activity" ? ACTIVITY_OPEN_CARDS : DEFAULT_OPEN_CARDS,
+  );
   if (category.key === "activity" && params.get("qg") === CHESTS_GROUP) {
     if (chestData.status === "error")
       return (
@@ -478,7 +485,7 @@ function ChestScreen({
   );
   const links = useMemo(() => itemLinks(update, params, hasItem), [update, params, hasItem]);
   const cards = chests.map((chest) => ({ path: String(chest.id), chest }));
-  const open = openCards(params.get("qopen"), cards, null);
+  const open = openCards(params.get("qopen"), cards, null, ACTIVITY_OPEN_CARDS);
   return (
     <div className="quest-chests">
       {cards.map(({ path, chest }) => {
