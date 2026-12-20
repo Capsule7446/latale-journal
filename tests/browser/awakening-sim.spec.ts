@@ -234,7 +234,7 @@ test.describe("觉醒洗练试算（结构测试行）", () => {
     await expect(table).toContainText("未定价 1 种");
     await expect(totalMean).not.toHaveText("—");
     await expect(totalMean).toHaveText((await elyMean.textContent())!);
-    await table.locator(`input[data-material="${MATERIAL_B}"]`).fill("10");
+    await table.locator(`input[data-material="${MATERIAL_B}"]`).fill("50000000");
     await expect(totalMean).not.toHaveText((await elyMean.textContent())!);
     await expect(table).not.toContainText("未定价");
     expect(transport.apiCalls).toEqual([]);
