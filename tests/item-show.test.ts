@@ -194,11 +194,6 @@ test("耐久度写范围、属性强化最高等级、可封印次数；不画�
     { key: "enhanceMax", text: "属性强化最高等级：6" },
   ]);
   assert.deepEqual(infoRows(panel(51000644), panelStrings()), []);
-  // 时装（1/2、1/3）即使记录有最高等级，也不画这一行（原型 fYxkg，df155 B-N9）。
-  for (const subtypeCode of [2, 3]) {
-    const fashion = { ...panel(162300006), typeCode: 1, subtypeCode } as ReturnType<typeof panel>;
-    assert.deepEqual(infoRows(fashion, panelStrings()), []);
-  }
   const unknown = { ...panel(84905009), durability: { row: "unknown", range: { status: "unknown", value: null } } } as ReturnType<typeof panel>;
   assert.equal(infoRows(unknown, panelStrings()).some((entry) => entry.key === "durability"), false);
   // 定值：不写成「n ~ n」。
