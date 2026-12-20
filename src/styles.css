@@ -1558,7 +1558,7 @@ legend {
   flex: 1 1 12em;
   min-width: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .quest-activity {
@@ -1639,14 +1639,14 @@ legend {
     grid-column: 1 / -1;
   }
   .quest-stop-item[data-activity] .quest-activity-value {
-    font-size: 13px;
+    font-size: 12px;
   }
   .quest-stop-item[data-activity] .quest-activity-value b {
-    font-size: 14px;
+    font-size: 13px;
   }
   .quest-stop-item[data-activity] .quest-stop-id {
     justify-self: end;
-    font-size: 13px;
+    font-size: 12px;
   }
 }
 .quest-directory-note {
@@ -1701,6 +1701,7 @@ legend {
   }
   .quest-point-card {
     padding: 16px;
+    border-radius: 16px;
   }
 }
 .quest-point-head {
@@ -1712,7 +1713,7 @@ legend {
 .quest-point-head h3 {
   margin: 0;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .quest-point-reward {
@@ -1720,14 +1721,23 @@ legend {
   white-space: nowrap;
 }
 .quest-point-reward small {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .quest-point-reward b {
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .quest-point-head h3 {
+    font-size: 16px;
+  }
+  .quest-point-reward small {
+    font-size: 12px;
+  }
 }
 .quest-point-description {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.7;
   color: var(--muted-foreground);
   white-space: pre-line;
@@ -1776,6 +1786,10 @@ legend {
 .quest-chest-box .quest-rows,
 .quest-point-card .quest-rows {
   gap: 6px;
+}
+/* 点数卡里连续的道具行首尾相接，行距 32（原型 vAV2V） */
+.quest-point-card .quest-row:has(.quest-item) + .quest-row:has(.quest-item) {
+  margin-top: -6px;
 }
 .quest-chest-box .quest-row {
   grid-template-columns: 56px minmax(0, 1fr);
@@ -3293,11 +3307,12 @@ legend {
 }
 /* 「上一项」「下一项」灰色小字；任务名是链接色 */
 .quest-neighbor a small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted-foreground);
 }
 .quest-neighbor a .game-name {
   color: var(--primary);
+  font-size: 15px;
   font-weight: 600;
 }
 .quest-neighbor a > svg {
@@ -3381,9 +3396,13 @@ legend {
   max-width: 100%;
   min-width: 0;
 }
+/* 行内的道具条贴顶对齐，行高就是 32（原型），不再被基线撑出 7px */
+.quest-piece .quest-item {
+  vertical-align: top;
+}
 .quest-piece-id {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 @media (max-width: 767px) {
@@ -3397,6 +3416,7 @@ legend {
   .quest-piece-id {
     display: block;
     margin-left: 0;
+    font-size: 12px;
   }
 }
 .quest-dash {
@@ -3451,6 +3471,8 @@ section.quest-tier {
   min-height: 44px;
   padding-inline: 16px;
   border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
 }
 .quest-chain-toggle > svg {
   width: 16px;
@@ -3462,7 +3484,8 @@ section.quest-tier {
 }
 .quest-chain > h3 {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: 17px;
+  font-weight: 600;
 }
 .quest-chain-graph {
   position: relative;
@@ -3500,9 +3523,9 @@ section.quest-tier {
   list-style: none;
   min-width: 0;
 }
-/* 节点约 270 宽居中：单个节点不拉满卡宽，同层分支并排各占一格 */
+/* 节点 320 宽（手机 260）居中：单个节点不拉满卡宽，同层分支并排各占一格（原型 odfPK／u873xB） */
 .quest-chain-layer > ul[data-count="1"] {
-  grid-template-columns: minmax(0, 270px) !important;
+  grid-template-columns: minmax(0, 320px) !important;
 }
 .quest-chain-node {
   position: relative;
@@ -3513,12 +3536,12 @@ section.quest-tier {
   justify-content: space-between;
   gap: 2px 8px;
   min-width: 0;
-  min-height: 44px;
+  min-height: 60px;
   padding: 8px 14px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--background);
-  font-size: 12px;
+  font-size: 15px;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -3528,8 +3551,7 @@ section.quest-tier {
 }
 .quest-chain-node > small {
   flex: none;
-}
-.quest-chain-node > small {
+  font-size: 12px;
   color: var(--muted-foreground);
 }
 .quest-chain-node.is-current {
@@ -3571,9 +3593,14 @@ section.quest-tier {
     align-items: flex-start;
     justify-content: center;
     gap: 2px;
+    min-height: 64px;
     padding: 8px 12px;
   }
-  .quest-block > h3 {
+  .quest-chain-layer > ul[data-count="1"] {
+    grid-template-columns: minmax(0, 260px) !important;
+  }
+  .quest-block > h3,
+  .quest-chain > h3 {
     font-size: 16px;
   }
 }
@@ -5302,7 +5329,7 @@ section.quest-tier {
   min-width: 64px;
   text-align: center;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 400;
 }
 .pager-edge-icon {
   display: none;
@@ -5430,7 +5457,8 @@ section.quest-tier {
     gap: 4px;
   }
   .pager-pages {
-    justify-content: space-between;
+    justify-content: center;
+    gap: 0;
   }
   .pager-numbers,
   .pager-step-text,
