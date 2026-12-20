@@ -162,6 +162,13 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
+/* 加成合计：值是一行算式（原型 BjfYN，14px 粗体），窄屏折行靠右。 */
+.set-row[data-total] .set-row-value {
+  flex: 1 1 auto;
+  font-weight: 600;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
 /* 证据未证的行：整行置灰，值写「—」，不计入合计。 */
 .set-row[data-unproven],
 .set-row[data-unproven] .set-row-value {

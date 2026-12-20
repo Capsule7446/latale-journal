@@ -382,6 +382,24 @@ export function totalBonus(rows: readonly BonusRow[], scene: SimScene, selected:
   };
 }
 
+export interface BonusFormula {
+  /** 参与合计的来源，顺序同勾选顺序；每项的 `points` 是该来源的加值（百分点）。 */
+  terms: { key: string; row: BonusRow; points: number }[];
+  /** 合计，百分点。 */
+  percentagePoints: number;
+}
+
+/** 设置页「加成合计」的算式：哪些来源、各加多少、合计多少。没选或都不适用时 `terms` 为空。 */
+export function bonusFormula(rows: readonly BonusRow[], scene: SimScene, selected: readonly string[]): BonusFormula {
+  const total = totalBonus(rows, scene, selected);
+  const byKey = new Map(rows.map((row) => [bonusKey(row), row]));
+  const terms = total.applied.flatMap((key) => {
+    const row = byKey.get(key);
+    return row ? [{ key, row, points: hundredths(row.addedPercent)! / 100 }] : [];
+  });
+  return { terms, percentagePoints: total.percentagePoints };
+}
+
 export function toggleBonus(settings: SimSettings, key: string, on: boolean): SimSettings {
   const rest = settings.bonuses.filter((existing) => existing !== key);
   return { ...settings, bonuses: on ? [...rest, key] : rest };

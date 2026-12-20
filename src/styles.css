@@ -4134,7 +4134,55 @@ section.quest-tier {
 }
 /* 镶嵌：属性行（名称｜Lv.1～10 十根竖柱｜满级累计｜成功率｜试算 →），行本身不是链接（原型 O31jj）。 */
 .enchant-counts {
+  margin-bottom: 0;
+}
+/* 顶部一行：左基础封印次数，右「普通｜超级」分段（原型 O31jj：灰底胶囊，当前项 #191c21 白字）。 */
+.enchant-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 16px;
+}
+.enchant-kind {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.enchant-kind-option {
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.enchant-kind-option[data-selected] {
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 600;
+}
+.enchant-kind-option[data-focus-visible] {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+/* 超级：规则｜等级｜初始范围｜操作范围｜成功率，只列原值。 */
+.enchant-super .enchant-head,
+.enchant-super .enchant-row {
+  grid-template-columns: minmax(120px, 1fr) 72px 112px 112px 96px;
+}
+.enchant-cell {
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+.enchant-super .enchant-rate {
+  color: var(--muted-foreground);
 }
 .enchant-head,
 .enchant-row {
@@ -4300,6 +4348,32 @@ section.quest-tier {
   .enchant-head-name,
   .enchant-head > span:last-child {
     display: none;
+  }
+  /* 超级：名称一行，下一行四列「等级｜初始范围｜操作范围｜成功率」；表头四列与它对齐。 */
+  .enchant-super .enchant-head,
+  .enchant-super .enchant-row {
+    grid-template-columns: 56px repeat(3, minmax(0, 1fr));
+    column-gap: 8px;
+  }
+  .enchant-super .enchant-head > span:last-child {
+    display: block;
+  }
+  .enchant-super .enchant-row {
+    grid-template-areas:
+      "name name name name"
+      "lv init op rate";
+  }
+  .enchant-super .enchant-cell[data-cell="level"] {
+    grid-area: lv;
+  }
+  .enchant-super .enchant-cell[data-cell="initial"] {
+    grid-area: init;
+  }
+  .enchant-super .enchant-cell[data-cell="operation"] {
+    grid-area: op;
+  }
+  .enchant-super .enchant-cell[data-cell="rate"] {
+    grid-area: rate;
   }
   .enchant-row {
     grid-template-columns: minmax(0, 1fr) 88px 64px;
