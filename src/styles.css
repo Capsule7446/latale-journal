@@ -4243,6 +4243,10 @@ section.quest-tier {
   .awakening-entry {
     justify-content: flex-start;
   }
+  /* df153 B2：普通候选词条的「洗练试算 →」手机也靠右（原型 EYwH5）。 */
+  .awakening-entry.affix-entry {
+    justify-content: flex-end;
+  }
   .awakening-facts > div {
     align-items: flex-start;
     padding: 4px 0;
@@ -6855,6 +6859,11 @@ section.quest-tier {
 .enchant-try {
   min-height: 44px;
 }
+/* df153 B2：「洗练试算 →」14／500（原型 c1IYiH／EYwH5），之前是继承来的 12／600。 */
+.awakening-entry.affix-entry .sub-link-capsule {
+  font-size: 14px;
+  font-weight: 500;
+}
 .enchant-try svg,
 .awakening-entry .sub-link-capsule svg {
   width: 14px;
@@ -6944,8 +6953,9 @@ section.quest-tier {
   .affix-tiers td[data-label]::before {
     content: attr(data-label) " ";
   }
+  /* df153 B3：圆点两侧各留一格空（半角空格在 12px 下太窄，圆点后读成「·刷出」），用 en 空格。 */
   .affix-tiers .affix-spawn[data-label]::before {
-    content: "· " attr(data-label) " ";
+    content: "·\2002" attr(data-label) " ";
   }
 }
 

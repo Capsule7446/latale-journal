@@ -82,7 +82,7 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
     for (const label of ["成功", "失败", "降级"]) await expect(page.getByTestId("sim-averages")).toContainText(label);
     await expect(page.locator('[data-testid="sim-stage-bars"] li')).toHaveCount(2);
     await expect(page.getByTestId("sim-distribution")).toBeVisible();
-    await expect(page.getByTestId("sim-material-table")).toContainText("单价 (Ely)");
+    await expect(page.getByTestId("sim-material-table")).toContainText("单价（Ely）");
     await expect(page.getByTestId("sim-rules")).toContainText("逐阶规则");
     // 不放说明句、不写「资料未接入」「未收录」「无记录」
     for (const text of ["只存在此浏览器", "折算总值未给", "横轴改为", "资料未接入", "未收录", "无记录", "人民币兑 Ely", "清空本机设置", "历史记录", "种子"]) {

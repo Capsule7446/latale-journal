@@ -118,7 +118,8 @@ test.describe("普通候选词条 · 洗练试算（结构测试行）", () => {
     await expect(tiers.nth(1)).toContainText("40");
     // 已证：每次材料与数量（费档）；没有证据的：品质、条数、每次 Ely
     const material = page.locator('[data-fact="material"]');
-    await expect(material).toContainText("× 20");
+    await expect(material.locator("dt")).toContainText("每次");
+    await expect(material.locator("dd")).toHaveText("× 20");
     await expect(material.locator("[data-item-ref]")).toHaveAttribute("data-item-ref", String(MATERIAL));
     await expect(page.getByTestId("affix-quality-select")).toBeDisabled();
     await expect(page.getByTestId("affix-quality-select").locator("option")).toHaveText(["—"]);
@@ -134,6 +135,18 @@ test.describe("普通候选词条 · 洗练试算（结构测试行）", () => {
     for (const row of ["material", "ely", "total"]) {
       await expect(table.locator(`[data-row="${row}"] td[data-label="平均"]`)).toHaveText("—");
     }
+    // 单价：「未定价」输入框，不预填；没填按未定价计，表下注「未定价 1 种」；填了也不推算任何数
+    const price = table.locator(`input[data-material="${MATERIAL}"]`);
+    await expect(price).toHaveValue("");
+    await expect(price).toHaveAttribute("placeholder", "未定价");
+    await expect(table).toContainText("单价（Ely）");
+    await expect(table).toContainText("未定价 1 种");
+    await price.fill("100");
+    await expect(table).not.toContainText("未定价 1 种");
+    await expect(table.locator('[data-row="material"] td[data-label="折算 Ely"]')).toHaveText("—");
+    await expect(table.locator('[data-row="total"] td[data-label="折算 Ely"]')).toHaveText("—");
+    // 说明行：品质（没有证据写「—」）· 词条 · 轮数
+    await expect(page.getByTestId("sim-caption")).toHaveText("— · <力量占位> · 100 轮");
     // 开始计算置灰，点不动
     await expect(page.getByTestId("sim-rounds").getByRole("button", { name: "开始计算" })).toBeDisabled();
     const text = (await sim(page).textContent()) ?? "";

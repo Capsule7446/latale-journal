@@ -13,10 +13,13 @@ export function kpiNumber(value: number): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 1 });
 }
 
-/** 三位有效数字、去掉多余的尾零（62.9、1.08、4.96）。 */
+/**
+ * 三位有效数字、去掉多余的尾零（62.9、1.08、4.96）。
+ * 取整方式要和 `kpiNumber` 一样（按十进制写法四舍五入）：`toPrecision` 按二进制精确值取整，
+ * 13.35 会得 13.3，而 KPI 写 13.4，同一个平均值两处差 0.1（design-fixes#153 B-R3）。
+ */
 function sig3(value: number): string {
-  const text = Number(value.toPrecision(3)).toString();
-  return text.includes("e") ? Number(text).toLocaleString("en-US") : text;
+  return value.toLocaleString("en-US", { maximumSignificantDigits: 3, useGrouping: false });
 }
 
 /** 以 unit（万／亿）为单位：不足 1,000 取三位有效数字，其余取整加千分位。 */

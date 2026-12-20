@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button, Link } from "react-aria-components";
-import { ArrowRight, ChevronLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft } from "lucide-react";
 import { useTabEnv } from "../shared/rule-data";
 
 /**
@@ -69,8 +69,9 @@ export function SubEntry(props: Omit<Parameters<typeof SubLink>[0], "className">
 }
 
 /** 子页左上角的「‹ 返回」：从主页进来就后退（恢复主页位置），直接打开的子页则清掉 `sub`。 */
-export function SubBack() {
+export function SubBack({ arrow = false }: { arrow?: boolean } = {}) {
   const { update } = useTabEnv();
+  const Icon = arrow ? ArrowLeft : ChevronLeft;
   return (
     <Button
       className="sub-back"
@@ -80,7 +81,7 @@ export function SubBack() {
         else update({ [SUB_PARAM]: null });
       }}
     >
-      <ChevronLeft aria-hidden="true" />
+      <Icon aria-hidden="true" />
       返回
     </Button>
   );

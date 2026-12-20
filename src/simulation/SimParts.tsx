@@ -16,7 +16,7 @@ import "./sim.css";
 export function SimHead({ title, aside }: { title: string; aside?: ReactNode }) {
   return (
     <div className="sx-head">
-      <SubBack />
+      <SubBack arrow />
       <h3>{title}</h3>
       {aside && <div className="sx-head-aside">{aside}</div>}
     </div>
@@ -237,8 +237,8 @@ export function RoundsCard({
 export function SimProgress({ done, total, text }: { done: number; total: number; text: string }) {
   return (
     <div className="sx-progress" data-testid="sim-progress">
-      <progress aria-label="计算进度" value={done} max={Math.max(1, total)} />
       <span data-testid="sim-progress-text">{text}</span>
+      <progress aria-label="计算进度" value={done} max={Math.max(1, total)} />
     </div>
   );
 }
@@ -477,7 +477,7 @@ export function ResultTable({ title, rows, foot, testId }: { title: string; rows
               <th scope="col">中位数</th>
               <th scope="col">下限</th>
               <th scope="col">上限</th>
-              <th scope="col">单价 (Ely)</th>
+              <th scope="col">单价（Ely）</th>
               <th scope="col">折算 Ely</th>
             </tr>
           </thead>
@@ -492,7 +492,7 @@ export function ResultTable({ title, rows, foot, testId }: { title: string; rows
                 <td data-label="中位数">{cell(row, (s) => s.median)}</td>
                 <td data-label="下限">{cell(row, (s) => s.min)}</td>
                 <td data-label="上限">{cell(row, (s) => s.max)}</td>
-                <td className="sx-price" data-label="单价 (Ely)">
+                <td className="sx-price" data-label="单价（Ely）">
                   {row.price ?? "—"}
                 </td>
                 <td data-label="折算 Ely">{row.value ?? "—"}</td>
