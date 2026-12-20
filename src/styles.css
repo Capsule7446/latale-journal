@@ -5614,11 +5614,14 @@ section.quest-tier {
   .pager-edge-icon {
     display: block;
   }
-  /* 两颗内侧按钮之间固定 108px（原型 QQWqy／UUgze／AurXl：按钮 x 37、81 ｜ 233、277），按钮不随页码宽度移动。 */
+  /* 两颗内侧按钮之间固定 108px（原型 QQWqy／UUgze／AurXl：按钮 x 37、81 ｜ 233、277），按钮不随页码宽度移动；
+     页码 14px、行高 1.5，不折行，整块 108 都留给文字（320 宽「第 100 / 3348 页」也是一行）。 */
   .pager-compact {
     display: block;
+    flex: none;
     min-width: 108px;
-    padding: 0 8px;
+    line-height: 1.5;
+    white-space: nowrap;
   }
   .pager-jump {
     align-self: center;

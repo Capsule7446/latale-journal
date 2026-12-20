@@ -914,4 +914,26 @@ test.describe("道具图鉴列表手机（390 宽）", () => {
     await expect(page.getByRole("button", { name: /每页/ })).toBeHidden();
     await expect(cells(page)).toHaveCount(24);
   });
+
+  test("320 宽三位页码「第 100 / 101 页」仍是一行，内侧两颗按钮之间仍是 108（C9）", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    // 夹具复制到 2,412 条：每页 24 得 101 页。
+    await mountFixture(page, enlargedFixture(fixture, 200));
+    await page.goto("/?area=items&page=100");
+    const pager = page.getByRole("navigation", { name: "道具分页" });
+    await expect(pager).toContainText("第 100 / 101 页");
+    // 页码不折行，108 宽整块留给文字（不再有左右内边距，「第 1000 / 3348 页」在 320 宽也是一行）。
+    const text = pager.locator(".pager-compact");
+    await expect(text).toHaveCSS("white-space", "nowrap");
+    await expect(text).toHaveCSS("padding-left", "0px");
+    await expect(text).toHaveCSS("padding-right", "0px");
+    const compact = (await text.boundingBox())!;
+    expect(Math.round(compact.height)).toBe(21);
+    const previous = (await pager.getByRole("button", { name: "上一页" }).boundingBox())!;
+    const next = (await pager.getByRole("button", { name: "下一页" }).boundingBox())!;
+    expect(Math.round(next.x - (previous.x + previous.width))).toBe(108);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  });
 });
