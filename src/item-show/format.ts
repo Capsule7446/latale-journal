@@ -188,7 +188,9 @@ export function infoRows(panel: Panel, strings: Strings | undefined): InfoRow[] 
     const value = min === max ? String(min) : `${min}${strings?.limits.between ?? " ~ "}${max}`;
     rows.push({ key: "durability", text: infoText(info?.durability, value) });
   }
-  if (panel.maxEnchantLevel.status === "ok")
+  // 时装（装备栏 1/2、1/3）不画「属性强化最高等级」：原型 fYxkg 的时装展示没有这一行（df155 B-N9）。
+  const fashion = panel.typeCode === 1 && (panel.subtypeCode === 2 || panel.subtypeCode === 3);
+  if (!fashion && panel.maxEnchantLevel.status === "ok")
     rows.push({ key: "enhanceMax", text: infoText(info?.enhanceMax, panel.maxEnchantLevel.value) });
   if (panel.sealBaseCount.status === "ok")
     rows.push({ key: "seal", text: infoText(info?.sealCount, panel.sealBaseCount.value) });
