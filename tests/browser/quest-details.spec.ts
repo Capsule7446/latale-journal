@@ -667,35 +667,40 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     await expect(page.locator(`[id="quest-stop-${target.key}"]`)).toBeFocused();
   });
 
-  test("验收样例：远程提交标记写原值；坐标紧跟 NPC 行，空数组写「—」，没有 NPC 编号不画行", async ({ page }) => {
+  test("验收样例（C19）：远程提交标记写原值；NPC 行写「名(#编号) 地图(x,y)」，没有摆放只写名与编号，没有 NPC 编号不画行", async ({ page }) => {
     await mount(page, pack);
     const row = (label: string) =>
       section(page, "submission").locator("div.quest-row", { has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) });
-    // 901000007：远程提交标记 1、没有提交 NPC（不画 NPC 和坐标两行）、有上一项和下一项
+    const line = (npc: { name: string | null; id: number; positions: { mapName: string | null; x: number; y: number }[] }) => {
+      const head = `${npc.name ?? "—"}(#${npc.id})`;
+      return npc.positions.length ? `${head} ${npc.positions.map((at) => `${at.mapName ?? "—"}(${at.x},${at.y})`).join("、")}` : head;
+    };
+    // 901000007：远程提交标记 1、没有提交 NPC（不画 NPC 行）、有上一项和下一项
     await openQuest(page, 901000007, "&qcat=main");
     await expect(row("远程提交标记").locator("dd")).toHaveText("1");
     await expect(row("提交 NPC")).toHaveCount(0);
-    await expect(row("提交坐标")).toHaveCount(0);
+    await expect(section(page, "submission").locator("dt", { hasText: "提交坐标" })).toHaveCount(0);
     await expect(section(page, "submission")).not.toContainText("配置原值");
     await expect(page.locator(".quest-neighbor-previous a")).toHaveCount(1);
     await expect(page.locator(".quest-neighbor-next a")).toHaveCount(1);
-    // 101100：提交 NPC 有坐标，坐标行就在 NPC 行后面
-    await openQuest(page, 101100);
-    await expect(row("提交坐标").locator("dd")).toHaveText("(1920, 1360)");
-    const labels = await section(page, "submission").locator("dt").allInnerTexts();
-    expect(labels[labels.indexOf("提交 NPC") + 1]).toBe("提交坐标");
-    // 24710002：NPC 在资料里，坐标是空数组 → 「—」
+    // 提交 NPC 有摆放：一行写完，不再有单独的坐标行；地图名与坐标来自资料包
+    const placed = quests.find((quest) => quest.submission.npc.state === "resolved" && quest.submission.npc.positions.some((at) => at.mapName !== null) && quest.categories.includes(category("normal").id))!;
+    const placedNpc = placed.submission.npc as Extract<typeof placed.submission.npc, { state: "resolved" }>;
+    await openQuest(page, placed.id, "&qcat=normal");
+    await expect(row("提交 NPC").locator("dd")).toHaveText(line(placedNpc));
+    await expect(section(page, "submission").locator("dt", { hasText: "提交坐标" })).toHaveCount(0);
+    // 24710002：NPC 在资料里，没有摆放 → 只写名与编号，不写坐标
     await openQuest(page, 24710002, "&qcat=activity");
-    await expect(row("提交 NPC")).toHaveCount(1);
-    await expect(row("提交坐标").locator("dd")).toHaveText("—");
-    // 领取坐标：每个候选 NPC 一格，紧跟领取 NPC 行
+    const bare = quests.find((quest) => quest.id === 24710002)!.submission.npc as Extract<typeof placed.submission.npc, { state: "resolved" }>;
+    expect(bare.positions).toEqual([]);
+    await expect(row("提交 NPC").locator("dd")).toHaveText(line(bare));
+    await expect(row("提交 NPC").locator("dd")).not.toContainText("(" + "0,");
+    // 领取 NPC：每个候选一格，一格写完；没有「领取坐标」行
     const giver = quests.find((quest) => quest.giver.candidates.some((npc) => npc.positions.length > 0) && quest.categories.includes(category("normal").id))!;
     await openQuest(page, giver.id, "&qcat=normal");
-    const rows = section(page, "conditions").locator("dt");
-    const names = await rows.allInnerTexts();
-    expect(names[names.indexOf("领取 NPC") + 1]).toBe("领取坐标");
-    const expected = giver.giver.candidates.map((npc) => (npc.positions.length ? npc.positions.map((at) => `(${at.x}, ${at.y})`).join("、") : "—"));
-    await expect(section(page, "conditions").locator("div.quest-row", { has: page.locator("dt", { hasText: /^领取坐标$/ }) }).locator(".quest-piece")).toHaveText(expected);
+    await expect(section(page, "conditions").locator("dt", { hasText: "领取坐标" })).toHaveCount(0);
+    const giverRow = section(page, "conditions").locator("div.quest-row", { has: page.locator("dt", { hasText: /^领取 NPC$/ }) });
+    await expect(giverRow.locator(".quest-piece")).toHaveText(giver.giver.candidates.map((npc) => line({ name: npc.name, id: npc.npcId, positions: npc.positions })));
   });
 
   test("直接后续只写名称和编号，不写来源；底部上一项／下一项没有上一项时左边留空", async ({ page }) => {
