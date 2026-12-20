@@ -305,6 +305,16 @@ test.describe("觉醒洗练试算：边跑边更新与停止（慢池）", () =>
     const progress = page.getByTestId("sim-progress-text");
     await expect(progress).toContainText(/第 1 阶段 · <慢词条1> · [\d,]+ \/ [\d,]+ 轮/);
     await expect(page.getByTestId("sim-caption")).toHaveCount(0);
+    // design-fixes#153 B31：文字在上、进度条在下；文字是常规灰色 13px（原型 P3BFK）
+    const bar = page.getByTestId("sim-progress").locator("progress");
+    const [textBox, barBox] = [await progress.boundingBox(), await bar.boundingBox()];
+    expect(textBox!.y + textBox!.height).toBeLessThanOrEqual(barBox!.y + 1);
+    const look = await progress.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { weight: style.fontWeight, size: style.fontSize };
+    });
+    expect(look.weight).toBe("400");
+    expect(look.size).toBe("13px");
     await expect(progress).toContainText("/ 100 轮 · 本轮", { timeout: 20_000 });
     // 还没跑完就已经有 KPI 与分布
     await expect(page.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });

@@ -1,9 +1,17 @@
 /* 试算子页（强化／升阶、镶嵌、觉醒洗练、普通洗练）：按原型 e3SF1／P65FsS／Z9CeQ7／P3BFK／c1IYiH。
    类名都以 sx- 开头；颜色取全局变量，深浅色随主题。 */
 .sx-page {
+  /* 单列要写成 minmax(0, 1fr)：隐式的 auto 列会被结果区里最宽的内容（图、表）撑大，手机上右侧被裁。 */
+  --sx-axis: 13px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
+}
+/* 原型：觉醒、普通洗练的图表轴字是 14，强化、镶嵌是 13。 */
+.sx-page[data-testid="awakening-sim-page"],
+.sx-page[data-testid="affix-sim-page"] {
+  --sx-axis: 14px;
 }
 .sx-head {
   display: flex;
@@ -12,13 +20,36 @@
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
-.sx-page .sx-head h3 {
+.sx-page .sx-head h3,
+.item-dialog .detail-body .sx-page .sx-head h3 {
+  /* 后一个选择器压过 styles.css 里「候选词条标签 h3 18px」，否则普通洗练试算的标题只有 18 */
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* 返回：灰色「← 返回」14px（原型 c1IYiH／Fta8W），不是蓝色胶囊。 */
+.sx-head .sub-back {
+  min-height: 44px;
+  padding: 0 8px 0 0;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 400;
+}
+.sx-head .sub-back svg {
+  width: 16px;
+  height: 16px;
 }
 .sx-head-aside {
   margin-left: auto;
+}
+/* 这几个单列网格都写 minmax(0, 1fr)，否则最宽的子项（逐阶规则表、分布图）会把整列撑出视口。 */
+.sx-card,
+.sx-results,
+.sx-block,
+.sx-target-list {
+  grid-template-columns: minmax(0, 1fr);
 }
 .sx-card {
   display: grid;
@@ -35,12 +66,12 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
 }
 .sx-page .sx-result-title {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 22px;
+  font-weight: 600;
 }
 .sx-step {
   display: inline-grid;
@@ -51,8 +82,8 @@
   border-radius: 50%;
   background: var(--foreground);
   color: var(--background);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
 }
 .sx-grid {
   display: grid;
@@ -75,7 +106,7 @@
   grid-column: 1 / -1;
 }
 .sx-label {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--foreground);
 }
@@ -89,7 +120,13 @@
   background: var(--muted);
   color: var(--foreground);
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.sx-field input::placeholder,
+.sx-price input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
 }
 .sx-field input[aria-invalid="true"] {
   border-color: var(--error);
@@ -138,7 +175,7 @@
   background: transparent;
   color: var(--muted-foreground);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 .sx-segmented button[aria-checked="true"] {
@@ -161,7 +198,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .sx-radios label {
   white-space: nowrap;
@@ -183,15 +220,18 @@
   justify-content: space-between;
   padding-top: 10px;
   border-top: 1px solid var(--border);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
+}
+.sx-total > :last-child {
+  font-size: 16px;
 }
 .sx-toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 .sx-toggle input {
@@ -241,7 +281,7 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* 觉醒：指定词条一行 = 词条下拉 + 最低数值 + 删除；「添加词条」白底描边胶囊 */
@@ -276,12 +316,25 @@
 }
 .sx-facts dt {
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .sx-facts dt .reference {
   display: inline;
   font-size: inherit;
+}
+/* 「每次 拼图重置卷轴」：标签里的材料名是灰色小字（原型 c1IYiH），仍是可点的链接，不撑高 */
+.sx-facts dt .reference a {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  text-decoration: none;
+}
+.sx-facts dt .reference a:hover {
+  text-decoration: underline;
 }
 .sx-card[data-narrow-field] > .sx-field {
   max-width: 190px;
@@ -291,7 +344,8 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
   white-space: nowrap;
 }
 /* 指定词条行下面的档表：档｜初始范围｜档内占比，只读 */
@@ -352,6 +406,7 @@
   color: var(--foreground);
   font: inherit;
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
 .sx-pill:disabled {
@@ -378,7 +433,8 @@
   background: var(--background);
   color: var(--foreground);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
 }
 .sx-chips button[aria-checked="true"] {
@@ -401,7 +457,8 @@
   background: var(--primary);
   color: #fff;
   font: inherit;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
   cursor: pointer;
 }
 .sx-primary:disabled {
@@ -420,12 +477,13 @@
   outline-offset: 2px;
 }
 
-/* 进度 */
+/* 进度：文字在上（13px 常规灰），进度条在下（原型 P3BFK） */
 .sx-progress {
   display: grid;
   gap: 6px;
+  color: var(--muted-foreground);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
 }
 .sx-progress progress {
   width: 100%;
@@ -442,7 +500,7 @@
 }
 .sx-caption {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .sx-fold {
@@ -456,7 +514,7 @@
   gap: 12px;
   min-height: 44px;
   padding: 0 14px;
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
   list-style: none;
 }
@@ -464,7 +522,8 @@
   display: none;
 }
 .sx-fold summary strong {
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
 }
 .sx-fold-summary {
   min-width: 0;
@@ -495,7 +554,7 @@
 }
 .sx-block-title {
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 .sx-kpis {
@@ -512,13 +571,13 @@
   min-width: 0;
 }
 .sx-kpi strong {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .sx-kpi span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted-foreground);
 }
 .sx-avg {
@@ -531,12 +590,12 @@
   background: var(--muted);
 }
 .sx-avg dt {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted-foreground);
 }
 .sx-avg dd {
   margin: 2px 0 0;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -556,7 +615,7 @@
 }
 .sx-chart figcaption {
   margin-bottom: 8px;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
 }
 .sx-bars {
@@ -571,7 +630,10 @@
   grid-template-columns: minmax(48px, auto) 1fr 52px;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 13px;
+}
+.sx-bar-value {
+  font-weight: 600;
 }
 .sx-bar-track {
   height: 8px;
@@ -601,7 +663,10 @@
   stroke: var(--border);
 }
 .sx-tick,
-.sx-axis-title,
+.sx-axis-title {
+  fill: var(--muted-foreground);
+  font-size: var(--sx-axis, 13px);
+}
 .sx-legend text {
   fill: var(--muted-foreground);
   font-size: 12px;
@@ -618,7 +683,7 @@
 }
 .sx-mark-text {
   fill: var(--foreground);
-  font-size: 12px;
+  font-size: var(--sx-axis, 13px);
 }
 
 /* 表格 */
@@ -629,7 +694,16 @@
   width: 100%;
   min-width: 640px;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 14px;
+}
+/* 桌面：项目列占四成，其余六列均分（原型 c1IYiH：单价列不再被输入框撑宽）。 */
+@media (min-width: 720px) {
+  .sx-table {
+    table-layout: fixed;
+  }
+  .sx-table th:first-child {
+    width: 28%;
+  }
 }
 .sx-table th,
 .sx-table td {
@@ -644,7 +718,8 @@
 .sx-table thead th {
   background: var(--muted);
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
 }
 .sx-table th:first-child,
 .sx-table td:first-child {
@@ -661,45 +736,50 @@
 .sx-table small {
   display: block;
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 .sx-material .material-row {
   min-height: 36px;
-  font-size: 12px;
+  font-size: 15px;
+  font-weight: 600;
 }
 .sx-price {
-  min-width: 112px;
+  min-width: 0;
 }
 .sx-price .price-input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
   white-space: nowrap;
 }
 .sx-price .price-input input {
   width: 96px;
-  min-height: 32px;
-  padding: 0 8px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--muted);
+  color: var(--foreground);
   text-align: right;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
 }
 .sx-price .price-input .muted {
   white-space: nowrap;
 }
 .sx-foot {
   margin: 0;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .sx-rules {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 14px;
 }
 .sx-rules th,
 .sx-rules td {
@@ -711,7 +791,8 @@
 }
 .sx-rules thead th {
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
 }
 .sx-rules input {
   width: 6em;
@@ -741,12 +822,14 @@
   padding: 0 14px;
   border-radius: 999px;
   background: transparent;
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 400;
   white-space: nowrap;
 }
 .sx-head .sim-mode-option[data-selected] {
   background: var(--foreground);
   color: var(--background);
+  font-weight: 600;
 }
 .sx-log {
   border: 1px solid var(--border);
@@ -755,7 +838,7 @@
 .sx-log ol {
   margin: 0;
   padding: 4px 14px 14px 34px;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.8;
 }
 
@@ -830,7 +913,7 @@
   .sx-table td::before {
     content: attr(data-label);
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted-foreground);
   }
   .sx-table td:nth-of-type(1) {
@@ -866,8 +949,23 @@
   .sx-charts {
     grid-template-columns: minmax(0, 1fr);
   }
-  .sx-page .sx-head h3 {
-    font-size: 18px;
+  /* 手机：返回单独一行，标题在下（原型 Fta8W／sFeKr）；右上角的模式切换跟在标题下面 */
+  .sx-head {
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+  .sx-head .sub-back {
+    justify-content: flex-start;
+  }
+  .sx-page .sx-head h3,
+  .item-dialog .detail-body .sx-page .sx-head h3 {
+    flex: 1 0 100%;
+  }
+  .sx-head .sim-mode {
+    margin-left: 0;
+  }
+  .sx-log-list {
+    font-size: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
