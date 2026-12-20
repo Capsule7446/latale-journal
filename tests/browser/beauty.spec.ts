@@ -252,6 +252,13 @@ test.describe("美容", () => {
     await expect(rows.first().locator(".fashion-item-icon")).toBeVisible();
     // 焕新值资料包未导出前写「—」。
     await expect(rows.locator("td.fashion-col-renewal")).toHaveText(Array(5).fill("—"));
+    // 原型 f8nAtL：列宽只算文字（方式 64、数量 40、概率 64、焕新值 48），每行 48，「永久激活」「0.048%」不折行（D-R1）。
+    const heights = await rows.evaluateAll((trs) => trs.map((tr) => tr.getBoundingClientRect().height));
+    for (const height of heights) expect(height).toBeLessThan(52);
+    const cellWidths = await rows.first().evaluate((tr) =>
+      [...tr.children].map((cell) => parseFloat(getComputedStyle(cell).width)),
+    );
+    expect([cellWidths[0], cellWidths[2], cellWidths[3], cellWidths[4]]).toEqual([64, 40, 64, 48]);
 
     await box.getByRole("tab", { name: "染色" }).click();
     await expect(page).toHaveURL(/dtab=dye/);
