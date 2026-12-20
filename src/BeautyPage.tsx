@@ -88,7 +88,7 @@ function ObtainTab({
 }) {
   return (
     <section className="modal-card">
-    <table className="fashion-table">
+    <table className="fashion-table fashion-acquire">
       <thead>
         <tr>
           <th scope="col" className="fashion-col-method">方式</th>
