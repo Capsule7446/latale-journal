@@ -50,9 +50,21 @@ export const thousands = (value: number | string) => {
   return Number.isSafeInteger(number) ? number.toLocaleString("en-US") : String(value);
 };
 
-/** 「(x, y)」 of an NPC; an empty list (the NPC is known, its position is not) is 「—」. */
-export const positionsText = (positions: ReadonlyArray<{ x: number; y: number }>) =>
-  positions.length ? positions.map((at) => `(${at.x}, ${at.y})`).join("、") : DASH;
+/**
+ * 领取／提交 NPC 的一行（用户裁决 C19）：「NPC名(#编号) 地图(x,y)」。
+ * 多处摆放逐处列出、用「、」分隔；地图名查不到（契约里为 null）写「—(x,y)」；没有摆放只写「NPC名(#编号)」，
+ * 不写坐标；NPC 没有名称时名称位写「—」。不推断、不合并同名。
+ */
+export const npcLine = (
+  name: string | null,
+  id: number,
+  positions: ReadonlyArray<{ mapName: string | null; x: number; y: number }>,
+) => {
+  const head = `${name ?? DASH}(#${id})`;
+  return positions.length
+    ? `${head} ${positions.map((at) => `${at.mapName ?? DASH}(${at.x},${at.y})`).join("、")}`
+    : head;
+};
 
 const present = (text: Text | undefined) =>
   text?.state === "present" && text.value.trim() !== "" ? text.value : null;
@@ -178,14 +190,7 @@ export function giverRows(giver: QuestsRow["giver"]): Row[] {
   if (giver.candidates.length) {
     rows.push({
       label: "领取 NPC",
-      pieces: giver.candidates.map((npc) =>
-        plain(npc.name ? `${npc.name}（NPC #${npc.npcId}）` : `NPC #${npc.npcId}`),
-      ),
-    });
-    // 评审记录第三十四节：坐标紧跟在 NPC 行后；候选 NPC 一一对应，没有坐标写「—」。
-    rows.push({
-      label: "领取坐标",
-      pieces: giver.candidates.map((npc) => plain(positionsText(npc.positions))),
+      pieces: giver.candidates.map((npc) => plain(npcLine(npc.name, npc.npcId, npc.positions))),
     });
   }
   return rows;
@@ -286,19 +291,14 @@ export function submissionSection(quest: QuestsRow): Section | null {
     rows.push({
       label: "提交 NPC",
       pieces: [
-        plain(
-          submission.npc.name
-            ? `${submission.npc.name}（NPC #${submission.npc.id}）`
-            : `NPC #${submission.npc.id}`,
-        ),
+        plain(npcLine(submission.npc.name, submission.npc.id, submission.npc.positions)),
       ],
     });
-    rows.push({ label: "提交坐标", pieces: [plain(positionsText(submission.npc.positions))] });
   } else if (submission.npc.state === "missing")
-    // The NPC is named by number only; there is no definition, hence no coordinates to show.
+    // The NPC is named by number only; there is no definition, hence no placements to show.
     rows.push({
       label: "提交 NPC",
-      pieces: [plain(`NPC #${submission.npc.id}`)],
+      pieces: [plain(npcLine(null, submission.npc.id, []))],
     });
   // `_Complete_Remote` only proves a configuration flag: shown as the raw value.
   if (submission.remoteFlag === 1)
