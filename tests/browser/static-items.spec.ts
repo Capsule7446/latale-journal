@@ -915,23 +915,34 @@ test.describe("道具图鉴列表手机（390 宽）", () => {
     await expect(cells(page)).toHaveCount(24);
   });
 
-  test("320 宽三位页码「第 100 / 101 页」仍是一行，内侧两颗按钮之间仍是 108（C9）", async ({ page }) => {
+  test("320 宽三位、四位页码都是一行，内侧两颗按钮之间固定 108、按钮不随页码移动（C9）", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     // 夹具复制到 2,412 条：每页 24 得 101 页。
     await mountFixture(page, enlargedFixture(fixture, 200));
     await page.goto("/?area=items&page=100");
     const pager = page.getByRole("navigation", { name: "道具分页" });
     await expect(pager).toContainText("第 100 / 101 页");
-    // 页码不折行，108 宽整块留给文字（不再有左右内边距，「第 1000 / 3348 页」在 320 宽也是一行）。
+    // 页码不折行，宽度定死 108、整块留给文字（没有左右内边距，「第 1000 / 3348 页」在 320 宽也是一行）。
     const text = pager.locator(".pager-compact");
     await expect(text).toHaveCSS("white-space", "nowrap");
     await expect(text).toHaveCSS("padding-left", "0px");
     await expect(text).toHaveCSS("padding-right", "0px");
     const compact = (await text.boundingBox())!;
     expect(Math.round(compact.height)).toBe(21);
-    const previous = (await pager.getByRole("button", { name: "上一页" }).boundingBox())!;
-    const next = (await pager.getByRole("button", { name: "下一页" }).boundingBox())!;
-    expect(Math.round(next.x - (previous.x + previous.width))).toBe(108);
+    const buttonXs = async () => {
+      const xs: number[] = [];
+      for (const name of ["首页", "上一页", "下一页", "末页"])
+        xs.push((await pager.getByRole("button", { name }).boundingBox())!.x);
+      return xs;
+    };
+    const before = await buttonXs();
+    expect(Math.round(before[2] - (before[1] + 44))).toBe(108);
+    // 全量道具包是 3,348 页：换成最长的四位／四位页码（约 109 宽，比 108 宽），页码块仍是 108，按钮一个像素都不动。
+    await text.evaluate((node) => {
+      node.textContent = "第 3348 / 3348 页";
+    });
+    expect(Math.round((await text.boundingBox())!.width)).toBe(108);
+    expect(await buttonXs()).toEqual(before);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     ).toBeLessThanOrEqual(0);

@@ -5615,11 +5615,13 @@ section.quest-tier {
     display: block;
   }
   /* 两颗内侧按钮之间固定 108px（原型 QQWqy／UUgze／AurXl：按钮 x 37、81 ｜ 233、277），按钮不随页码宽度移动；
-     页码 14px、行高 1.5，不折行，整块 108 都留给文字（320 宽「第 100 / 3348 页」也是一行）。 */
+     页码 14px、行高 1.5，不折行，整块 108 都留给文字。宽度定死 108：四位／四位（「第 3348 / 3348 页」约 109）
+     比 108 宽时文字居中向两侧各溢出不到 1px，落在按钮 2px 的透明边里，按钮仍不动。 */
   .pager-compact {
-    display: block;
+    display: flex;
+    justify-content: center;
     flex: none;
-    min-width: 108px;
+    width: 108px;
     line-height: 1.5;
     white-space: nowrap;
   }
