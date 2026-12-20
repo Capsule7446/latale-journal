@@ -7015,10 +7015,16 @@ section.quest-tier {
 }
 /* B-R4-4：普通候选词条桌面表（原型 BQyZM）：表头 13/600（N6Bdn 等），数值 15（jNyt7、jGPLf）；
    「85% 参考」「刷出」两列灰 #525760（cZrkS、zxSvq），范围与档内占比是正文色。
-   这些文字节点行高 1.65（数据行 15×1.65＋上下 8＋线 1＝41.75，同原型），不吃 .detail-body 的 1.9。 */
+   这些文字节点行高 1.65（数据行 15×1.65＋上下 8＋线 1＝41.75，同原型），不吃 .detail-body 的 1.9。
+   深色字照原型 #191c21（力量 r7Jcn、范围 jNyt7、占比 jGPLf；手机 rq71i、RVdl7），不是全站 --foreground 的 #1d1d1f；
+   深色主题仍用 --foreground。 */
 .affix-tiers {
   font-size: 15px;
   line-height: 1.65;
+  color: #191c21;
+}
+:root.dark .affix-tiers {
+  color: var(--foreground);
 }
 .affix-tiers thead th {
   font-size: 13px;
@@ -7152,7 +7158,7 @@ section.quest-tier {
      B-R4-4：「占比 36.90%」是正文色（RVdl7 #191c21），下一行仍灰（IxnKR #525760）。 */
   .affix-tiers .affix-share {
     font-size: 13px;
-    color: var(--foreground);
+    color: inherit;
   }
   .affix-tiers .affix-ref,
   .affix-tiers .affix-spawn {

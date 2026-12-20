@@ -133,7 +133,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(first.nth(1).locator(".affix-ref")).toHaveText("—");
     await expect(first.nth(1).locator(".affix-share")).toHaveText("33.21%");
     await expect(first.nth(1).locator(".affix-spawn")).toHaveText("—");
-    // B-R4-4 桌面（原型 BQyZM）：表头 13/600 灰；数值 15；85% 参考、刷出灰（cZrkS、zxSvq），范围、占比正文色
+    // B-R4-4 桌面（原型 BQyZM）：表头 13/600 灰；数值 15；85% 参考、刷出灰（cZrkS、zxSvq），词条、范围、占比 #191c21（r7Jcn、jNyt7、jGPLf）
     const head = page.getByRole("columnheader", { name: "85% 参考", exact: true });
     await expect(head).toHaveCSS("font-size", "13px");
     await expect(head).toHaveCSS("font-weight", "600");
@@ -143,8 +143,8 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(first.nth(0).locator(".affix-name")).toHaveCSS("font-size", "15px");
     for (const cell of ["affix-ref", "affix-spawn"])
       await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("color", "rgb(82, 87, 96)");
-    for (const cell of ["affix-range", "affix-share"])
-      await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("color", "rgb(29, 29, 31)");
+    for (const cell of ["affix-name", "affix-range", "affix-share"])
+      await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("color", "rgb(25, 28, 33)");
     // 档读不到：档写「—」，范围用词条自己的（％ 写成 %）
     const second = page.locator('.affix-lines tbody[data-slot="2"] tr');
     await expect(second.locator(".affix-tier")).toHaveText("—");
@@ -167,7 +167,7 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(panel(page)).not.toContainText("不是几率");
   });
 
-  test("普通候选词条手机卡片：「占比 36.90%」13 正文色，下一行「85% 参考 · 刷出」12 灰（B-R4-4，原型 RVdl7／IxnKR）", async ({ page }) => {
+  test("普通候选词条手机卡片：「占比 36.90%」13 #191c21，下一行「85% 参考 · 刷出」12 灰（B-R4-4，原型 RVdl7／IxnKR）", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mount(page, rules);
     await open(page, BATTLE, "candidates");
@@ -175,7 +175,9 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     const share = tier.locator(".affix-share");
     await expect(share).toHaveText("36.90%"); // 「占比 」是 ::before
     await expect(share).toHaveCSS("font-size", "13px");
-    await expect(share).toHaveCSS("color", "rgb(29, 29, 31)");
+    await expect(share).toHaveCSS("color", "rgb(25, 28, 33)");
+    expect(await share.evaluate((el) => getComputedStyle(el, "::before").color)).toBe("rgb(25, 28, 33)");
+    await expect(tier.locator(".affix-range")).toHaveCSS("color", "rgb(25, 28, 33)"); // rq71i「2 ~ 3」
     for (const cell of ["affix-ref", "affix-spawn"]) {
       await expect(tier.locator(`.${cell}`)).toHaveCSS("font-size", "12px");
       await expect(tier.locator(`.${cell}`)).toHaveCSS("color", "rgb(82, 87, 96)");
