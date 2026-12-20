@@ -1313,10 +1313,11 @@ legend {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+/* 摘要 14／1.5 灰（原型 iR2Z1、D27cq） */
 .quest-purpose {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -1432,16 +1433,16 @@ legend {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
-/* 分页列表的一行：名称、大类标签、编号，下面是摘要 */
+/* 分页列表的一行：名称、大类标签、编号，下面是摘要；首行各项垂直居中（原型 k9cQuV、mmIwT） */
 .quest-result-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 4px 10px;
 }
 .quest-result-head .quest-link {
   color: var(--foreground);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 .quest-tags {
@@ -1449,12 +1450,17 @@ legend {
   flex-wrap: wrap;
   gap: 4px;
 }
+/* 大类标签 高 22、左右 8，文字 12／1.4 居中（原型 b9JT6、HluF2，详情头部 eFgtW 相同） */
 .quest-tag {
-  padding: 2px 10px;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
   border-radius: 999px;
   background: var(--secondary);
   color: var(--muted-foreground);
   font-size: 12px;
+  line-height: 1.4;
 }
 .quest-id,
 .quest-stop-id {
@@ -1621,6 +1627,7 @@ legend {
   .quest-result-head .quest-id {
     flex-basis: 100%;
     margin-left: 0;
+    font-size: 12px;
   }
   .quest-card-trigger,
   .quest-hits-heading {
@@ -1629,24 +1636,39 @@ legend {
   .quest-stop {
     padding-inline: 16px;
   }
+  /* 活跃任务行（原型 y8G6fr › l2FKX）：内边距 12／16，名称 15／500／1.5，下隔 4 是数值行（高 20，居中）；
+     标签与数值相隔 6，两组之间 18（6＋6 间隔块＋6）；行高 12＋22.5＋4＋20＋12。 */
   .quest-stop-item[data-activity] .quest-stop {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: 4px 16px;
+    align-items: center;
+    gap: 4px 18px;
+    padding-block: 12px;
   }
   .quest-stop-item[data-activity] .quest-stop .game-name {
     grid-column: 1 / -1;
+    line-height: 1.5;
   }
   .quest-stop-item[data-activity] .quest-activity-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: 12px;
+    line-height: 20px;
   }
+  /* 标签 12／1.5（原型 cGjhI、pdI1R）：<small> 默认再缩一级会变成 10 */
+  .quest-stop-item[data-activity] .quest-activity-value small {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  /* 数值 13／600（原型 A42Vcx、eIGRu），行高 20 */
   .quest-stop-item[data-activity] .quest-activity-value b {
     font-size: 13px;
   }
   .quest-stop-item[data-activity] .quest-stop-id {
     justify-self: end;
     font-size: 12px;
+    line-height: 1.5;
   }
 }
 .quest-directory-note {
@@ -3403,9 +3425,11 @@ legend {
 .quest-neighbor-next:only-child {
   grid-column: 2;
 }
+/* 详情分区（原型 N3FTRj、N9yjd、zpOH0 等）：内边距 24，标题 17／600／1.5（高 25.5），标题与各行相隔 14；
+   手机（Myt8A、kww04）内边距 16、标题 16／600／1.5、相隔 12。 */
 .quest-block {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
   padding: 24px;
   border-radius: 16px;
@@ -3415,6 +3439,7 @@ legend {
   margin: 0;
   font-size: 17px;
   font-weight: 600;
+  line-height: 1.5;
 }
 /* 「查看任务链」是灰底上的胶囊按钮（C25），不是一节白卡；展开后的任务链才是白卡。 */
 .quest-chain-toggle {
@@ -3442,6 +3467,40 @@ legend {
 }
 .quest-row:has(.quest-item) .quest-item {
   min-height: 32px;
+}
+/* 任务详情的行（原型 nwLHK／iMuK6）：值 15／1.5、标签 14／1.6；道具行图标 24、行高 24，
+   行距桌面 38（24＋14）、手机 36（24＋12）；同一格里的道具相隔 8，行距 32。 */
+.quest-detail .quest-rows {
+  gap: 14px;
+}
+.quest-detail .quest-row {
+  line-height: 1.5;
+}
+.quest-detail .quest-row > dt {
+  line-height: 1.6;
+}
+.quest-detail .quest-row:has(.quest-item) > dt {
+  line-height: 24px;
+}
+.quest-detail .quest-row:has(.quest-item) .quest-item {
+  min-height: 24px;
+}
+.quest-detail .quest-row:has(.quest-item) .quest-pieces {
+  gap: 8px;
+}
+/* 道具条：图标、名称、数量相隔 8；名称 14／600 蓝，数量 14／400 正文色（原型 SeUYh、Y8atd；手机 kRy5k、z6bWcR） */
+.quest-detail .quest-item {
+  gap: 8px;
+  font-size: 14px;
+}
+.quest-detail .item-icon.quest-item-icon,
+.quest-detail .item-icon.quest-item-icon img.pixel-icon {
+  width: 24px;
+  height: 24px;
+}
+.quest-detail .item-icon.quest-item-icon > svg {
+  width: 16px;
+  height: 16px;
 }
 .quest-row > dd {
   display: grid;
@@ -3529,7 +3588,7 @@ section.quest-tier {
 }
 .quest-successors a .game-name,
 .quest-row a .game-name,
-.quest-chain-node a .game-name {
+.quest-chain-node .game-name {
   font-weight: 600;
 }
 .quest-chain-section {
@@ -3555,14 +3614,19 @@ section.quest-tier {
   display: grid;
   min-width: 0;
 }
+/* 任务链白卡（原型 cxPTd／w5rYe）：标题与链图相隔 14（手机 12），即 .quest-block 的 gap，标题自身不再加下边距 */
 .quest-chain > h3 {
-  margin: 0 0 12px;
-  font-size: 17px;
-  font-weight: 600;
+  margin: 0;
 }
+/* 跨层线（原型 K6A3tH／JVVpk）从节点右缘外伸 56（手机 36）再竖下；有跨层线时链图两侧留出线的位置：
+   桌面两侧各 60，节点仍居中；手机左 20、右 46，260 宽的节点靠左（QZARs x20）。多一条线再加 10。 */
 .quest-chain-graph {
+  --chain-lane-gap: 56px;
   position: relative;
   min-width: 0;
+}
+.quest-chain-graph[data-lanes] {
+  padding-inline: calc(60px + (var(--chain-lanes) - 1) * 10px);
 }
 .quest-chain-edges {
   position: absolute;
@@ -3580,9 +3644,10 @@ section.quest-tier {
 .quest-chain-arrow {
   fill: var(--muted-foreground);
 }
+/* 层与层之间 36（原型 odfPK／u873xB 的连线高度） */
 .quest-chain-layers {
   display: grid;
-  gap: 28px;
+  gap: 36px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -3600,21 +3665,24 @@ section.quest-tier {
 .quest-chain-layer > ul[data-count="1"] {
   grid-template-columns: minmax(0, 320px) !important;
 }
+/* 节点（原型 fW4Ac／HiTfS）：320×60、圆角 14、左右内边距 16，名称 15／600／1.5 与编号 12／1.5 垂直居中、
+   两端对齐；描边是内描边，不占位。上下 8 只在名称折行时起作用。 */
 .quest-chain-node {
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-content: center;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 2px 8px;
   min-width: 0;
   min-height: 60px;
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--border);
   background: var(--background);
   font-size: 15px;
+  line-height: 1.5;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -3625,16 +3693,17 @@ section.quest-tier {
 .quest-chain-node > small {
   flex: none;
   font-size: 12px;
+  line-height: 1.5;
   color: var(--muted-foreground);
 }
 .quest-chain-node.is-current {
-  border-color: var(--foreground);
+  box-shadow: none;
   background: var(--foreground);
   color: var(--background);
 }
+/* 当前节点：名称 15／600 白，编号 70% 白（原型 #ffffffb3） */
 .quest-chain-node.is-current > small {
-  color: inherit;
-  opacity: 0.75;
+  color: color-mix(in srgb, var(--background) 70%, transparent);
 }
 @media (max-width: 767px) {
   .quest-detail-header {
@@ -3647,11 +3716,15 @@ section.quest-tier {
     padding: 16px 12px 24px;
   }
   .quest-block {
+    gap: 12px;
     padding: 16px;
   }
   /* 标签放左列、值放右列，同一行（C15） */
   .quest-row {
     grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .quest-detail .quest-rows {
     gap: 12px;
   }
   .quest-neighbors ul {
@@ -3660,17 +3733,29 @@ section.quest-tier {
   .quest-neighbor-next:only-child {
     grid-column: 1;
   }
+  /* 手机节点（原型 QZARs／eALy3）：260×64，左右 14，名称在上、编号在下，紧挨着整体垂直居中 */
   .quest-chain-node {
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: flex-start;
     justify-content: center;
-    gap: 2px;
+    gap: 0;
     min-height: 64px;
-    padding: 8px 12px;
+    padding: 8px 14px;
+  }
+  /* 竖排时名称不撑满剩余高度，否则编号被挤到底边 */
+  .quest-chain-node > :first-child {
+    flex: none;
   }
   .quest-chain-layer > ul[data-count="1"] {
     grid-template-columns: minmax(0, 260px) !important;
+  }
+  .quest-chain-graph {
+    --chain-lane-gap: 36px;
+  }
+  .quest-chain-graph[data-lanes] {
+    padding-left: 20px;
+    padding-right: calc(46px + (var(--chain-lanes) - 1) * 10px);
   }
   .quest-block > h3,
   .quest-chain > h3 {
