@@ -269,6 +269,17 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     await expect(page).not.toHaveURL(/area=quests/);
   });
 
+  test("手机窄屏：分页按钮位置固定在 37、81 ｜ 233、277（原型 P6vyb8 › UUgze，C9）", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mount(page, pack);
+    await open(page, "&qcat=normal");
+    await expect(pager(page)).toContainText(/第 1 \/ \d+ 页/);
+    const xs: number[] = [];
+    for (const name of ["首页", "上一页", "下一页", "末页"])
+      xs.push(Math.round((await pager(page).getByRole("button", { name }).boundingBox())!.x - 16));
+    expect(xs).toEqual([37, 81, 233, 277]);
+  });
+
   test("手机窄屏：任务入口可达，大类栏横向滑动加渐隐，选中项自动滑进视野，键盘可切大类", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mount(page, pack);

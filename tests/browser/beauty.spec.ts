@@ -380,6 +380,12 @@ test.describe("美容", () => {
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(await overflow()).toBeLessThanOrEqual(0);
+    // 分页按钮位置固定：行起点 x=16，按钮在 37、81 ｜ 233、277（原型 RGVTC › AurXl，C9）。
+    const pages = page.getByRole("navigation", { name: "款式分页" });
+    const xs: number[] = [];
+    for (const name of ["首页", "上一页", "下一页", "末页"])
+      xs.push(Math.round((await pages.getByRole("button", { name }).boundingBox())!.x - 16));
+    expect(xs).toEqual([37, 81, 233, 277]);
     await search(page).fill("薄樱");
     await page.locator("#beauty-link-11504").click();
     const box = page.locator(".fashion-modal");
