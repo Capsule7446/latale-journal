@@ -6946,13 +6946,43 @@ section.quest-tier {
   flex: 0 1 340px;
   min-width: 0;
 }
-/* B-R4-3：开包行名称和「× N」同一行（原型 a3BmK：桌面数量在 x=350 成列；手机 YmSLl：名称占满、数量在行尾 x=298）。
-   放不下 340 时名称这一格收窄，数量不换行。 */
+/* B-R4-3：开包行照原型 a3BmK（桌面）／YmSLl（手机）。
+   名称和「× N」同一行：桌面数量在 x=350 成列；手机名称占满、数量在行尾 x=298；放不下 340 时名称这一格收窄，数量不换行。
+   行高 44 含底线 1（上留 1，图标在 y=10 居中），文字行高 1.5；「开启」16/400、「× N」15/600，都是 #191c21（OecSb、wXNSx、HNbSh），
+   深色主题仍用 --foreground。「开启」与名称隔 6（开包来源 gap 6）；图标与「开启」桌面隔 10（开包来源 x=34）、手机隔 8（YmSLl gap 8）。
+   行与行隔 2（ul os9jG／uURO7 gap 2）。 */
 .source-group .source-row[data-source="openBoxContents"] {
   flex-wrap: nowrap;
+  min-height: 44px;
+  padding: 1px 0 0;
+  line-height: 1.5;
+}
+.source-group .source-row[data-source="openBoxContents"] + .source-row[data-source="openBoxContents"] {
+  margin-top: 2px;
+}
+.source-group .source-row[data-source="openBoxContents"] .material-row {
+  gap: 6px;
+}
+.source-group .source-row[data-source="openBoxContents"] .material-icon {
+  margin-right: 4px;
+}
+.source-group .source-row[data-source="openBoxContents"] .material-verb {
+  font-size: 16px;
+  font-weight: 400;
+  color: #191c21;
 }
 .source-group .source-row[data-source="openBoxContents"] .quantity {
   flex: none;
+  color: #191c21;
+}
+:root.dark .source-group .source-row[data-source="openBoxContents"] .material-verb,
+:root.dark .source-group .source-row[data-source="openBoxContents"] .quantity {
+  color: var(--foreground);
+}
+@media (max-width: 719px) {
+  .source-group .source-row[data-source="openBoxContents"] .material-icon {
+    margin-right: 2px;
+  }
 }
 .source-group .source-row:has(> .recipe-block) {
   border-bottom: 0;
@@ -7027,6 +7057,7 @@ section.quest-tier {
   color: var(--foreground);
 }
 .affix-tiers thead th {
+  padding: 8px 10px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -7047,10 +7078,18 @@ section.quest-tier {
   font-weight: 600;
   vertical-align: middle;
 }
+/* 单元格内边距照原型 [8,10]（表头 JVTCD 的 bcki7 等、数据行 vvoHS 的 P0jpkz 等），最后一列「刷出」[8,16,8,10]（wmo1Y、WX3Bo）；
+   表头行 13×1.65＋上下 8＝37.94，同原型。手机卡片在下面另排。 */
 .affix-tiers td,
 .affix-tiers th.affix-name {
-  padding: 8px;
+  padding: 8px 10px;
   vertical-align: middle;
+}
+@media (min-width: 720px) {
+  .affix-tiers thead th:last-child,
+  .affix-tiers td:last-child {
+    padding-right: 16px;
+  }
 }
 .affix-tiers .affix-tier {
   color: var(--muted-foreground);
@@ -7096,28 +7135,42 @@ section.quest-tier {
   .affix-tiers thead {
     display: none;
   }
+  /* B-R4-4：卡片照原型 EYwH5 的 yGfVV：内边距 [12,14]、圆角 14、卡间 10（ol gap 10）；
+     「力量」15/600 行高 1.38 在 y=12（v7wUj4），下隔 4 是档位列表（Kyq7d）。
+     每档（IUSlE 等）上线 1、上留 6、下留 6，档间 2：档位行 24.75，隔 1 是「85% 参考 · 刷出」12 行高 1.55（IxnKR）。
+     第一张卡 12＋20.7＋4＋3×57.34＋2×2＋12≈224.72，同原型。 */
   .affix-tiers tbody {
-    margin-bottom: 12px;
-    padding: 12px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 14px;
     background: var(--muted);
   }
   .affix-tiers th.affix-name {
     grid-area: name;
-    padding: 0 0 8px;
+    margin-bottom: 6px;
+    padding: 0 0 4px;
     border: 0;
+    border-bottom: 1px solid var(--border);
     font-size: 15px;
+    line-height: 1.38;
   }
+  /* 档位列 39.2：范围在 x=47（rq71i），「85% 参考」行从 x=39.2 起（N1L8pT 左内边距 39.2）。 */
   .affix-tiers tbody tr {
     display: grid;
-    grid-template-columns: 40px max-content minmax(0, 1fr) auto;
+    grid-template-columns: 39.2px max-content minmax(0, 1fr) auto;
     grid-template-areas:
       "name name name name"
       "tier range range share"
       ". ref spawn spawn";
     column-gap: 8px;
-    padding: 8px 0;
+    padding: 6px 0 8px;
+  }
+  .affix-tiers tbody tr:first-child {
+    padding-top: 0;
+  }
+  .affix-tiers tbody tr:last-child {
+    padding-bottom: 6px;
   }
   .affix-tiers tbody tr + tr {
     border-top: 1px solid var(--border);
@@ -7141,6 +7194,7 @@ section.quest-tier {
   }
   .affix-tiers .affix-ref {
     grid-area: ref;
+    margin-left: -8px;
   }
   .affix-tiers .affix-spawn {
     grid-area: spawn;
@@ -7162,7 +7216,9 @@ section.quest-tier {
   }
   .affix-tiers .affix-ref,
   .affix-tiers .affix-spawn {
+    margin-top: 1px;
     text-align: left;
+    line-height: 1.55;
   }
   .affix-tiers td[data-label]::before {
     content: attr(data-label) " ";

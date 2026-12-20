@@ -145,6 +145,14 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
       await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("color", "rgb(82, 87, 96)");
     for (const cell of ["affix-name", "affix-range", "affix-share"])
       await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("color", "rgb(25, 28, 33)");
+    // 单元格内边距 [8,10]，最后一列「刷出」[8,16,8,10]；表头行 37.94（原型 JVTCD／vvoHS、wmo1Y／WX3Bo）
+    await expect(head).toHaveCSS("padding", "8px 10px");
+    await expect(page.getByRole("columnheader", { name: "刷出", exact: true })).toHaveCSS("padding", "8px 16px 8px 10px");
+    for (const cell of ["affix-name", "affix-tier", "affix-range", "affix-ref", "affix-share"])
+      await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("padding", "8px 10px");
+    await expect(first.nth(0).locator(".affix-spawn")).toHaveCSS("padding", "8px 16px 8px 10px");
+    const headRow = await page.locator(".affix-lines thead tr").first().boundingBox();
+    expect(Math.abs(headRow!.height - 37.94)).toBeLessThan(0.5);
     // 档读不到：档写「—」，范围用词条自己的（％ 写成 %）
     const second = page.locator('.affix-lines tbody[data-slot="2"] tr');
     await expect(second.locator(".affix-tier")).toHaveText("—");
@@ -182,6 +190,20 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
       await expect(tier.locator(`.${cell}`)).toHaveCSS("font-size", "12px");
       await expect(tier.locator(`.${cell}`)).toHaveCSS("color", "rgb(82, 87, 96)");
     }
+    // 卡片 yGfVV：内边距 [12,14]、圆角 14；「力量」在 y=12（v7wUj4），档位行在 y=44，范围 x=47（rq71i），「85% 参考」行 x=39.2（N1L8pT）
+    const card = page.locator('.affix-lines tbody[data-slot="1"]');
+    await expect(card).toHaveCSS("padding", "12px 14px");
+    await expect(card).toHaveCSS("border-radius", "14px");
+    const [cardBox, nameBox, rangeBox, refBox] = await Promise.all([
+      card.boundingBox(),
+      card.locator(".affix-name").boundingBox(),
+      tier.locator(".affix-range").boundingBox(),
+      tier.locator(".affix-ref").boundingBox(),
+    ]);
+    expect(Math.abs(nameBox!.y - cardBox!.y - 12)).toBeLessThan(0.5);
+    expect(Math.abs(rangeBox!.y - cardBox!.y - 44)).toBeLessThan(1);
+    expect(Math.abs(rangeBox!.x - cardBox!.x - 14 - 47)).toBeLessThan(1);
+    expect(Math.abs(refBox!.x - cardBox!.x - 14 - 39.2)).toBeLessThan(0.5);
   });
 
   test("使用效果：时间读法、授予技能、效果概率写百分比、说明持续冲突并列、取消槽不列", async ({ page }) => {
@@ -354,6 +376,15 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
       expect(Math.abs(countBox!.y + countBox!.height / 2 - (nameBox!.y + nameBox!.height / 2))).toBeLessThan(2);
       if (size.width > 760) expect(Math.abs(countBox!.x - rowBox!.x - 350)).toBeLessThan(1);
       else expect(Math.abs(countBox!.x + countBox!.width - (rowBox!.x + rowBox!.width))).toBeLessThan(1);
+      // 行高 44（YmSLl／a3BmK）；「开启」16/400、「× N」15/600 都是 #191c21（OecSb、wXNSx、HNbSh）
+      expect(Math.abs(rowBox!.height - 44)).toBeLessThan(0.5);
+      const verb = row.locator(".material-verb");
+      await expect(verb).toHaveCSS("font-size", "16px");
+      await expect(verb).toHaveCSS("font-weight", "400");
+      await expect(verb).toHaveCSS("color", "rgb(25, 28, 33)");
+      await expect(row.locator(".quantity")).toHaveCSS("font-size", "15px");
+      await expect(row.locator(".quantity")).toHaveCSS("font-weight", "600");
+      await expect(row.locator(".quantity")).toHaveCSS("color", "rgb(25, 28, 33)");
     }
   });
 
