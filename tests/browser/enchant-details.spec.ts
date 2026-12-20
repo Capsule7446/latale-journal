@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { RulesPackage } from "../fixtures/reading-rules-v1/package";
-import { BATTLE, buildEquipPackage } from "./equip-rows";
+import { BATTLE, buildEquipPackage, equipRows } from "./equip-rows";
 import { databaseSha256, mountForge } from "./forge-mount";
 
 /**
@@ -197,6 +197,115 @@ test.describe("镶嵌（结构测试行）", () => {
     await page.getByRole("button", { name: "开始计算" }).click();
     await expect(page.locator('[data-testid="sim-material-table"] input[data-material="180190113"]')).toHaveValue("", {
       timeout: 20_000,
+    });
+  });
+
+  test("没有超级规则的装备：没有「普通｜超级」分段", async ({ page }) => {
+    await mountForge(page, rules);
+    await open(page);
+    await expect(page.getByTestId("enchant-rows")).toBeVisible();
+    await expect(page.getByTestId("enchant-kind")).toHaveCount(0);
+    await expect(page.getByTestId("enchant-super")).toHaveCount(0);
+  });
+
+  test.describe("超级（_EnchantType=2）：右上角分段，只列原值，不进试算", () => {
+    const withSuper = (sha: string) =>
+      buildEquipPackage(sha, {
+        enchantOperations: [
+          ...equipRows.enchantOperations!,
+          {
+            id: 9100,
+            label: "<超级规则占位>",
+            type: 2,
+            action: "unverified",
+            prerequisite: { optionType: 11, optionClass: 1, group: 0, level: 0, groupCheck: 0 },
+            changeGroupCode: 0,
+            materials: [],
+            ely: 0,
+            probabilityRange: { min: 10, max: 60 },
+            failureCode: 0,
+            failureText: null,
+            resultOptionId: 5900,
+            resultState: "resolved",
+            probability: { basis: "unverified", modifierRaw: 0, shape: "fixed" },
+            durabilityCost: { status: "unknown", value: null },
+          },
+          {
+            // 别的装备类型的超级规则：本件不列。
+            id: 9101,
+            label: "<别型超级规则>",
+            type: 2,
+            action: "unverified",
+            prerequisite: { optionType: 12, optionClass: 1, group: 0, level: 0, groupCheck: 0 },
+            changeGroupCode: 0,
+            materials: [],
+            ely: 0,
+            probabilityRange: { min: 1, max: 2 },
+            failureCode: 0,
+            failureText: null,
+            resultOptionId: 5900,
+            resultState: "resolved",
+            probability: { basis: "unverified", modifierRaw: 0, shape: "fixed" },
+            durabilityCost: { status: "unknown", value: null },
+          },
+        ],
+        enchantOptions: [
+          ...equipRows.enchantOptions!,
+          {
+            id: 5900,
+            nameTemplate: "<超级词条占位> +%d",
+            rangeTemplate: "%d～%d",
+            group: 200,
+            level: 3,
+            initialRange: { min: 2, max: 4 },
+            operationRange: { min: 5, max: 9 },
+            enchantLimit: 10,
+          },
+        ],
+      });
+
+    test("切到「超级」只列规则原值；切回「普通」恢复；没有试算入口，也没有解释文字", async ({ page }) => {
+      const transport = await mountForge(page, withSuper(databaseSha256));
+      await open(page);
+      const kind = page.getByTestId("enchant-kind");
+      await expect(kind.getByRole("radio")).toHaveText(["普通", "超级"]);
+      await expect(kind.getByRole("radio", { name: "普通" })).toBeChecked();
+      await expect(page.getByTestId("enchant-rows")).toBeVisible();
+      await expect(page.getByTestId("base-seal-count")).toHaveText("2");
+
+      await kind.getByRole("radio", { name: "超级" }).click();
+      await expect(kind.getByRole("radio", { name: "超级" })).toBeChecked();
+      await expect(page.getByTestId("enchant-rows")).toHaveCount(0);
+      const list = page.getByTestId("enchant-super");
+      await expect(list.locator("li")).toHaveCount(1); // 别的装备类型的规则不列
+      const row = list.locator('li[data-operation="9100"]');
+      await expect(row.locator(".enchant-name")).toHaveText("<超级规则占位>");
+      await expect(row.locator('[data-cell="level"]')).toHaveText("Lv.3");
+      await expect(row.locator('[data-cell="initial"]')).toHaveText("2～4");
+      await expect(row.locator('[data-cell="operation"]')).toHaveText("5～9");
+      await expect(row.locator('[data-cell="rate"]')).toHaveText("10～60%");
+      await expect(list.getByRole("link")).toHaveCount(0); // 不进试算
+      await expect(panel(page)).not.toContainText("试算");
+      await expect(page.getByTestId("base-seal-count")).toHaveText("2");
+      // 不给「超级」写含义：没有说明句、没有证据等级
+      for (const word of ["未证", "待证", "含义", "推测", "疑似"]) await expect(panel(page)).not.toContainText(word);
+
+      await kind.getByRole("radio", { name: "普通" }).click();
+      await expect(page.getByTestId("enchant-rows").locator("li")).toHaveCount(1);
+      await expect(page.getByTestId("enchant-super")).toHaveCount(0);
+      expect(transport.apiCalls).toEqual([]);
+    });
+
+    test("手机 390：分段与超级列表不横向溢出", async ({ page }) => {
+      await mountForge(page, withSuper(databaseSha256));
+      await page.setViewportSize({ width: 390, height: 844 });
+      await open(page);
+      await page.getByTestId("enchant-kind").getByRole("radio", { name: "超级" }).click();
+      await expect(page.getByTestId("enchant-super")).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
     });
   });
 

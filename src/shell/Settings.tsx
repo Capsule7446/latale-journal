@@ -28,6 +28,7 @@ import { useIconsNotice } from "../icons/use-icons";
 import { useQuestsQuery } from "../quests/use-quests";
 import {
   DIPLOMACY_LEVELS,
+  bonusFormula,
   bonusKey,
   bonusOptions,
   chooseBonus,
@@ -37,7 +38,6 @@ import {
   setDiplomacy,
   setFashionValue,
   setRate,
-  totalBonus,
   useSimSettings,
 } from "../simulation/settings.ts";
 import type { BonusRow, DiplomacyLevel } from "../simulation/settings.ts";
@@ -154,15 +154,18 @@ function Row({
   label,
   value,
   unproven,
+  total,
   children,
 }: {
   label: ReactNode;
   value?: ReactNode;
   unproven?: boolean;
+  /** 加成合计行：值是算式，加粗，可折行。 */
+  total?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <div className="set-row" data-unproven={unproven || undefined}>
+    <div className="set-row" data-unproven={unproven || undefined} data-total={total || undefined}>
       <div className="set-row-label">{label}</div>
       {children && <div className="set-row-control">{children}</div>}
       {value !== undefined && <div className="set-row-value">{value}</div>}
@@ -355,9 +358,17 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
     return row.source.kind === "title" && sameNameTitles.has(name) ? `${name} 同名称号 · ID ${row.source.sourceId}` : name;
   };
 
-  const ready = sources.status === "ready";
-  const total = (scene: "forge" | "enchant") =>
-    ready ? percentText(totalBonus(sources.value, scene, settings.bonuses).percentagePoints) : DASH;
+  // 加成合计写成一行算式「称号 +5% + 妙药 +3% = +8%」（原型 BjfYN）；没选写「未选加成 = +0%」。
+  // 强化和镶嵌吃的加成不同时（比如只选了镶嵌专用的称号）才分成两行，每行同样的写法。
+  const formulaText = (scene: "forge" | "enchant") => {
+    if (sources.status !== "ready") return DASH;
+    const { terms, percentagePoints } = bonusFormula(sources.value, scene, settings.bonuses);
+    if (terms.length === 0) return `未选加成 = ${percentText(0)}`;
+    const labelOf = (row: BonusRow) => GROUPS.find((group) => group.key === groupOf(row))!.label;
+    return `${terms.map(({ row, points }) => `${labelOf(row)} ${percentText(points)}`).join(" + ")} = ${percentText(percentagePoints)}`;
+  };
+  const forgeFormula = formulaText("forge");
+  const enchantFormula = formulaText("enchant");
 
   const renderGroup = ({ key, label, none }: (typeof GROUPS)[number]) => {
         const members = rows.filter((row) => groupOf(row) === key);
@@ -435,8 +446,14 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
       </Card>
       <FashionCard />
       {GROUPS.filter((group) => group.key === "other").map(renderGroup)}
-      <Row label="加成合计 · 强化" value={total("forge")} />
-      <Row label="加成合计 · 镶嵌" value={total("enchant")} />
+      {forgeFormula === enchantFormula ? (
+        <Row label="加成合计" value={forgeFormula} total />
+      ) : (
+        <>
+          <Row label="加成合计 · 强化" value={forgeFormula} total />
+          <Row label="加成合计 · 镶嵌" value={enchantFormula} total />
+        </>
+      )}
     </>
   );
 }

@@ -85,7 +85,7 @@ const card = (page: Page, group: string) => dialog(page).locator(`.set-card[data
 const openSettings = async (page: Page) => {
   await page.locator("#shell-settings").click();
   await expect(dialog(page)).toBeVisible();
-  await expect(rowOf(page, "加成合计 · 强化")).toContainText("+0%"); // 规则包读到后才有合计
+  await expect(rowOf(page, "加成合计").locator(".set-row-value")).toHaveText("未选加成 = +0%"); // 规则包读到后才有合计
 };
 
 let errors: string[];
@@ -150,17 +150,18 @@ test.describe("设置 · 桌面抽屉", () => {
     await expect(dialog(page)).not.toContainText("13005702"); // 未证来源不出现
 
     await choice(page, /称号 720/).click();
-    await expect(rowOf(page, "加成合计 · 强化")).toContainText("+5%");
-    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+5%");
-    await choice(page, /称号 721/).click(); // 同组互相取代：不是 +8%
-    await expect(rowOf(page, "加成合计 · 强化")).toContainText("+0%");
-    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+3%");
+    // 强化与镶嵌吃同样的加成：一行算式（A46，原型 BjfYN）
+    await expect(rowOf(page, "加成合计").locator(".set-row-value")).toHaveText("称号 +5% = +5%");
+    await expect(dialog(page).locator(".set-row[data-total]")).toHaveCount(1);
+    await choice(page, /称号 721/).click(); // 同组互相取代：不是 +8%；这个称号只加镶嵌，两边不同才分两行
+    await expect(rowOf(page, "加成合计 · 强化").locator(".set-row-value")).toHaveText("未选加成 = +0%");
+    await expect(rowOf(page, "加成合计 · 镶嵌").locator(".set-row-value")).toHaveText("称号 +3% = +3%");
     await choice(page, /吴刚猛男斧头/).click(); // 妙药，镶嵌 +2
     await choice(page, /闪亮的 无视防御/).click(); // 神药，镶嵌 +4；与妙药可叠加
-    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+9%");
-    await expect(rowOf(page, "加成合计 · 强化")).toContainText("+0%");
+    await expect(rowOf(page, "加成合计 · 镶嵌").locator(".set-row-value")).toHaveText("称号 +3% + 妙药 +2% + 神药 +4% = +9%");
+    await expect(rowOf(page, "加成合计 · 强化").locator(".set-row-value")).toHaveText("未选加成 = +0%");
     await choice(page, /称号 721/).locator("xpath=ancestor::div[contains(@class,'set-choice')]").getByText("不使用").click();
-    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+6%");
+    await expect(rowOf(page, "加成合计 · 镶嵌").locator(".set-row-value")).toHaveText("妙药 +2% + 神药 +4% = +6%");
 
     // 外交：巴尔特、玛丽各 Lv1～5，只显示等级；没证实的加成写「—」
     const balt = dialog(page).getByRole("radiogroup", { name: /巴尔特/ });
@@ -192,7 +193,7 @@ test.describe("设置 · 桌面抽屉", () => {
     await expect(dialog(page).getByLabel("人品爆发概率").locator("xpath=following-sibling::span")).toHaveText("%");
     // 合计只含已证来源：外交等级、时尚值怎么改都不动
     await dialog(page).getByLabel("时尚值").fill("999");
-    await expect(rowOf(page, "加成合计 · 镶嵌")).toContainText("+6%");
+    await expect(rowOf(page, "加成合计 · 镶嵌").locator(".set-row-value")).toHaveText("妙药 +2% + 神药 +4% = +6%");
   });
 
   test("版式（#110）：宽 560、「× 关闭」胶囊、黑底分段页签；显示在前、模拟设置在后，各类一张灰卡", async ({ page }) => {
@@ -361,8 +362,8 @@ test.describe("设置 · 桌面抽屉", () => {
       await expect(card(page, group)).toHaveAttribute("data-unproven", "true");
       await expect(card(page, group)).toContainText("—");
     }
-    await expect(rowOf(page, "加成合计 · 强化").locator(".set-row-value")).toHaveText("—");
-    await expect(rowOf(page, "加成合计 · 镶嵌").locator(".set-row-value")).toHaveText("—");
+    await expect(rowOf(page, "加成合计").locator(".set-row-value")).toHaveText("—");
+    await expect(dialog(page).locator(".set-row[data-total]")).toHaveCount(1);
     await expect(dialog(page)).not.toContainText("资料未接入");
   });
 
@@ -389,11 +390,11 @@ test.describe("设置 · 桌面抽屉", () => {
     await expect(dialog(page).getByLabel("时尚值")).toHaveValue("");
     await expect(dialog(page).getByLabel("人民币兑 Ely")).toHaveValue("");
     await expect(dialog(page).getByRole("radiogroup", { name: /玛丽/ }).getByRole("radio", { name: "Lv1" })).toBeChecked();
-    await expect(rowOf(page, "加成合计 · 强化")).toContainText("+0%");
+    await expect(rowOf(page, "加成合计").locator(".set-row-value")).toHaveText("未选加成 = +0%");
 
     await dialog(page).locator('input[type="file"]').setInputFiles(file);
     await expect(choice(page, /称号 720/)).toHaveAttribute("data-selected", "true");
-    await expect(rowOf(page, "加成合计 · 强化")).toContainText("+5%");
+    await expect(rowOf(page, "加成合计").locator(".set-row-value")).toHaveText("称号 +5% = +5%");
     await expect(dialog(page).getByRole("radiogroup", { name: /玛丽/ }).getByRole("radio", { name: "Lv3" })).toBeChecked();
     await expect(dialog(page).getByLabel("时尚值")).toHaveValue("1234");
     await expect(dialog(page).getByLabel("人民币兑 Ely")).toHaveValue("800");
@@ -609,7 +610,7 @@ test.describe("设置 · 手机 390 底部弹层", () => {
     expect(await modal.evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).toBe("22px");
 
     await choice(page, /称号 720/).click();
-    await expect(rowOf(page, "加成合计 · 强化")).toContainText("+5%");
+    await expect(rowOf(page, "加成合计").locator(".set-row-value")).toHaveText("称号 +5% = +5%");
     for (const panel of [".settings-panel"]) {
       const overflow = await page.locator(panel).first().evaluate((node) => node.scrollWidth - node.clientWidth);
       expect(overflow).toBeLessThanOrEqual(1);
@@ -650,7 +651,7 @@ test.describe("截图", () => {
       await page.goto("/?area=items");
       await expect(page.locator(".item-result").first()).toBeVisible();
       await page.locator("#shell-settings").click();
-      await expect(rowOf(page, "加成合计 · 强化")).toContainText("+0%");
+      await expect(rowOf(page, "加成合计").locator(".set-row-value")).toHaveText("未选加成 = +0%");
       await choice(page, /称号 720/).click();
       await dialog(page).getByRole("radiogroup", { name: /巴尔特/ }).locator("label", { hasText: "Lv3" }).click();
       await dialog(page).getByLabel("人民币兑 Ely").fill("800");

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   SETTINGS_STORAGE_KEY,
+  bonusFormula,
   bonusKey,
   bonusOptions,
   chooseBonus,
@@ -103,6 +104,22 @@ test("加成合计：只算当前场景里存在的勾选项，其余记入 igno
   assert.deepEqual(total.applied, ["title:720", "effect:13005701"]);
   assert.deepEqual(total.ignored, ["item:170171328", "effect:13005702", "gone:1"]);
   assert.equal(totalBonus(rows, "forge", []).fraction, 0);
+});
+
+test("加成合计算式：按勾选顺序列出参与的来源；没选或都不适用时没有项", () => {
+  const forge = bonusFormula(rows, "forge", ["effect:13005701", "title:720", "item:170171328"]);
+  assert.deepEqual(forge.terms.map((term) => [term.key, term.points]), [
+    ["effect:13005701", 1],
+    ["title:720", 5],
+  ]);
+  assert.equal(forge.percentagePoints, 6);
+  const enchant = bonusFormula(rows, "enchant", ["title:720", "item:170171328"]);
+  assert.deepEqual(enchant.terms.map((term) => term.points), [5, 2.5]);
+  assert.equal(enchant.percentagePoints, 7.5);
+  assert.deepEqual(bonusFormula(rows, "forge", []), { terms: [], percentagePoints: 0 });
+  // 只选了镶嵌专用的来源：强化没有项，镶嵌有——设置页据此分成两行。
+  assert.equal(bonusFormula(rows, "forge", ["item:170171328"]).terms.length, 0);
+  assert.equal(bonusFormula(rows, "enchant", ["item:170171328"]).terms.length, 1);
 });
 
 test("互斥：同时勾选且原文写有互斥才提示，不自行裁决", () => {
