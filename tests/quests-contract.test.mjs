@@ -161,7 +161,7 @@ test('R5 裁决：地点只放原文字，领取候选 NPC 带 npcId 与 name，
 
 test('J#49／J#159：NPC 摆放——一处、多处、没有摆放（空数组，不写 0），每处带地图编号与地图名；未解析的提交 NPC 不带 positions', () => {
   const [multi, none, one] = quest(100310).giver.candidates;
-  assert.deepEqual(multi.positions, [{ mapId: '198-0', mapName: '样例·地图甲', x: 120, y: 480 }, { mapId: '419-0', mapName: '样例·地图乙', x: 2210, y: 365 }]);
+  assert.deepEqual(multi.positions, [{ mapId: '198-0', mapName: '样例·场景甲', x: 120, y: 480 }, { mapId: '419-0', mapName: '样例·场景乙', x: 2210, y: 365 }]);
   assert.deepEqual(none.positions, []);
   assert.deepEqual(one.positions, [{ mapId: '419-0', mapName: null, x: 640, y: 1355 }]); // 地图名查不到：null，编号照给
   for (const at of [...multi.positions, ...one.positions]) assert.deepEqual(Object.keys(at).sort(), ['mapId', 'mapName', 'x', 'y']);

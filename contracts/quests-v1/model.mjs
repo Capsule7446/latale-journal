@@ -96,8 +96,8 @@ export const Conditions = define('Conditions', obj({
 // ---- 领取方与提交方（R5：原地点文字；NPC 摆放带地图编号与地图名，不含链接）-----------------------------------------------------
 // NPC 摆放坐标：MAPEVENT 中 _EventType=1 且 _EventTypeID 为该 NPC 编号的行，每处摆放一条，按 MAPEVENT._RowId 升序。
 // 空数组＝NPC 有编号但没有摆放（页面写“—”），不是 (0, 0)。
-// J#159（C19）：每处摆放带 mapId（"<Stage>-<Group>"，MAPEVENT._StageID／_MapGroupID）与 mapName（MAP_INFO._Name 原样，
-// 查不到为 null，页面写“—”）。不带 _MapID（组内碎片号）；地图名不推断、不回填。
+// J#159（C19）：每处摆放带 mapId（"<Stage>-<Group>"，MAPEVENT._StageID／_MapGroupID，只作身份）与 mapName（场景名 WORLD_MAP_STAGE._Name，
+// 与装扮页同一来源；没有场景行或名字不可见为 null，页面写“—”）。不带 _MapID（组内碎片号）；细分地图名不用、不回填。
 // 不用 QUEST_PS._QuestNpc_X/Y（wiki-data#17：与 NPC 实际摆放冲突）。
 export const NpcPosition = define('NpcPosition', obj({ mapId: MapId, mapName: opt(NonEmpty), x: I, y: I }));
 export const Giver = define('Giver', obj({

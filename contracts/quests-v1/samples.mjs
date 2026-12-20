@@ -44,7 +44,7 @@ const rich = {
     completionLimits: [{ slot: 5, questId: 100310, state: 'resolved', limit: 3, self: true }],
   },
   giver: { text: text('样例·领取文字'), place: text('样例·领取地点'), candidates: [
-    { npcId: 103, name: text('样例·NPC').value, positions: [{ mapId: '198-0', mapName: '样例·地图甲', x: 120, y: 480 }, { mapId: '419-0', mapName: '样例·地图乙', x: 2210, y: 365 }] }, // 多处摆放：每处一条，按 MAPEVENT 行序，各带自己的地图
+    { npcId: 103, name: text('样例·NPC').value, positions: [{ mapId: '198-0', mapName: '样例·场景甲', x: 120, y: 480 }, { mapId: '419-0', mapName: '样例·场景乙', x: 2210, y: 365 }] }, // 多处摆放：每处一条，按 MAPEVENT 行序，各带自己的地图
     { npcId: 2041, name: null, positions: [] }, // 有编号、没有摆放：空数组，不是 (0, 0)
     { npcId: 194001050, name: text('样例·NPC乙').value, positions: [{ mapId: '419-0', mapName: null, x: 640, y: 1355 }] }] }, // 一处摆放；地图名查不到为 null（页面写“—”），编号照给
   goals: { completeness: 'partial', unparsedSlots: [3], items: [
@@ -132,9 +132,9 @@ export const validVariants = [
   { collection: 'catalogs', why: 'isUlvRaw 读不出（0／1 之外）：scale 为 unknown／null，不猜', row: { ...clone(catalogs.find(c => c.id === 15)), groups: [group({ kind: 'activityKind', number: 16, label: { state: 'text', value: '样例·活跃种类', source: 'wiki-named' }, children: [
     leaf({ kind: 'levelBand', levelBand: { minLv: 60, maxLv: 100, isUlvRaw: 2, scale: { status: 'unknown', value: null } }, members: [member(241001045, { activity: { title: '样例·短标题', activityValueRaw: 200, randomWeightRaw: 20 } })] })] })] } },
   { collection: 'activeChests', why: '超越等级段的宝箱：scale 为 transcend', row: { ...clone(activeChests[0]), id: 2, levelBand: { minLv: 0, maxLv: 10000, isUlvRaw: 1, scale: { status: 'inferred', value: 'transcend' } } } },
-  { collection: 'quests', why: '提交 NPC 已解析、一处摆放', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 194001050, name: '样例·NPC乙', positions: [{ mapId: '419-0', mapName: '样例·地图乙', x: 640, y: 1355 }] }; }) },
+  { collection: 'quests', why: '提交 NPC 已解析、一处摆放', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 194001050, name: '样例·NPC乙', positions: [{ mapId: '419-0', mapName: '样例·场景乙', x: 640, y: 1355 }] }; }) },
   { collection: 'quests', why: '提交 NPC 已解析、没有摆放：空数组（页面写“—”）', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 24710002, name: null, positions: [] }; }) },
-  { collection: 'quests', why: '提交 NPC 已解析、多处摆放', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 103, name: '样例·NPC', positions: [{ mapId: '198-0', mapName: '样例·地图甲', x: 120, y: 480 }, { mapId: '198-0', mapName: '样例·地图甲', x: 2210, y: 365 }] }; }) },
+  { collection: 'quests', why: '提交 NPC 已解析、多处摆放', row: withQuest(q => { q.submission.npc = { state: 'resolved', id: 103, name: '样例·NPC', positions: [{ mapId: '198-0', mapName: '样例·场景甲', x: 120, y: 480 }, { mapId: '198-0', mapName: '样例·场景甲', x: 2210, y: 365 }] }; }) },
 ];
 
 // 典型错误：每条都必须被 assertRow 拒绝。
@@ -155,7 +155,7 @@ export const invalidSamples = [
   { collection: 'quests', why: '缺失的奖励档不带内容', row: withQuest(q => { q.rewards.tiers[1].items = []; }) },
   { collection: 'quests', why: '经验是十进制字符串，不是浮点数', row: withQuest(q => { q.rewards.tiers[0].experience = 2563533398.5; }) },
   { collection: 'quests', why: '档位必须从 1 连续', row: withQuest(q => { q.rewards.tiers[1].rank = 3; }) },
-  { collection: 'quests', why: '地点只放原文字，不含地图名', row: withQuest(q => { q.giver.place = { state: 'present', value: '样例', mapName: '样例·地图' }; }) },
+  { collection: 'quests', why: '地点只放原文字，不含地图名', row: withQuest(q => { q.giver.place = { state: 'present', value: '样例', mapName: '样例·场景' }; }) },
   { collection: 'quests', why: '领取候选 NPC 按编号升序、不合并', row: withQuest(q => { q.giver.candidates.reverse(); }) },
   { collection: 'quests', why: '候选 NPC 字段是 npcId／name，不是原表列', row: withQuest(q => { q.giver.candidates[0] = { npc_id: 103, name: 'x' }; }) },
   { collection: 'activeChests', why: '等级段必须带 scale', row: (() => { const r = clone(activeChests[0]); delete r.levelBand.scale; return r; })() },
