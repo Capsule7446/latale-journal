@@ -33,7 +33,7 @@ import {
   SimSelect,
 } from "../../simulation/SimParts.tsx";
 import type { TableRow } from "../../simulation/SimParts.tsx";
-import { elyToRmb, useSimSettings } from "../../simulation/settings.ts";
+import { useSimSettings } from "../../simulation/settings.ts";
 import { histogram, summarize } from "../../simulation/stats.ts";
 import type { Summary } from "../../simulation/stats.ts";
 import { useMultiRun } from "../../simulation/use-multi-run.ts";
@@ -326,7 +326,7 @@ function Form({
             <SimProgress
               done={doneRounds}
               total={totalRounds}
-              text={`第 ${stage.step} 阶段 · ${names} · 已跑 ${formatCount(doneRounds)} / ${formatCount(totalRounds)} 轮${latest ? ` · 本轮 ${formatCount(latest.last)} 次` : ""}`}
+              text={`第 ${stage.step} 阶段 · ${names} · ${formatCount(doneRounds)} / ${formatCount(totalRounds)} 轮${latest ? ` · 本轮 ${formatCount(latest.last)} 次` : ""}`}
             />
           )}
           {partial && partial.attempts.length > 0 && (
@@ -335,8 +335,7 @@ function Form({
               attempts={partial.attempts}
               limited={partial.limited}
               chance={chance}
-              caption={`第 ${stage.step} 阶段 · ${names} · ${formatCount(partial.attempts.length)} 轮`}
-              elyPerRmb={settings.elyPerRmb}
+              caption={null}
               prices={settings.prices}
             />
           )}
@@ -351,7 +350,6 @@ function Form({
                   ? `第 ${shown.stage.step} 阶段 · ${shown.names} · 已跑 ${formatCount(shown.attempts.length)} / ${formatCount(shown.requested)} 轮 · 已停止`
                   : `第 ${shown.stage.step} 阶段 · ${shown.names} · ${formatCount(shown.attempts.length)} 轮`
               }
-              elyPerRmb={settings.elyPerRmb}
               prices={settings.prices}
             />
           )}
@@ -370,25 +368,23 @@ function AwakeningResults({
   chance,
   caption,
   prices,
-  elyPerRmb,
 }: {
   stage: Stage;
   attempts: ArrayLike<number>;
   limited: number;
   chance: number | null;
-  caption: string;
+  /** 计算中为 null：进度行已经写了阶段与轮数，不再重复一行（原型 P3BFK）。 */
+  caption: string | null;
   prices: Readonly<Record<string, number>>;
-  elyPerRmb: number | null;
 }) {
   const stats = useMemo(() => summarize(attempts), [attempts]);
   const buckets = useMemo(() => histogram(attempts, 20), [attempts]);
 
-  // 每次洗练的材料 × 数量 + Ely；有材料没填单价就不给总值。
+  // 每次洗练的 Ely ＋ 已定价材料 × 数量；没填单价的材料不计入，表下注「未定价 N 种」（原型 Z9CeQ7）。
   const materials = stage.materials;
-  const priced = materials.every((m) => m.item.id !== null && prices[String(m.item.id)] !== undefined);
-  const perAttempt = priced
-    ? stage.ely + materials.reduce((sum, m) => sum + prices[String(m.item.id!)]! * m.count, 0)
-    : null;
+  const perAttempt =
+    stage.ely +
+    materials.reduce((sum, m) => sum + (m.item.id === null ? 0 : (prices[String(m.item.id)] ?? 0)) * m.count, 0);
   const rows: TableRow[] = materials.map((m) => {
     const key = m.item.id === null ? null : String(m.item.id);
     const price = key === null ? undefined : prices[key];
@@ -405,22 +401,14 @@ function AwakeningResults({
     key: "total",
     head: "总值",
     strong: true,
-    stats: perAttempt === null ? null : scale(stats, perAttempt),
+    stats: scale(stats, perAttempt),
     price: "—",
-    value: perAttempt === null ? "—" : tableNumber(stats.mean * perAttempt),
-  });
-  const rmb = perAttempt === null ? null : elyToRmb(perAttempt, elyPerRmb);
-  rows.push({
-    key: "rmb",
-    head: "折合人民币",
-    stats: rmb === null ? null : scale(stats, rmb),
-    price: "—",
-    value: rmb === null ? "—" : tableNumber(stats.mean * rmb),
+    value: tableNumber(stats.mean * perAttempt),
   });
   const unpriced = materials.filter((m) => m.item.id === null || prices[String(m.item.id)] === undefined).length;
   return (
     <>
-      <ResultCaption>{caption}</ResultCaption>
+      {caption !== null && <ResultCaption>{caption}</ResultCaption>}
       <KpiRow
         title="洗练次数"
         testId="sim-kpis"

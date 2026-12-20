@@ -131,7 +131,7 @@ test.describe("普通候选词条 · 洗练试算（结构测试行）", () => {
     await expect(page.getByTestId("sim-distribution")).toContainText("—");
     const table = page.getByTestId("sim-material-table");
     await expect(table.locator("[data-item-ref]")).toHaveAttribute("data-item-ref", String(MATERIAL));
-    for (const row of ["material", "ely", "total", "rmb"]) {
+    for (const row of ["material", "ely", "total"]) {
       await expect(table.locator(`[data-row="${row}"] td[data-label="平均"]`)).toHaveText("—");
     }
     // 开始计算置灰，点不动

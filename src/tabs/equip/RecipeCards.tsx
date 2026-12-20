@@ -33,13 +33,18 @@ export function RecipeCards({ routes, actions }: { routes: readonly Route[]; act
                   <h3 className="recipe-title">
                     {advance ? (
                       <>
-                        {titleOf(recipe?.mainItem)}
-                        <span className="recipe-arrow" aria-hidden="true">
-                          {" "}
-                          →{" "}
+                        {/* 手机上只在「→」之后断行：主件与箭头一组、成品与「升阶」标记一组，名称中间不断（原型 DOTo0）。 */}
+                        <span className="recipe-title-part">
+                          {titleOf(recipe?.mainItem)}
+                          <span className="recipe-arrow" aria-hidden="true">
+                            {" "}
+                            →
+                          </span>
+                        </span>{" "}
+                        <span className="recipe-title-part">
+                          {titleOf(recipe?.result)}
+                          <span className="recipe-kind-mark">升阶</span>
                         </span>
-                        {titleOf(recipe?.result)}
-                        <span className="recipe-kind-mark">升阶</span>
                       </>
                     ) : (
                       titleOf(recipe?.result)

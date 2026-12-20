@@ -94,8 +94,8 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
   });
 
   test("停止后保留已跑的轮次：结果写「已停止 · 已跑 N / M 轮」", async ({ page }) => {
-    // 三个 1% 的阶、失败后从头再来：每轮都要跑到次数上限，1 万轮跑不完，才有机会在中途按停止
-    const onePercent = (id: number, main: number, result: number) => ({
+    // 三个 1% 的阶、第 2、3 阶失败后回到起点（资料里配了失败结果）：每轮都要跑到次数上限，1 万轮跑不完，才有机会在中途按停止
+    const onePercent = (id: number, main: number, result: number, back: number | null = null) => ({
       id,
       mainItem: ref(main),
       mainQualityCheck: 1,
@@ -110,7 +110,7 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
         state: "open" as const,
         configuredRangePercent: { min: 1, max: 1 },
       },
-      failure: { hintCode: 6, hint: null, result: null, extra: null, losses: noLoss },
+      failure: { hintCode: 6, hint: null, result: back === null ? null : ref(back), extra: null, losses: noLoss },
       requirements: { characterLevel: { status: "none" as const, value: null }, transcend: { status: "none" as const, stage: null, value: null } },
     });
     const only = (id: number, recipeId: number) => ({
@@ -122,13 +122,13 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
     const slow = buildEquipPackage(databaseSha256, {
       forgeRecipes: [
         onePercent(9501, BATTLE, CHAIN[0]),
-        onePercent(9502, CHAIN[0], CHAIN[1]),
-        onePercent(9503, CHAIN[1], CHAIN[2]),
+        onePercent(9502, CHAIN[0], CHAIN[1], BATTLE),
+        onePercent(9503, CHAIN[1], CHAIN[2], BATTLE),
       ],
       itemGrowthLinks: [only(BATTLE, 9501), only(CHAIN[0], 9502), only(CHAIN[1], 9503)],
     });
     await mountForge(page, slow);
-    await open(page, "&forge-target=3&forge-fail=restart");
+    await open(page, "&forge-target=3");
     await page.getByLabel("自定次数（1～1000）").fill("1000");
     await start(page).click();
     await expect(page.getByTestId("sim-progress-text")).toContainText(/已跑 [1-9]/, { timeout: 30_000 });
@@ -182,20 +182,15 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
     await expect(page.getByTestId("sim-mean")).toHaveText(/^1平均$/, { timeout: 20_000 });
   });
 
-  test("没配失败结果的阶：默认留在本阶，可改成从头再来；选择写进 URL，改选后旧结果作废", async ({ page }) => {
+  test("没配失败结果的阶：不画失败后单选，一律留在本阶；旧链接里的 forge-fail 被忽略", async ({ page }) => {
     await mountForge(page, rules);
-    await open(page, "&forge-plan=9001&forge-target=2");
-    const fail = page.getByTestId("forge-route");
-    await expect(fail).toContainText("第 1 阶失败后");
-    await expect(fail.getByLabel("留在本阶")).toBeChecked();
-    await fail.getByLabel("主件消失、从头再来").check();
-    expect(params(page).get("forge-fail")).toBe("restart");
+    await open(page, "&forge-plan=9001&forge-target=2&forge-fail=restart");
+    const route = page.getByTestId("forge-route");
+    await expect(route).not.toContainText("失败后");
+    await expect(route.getByRole("radio")).toHaveCount(0);
     await chip(page, 10).click();
     await start(page).click();
     await expect(page.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });
-    await fail.getByLabel("留在本阶").check();
-    await expect(page.getByTestId("sim-kpis")).toHaveCount(0);
-    expect(params(page).get("forge-fail")).toBeNull();
   });
 
   test("计算次数：10／100／300 或自定 1～1000；超出范围不能开始", async ({ page }) => {
@@ -231,7 +226,12 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
     // 填 0 也是明确的单价；清掉一项回到未定价
     await prices.first().fill("0");
     await expect(row(page, "total").locator("td").last()).not.toHaveText("—");
+    // 清掉一项回到未定价：总值只含其余已定价的材料，表下注「未定价 1 种」
     await prices.first().fill("");
+    await expect(page.getByTestId("sim-material-table")).toContainText("未定价 1 种");
+    await expect(row(page, "total").locator("td").last()).not.toHaveText("—");
+    // 全部清空：没有可加的项，总值回到「—」
+    for (const input of await prices.all()) await input.fill("");
     await expect(row(page, "total").locator("td").last()).toHaveText("—");
 
     // 不保存：刷新后全空
@@ -370,7 +370,7 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
     await expect(start(page)).toBeEnabled();
   });
 
-  test("奈落燃练单独分组：3 阶 80/40/20%，Ely 来自燃练表，失败后果由玩家选，不与普通强化相连", async ({ page }) => {
+  test("奈落燃练单独分组：3 阶 80/40/20%，Ely 来自燃练表，没配失败结果的阶留在本阶，不与普通强化相连", async ({ page }) => {
     const abyss = (id: number, main: number, result: number, percent: number, fee: string) => ({
       id,
       mainItem: ref(main),
@@ -404,10 +404,7 @@ test.describe("强化试算：路线、成功率、计算次数与结果（原�
     await open(page, "&forge-plan=9001&refine-target=3");
     const refine = page.getByTestId("refine-group");
     await expect(refine.getByTestId("refine-target")).toHaveValue("3");
-    await expect(refine.getByTestId("refine-route")).toContainText("第 1、2、3 阶失败后");
-    await refine.getByLabel("主件消失、从头再来").check();
-    expect(params(page).get("refine-fail")).toBe("restart");
-    expect(params(page).get("forge-fail")).toBeNull();
+    await expect(refine.getByTestId("refine-route")).not.toContainText("失败后");
     await refine.getByRole("radio", { name: "10 次" }).click();
     await refine.getByRole("button", { name: "开始计算" }).click();
     await expect(refine.getByTestId("sim-kpis")).toBeVisible({ timeout: 20_000 });
