@@ -140,6 +140,10 @@ test("装备面板：名称色｜[类型 - 种类]｜品质｜红字要求｜属
   await expect(panel(page).locator('[data-description-status="success"]')).toHaveText(
     umbrella.description.value,
   );
+  // 说明开头的换行不画出来：四状态后只空一行（B18）。
+  expect(
+    await panel(page).locator(".show-description").evaluate((element) => element.textContent),
+  ).toBe(umbrella.description.value.trimStart());
   await expect(page.locator(".set-panel")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("心之力");
   expect(errors).toEqual([]);
@@ -274,6 +278,12 @@ test("套装并排：套名｜(2)～(5)套装｜紫字全套装属性；(4)套�
   );
   const title = setPanel.locator(".show-set-full-title");
   await expect(title).toHaveText("全套装属性");
+  // 原型顺序（B19）：套名、全套装属性、再是 (2)～(5) 件档位。
+  const [fullBox, tiersBox] = await Promise.all([
+    setPanel.locator(".show-set-full").boundingBox(),
+    setPanel.locator(".show-set-tiers").boundingBox(),
+  ]);
+  expect(fullBox!.y + fullBox!.height).toBeLessThanOrEqual(tiersBox!.y);
   // panelColors.set.header (154, 65, 176)
   await expect(title).toHaveCSS("color", "rgb(154, 65, 176)");
   // 51000644 的名称色 255,204,100 来自资料；套装面板与道具面板同宽。

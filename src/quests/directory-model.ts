@@ -145,23 +145,26 @@ export const cardsOf = (catalog: CatalogsRow, groupIndex: number): LeafRef[] =>
 
 /** How many cards are open when the URL says nothing (`qopen` absent). */
 export const DEFAULT_OPEN_CARDS = 2;
+/** 活跃（含活跃度宝箱）的卡片多、每张都长，原型只展开第一张（C33）。 */
+export const ACTIVITY_OPEN_CARDS = 1;
 /** `qopen` value that means "every card folded" (an empty value would drop the key). */
 export const NONE_OPEN = "-";
 
 /**
  * Which cards are open: `qopen` (comma separated leaf paths, `-` for none) or, without it, the
- * first two. The card that holds the selected position (`qsel`) is always open so Back and the
- * detail's 返回 land on a row that is on screen.
+ * first `defaultOpen` (two unless the category says otherwise). The card that holds the selected
+ * position (`qsel`) is always open so Back and the detail's 返回 land on a row that is on screen.
  */
 export function openCards(
   qopen: string | null,
   cards: readonly { path: string }[],
   selectedPath: string | null,
+  defaultOpen: number = DEFAULT_OPEN_CARDS,
 ): Set<string> {
   const valid = new Set(cards.map((card) => card.path));
   const open = new Set(
     qopen === null
-      ? cards.slice(0, DEFAULT_OPEN_CARDS).map((card) => card.path)
+      ? cards.slice(0, defaultOpen).map((card) => card.path)
       : qopen.split(",").filter((path) => valid.has(path)),
   );
   if (selectedPath !== null && valid.has(selectedPath)) open.add(selectedPath);

@@ -360,6 +360,9 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     const transcend = kind.children.findIndex((child) => child.levelBand?.scale.value === "transcend");
     await expect(card(page, `0.${transcend}`)).toContainText(/^超越 Lv\d+–\d+/);
     await expect(card(page, "0.0")).not.toContainText("超越");
+    // 默认只展开第一段（C33）；其余分类仍展开前两段
+    await expect(card(page, "0.0")).toHaveAttribute("data-expanded", "true");
+    await expect(card(page, "0.1")).not.toHaveAttribute("data-expanded", "true");
     const first = kind.children[0].members[0];
     const row = stopEl(page, "0.0", first.questId);
     await expect(row).toContainText(`活跃值 ${first.activity!.activityValueRaw}`);
@@ -411,11 +414,11 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(page.locator(".quest-stop")).toHaveCount(0);
     const cards = page.locator(".quest-chests .quest-card");
     await expect(cards).toHaveCount(activeChests.length);
-    // 与任务池同一套折叠规则：默认展开前两张
+    // 与任务池同一套折叠规则：活跃下默认只展开第一张（C33）
     await expect(cards.nth(0)).toHaveAttribute("data-expanded", "true");
-    await expect(cards.nth(1)).toHaveAttribute("data-expanded", "true");
+    await expect(cards.nth(1)).not.toHaveAttribute("data-expanded", "true");
     await expect(cards.nth(2)).not.toHaveAttribute("data-expanded", "true");
-    for (const chest of activeChests.slice(0, 2)) {
+    for (const chest of activeChests.slice(0, 1)) {
       const chestCard = page.locator(`[data-chest="${chest.id}"]`);
       await expect(chestCard.locator(".quest-card-title")).toHaveText(levelBandText(chest.levelBand));
       const boxes = chestCard.locator(".quest-chest-box");

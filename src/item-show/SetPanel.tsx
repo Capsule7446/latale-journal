@@ -27,8 +27,9 @@ function Entry({
 }
 
 /**
- * The set panel beside the item panel: set name | (2)套装 … tiers | purple 全套装属性 + full
- * effects. Tier k is the (k+1)-piece tier and tiers are listed separately, never added up.
+ * The set panel beside the item panel: set name | purple 全套装属性 + full effects | (2)套装 …
+ * tiers (prototype order, B19). Tier k is the (k+1)-piece tier and tiers are listed separately,
+ * never added up.
  * Members and the 套装 tab belong to the set tab; the panel only needs the rule row.
  */
 export function SetPanel({
@@ -47,18 +48,6 @@ export function SetPanel({
         {(row) => (
           <>
             <h3 className="game-name set-name">{row.name ?? `套装 ${setId}（名称缺失）`}</h3>
-            {row.partial.length > 0 && (
-              <ul className="show-set-tiers" aria-label="套装档位">
-                {row.partial.map((entry) => (
-                  <li key={entry.slot} data-pieces={tierPieces(entry.slot)}>
-                    <span className="show-set-pieces">({tierPieces(entry.slot)})套装</span>
-                    <ul className="show-lines">
-                      <Entry entry={entry} manifest={manifest} />
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            )}
             {row.full.length > 0 && (
               <section className="show-set-full" data-full-count={row.fullCount}>
                 <h4 className="show-set-full-title" style={{ color: headerColor }}>
@@ -70,6 +59,18 @@ export function SetPanel({
                   ))}
                 </ul>
               </section>
+            )}
+            {row.partial.length > 0 && (
+              <ul className="show-set-tiers" aria-label="套装档位">
+                {row.partial.map((entry) => (
+                  <li key={entry.slot} data-pieces={tierPieces(entry.slot)}>
+                    <span className="show-set-pieces">({tierPieces(entry.slot)})套装</span>
+                    <ul className="show-lines">
+                      <Entry entry={entry} manifest={manifest} />
+                    </ul>
+                  </li>
+                ))}
+              </ul>
             )}
           </>
         )}

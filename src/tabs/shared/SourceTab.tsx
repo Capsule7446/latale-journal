@@ -132,6 +132,9 @@ function Recipe({ entry }: { entry: Entry }): ReactNode {
   }
 }
 
+/** 默认收起的途径：活动 NPC 兑换（B49，原型只展开其余组）。 */
+const COLLAPSED_BY_DEFAULT = "eventExchange";
+
 function SourceRow({ entry }: { entry: Entry }) {
   return (
     <li className="source-row" data-source={entry.source}>
@@ -142,12 +145,16 @@ function SourceRow({ entry }: { entry: Entry }) {
 }
 
 /**
- * 一组途径：组头是 44 高的折叠按钮（标题｜N 项｜箭头），默认展开，键盘 Enter／空格折叠。
+ * 一组途径：组头是 44 高的折叠按钮（标题｜N 项｜箭头），默认展开（活动 NPC 兑换默认收起），键盘 Enter／空格折叠。
  * 每组最多先列 3 条，其余「等 N 条」展开。
  */
 function SourceGroup({ group }: { group: ReturnType<typeof groupSources>[number] }) {
   return (
-    <Disclosure className="source-group rule-section" defaultExpanded data-group={group.how}>
+    <Disclosure
+      className="source-group rule-section"
+      defaultExpanded={group.how !== COLLAPSED_BY_DEFAULT}
+      data-group={group.how}
+    >
       <h3 className="source-group-heading">
         <Button slot="trigger" className="source-group-trigger">
           <span className="source-group-title">{group.label}</span>
