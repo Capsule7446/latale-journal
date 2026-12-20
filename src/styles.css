@@ -491,6 +491,7 @@ legend {
   flex: none;
   width: 40px;
   height: 44px;
+  --icon-fit: 40px;
 }
 .item-icon img {
   width: 38px;
@@ -502,12 +503,18 @@ legend {
   height: 25px;
   color: var(--muted-foreground);
 }
-/* icons-v1 images are 32×32 pixel art: native size, nearest-neighbour, never stretched or smoothed. */
+/* icons-v1 images are pixel art: native size, nearest-neighbour, never stretched or smoothed. */
 .item-icon img.pixel-icon {
   width: 32px;
   height: 32px;
   object-fit: fill;
   image-rendering: pixelated;
+}
+/* journal#173：美容图集的格子是 54×54，按原尺寸画、在槽位里居中，不放大、不裁切；只有槽位比 54 小时缩进槽位。
+   --icon-fit 是各槽位放图的边长（内容区，不含边框）。下面各槽位放大或缩小 32×32 的规则只管 32×32，所以这里用 !important。 */
+.item-icon img.pixel-icon[data-frame="54x54"] {
+  width: min(54px, var(--icon-fit, 54px)) !important;
+  height: min(54px, var(--icon-fit, 54px)) !important;
 }
 .quest-item {
   display: inline-flex;
@@ -523,6 +530,7 @@ legend {
 .item-icon.quest-item-icon {
   width: 32px;
   height: 32px;
+  --icon-fit: 32px;
 }
 .item-icon.quest-item-icon > svg {
   width: 20px;
@@ -645,6 +653,7 @@ legend {
 .detail-heading > .item-icon.has-image {
   width: 72px;
   height: 72px;
+  --icon-fit: 70px;
 }
 .detail-heading > div {
   min-width: 0;
@@ -1230,6 +1239,7 @@ legend {
   .detail-heading > .item-icon.has-image {
     width: 52px;
     height: 52px;
+    --icon-fit: 50px;
   }
   .detail-heading h2 {
     font-size: 20px;
@@ -2595,6 +2605,7 @@ legend {
 .fashion-dialog-icon .item-icon {
   width: 64px;
   height: 64px;
+  --icon-fit: 64px;
 }
 .fashion-dialog-title {
   flex: 1;
@@ -2834,6 +2845,7 @@ legend {
   flex: none;
   width: 24px;
   height: 24px;
+  --icon-fit: 24px;
   border-radius: 6px;
   background: #e4e4e7;
   overflow: hidden;
@@ -3025,6 +3037,7 @@ legend {
   .fashion-dialog-icon .item-icon {
     width: 56px;
     height: 56px;
+    --icon-fit: 56px;
   }
   .fashion-dialog-title h2 {
     font-size: 22px;
@@ -3535,6 +3548,7 @@ legend {
 .quest-detail .item-icon.quest-item-icon img.pixel-icon {
   width: 24px;
   height: 24px;
+  --icon-fit: 24px;
 }
 .quest-detail .item-icon.quest-item-icon > svg {
   width: 16px;
@@ -3971,6 +3985,7 @@ section.quest-tier {
 .item-icon.material-icon {
   width: 24px;
   height: 24px;
+  --icon-fit: 24px;
 }
 .item-icon.material-icon img.pixel-icon {
   width: 24px;
@@ -5493,6 +5508,7 @@ section.quest-tier {
   flex: none;
   width: 64px;
   height: 64px;
+  --icon-fit: 64px;
   border-radius: 10px;
   background: var(--slot-bg);
 }
@@ -6127,6 +6143,7 @@ section.quest-tier {
   .item-dialog .detail-heading > .item-icon.has-image {
     width: 52px;
     height: 52px;
+    --icon-fit: 50px;
   }
 }
 
@@ -6383,6 +6400,7 @@ section.quest-tier {
   flex: none;
   width: 24px;
   height: 24px;
+  --icon-fit: 24px;
   border-radius: 6px;
   background: #e4e4e7;
   overflow: hidden;

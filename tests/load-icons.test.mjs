@@ -169,6 +169,10 @@ test("resolveIcon: null resource id is noResource; ok gives an object URL", asyn
   });
   const view = await resolveIcon(icons, { kind: "item", id: 13000035 });
   assert.ok(view.status === "ok" && view.url.startsWith("blob:"));
+  // the view carries the frame row's real size, so the slot draws it as is (journal#173)
+  assert.ok(view.status === "ok" && view.width === 32 && view.height === 32);
+  const beauty = await resolveIcon(icons, { kind: "frame", resourceId: 10002105, index: 59 });
+  assert.ok(beauty.status === "ok" && beauty.width === 54 && beauty.height === 54 && beauty.url.startsWith("blob:"));
   assert.deepEqual(await resolveIcon(icons, { kind: "item", id: 1986300 }), { status: "missing", reason: "noResource" });
   const subset = source(build({ scope: "producer-test-subset" }).files);
   assert.deepEqual(await resolveIcon(subset, { kind: "item", id: 2 }), { status: "unconnected" });
@@ -180,5 +184,5 @@ test("every reason in the contract vocabulary has fixed wording, and the states 
   assert.equal(new Set(Object.values(MISSING_REASON_TEXT)).size, Object.keys(MISSING_REASON_TEXT).length);
   assert.equal(placeholderText({ status: "unconnected" }, "图标资料未接入"), "图标资料未接入");
   assert.match(placeholderText({ status: "error", message: "校验失败" }, "x") ?? "", /^图标读取失败/);
-  assert.equal(placeholderText({ status: "ok", url: "blob:x" }, "x"), null);
+  assert.equal(placeholderText({ status: "ok", url: "blob:x", width: 32, height: 32 }, "x"), null);
 });
