@@ -468,6 +468,37 @@ test.describe("装扮六类", () => {
     await page.keyboard.press("Escape");
     await expect(search(page)).toHaveValue("黑月公主");
   });
+
+  // 原型 ogwzA：名片、坐骑不滚；动作美化、武器皮肤滚到 160；脚底特效滚到底、右端不渐隐。
+  // 字宽随环境字体变，这里只验规则：当前项整个落在渐隐区外（渐隐 32，只在还能往那边滑的一端）。
+  test("手机 390 宽：装扮导航打开时当前项露全，不落在两端渐隐区里", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mount(page, rules);
+    for (const area of ["card", "mount", "motion", "weaponSkin", "footEffect"]) {
+      await page.goto(`/?area=${area}`);
+      await expect(page.locator(`#fashion-nav-${area}`)).toHaveAttribute("aria-current", "page");
+      const nav = await page.locator(".fashion-nav").evaluate((node) => {
+        const current = node.querySelector<HTMLElement>('[aria-current="page"]')!;
+        return {
+          scroll: node.scrollLeft,
+          max: node.scrollWidth - node.clientWidth,
+          width: node.clientWidth,
+          fadeL: node.hasAttribute("data-fade-l"),
+          fadeR: node.hasAttribute("data-fade-r"),
+          left: current.offsetLeft - node.scrollLeft,
+          right: current.offsetLeft + current.offsetWidth - node.scrollLeft,
+        };
+      });
+      expect(nav.max, area).toBeGreaterThan(0);
+      expect(nav.left, area).toBeGreaterThanOrEqual(nav.fadeL ? 32 : 0);
+      expect(nav.right, area).toBeLessThanOrEqual(nav.width - (nav.fadeR ? 32 : 0));
+      if (area === "card") expect(nav.scroll, area).toBe(0);
+      if (area === "footEffect") {
+        expect(nav.scroll, area).toBe(nav.max);
+        expect(nav.fadeR, area).toBe(false);
+      }
+    }
+  });
 });
 
 test("资料包读取失败：显示错误并可重试，不当作没有款", async ({ page }) => {

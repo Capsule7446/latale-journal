@@ -66,6 +66,7 @@ function ShowTab({ style }: { style: BeautyStyle }) {
   return (
     <ShowPanel
       name={style.name ?? "—"}
+      plainName
       lines={[{ label: "永久激活时尚值", value: orDash(style.fashionScore) }]}
       outside={
         style.position === 3 && style.category === SHINING
