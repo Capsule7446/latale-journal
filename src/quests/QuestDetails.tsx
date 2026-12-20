@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, PackageOpen } from "lucide-react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
@@ -171,6 +171,22 @@ function ItemOpen({
 }
 
 export function PieceView({ piece, links }: { piece: Piece; links: Links }) {
+  if (piece.kind === "text" && piece.npc) {
+    // 每处摆放整段不拆（窄屏只在两处之间换行）；文字与 piece.text 相同。
+    const { head, places } = piece.npc;
+    return (
+      <span className="game-text">
+        {head}
+        {places.length > 0 && " "}
+        {places.map((place, index) => (
+          <Fragment key={index}>
+            {index > 0 && "、"}
+            <span className="quest-npc-place">{place}</span>
+          </Fragment>
+        ))}
+      </span>
+    );
+  }
   if (piece.kind === "text") return <span className="game-text">{piece.text}</span>;
   if (piece.kind === "item")
     // A link only when both packages know the item; a missing target stays plain text.

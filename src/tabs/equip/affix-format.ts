@@ -13,10 +13,15 @@ export function templateUnit(template: string | null): string {
   return tail === "‰" ? "‰" : "%";
 }
 
+/** 去掉「2. 」这类序号前缀；去完为空就保留原文。 */
+export function stripOrdinal(name: string): string {
+  return name.replace(/^\d+\s*[.．、]\s*/u, "").trim() || name;
+}
+
 /** 词条名：去掉模板里的数值占位符，也去掉「2. 」这类等级序号前缀。 */
 export function plainName(template: string | null): string | null {
   const name = templateName(template);
-  return name === null ? null : name.replace(/^\d+\s*[.．、]\s*/u, "").trim() || name;
+  return name === null ? null : stripOrdinal(name);
 }
 
 /** 「最小 ~ 最大」，带千分位和单位；最小等于最大时只写一个值。 */

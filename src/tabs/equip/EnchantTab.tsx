@@ -8,7 +8,7 @@ import { groupEnchantRules } from "../../display-model";
 import type { EnchantRuleRow } from "../../display-model";
 import { ENCHANT_PARAMS } from "../../routes.ts";
 import { formatPercentRange } from "../shared/format";
-import { plainName, totalRange } from "./affix-format";
+import { plainName, stripOrdinal, totalRange } from "./affix-format";
 import { seriesOperations } from "./enchant-rules";
 import { EnchantSim } from "./EnchantSim";
 import { buildChains, summarizeChain } from "./enchant-sim-plan";
@@ -206,7 +206,7 @@ function SuperRules({ rows }: { rows: readonly EnchantRuleRow[] }) {
       <ul className="enchant-list">
         {rows.map(({ operation, option }) => (
           <li key={operation.id} data-operation={operation.id} className="enchant-row">
-            <span className="enchant-name">{operation.label ?? "—"}</span>
+            <span className="enchant-name">{operation.label ? stripOrdinal(operation.label) : "—"}</span>
             <span className="enchant-cell" data-cell="level">
               {option ? `Lv.${option.level}` : "—"}
             </span>

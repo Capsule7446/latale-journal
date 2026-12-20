@@ -160,6 +160,19 @@ test.describe("设置 · 桌面抽屉", () => {
     await choice(page, /闪亮的 无视防御/).click(); // 神药，镶嵌 +4；与妙药可叠加
     await expect(rowOf(page, "加成合计 · 镶嵌").locator(".set-row-value")).toHaveText("称号 +3% + 妙药 +2% + 神药 +4% = +9%");
     await expect(rowOf(page, "加成合计 · 强化").locator(".set-row-value")).toHaveText("未选加成 = +0%");
+    // A46：标签单行、不收缩（原型 15/600），放不下时让值折行；手机窄屏同样。
+    for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      for (const name of ["加成合计 · 强化", "加成合计 · 镶嵌"]) {
+        const label = rowOf(page, name).locator(".set-row-label");
+        const box = (await label.boundingBox())!;
+        expect(box.height, `${name} @${size.width} 标签单行`).toBeLessThan(30);
+        expect(box.width, `${name} @${size.width} 标签没被压缩`).toBeGreaterThan(90);
+        await expect(label).toHaveCSS("font-size", "15px");
+        await expect(label).toHaveCSS("font-weight", "600");
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
     await choice(page, /称号 721/).locator("xpath=ancestor::div[contains(@class,'set-choice')]").getByText("不使用").click();
     await expect(rowOf(page, "加成合计 · 镶嵌").locator(".set-row-value")).toHaveText("妙药 +2% + 神药 +4% = +6%");
 

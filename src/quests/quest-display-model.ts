@@ -29,7 +29,7 @@ export type Lookup = {
 
 /** One thing the page shows. `quest`/`item` carry the id so the page can link when allowed. */
 export type Piece =
-  | { kind: "text"; text: string }
+  | { kind: "text"; text: string; /** NPC 行：名称段和各处摆放分开，窄屏换行只在两处之间。`text` 是它们拼出的整行。 */ npc?: { head: string; places: string[] } }
   | { kind: "quest"; id: number; name: string | null; /** Write the number after the name (前置任务). */ showId?: boolean }
   | { kind: "item"; id: number; name: string | null; count?: number };
 
@@ -60,11 +60,28 @@ export const npcLine = (
   id: number,
   positions: ReadonlyArray<{ mapName: string | null; x: number; y: number }>,
 ) => {
-  const head = `${name ?? DASH}(#${id})`;
-  return positions.length
-    ? `${head} ${positions.map((at) => `${at.mapName ?? DASH}(${at.x},${at.y})`).join("、")}`
-    : head;
+  const { head, places } = npcParts(name, id, positions);
+  return places.length ? `${head} ${places.join("、")}` : head;
 };
+
+function npcParts(
+  name: string | null,
+  id: number,
+  positions: ReadonlyArray<{ mapName: string | null; x: number; y: number }>,
+) {
+  // 同一 NPC 同场景同坐标的重复摆放只写一次（C-R4-4）；不同坐标仍逐处列出。
+  return {
+    head: `${name ?? DASH}(#${id})`,
+    places: [...new Set(positions.map((at) => `${at.mapName ?? DASH}(${at.x},${at.y})`))],
+  };
+}
+
+/** 同 npcLine 的文字，但每处摆放是独立一段，窄屏换行只在两处之间，不从场景名中间断开。 */
+export const npcPiece = (
+  name: string | null,
+  id: number,
+  positions: ReadonlyArray<{ mapName: string | null; x: number; y: number }>,
+): Piece => ({ kind: "text", text: npcLine(name, id, positions), npc: npcParts(name, id, positions) });
 
 const present = (text: Text | undefined) =>
   text?.state === "present" && text.value.trim() !== "" ? text.value : null;
@@ -190,7 +207,7 @@ export function giverRows(giver: QuestsRow["giver"]): Row[] {
   if (giver.candidates.length) {
     rows.push({
       label: "领取 NPC",
-      pieces: giver.candidates.map((npc) => plain(npcLine(npc.name, npc.npcId, npc.positions))),
+      pieces: giver.candidates.map((npc) => npcPiece(npc.name, npc.npcId, npc.positions)),
     });
   }
   return rows;
@@ -291,14 +308,14 @@ export function submissionSection(quest: QuestsRow): Section | null {
     rows.push({
       label: "提交 NPC",
       pieces: [
-        plain(npcLine(submission.npc.name, submission.npc.id, submission.npc.positions)),
+        npcPiece(submission.npc.name, submission.npc.id, submission.npc.positions),
       ],
     });
   } else if (submission.npc.state === "missing")
     // The NPC is named by number only; there is no definition, hence no placements to show.
     rows.push({
       label: "提交 NPC",
-      pieces: [plain(npcLine(null, submission.npc.id, []))],
+      pieces: [npcPiece(null, submission.npc.id, [])],
     });
   // `_Complete_Remote` only proves a configuration flag: shown as the raw value.
   if (submission.remoteFlag === 1)
