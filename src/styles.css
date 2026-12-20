@@ -5614,8 +5614,11 @@ section.quest-tier {
   .pager-edge-icon {
     display: block;
   }
+  /* 两颗内侧按钮之间固定 108px（原型 QQWqy／UUgze／AurXl：按钮 x 37、81 ｜ 233、277），按钮不随页码宽度移动。 */
   .pager-compact {
     display: block;
+    min-width: 108px;
+    padding: 0 8px;
   }
   .pager-jump {
     align-self: center;

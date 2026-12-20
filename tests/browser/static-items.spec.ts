@@ -902,6 +902,14 @@ test.describe("道具图鉴列表手机（390 宽）", () => {
     expect(Math.round(box.x + box.width)).toBe(390 - 16);
     const pager = page.getByRole("navigation", { name: "道具分页" });
     await expect(pager).toContainText("第 1 / 7 页");
+    // 按钮位置固定：行起点 x=16，按钮在 37、81 ｜ 233、277，内侧两颗之间留 108（原型 d4Tdn › QQWqy，C9）。
+    const xs: number[] = [];
+    for (const name of ["首页", "上一页", "下一页", "末页"]) {
+      const button = (await pager.getByRole("button", { name }).boundingBox())!;
+      expect(Math.round(button.width)).toBe(44);
+      xs.push(Math.round(button.x - 16));
+    }
+    expect(xs).toEqual([37, 81, 233, 277]);
     await expect(page.getByRole("textbox", { name: "道具跳转页码" })).toBeVisible();
     await expect(page.getByRole("button", { name: /每页/ })).toBeHidden();
     await expect(cells(page)).toHaveCount(24);
