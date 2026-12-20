@@ -248,6 +248,18 @@ test.describe("装扮六类", () => {
       return renewalIds.has(id) ? String(row!.renewal) : "—";
     });
     await expect(table.locator("td.fashion-col-renewal")).toHaveText(expectedRenewal);
+    // 原型 f8nAtL：列宽只算文字（方式 64、数量 40、概率 64、焕新值 48），行高 48，方式和概率不折行（D-R1）。
+    const widths = await table.locator("tbody tr").first().evaluate((tr) =>
+      [...tr.children].map((cell) => parseFloat(getComputedStyle(cell).width)),
+    );
+    expect(widths[0]).toBe(64);
+    expect(widths[2]).toBe(40);
+    expect(widths[3]).toBe(64);
+    expect(widths[4]).toBe(48);
+    const rowHeights = await table.locator("tbody tr").evaluateAll((trs) =>
+      trs.map((tr) => tr.getBoundingClientRect().height),
+    );
+    for (const height of rowHeights) expect(height).toBeLessThan(52);
     // 名片按券计，没有兑换和副本来源两节。
     await expect(box.getByRole("heading", { name: /兑换|副本/ })).toHaveCount(0);
   });

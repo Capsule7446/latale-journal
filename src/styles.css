@@ -1558,7 +1558,7 @@ legend {
   flex: 1 1 12em;
   min-width: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .quest-activity {
@@ -1639,14 +1639,14 @@ legend {
     grid-column: 1 / -1;
   }
   .quest-stop-item[data-activity] .quest-activity-value {
-    font-size: 13px;
+    font-size: 12px;
   }
   .quest-stop-item[data-activity] .quest-activity-value b {
-    font-size: 14px;
+    font-size: 13px;
   }
   .quest-stop-item[data-activity] .quest-stop-id {
     justify-self: end;
-    font-size: 13px;
+    font-size: 12px;
   }
 }
 .quest-directory-note {
@@ -1701,6 +1701,7 @@ legend {
   }
   .quest-point-card {
     padding: 16px;
+    border-radius: 16px;
   }
 }
 .quest-point-head {
@@ -1712,7 +1713,7 @@ legend {
 .quest-point-head h3 {
   margin: 0;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .quest-point-reward {
@@ -1720,14 +1721,23 @@ legend {
   white-space: nowrap;
 }
 .quest-point-reward small {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 .quest-point-reward b {
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .quest-point-head h3 {
+    font-size: 16px;
+  }
+  .quest-point-reward small {
+    font-size: 12px;
+  }
 }
 .quest-point-description {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.7;
   color: var(--muted-foreground);
   white-space: pre-line;
@@ -1776,6 +1786,10 @@ legend {
 .quest-chest-box .quest-rows,
 .quest-point-card .quest-rows {
   gap: 6px;
+}
+/* 点数卡里连续的道具行首尾相接，行距 32（原型 vAV2V） */
+.quest-point-card .quest-row:has(.quest-item) + .quest-row:has(.quest-item) {
+  margin-top: -6px;
 }
 .quest-chest-box .quest-row {
   grid-template-columns: 56px minmax(0, 1fr);
@@ -2615,7 +2629,8 @@ legend {
 .fashion-show-stage {
   display: flex;
   justify-content: center;
-  padding: 16px;
+  /* 桌面内容区本身就是灰底、内边距 24，框直接放上面（原型 n3ePB4）；手机是白底里的灰色内嵌块，见下方手机段。 */
+  padding: 0;
   border-radius: 12px;
   background: var(--muted);
 }
@@ -2629,6 +2644,10 @@ legend {
   text-align: center;
 }
 .fashion-show .game-panel > .fashion-show-desc {
+  margin-top: 15px;
+}
+/* 没有说明的框：名称后面也空一行（原型「空行」节点高 15），数值行再接下去。 */
+.fashion-show .game-panel > .game-name + p:not(.fashion-show-desc) {
   margin-top: 15px;
 }
 .fashion-show-outside {
@@ -2705,6 +2724,37 @@ legend {
 }
 .fashion-col-renewal {
   width: 56px;
+}
+/* 获取方式表（原型 f8nAtL›cF1KI）：内边距 [0,12] 在整行上、列间距 12，列宽只算文字（方式 64、数量 40、概率 64、焕新值 48），
+   所以格子用 content-box，行两端 12、列之间各 6。 */
+.fashion-acquire th,
+.fashion-acquire td {
+  box-sizing: content-box;
+  padding-inline: 6px;
+}
+.fashion-acquire th:first-child,
+.fashion-acquire td:first-child {
+  padding-left: 12px;
+}
+.fashion-acquire th:last-child,
+.fashion-acquire td:last-child {
+  padding-right: 12px;
+}
+.fashion-acquire .fashion-col-method {
+  width: 64px;
+}
+.fashion-acquire .fashion-col-count {
+  width: 40px;
+}
+.fashion-acquire .fashion-col-chance {
+  width: 64px;
+}
+.fashion-acquire .fashion-col-renewal {
+  width: 48px;
+}
+/* 道具链接独占一行盒，行高才是 12＋24＋12 = 48（inline-flex 会多出一截基线空隙）。 */
+.fashion-acquire .fashion-item {
+  display: flex;
 }
 .fashion-dye .fashion-col-chance {
   width: 96px;
@@ -2991,6 +3041,32 @@ legend {
   .fashion-table td,
   .fashion-table th {
     padding-inline: 4px;
+  }
+  /* 手机获取表（原型 PwLDk›u5P4jW）：行内边距 [12,8]、列间距 6，概率列 52、焕新值列 40，道具列拿到剩下的 238，名称不折行。 */
+  .fashion-acquire td,
+  .fashion-acquire th {
+    padding-inline: 3px;
+  }
+  .fashion-acquire td:first-child,
+  .fashion-acquire th:first-child {
+    padding-left: 8px;
+  }
+  .fashion-acquire td:last-child,
+  .fashion-acquire th:last-child {
+    padding-right: 8px;
+  }
+  .fashion-acquire .fashion-col-chance {
+    width: 52px;
+  }
+  .fashion-acquire .fashion-col-renewal {
+    width: 40px;
+  }
+  /* 手机小标题 16/600（原型 RpXqq、XfiNi）。 */
+  .fashion-section {
+    font-size: 16px;
+  }
+  .fashion-show-stage {
+    padding: 16px;
   }
   .fashion-activate {
     border-bottom: 1px solid var(--border);
@@ -3293,11 +3369,12 @@ legend {
 }
 /* 「上一项」「下一项」灰色小字；任务名是链接色 */
 .quest-neighbor a small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted-foreground);
 }
 .quest-neighbor a .game-name {
   color: var(--primary);
+  font-size: 15px;
   font-weight: 600;
 }
 .quest-neighbor a > svg {
@@ -3381,9 +3458,13 @@ legend {
   max-width: 100%;
   min-width: 0;
 }
+/* 行内的道具条贴顶对齐，行高就是 32（原型），不再被基线撑出 7px */
+.quest-piece .quest-item {
+  vertical-align: top;
+}
 .quest-piece-id {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 @media (max-width: 767px) {
@@ -3397,6 +3478,7 @@ legend {
   .quest-piece-id {
     display: block;
     margin-left: 0;
+    font-size: 12px;
   }
 }
 .quest-dash {
@@ -3451,6 +3533,8 @@ section.quest-tier {
   min-height: 44px;
   padding-inline: 16px;
   border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
 }
 .quest-chain-toggle > svg {
   width: 16px;
@@ -3462,7 +3546,8 @@ section.quest-tier {
 }
 .quest-chain > h3 {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: 17px;
+  font-weight: 600;
 }
 .quest-chain-graph {
   position: relative;
@@ -3500,9 +3585,9 @@ section.quest-tier {
   list-style: none;
   min-width: 0;
 }
-/* 节点约 270 宽居中：单个节点不拉满卡宽，同层分支并排各占一格 */
+/* 节点 320 宽（手机 260）居中：单个节点不拉满卡宽，同层分支并排各占一格（原型 odfPK／u873xB） */
 .quest-chain-layer > ul[data-count="1"] {
-  grid-template-columns: minmax(0, 270px) !important;
+  grid-template-columns: minmax(0, 320px) !important;
 }
 .quest-chain-node {
   position: relative;
@@ -3513,12 +3598,12 @@ section.quest-tier {
   justify-content: space-between;
   gap: 2px 8px;
   min-width: 0;
-  min-height: 44px;
+  min-height: 60px;
   padding: 8px 14px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--background);
-  font-size: 12px;
+  font-size: 15px;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -3528,8 +3613,7 @@ section.quest-tier {
 }
 .quest-chain-node > small {
   flex: none;
-}
-.quest-chain-node > small {
+  font-size: 12px;
   color: var(--muted-foreground);
 }
 .quest-chain-node.is-current {
@@ -3571,9 +3655,14 @@ section.quest-tier {
     align-items: flex-start;
     justify-content: center;
     gap: 2px;
+    min-height: 64px;
     padding: 8px 12px;
   }
-  .quest-block > h3 {
+  .quest-chain-layer > ul[data-count="1"] {
+    grid-template-columns: minmax(0, 260px) !important;
+  }
+  .quest-block > h3,
+  .quest-chain > h3 {
     font-size: 16px;
   }
 }
@@ -5302,7 +5391,7 @@ section.quest-tier {
   min-width: 64px;
   text-align: center;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 400;
 }
 .pager-edge-icon {
   display: none;
@@ -5430,7 +5519,8 @@ section.quest-tier {
     gap: 4px;
   }
   .pager-pages {
-    justify-content: space-between;
+    justify-content: center;
+    gap: 0;
   }
   .pager-numbers,
   .pager-step-text,

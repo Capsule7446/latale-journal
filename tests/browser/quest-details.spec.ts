@@ -523,9 +523,9 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     }));
     expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2 - 1);
     expect(pill.iconAfterText).toBe(true);
-    // 单节点层的节点约 270 宽（并排分支各占一格），名称靠左、编号靠右
+    // 单节点层的节点桌面 320 宽（原型 odfPK；并排分支各占一格），名称靠左、编号靠右
     const widest = await page.locator('.quest-chain-layer > ul[data-count="1"] > li').evaluateAll((list) => Math.max(...list.map((el) => el.getBoundingClientRect().width)));
-    expect(widest).toBeLessThanOrEqual(272);
+    expect(widest).toBeLessThanOrEqual(322);
     const sides = await here.evaluate((el) => {
       const box = el.getBoundingClientRect();
       const name = el.firstElementChild!.getBoundingClientRect();
