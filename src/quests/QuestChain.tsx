@@ -15,7 +15,7 @@ type Drawn = { key: string; d: string; skip: boolean };
 /** Lane spacing, the first lane's distance from the nodes, and the room kept on both sides for lanes. */
 const LANE = 10;
 const LANE_GAP = 22;
-const LANE_PAD = 44;
+const LANE_PAD = 33;
 
 export function QuestChain({
   layers,

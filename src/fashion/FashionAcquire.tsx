@@ -26,7 +26,7 @@ function AcquireTable({
 }) {
   return (
     <section className="modal-card">
-    <table className="fashion-table" data-testid="fashion-acquire">
+    <table className="fashion-table fashion-acquire" data-testid="fashion-acquire">
       <thead>
         <tr>
           <th scope="col" className="fashion-col-method">方式</th>

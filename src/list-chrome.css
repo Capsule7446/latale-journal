@@ -69,6 +69,8 @@
 /* 装扮：筛选行与格子里的图标 */
 .fashion-page .items-head {
   gap: 12px;
+  /* 筛选行到分隔线 44.64（原型 TUw7W 的下内边距），不是列表页共用的 24。 */
+  padding-bottom: 44.64px;
 }
 /* 状态行到装扮导航的间距按原型（D-N5）：状态行 32 高（手机 24），版本链接不撑到 44。 */
 .fashion-page .items-status {
@@ -158,5 +160,26 @@
   .quests-page .items-head,
   .fashion-page .items-head {
     gap: 10px;
+  }
+  /* 装扮手机页头区是白底，分隔线以下才是灰底（原型 RGVTC、HqoSu、e04sW）；下内边距回到 23。 */
+  .fashion-page .items-head {
+    background: var(--background);
+    padding-bottom: 23px;
+  }
+  .bond-head {
+    background: var(--background);
+  }
+  /* 导航 46 高、到筛选 10、筛选行之间 8（原型 uCmyw／LpR2Y）。 */
+  .fashion-page .fashion-nav {
+    margin-bottom: 0;
+  }
+  .fashion-page .fashion-nav-link {
+    min-height: 38px;
+  }
+  .fashion-filters {
+    gap: 8px;
+  }
+  .fashion-page .fashion-controls {
+    row-gap: 8px;
   }
 }
