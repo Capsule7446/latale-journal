@@ -370,7 +370,7 @@ export function FashionPage({
       </ListHead>
       <div className="items-workspace">
         <section className="items-results fashion-results" id="fashion-results" aria-label={def.label}>
-          <p className="items-count">共 {entries ? count(filtered.length) : "—"} 款</p>
+          <p className="items-count fashion-count">共 {entries ? count(filtered.length) : "—"} 款</p>
           {!entries ? (
             unavailable
           ) : (

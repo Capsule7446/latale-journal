@@ -2380,16 +2380,17 @@ legend {
 .fashion-page {
   --fashion-dark: #191c21;
 }
-/* 装扮导航：当前页深底白字，手机横向滑动。 */
+/* 装扮导航：当前页深底白字，手机横向滑动。条内边距 3、项间距 2、底色 #ebedf0（原型 ABKFc／ogwzA，Q5ifLU、sFDax）；
+   条高 50，下面到搜索框 18：页头间距 8 再加 10（lUvrB：导航底 292.54 → 搜索框 310.53）。 */
 .fashion-nav {
   display: flex;
   gap: 2px;
   width: fit-content;
   max-width: 100%;
-  margin-bottom: 4px;
-  padding: 4px;
+  margin-bottom: 10px;
+  padding: 3px;
   border-radius: 999px;
-  background: var(--secondary);
+  background: var(--tag-bg);
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -2415,16 +2416,19 @@ legend {
 .fashion-nav::-webkit-scrollbar {
   display: none;
 }
+/* 项高 44、左右 20、字 15（ABKFc 的 pEJFr 等）；手机见 list-chrome.css。
+   原型的字框两字 31、四字 61（Q5ifLU›JbCn8、qAdD6），浏览器同字号量出 30／60，左右各补 0.5，
+   项宽才是原型的 71／101、条宽 665，七项的左缘与原型一致。 */
 .fashion-nav-link {
   flex: none;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 20.5px;
   border-radius: 999px;
   background: transparent;
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 15px;
   white-space: nowrap;
   text-decoration: none;
 }
@@ -2662,14 +2666,24 @@ legend {
   border-radius: 12px;
   background: var(--muted);
 }
+/* 原型游戏面板是 2px 内描边、内边距 [10,5,6,5]：描边不占位，所以这里边框 2 加内边距 8／3／4，
+   字从框外沿 10／5／6 起、文字宽 194，框高美容 61、坐骑 136（n3ePB4、fzfpa、GdGuI）。 */
+.fashion-show .game-panel {
+  padding: 8px 3px 4px;
+}
 /* 框里各段紧挨着（只有名称和说明之间空一行）；名片没有名称时框顶不空行。 */
 .fashion-show .game-panel > p {
   margin-top: 0;
   white-space: pre-line;
 }
+/* 名称行高 15 同其他行；道具类（坐骑 GdGuI 等）名称 700，美容（n3ePB4、fzfpa）400。 */
 .fashion-show .game-panel > p.game-name {
   font-weight: 700;
+  line-height: 15px;
   text-align: center;
+}
+.fashion-show .game-panel > p.game-name[data-plain] {
+  font-weight: 400;
 }
 .fashion-show .game-panel > .fashion-show-desc {
   margin-top: 15px;
@@ -2737,7 +2751,8 @@ legend {
 }
 .fashion-table td {
   padding: 12px;
-  border-bottom: 1px solid var(--border);
+  /* 行分隔线 #ebedf0（原型获取 f8nAtL›YucNL、兑换 gKgZV、副本 JhSif、染色 a6Orq 的行）。 */
+  border-bottom: 1px solid var(--tag-bg);
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
@@ -2862,6 +2877,19 @@ legend {
 .fashion-dungeon td {
   vertical-align: top;
 }
+/* 桌面兑换、副本表：数据行高 48，含底边 1px 分隔线（原型 UOQ6G›gKgZV、M6R0k›JhSif：高 48、内描边）；
+   图标上下各 12（分隔线占下面 1）。道具链接独占一行盒，免得 inline-flex 多出基线空隙；材料多行时行照常撑高。 */
+@media (min-width: 768px) {
+  .fashion-exchange td,
+  .fashion-dungeon td {
+    box-sizing: border-box;
+    height: 48px;
+    padding-block: 12px 11px;
+  }
+  .fashion-exchange .fashion-item {
+    display: flex;
+  }
+}
 .fashion-error {
   display: grid;
   gap: 8px;
@@ -2960,7 +2988,7 @@ legend {
     gap: 8px;
     min-height: 44px;
     padding: 6px 8px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--tag-bg); /* 同桌面行分隔线 #ebedf0（RpXqq›z3Wsc、Pe8ge›K0nTtL） */
     text-align: right;
   }
   .fashion-exchange td::before,
@@ -3052,10 +3080,13 @@ legend {
   .fashion-table th.fashion-col-count {
     display: none;
   }
+  /* 方式字 12、行高 17，下面隔 2 才是道具链接（PwLDk›YS7n2 的 gap 2、S2ccwT 高 17）。 */
   .fashion-method-inline {
     display: block;
+    margin-bottom: 2px;
     color: var(--muted-foreground);
     font-size: 12px;
+    line-height: 17px;
   }
   .fashion-count-inline {
     display: inline;
@@ -3075,8 +3106,15 @@ legend {
   .fashion-acquire th {
     padding-inline: 3px;
   }
+  /* 数据行高 67，含底边 1px 分隔线（原型 PwLDk›um4J2：padding [12,8]、内描边）：上 12、内容 43（方式 17＋2＋图标 24）、下 11。 */
+  .fashion-acquire td {
+    padding-block: 12px 11px;
+  }
+  /* 方式列在手机上隐藏，紧跟它的道具列成了第一个看得见的格，左边同样 8（原型 PwLDk›um4J2 的 padding [12,8]）。 */
   .fashion-acquire td:first-child,
-  .fashion-acquire th:first-child {
+  .fashion-acquire th:first-child,
+  .fashion-acquire .fashion-col-method + td,
+  .fashion-acquire .fashion-col-method + th {
     padding-left: 8px;
   }
   .fashion-acquire td:last-child,
@@ -4547,10 +4585,12 @@ section.quest-tier {
   font-weight: 600;
   line-height: 1.38;
 }
+/* 状态行高 37.08（手机 29.06），44 高的版本号按钮上下溢出、不撑高（原型 Am5LA›h67nat、Q7HbS›J9nNe）。 */
 .bond-status {
   display: flex;
   align-items: center;
   gap: 9px;
+  height: 37.08px;
   margin: 0;
   font-size: 13px;
   color: var(--muted-foreground);
@@ -4706,15 +4746,18 @@ section.quest-tier {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+/* 原型分隔线是 1px 内描边、不占位：线顶到计数行 47.52（手机 22），这里边框 1 加上内边距 46.52／21（Am5LA›n4Np0、Q7HbS›ZnegR）。 */
 .bond-results {
-  padding: 48px var(--bond-pad) 66px;
-  border-top: 1px solid var(--border);
+  padding: 46.52px var(--bond-pad) 66px;
+  /* 分隔线同装扮页（.items-workspace）：#d7dbe09e（Am5LA›n4Np0、Q7HbS›ZnegR）。 */
+  border-top: 1px solid #d7dbe09e;
   background: var(--muted);
 }
+/* 计数行只有一行字，高 20（原型 Am5LA›SWhUf、Q7HbS›f0Mb5）。 */
 .bond-count {
   display: flex;
   align-items: center;
-  min-height: 50px;
+  min-height: 20px;
   margin: 0 0 24px;
   font-size: 13px;
   color: var(--muted-foreground);
@@ -4783,9 +4826,16 @@ section.quest-tier {
   .bond-head h1 {
     font-size: 36px;
   }
+  .bond-status {
+    height: 29.06px;
+  }
   .bond-search {
     width: 100%;
     padding-left: 15px;
+  }
+  /* 搜索框到地区芯片 10（原型 Q7HbS›mf1L7 的 gap）：网格间距 8 再加 2。 */
+  .bond-chips-wrap {
+    margin-top: 2px;
   }
   .bond-search-field kbd {
     display: none;
@@ -4810,10 +4860,9 @@ section.quest-tier {
     pointer-events: none;
   }
   .bond-results {
-    padding: 22px var(--bond-pad) 32px;
+    padding: 21px var(--bond-pad) 32px;
   }
   .bond-count {
-    min-height: 44px;
     margin-bottom: 16px;
   }
   .bond-grid {
