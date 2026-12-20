@@ -82,8 +82,10 @@ export default {
   equipmentAwakenings: obj({ id: I, kind: I, stageIds: list(I) }),
   equipmentAwakeningStages: obj({ id: I, step: I, poolId: I, countThresholdPercents: list(N), ely: I,
     materials: list(obj({ slot: I, item, count: I, rarityCode: I })) }),
+  // reference85（journal#146）：该候选初始范围「最小＋(最大−最小)×0.85，有小数进一位」，整数，生产者算好写入，前端不再算。
+  // 它只是对已证范围做算术，不依赖抽取规则，不是几率；范围倒置时为 null。
   equipmentAwakeningPools: obj({ id: I, candidates: list(obj({ id: I, checkCode: I, weight: I,
-    type: I, attributeId: I, range, nameTemplate: opt(S), rangeTemplate: opt(S) })) }),
+    type: I, attributeId: I, range, reference85: opt(I), nameTemplate: opt(S), rangeTemplate: opt(S) })) }),
   // 候选配置，不是可执行报价；个体没有通用列表的概率字段。
   puzzleResetCandidates: obj({ id: I, definitionLevel: I, groupId: opt(I), feeBandIds: list(I),
     eligibility: enm('disabledByText', 'listedByText', 'unverified'), fixedLevel: opt(I) }),

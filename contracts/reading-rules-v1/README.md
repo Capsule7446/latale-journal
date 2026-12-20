@@ -24,7 +24,7 @@
 | `itemQuestLinks`、`openBoxContents`、`itemExchangeResults`、`seedStages` | 关联任务四组（另有持有要求，不并入四组）、所属任务原值、开包内容（无机率）、兑换成、种子关卡 | #7、#9 |
 | `battlePetProfiles`、`petPotentials`、`petCodexEntries`、`petCodexLinks`、`petFormationLinks`、`spiritGrowthForms`、`spiritRebirthSources` | 战斗宠物段、潜力、图鉴、阵容入口、灵宠成长形态与转生来源 | #10 |
 
-85% 参考值：`reference85.value` 由生产者按“最小＋(最大−最小)×0.85，有小数向上进一位”算出整数；`basis` 区分宝石单词条重洗范围与整件重洗候选范围；觉醒石、觉醒词条、奈落词条为 `null`。它不是几率。镶嵌适用操作、二选一、适用装备类型和成功率加成来源不在本批，见下节（J#15）；美容券部位／等级／性别归 J#14。
+85% 参考值：`reference85.value` 由生产者按“最小＋(最大−最小)×0.85，有小数向上进一位”算出整数；`basis` 区分宝石单词条重洗范围与整件重洗候选范围；觉醒石、奈落词条为 `null`（装备觉醒词条不在此处，见文末「J#146 修订」）。它不是几率。镶嵌适用操作、二选一、适用装备类型和成功率加成来源不在本批，见下节（J#15）；美容券部位／等级／性别归 J#14。
 
 ## 锻造／镶嵌模拟字段（2026-12-05 增补，兼容追加，J#15）
 
@@ -468,3 +468,34 @@ wiki-data#42、#43、#46、#50、#51 五张单要的字段，一次修订、一�
 **dataVersion**：`versionInput` 在原有内容后追加 `[damage, footEffect, card, mount, motion, weaponSkin]` 六个整数（固定顺序），列出款数因此参与 `dataVersion`，改任何一项版本都变。
 
 测试：`tests/listed-counts-contract.test.mjs`（缺字段／缺一项／多余字段被拒、非整数与负数被拒、合计超行数被拒、六项各自参与版本）；`tests/reading-contract.test.mjs` 的空清单带六项 0。
+
+## J#128 修订（2026-12-11，journal#128，epic journal#107）：候选词条逐档的「85% 参考」「档内占比」「刷出」
+
+道具详情「普通候选词条」表的后三列。**兼容性判断**：`affixCandidateSets.lines[]` 增加必填字段 `tiers`，既有集合的**形状**有变，按旧形状生成的 `affixCandidateSets` 分片不再通过校验，须由资料仓库重锁契约后重导（只有这一个集合变）。reading-rules-v1 尚未发布，不升格式版本，入口仍是 `reading-rules-v1`，身份以内容哈希为准；哈希的文件清单不变（不含 `samples.mjs`）。
+
+`lines[].tiers`：数组，每个 `optionIds` 里的等级一项（`optionId` 指向 `enchantOptions`，档位与初始范围仍从那里读）。没有逐档数值的行（宝石锤子／重洗行、指定词条行、没有等级的行）为空表 `[]`，不是 `null`。每项四个字段都必填：
+
+| 字段 | 含义 | 为 `null` 时 |
+|---|---|---|
+| `optionId` | 该档词条 ID | 不可空 |
+| `reference85` | 该档初始范围 最小＋(最大−最小)×0.85，有小数向上进一位，整数；生产者算好写入，前端不再算。不是几率 | 范围倒置或未知 |
+| `listSharePercent` | 档内占比：该档权重 ÷ **同一候选列表内**全部档权重之和 × 100，不取整（界面按两位小数显示）。只是配置权重的占比，权重是否等于服务端抽中几率未证 | 列表断链、权重为负或总和为 0 |
+| `spawnPercent` | 刷出：`{ value, basis }`，value＝`listSharePercent` ÷ 该词条组的候选列表数，不取整。`basis` 现只有 `equalChoiceAmongLists`：先在组内各列表间等概率选一个再按档权重选档，**这一前提是推定、未证**，客户端不读词条组表，抽取在服务端 | 档内占比为 `null`，或词条组有断链／空池，或没有候选列表 |
+
+界面只放数值：`listSharePercent` 显示成「36.90%」，`spawnPercent.value` 显示成「≈3.08%」；`null` 写「—」。证据等级（推定、未证）不进界面，写在本节和 wiki-data 文档里。
+
+校验（`validate.mjs` 的结构校验）只检查形状；`reference85` 为整数，`basis` 为已定枚举，其余数字不做范围校验（数值正确性由 wiki-data 独立核对）。样本见 `samples.mjs` 的 `affixCandidateSets`（第 2 行带三个值，第 3 档为 `null`），错误样本见同文件。
+
+给 wiki-data 的导出清单：重锁契约后，`affixCandidateSets` 每行 `lines[].tiers` 按上表导出，其余集合不变。
+
+## J#146 修订（2026-12-11，journal#146，epic journal#107）：觉醒候选词条的「85% 参考」
+
+觉醒词条候选表（原型 znKjI）的「85% 参考」列。**兼容性判断**：`equipmentAwakeningPools.candidates[]` 增加必填字段 `reference85`（整数或 `null`），既有集合的形状有变，按旧形状生成的 `equipmentAwakeningPools` 分片不再通过校验，须由资料仓库重锁契约后重导（只有这一个集合变）。reading-rules-v1 尚未发布，不升格式版本，入口仍是 `reading-rules-v1`，身份以内容哈希为准；哈希的文件清单不变（不含 `samples.mjs`）。
+
+| 字段 | 含义 | 为 `null` 时 |
+|---|---|---|
+| `reference85` | 该候选 `range` 的 最小＋(最大−最小)×0.85，有小数向上进一位，整数；生产者算好写入，前端不再算。只是对已证范围做算术，不依赖抽取规则（条数组合、取值分布均未证），**不是几率** | 范围倒置或超出安全整数 |
+
+界面只放数值：千分位整数，带词条模板的单位；`null` 写「—」。
+
+给 wiki-data 的导出清单：重锁契约后，`equipmentAwakeningPools` 每个候选按上表导出，其余集合不变。

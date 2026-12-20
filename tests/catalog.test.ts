@@ -8,6 +8,7 @@ import {
   classOptions,
   filterCount,
   filterItems,
+  PAGE_SIZES,
   pageState,
   pageWindow,
   placementKeys,
@@ -629,12 +630,14 @@ test("page buttons: no ellipsis up to 5 pages, otherwise first, last and the cur
   assert.deepEqual(pageWindow(1, 1), [1]);
   assert.deepEqual(pageWindow(3, 4), [1, 2, 3, 4]);
   assert.deepEqual(pageWindow(5, 5), [1, 2, 3, 4, 5]);
-  assert.deepEqual(pageWindow(1, 6), [1, 2, null, 6]);
+  assert.deepEqual(pageWindow(1, 6), [1, 2, 3, null, 6]);
+  assert.deepEqual(pageWindow(1, 3513), [1, 2, 3, null, 3513]);
+  assert.deepEqual(pageWindow(3513, 3513), [1, null, 3511, 3512, 3513]);
   // 只隔一页时直接画出那一页，不用省略号占位。
   assert.deepEqual(pageWindow(3, 6), [1, 2, 3, 4, 5, 6]);
   assert.deepEqual(pageWindow(4, 6), [1, 2, 3, 4, 5, 6]);
   assert.deepEqual(pageWindow(4, 8), [1, 2, 3, 4, 5, null, 8]);
-  assert.deepEqual(pageWindow(6, 6), [1, null, 5, 6]);
+  assert.deepEqual(pageWindow(6, 6), [1, null, 4, 5, 6]);
   assert.deepEqual(pageWindow(50, 100), [1, null, 49, 50, 51, null, 100]);
   for (let pages = 1; pages <= 5; pages++)
     for (let page = 1; page <= pages; page++)
@@ -669,4 +672,15 @@ test("the category path starts at the item type, skips unnamed layers and never 
   assert.equal(path("1044408"), "消耗");
   assert.equal(path("1986300"), "怪物图鉴");
   for (const item of items) assert.ok(!categoryPath(item).includes("装备栏"));
+});
+
+test("道具图鉴每页条数：默认 24，可选 24／48／96，旧链接的 10／20／40 按 24 处理", () => {
+  assert.deepEqual(PAGE_SIZES, [24, 48, 96]);
+  const sizeOf = (query: string) => pageState(new URLSearchParams(query), 500, "", PAGE_SIZES);
+  assert.equal(sizeOf("").size, 24);
+  for (const old of [10, 20, 40]) assert.equal(sizeOf(`size=${old}`).size, 24);
+  assert.equal(sizeOf("size=48").size, 48);
+  assert.equal(sizeOf("size=96").size, 96);
+  const second = sizeOf("page=2&size=10");
+  assert.deepEqual([second.page, second.pages, second.start], [2, 21, 24]);
 });

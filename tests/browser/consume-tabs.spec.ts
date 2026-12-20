@@ -80,16 +80,16 @@ test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-ro
     await expect(rate(7002)).toContainText("50%");
     await expect(rate(7003)).toContainText("33%");
     await expect(rate(7004)).toContainText("25%");
-    // 配置率原值一并写出，不推算命中率；持续原值 1 写 —
-    await expect(rate(7002)).toContainText("配置率原值 5000");
+    // 概率只写百分比，不露出配置率原值；持续原值 1 写 —
+    await expect(rate(7002)).not.toContainText("配置率原值");
     await expect(rate(7003).locator("td").first()).toHaveText("—");
     // 说明另写持续且与配置不一致：并列标出
     await expect(rate(7001).locator('[data-duration-conflict="true"]')).toContainText("说明另写 5 分");
     // 有 Buff 的槽只留编号，不造名称
     await expect(rate(7001).locator("[data-buff]")).toContainText("Buff #31");
-    // 取消槽（类型 54）不列，表下一句
+    // 取消槽（类型 54）不列，表下也不写说明句
     await expect(rate(7005)).toHaveCount(0);
-    await expect(panel(page)).toContainText("用于取消");
+    await expect(panel(page)).not.toContainText("用于取消");
     expect(transport.apiCalls).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -105,7 +105,7 @@ test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-ro
     await expect(grant).toContainText("书面与配置不一致");
   });
 
-  test("用途：四组按固定顺序；任务无记录、超能探索读法待证、成品与所需数量照资料", async ({ page }) => {
+  test("用途：四组按固定顺序；任务缺资料写「—」、超能探索不写证据说明、成品与所需数量照资料", async ({ page }) => {
     await mount(page, rules);
     await open(page, CONSUME, "uses");
     await expect(page.getByTestId("use-groups")).toBeVisible();
@@ -113,7 +113,7 @@ test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-ro
       .locator("#detail-panel .rule-section h3")
       .evaluateAll((titles) => titles.map((title) => title.textContent));
     expect(groups).toEqual(["任务提交", "兑换消耗", "制作与升级材料", "超能探索消耗"]);
-    await expect(page.locator('[data-use-group="quest"]')).toContainText("无记录（quests #501）");
+    await expect(page.locator('[data-use-group="quest"]')).toContainText("—");
     const exchange = page.locator('[data-use-group="exchange"] .use-row');
     await expect(exchange).toContainText("兑换商品 #601");
     await expect(exchange).toContainText("所需 × 3");
@@ -123,10 +123,10 @@ test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-ro
     await expect(crafting).toContainText("所需 × 5");
     const indun = page.locator('[data-use-group="indun"] .use-row');
     await expect(indun).toContainText("难度 3");
-    await expect(indun).toContainText("读法待证");
+    await expect(indun).not.toContainText("读法待证");
   });
 
-  test("美容券 2/3：只有展示和获取方式；美容店两行，两张永久券都保留并标未证", async ({ page }) => {
+  test("美容券 2/3：只有展示和获取方式；美容店两行，两张永久券都保留，不写未证说明", async ({ page }) => {
     await mount(page, rules);
     await open(page, VOUCHER);
     expect(await tabNames(page)).toEqual(["展示", "获取方式"]);
@@ -142,7 +142,7 @@ test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-ro
     await expect(permanent.locator("li")).toHaveCount(2);
     await expect(permanent).toContainText("铁心");
     await expect(permanent).toContainText("× 2");
-    await expect(permanent).toContainText("未证");
+    await expect(permanent).not.toContainText("未证");
   });
 
   test("其他栏 3/1：镶嵌（作材料时）规则合并一行，二选一，适用装备取规则表类型码", async ({ page }) => {
@@ -170,7 +170,7 @@ test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-ro
     await expect(rows.locator("[data-option-types]")).toHaveAttribute("data-option-types", "4,11");
     await expect(rows).toContainText("装备类型码 4、11");
     // 铁心的说明没有「可使用的种类」一行：照实说明，不编造
-    await expect(panel(page)).toContainText("没有「可使用的种类／可附加种类」一行");
+    await expect(panel(page)).not.toContainText("没有「可使用的种类");
   });
 
   test("其他栏用途：只列制造材料，镶嵌与任务提交不在这里；称号书在展示面板下方，目标缺失不造链接", async ({ page }) => {
@@ -189,19 +189,19 @@ test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-ro
     const book = page.locator('.show-below [data-testid="title-book"]');
     await expect(book).toContainText("称号 #1012（目标缺失）");
     await expect(book).toContainText("0.1%");
-    await expect(book).toContainText("说明未写");
+    await expect(book).not.toContainText("说明未写");
     await expect(book.locator("a")).toHaveCount(0);
   });
 
-  test("种子 100/0：展示与关卡；关卡编号原值，上限缺失写未收录", async ({ page }) => {
+  test("种子 100/0：展示与关卡；关卡编号原值，上限缺失写「—」", async ({ page }) => {
     await mount(page, rules);
     await open(page, SEED);
     expect(await tabNames(page)).toEqual(["展示", "关卡"]);
     await open(page, SEED, "stages");
-    await expect(panel(page)).toContainText("出现在 2 个小关，属于 2 个大关");
+    await expect(panel(page)).toContainText("2 个小关 · 2 个大关");
     await expect(page.locator('tr[data-level="12"]')).toContainText("#3、#4");
     await expect(page.locator('tr[data-level="12"] td').nth(1)).toHaveText("20");
-    await expect(page.locator('tr[data-level="13"] td').nth(1)).toHaveText("未收录");
+    await expect(page.locator('tr[data-level="13"] td').nth(1)).toHaveText("—");
   });
 
   test("没有记录的标签不出现，旧链接回到展示；没有查询 API 请求", async ({ page }) => {
@@ -216,12 +216,13 @@ test.describe("消耗品栏与其他栏标签（结构测试行，见 consume-ro
     const notExported = buildEquipPackage(databaseSha256, consumeRows, ["seedStages"]);
     await mount(page, notExported);
     await open(page, SEED);
-    expect(await tabNames(page)).toEqual(["展示", "关卡（未接入）"]);
-    await expect(page.getByRole("tab", { name: "关卡（未接入）" })).toBeDisabled();
+    expect(await tabNames(page)).toEqual(["展示", "关卡"]);
+    await expect(page.getByRole("tab", { name: "关卡" })).toBeDisabled();
     // 分享链接保留该标签并说明原因
     await open(page, SEED, "stages");
-    await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveText("关卡（未接入）");
-    await expect(panel(page).getByText("资料未接入", { exact: true })).toBeVisible();
+    await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveText("关卡");
+    await expect(panel(page).locator("[data-rule-status=\"unconnected\"]")).toHaveText("—");
+    await expect(panel(page)).not.toContainText("资料未接入");
     await expect(panel(page)).not.toContainText("无记录");
   });
 

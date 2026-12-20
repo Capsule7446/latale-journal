@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DASH,
-  positionsText,
+  npcLine,
+  npcPiece,
   thousands,
   basicSection,
   chainLayers,
@@ -76,7 +77,9 @@ test("level: withheld (原值下限 999) and none hide the row; a range shows, m
     (quest) => quest.conditions.level.state === "range" && quest.conditions.level.max === null,
   )!;
   const level = conditionRows(open.conditions, lookup).find((row) => row.label === "等级")!;
-  assert.match(rowsText([level]), /Lv\d+ 以上/);
+  // 等级值不带「Lv」前缀（C18）
+  assert.match(rowsText([level]), /\n\d+ 以上$/);
+  assert.doesNotMatch(rowsText([level]), /Lv/);
   const closed = quests.find(
     (quest) =>
       quest.conditions.level.state === "range" &&
@@ -86,7 +89,7 @@ test("level: withheld (原值下限 999) and none hide the row; a range shows, m
   if (closed && closed.conditions.level.state === "range")
     assert.match(
       rowsText(conditionRows(closed.conditions, lookup).filter((row) => row.label === "等级")),
-      new RegExp(`Lv${closed.conditions.level.min}–${closed.conditions.level.max}`),
+      new RegExp(`\\n${closed.conditions.level.min}–${closed.conditions.level.max}$`),
     );
 });
 
@@ -105,6 +108,8 @@ test("prerequisites: resolved ones carry the name, completion limits are not sho
     withPre.conditions.prerequisites.map((pre) => pre.questId),
   );
   assert.ok(row.pieces.every((piece) => piece.kind === "quest" && piece.name !== null));
+  // 名称后面带编号（C17）
+  assert.ok(row.pieces.every((piece) => piece.kind === "quest" && piece.showId === true));
   // 4/2 completionLimits exist on most quests but must never surface as 可重复／每日／终身
   const wording = quests
     .flatMap((quest) => conditionRows(quest.conditions, lookup))
@@ -150,7 +155,8 @@ test("every goal kind of the real subset renders from its own fields", () => {
       const section = goalsSection({ ...quest, goals: { ...quest.goals, items: [goal] } }, lookup)!;
       const piece = section.rows[0].pieces[0];
       if (goal.kind === "kill")
-        assert.deepEqual(piece, { kind: "text", text: `击败 ${goal.mobName} ×${goal.count}` });
+        // 标签写「击败」，值只写「名 ×数量」（C22）
+        assert.deepEqual(piece, { kind: "text", text: `${goal.mobName} ×${goal.count}` });
       if (goal.kind === "event") assert.deepEqual(piece, { kind: "text", text: goal.text });
       if (goal.kind === "holdItem" || goal.kind === "useItem")
         assert.deepEqual(piece, {
@@ -194,7 +200,7 @@ test("submission: remote flag is shown as the raw value, only when 1", () => {
   if (missing)
     assert.match(
       rowsText(submissionSection(missing)!.rows),
-      new RegExp(`NPC #${missing.submission.npc.id}`),
+      new RegExp(`\\(#${missing.submission.npc.id}\\)`),
     );
 });
 
@@ -300,27 +306,47 @@ test("chain layers: a merge names every predecessor and appears once", () => {
   assert.equal(layers[0].nodes[0].to.length, 2);
 });
 
-test("活跃: the detail writes the band it was entered from and that position's 活跃值, nothing else", () => {
+test("活跃: the detail writes 种类 · 等级段 · 活跃值 · 随机权重 in one line, plus the short title (C28)", () => {
   const catalog = catalogOf("activity")!;
   const band = catalog.groups[0].children[0];
   const member = band.members[0];
   const quest = questById.get(member.questId)!;
-  const placement = { levelBand: band.levelBand, activityValueRaw: member.activity!.activityValueRaw };
-  const text = rowsText(basicSection(quest, placement)!.rows);
-  assert.match(text, new RegExp(`等级段\\nLv${band.levelBand!.minLv}–${band.levelBand!.maxLv}\\n活跃值\\n${placement.activityValueRaw}$`));
-  // weight and the short title are list-row facts, not detail rows; no probability is invented
-  assert.doesNotMatch(text, /随机权重|%|概率/);
+  const placement = {
+    levelBand: band.levelBand,
+    activityValueRaw: member.activity!.activityValueRaw,
+    randomWeightRaw: member.activity!.randomWeightRaw,
+    kind: "副本／野外讨伐",
+    title: member.activity!.title,
+  };
+  const rows = basicSection(quest, placement)!.rows;
+  const text = rowsText(rows);
+  assert.deepEqual(rows.find((row) => row.label === "活跃")!.pieces, [
+    {
+      kind: "text",
+      text: `副本／野外讨伐 · Lv${band.levelBand!.minLv}–${band.levelBand!.maxLv} · 活跃值 ${placement.activityValueRaw} · 随机权重 ${placement.randomWeightRaw}`,
+    },
+  ]);
+  assert.deepEqual(rows.find((row) => row.label === "活跃短标题")!.pieces, [
+    { kind: "text", text: placement.title.trim() ? placement.title : "—" },
+  ]);
+  // no probability is invented
+  assert.doesNotMatch(text, /%|概率/);
   // 「超越」 only when the band's scale says transcend
   const transcend = catalog.groups[0].children.find((child) => child.levelBand?.scale.value === "transcend")!;
   const transcendText = rowsText(
-    basicSection(quest, { levelBand: transcend.levelBand, activityValueRaw: 1 })!.rows,
+    basicSection(quest, { ...placement, levelBand: transcend.levelBand })!.rows,
   );
   assert.match(transcendText, /超越 Lv\d+–\d+/);
   assert.doesNotMatch(text, /超越/);
   // without a placement the rows are the quest's own only
-  assert.doesNotMatch(rowsText(basicSection(quest)?.rows ?? []), /等级段|活跃值/);
-  // a band that is unknown reads as the dash, never a guessed range
-  assert.match(rowsText(basicSection(quest, { levelBand: null, activityValueRaw: 5 })!.rows), /等级段\n—/);
+  assert.doesNotMatch(rowsText(basicSection(quest)?.rows ?? []), /活跃值|活跃短标题/);
+  // a band that is unknown reads as the dash, never a guessed range; no kind or title → the dash
+  assert.match(
+    rowsText(
+      basicSection(quest, { levelBand: null, activityValueRaw: 5, randomWeightRaw: 6, kind: null, title: null })!.rows,
+    ),
+    /活跃\n— · — · 活跃值 5 · 随机权重 6\n活跃短标题\n—/,
+  );
 });
 
 test("detail category: the URL one when owned, else the first in table order", () => {
@@ -361,39 +387,58 @@ test("point missions: name, description, goals, reward points; kinds stay kill /
   assert.deepEqual([...new Set(pointMissions.map((mission) => mission.category))].sort(), [10, 11, 13]);
 });
 
-test("coordinates: written (x, y); an empty list is the dash; no NPC id means no row", () => {
-  assert.equal(positionsText([{ x: 608, y: 864 }]), "(608, 864)");
-  assert.equal(positionsText([{ x: 1, y: 2 }, { x: 3, y: 4 }]), "(1, 2)、(3, 4)");
-  assert.equal(positionsText([]), DASH);
+test("NPC line (C19): 「名(#编号) 地图(x,y)」, placements joined by 、, unknown map is —, no placement has no coordinates", () => {
+  const at = (mapName: string | null, x: number, y: number) => ({ mapId: "1-0", mapName, x, y });
+  assert.equal(npcLine("梅缇娅", 7866, [at("卡利", 640, 1355)]), "梅缇娅(#7866) 卡利(640,1355)");
+  assert.equal(
+    npcLine("甲", 1, [at("地图甲", 1, 2), at("地图乙", 3, 4)]),
+    "甲(#1) 地图甲(1,2)、地图乙(3,4)",
+  );
+  // 同一 NPC 同场景同坐标（地图编号不同）的摆放只写一次（C-R4-4）；坐标不同仍逐处列出。
+  assert.equal(
+    npcLine("甲", 1, [at("地图甲", 1, 2), { ...at("地图甲", 1, 2), mapId: "1-2" }]),
+    "甲(#1) 地图甲(1,2)",
+  );
+  assert.equal(npcLine("甲", 1, [at("地图甲", 1, 2), at("地图甲", 3, 4)]), "甲(#1) 地图甲(1,2)、地图甲(3,4)");
+  assert.deepEqual(npcPiece("甲", 1, [at("地图甲", 1, 2), at("地图乙", 3, 4)]), {
+    kind: "text",
+    text: "甲(#1) 地图甲(1,2)、地图乙(3,4)",
+    npc: { head: "甲(#1)", places: ["地图甲(1,2)", "地图乙(3,4)"] },
+  });
+  assert.equal(npcLine("托尼奥", 8100, [at(null, 5, 6)]), "托尼奥(#8100) —(5,6)");
+  assert.equal(npcLine("托尼奥", 8100, []), "托尼奥(#8100)");
+  assert.equal(npcLine(null, 8100, []), `${DASH}(#8100)`);
+  assert.equal(npcLine(null, 8100, [at("地图甲", 0, 0)]), "—(#8100) 地图甲(0,0)");
+
   const find = (id: number) => questById.get(id)!;
   const labels = (rows: Row[]) => rows.map((row) => row.label);
-  const text = (row: Row | undefined) => rowsText(row ? [row] : []).replace(/^[^\n]*\n/, "");
+  const plain = (row: Row | undefined) =>
+    (row?.pieces ?? []).map((piece) => (piece.kind === "text" ? piece.text : ""));
+  // 提交：NPC 行只有一行，坐标不再单独成行。
+  for (const quest of quests) {
+    const { npc } = quest.submission;
+    const rows = submissionSection(quest)?.rows ?? [];
+    assert.ok(!labels(rows).includes("提交坐标"), String(quest.id));
+    const row = rows.find((r) => r.label === "提交 NPC");
+    if (npc.state === "resolved")
+      assert.deepEqual(plain(row), [npcLine(npc.name, npc.id, npc.positions)], String(quest.id));
+    else if (npc.state === "missing") assert.deepEqual(plain(row), [`${DASH}(#${npc.id})`], String(quest.id));
+    else assert.equal(row, undefined, String(quest.id));
+  }
+  assert.ok(!labels(submissionSection(find(901000007))?.rows ?? []).includes("提交 NPC"));
 
-  // 提交 NPC known, no position yet: the row is there and says —.
-  const empty = submissionSection(find(24710002))!;
-  assert.equal(text(empty.rows.find((row) => row.label === "提交坐标")), DASH);
-  // 提交 NPC with a position.
-  const placed = submissionSection(find(101100))!;
-  assert.equal(text(placed.rows.find((row) => row.label === "提交坐标")), "(1920, 1360)");
-  // The coordinate row sits right after its NPC row.
-  const at = labels(placed.rows).indexOf("提交 NPC");
-  assert.equal(placed.rows[at + 1].label, "提交坐标");
-  // No NPC at all (unconfigured): neither NPC nor coordinate row.
-  const none = submissionSection(find(901000007));
-  assert.ok(!labels(none?.rows ?? []).some((label) => label === "提交 NPC" || label === "提交坐标"));
-
-  // 领取：每个候选 NPC 一格，顺序与「领取 NPC」一致；没有候选就没有坐标行。
+  // 领取：每个候选 NPC 一格，顺序与候选一致；没有候选就没有这一行。
   for (const quest of quests) {
     const rows = giverRows(quest.giver);
+    assert.ok(!labels(rows).includes("领取坐标"), String(quest.id));
     if (quest.giver.candidates.length === 0) {
-      assert.ok(!labels(rows).includes("领取坐标"), String(quest.id));
+      assert.ok(!labels(rows).includes("领取 NPC"), String(quest.id));
       continue;
     }
-    const index = labels(rows).indexOf("领取 NPC");
-    assert.equal(rows[index + 1].label, "领取坐标", String(quest.id));
     assert.deepEqual(
-      rows[index + 1].pieces,
-      quest.giver.candidates.map((npc) => ({ kind: "text", text: positionsText(npc.positions) })),
+      plain(rows.find((row) => row.label === "领取 NPC")),
+      quest.giver.candidates.map((npc) => npcLine(npc.name, npc.npcId, npc.positions)),
+      String(quest.id),
     );
   }
 });

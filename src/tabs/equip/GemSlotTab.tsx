@@ -16,7 +16,7 @@ export function GemSlotTab() {
         <>
           <Section
             title="角色宝石窗口"
-            note={`共 ${GEM_WINDOW_SLOTS} 个孔；宝石不嵌进装备。孔位用资料原编号，编号与孔名的对应资料未接入。`}
+            aside={<span className="muted">{GEM_WINDOW_SLOTS} 个孔</span>}
           >
             <ol className="gem-window" aria-label="宝石孔位">
               {Array.from({ length: GEM_WINDOW_SLOTS }, (_, index) => {
@@ -41,13 +41,12 @@ export function GemSlotTab() {
             <p className="muted">
               孔位原值 {row.position}
               {row.linkedPositions.length > 0 && `；关联孔位 ${row.linkedPositions.join("、")}`}
-              ；开启顺序资料未证，不写顺序。
             </p>
           </Section>
           <Rule
             name="gemPositionMembers"
             id={row.position}
-            missing={<p className="muted">该孔位的其他宝石资料没有记录。</p>}
+            missing={<p className="muted">—</p>}
           >
             {(members) => (
               <Section title="同孔位其他宝石">

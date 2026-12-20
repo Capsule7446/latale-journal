@@ -29,8 +29,8 @@ export type Lookup = {
 
 /** One thing the page shows. `quest`/`item` carry the id so the page can link when allowed. */
 export type Piece =
-  | { kind: "text"; text: string }
-  | { kind: "quest"; id: number; name: string | null }
+  | { kind: "text"; text: string; /** NPC 行：名称段和各处摆放分开，窄屏换行只在两处之间。`text` 是它们拼出的整行。 */ npc?: { head: string; places: string[] } }
+  | { kind: "quest"; id: number; name: string | null; /** Write the number after the name (前置任务). */ showId?: boolean }
   | { kind: "item"; id: number; name: string | null; count?: number };
 
 export type Row = {
@@ -50,9 +50,38 @@ export const thousands = (value: number | string) => {
   return Number.isSafeInteger(number) ? number.toLocaleString("en-US") : String(value);
 };
 
-/** 「(x, y)」 of an NPC; an empty list (the NPC is known, its position is not) is 「—」. */
-export const positionsText = (positions: ReadonlyArray<{ x: number; y: number }>) =>
-  positions.length ? positions.map((at) => `(${at.x}, ${at.y})`).join("、") : DASH;
+/**
+ * 领取／提交 NPC 的一行（用户裁决 C19）：「NPC名(#编号) 地图(x,y)」。
+ * 多处摆放逐处列出、用「、」分隔；地图名查不到（契约里为 null）写「—(x,y)」；没有摆放只写「NPC名(#编号)」，
+ * 不写坐标；NPC 没有名称时名称位写「—」。不推断、不合并同名。
+ */
+export const npcLine = (
+  name: string | null,
+  id: number,
+  positions: ReadonlyArray<{ mapName: string | null; x: number; y: number }>,
+) => {
+  const { head, places } = npcParts(name, id, positions);
+  return places.length ? `${head} ${places.join("、")}` : head;
+};
+
+function npcParts(
+  name: string | null,
+  id: number,
+  positions: ReadonlyArray<{ mapName: string | null; x: number; y: number }>,
+) {
+  // 同一 NPC 同场景同坐标的重复摆放只写一次（C-R4-4）；不同坐标仍逐处列出。
+  return {
+    head: `${name ?? DASH}(#${id})`,
+    places: [...new Set(positions.map((at) => `${at.mapName ?? DASH}(${at.x},${at.y})`))],
+  };
+}
+
+/** 同 npcLine 的文字，但每处摆放是独立一段，窄屏换行只在两处之间，不从场景名中间断开。 */
+export const npcPiece = (
+  name: string | null,
+  id: number,
+  positions: ReadonlyArray<{ mapName: string | null; x: number; y: number }>,
+): Piece => ({ kind: "text", text: npcLine(name, id, positions), npc: npcParts(name, id, positions) });
 
 const present = (text: Text | undefined) =>
   text?.state === "present" && text.value.trim() !== "" ? text.value : null;
@@ -71,7 +100,7 @@ const prose = (text: Text | undefined) => {
 };
 
 /** Item reference → piece. Missing keeps its number; excluded/unknown cannot be shown at all. */
-function itemPiece(ref: ItemRef, count: number, lookup: Lookup): Piece | null {
+export function itemPiece(ref: ItemRef, count: number, lookup: Lookup): Piece | null {
   if (ref.state === "resolved")
     return { kind: "item", id: ref.id, name: lookup.itemName(ref.id) ?? null, count };
   if (ref.state === "missing") return { kind: "item", id: ref.id, name: null, count };
@@ -91,8 +120,21 @@ export function basicSection(
   const note = prose(quest.note);
   if (note) rows.push({ label: "补充说明", pieces: [plain(note)] });
   if (placement) {
-    rows.push({ label: "等级段", pieces: [plain(levelBandText(placement.levelBand))] });
-    rows.push({ label: "活跃值", pieces: [plain(String(placement.activityValueRaw))] });
+    // 「活跃：<种类> · Lv60–80 · 活跃值 200 · 随机权重 20」plus the short title (C28).
+    rows.push({
+      label: "活跃",
+      pieces: [
+        plain(
+          [
+            placement.kind ?? DASH,
+            levelBandText(placement.levelBand),
+            `活跃值 ${placement.activityValueRaw}`,
+            `随机权重 ${placement.randomWeightRaw}`,
+          ].join(" · "),
+        ),
+      ],
+    });
+    rows.push({ label: "活跃短标题", pieces: [plain(placement.title?.trim() ? placement.title : DASH)] });
   }
   return rows.length ? { key: "basic", title: "基础说明", rows } : null;
 }
@@ -108,7 +150,7 @@ function range(min: number, max: number | null, unit: string) {
 export function conditionRows(conditions: Conditions, lookup: Lookup): Row[] {
   const rows: Row[] = [];
   if (conditions.level.state === "range") {
-    const text = range(conditions.level.min, conditions.level.max, "Lv");
+    const text = range(conditions.level.min, conditions.level.max, "");
     if (text) rows.push({ label: "等级", pieces: [plain(text)] });
   }
   if (conditions.rank.state === "range") {
@@ -146,6 +188,7 @@ export function conditionRows(conditions: Conditions, lookup: Lookup): Row[] {
         kind: "quest" as const,
         id: pre.questId,
         name: pre.state === "resolved" ? (lookup.questName(pre.questId) ?? null) : null,
+        showId: true,
       })),
     });
   // `completionLimits` is deliberately not shown: whether to show it is undecided, and it must
@@ -164,14 +207,7 @@ export function giverRows(giver: QuestsRow["giver"]): Row[] {
   if (giver.candidates.length) {
     rows.push({
       label: "领取 NPC",
-      pieces: giver.candidates.map((npc) =>
-        plain(npc.name ? `${npc.name}（NPC #${npc.npcId}）` : `NPC #${npc.npcId}`),
-      ),
-    });
-    // 评审记录第三十四节：坐标紧跟在 NPC 行后；候选 NPC 一一对应，没有坐标写「—」。
-    rows.push({
-      label: "领取坐标",
-      pieces: giver.candidates.map((npc) => plain(positionsText(npc.positions))),
+      pieces: giver.candidates.map((npc) => npcPiece(npc.name, npc.npcId, npc.positions)),
     });
   }
   return rows;
@@ -198,7 +234,7 @@ export function conditionsSection(quest: QuestsRow, lookup: Lookup): Section | n
 export function goalText(goal: Goal, lookup: Lookup): Piece {
   switch (goal.kind) {
     case "kill":
-      return plain(`击败 ${goal.mobName} ×${goal.count}`);
+      return plain(`${goal.mobName} ×${goal.count}`);
     case "holdItem":
       return { kind: "item", id: goal.item.id, name: lookup.itemName(goal.item.id) ?? null, count: goal.count };
     case "useItem":
@@ -272,19 +308,14 @@ export function submissionSection(quest: QuestsRow): Section | null {
     rows.push({
       label: "提交 NPC",
       pieces: [
-        plain(
-          submission.npc.name
-            ? `${submission.npc.name}（NPC #${submission.npc.id}）`
-            : `NPC #${submission.npc.id}`,
-        ),
+        npcPiece(submission.npc.name, submission.npc.id, submission.npc.positions),
       ],
     });
-    rows.push({ label: "提交坐标", pieces: [plain(positionsText(submission.npc.positions))] });
   } else if (submission.npc.state === "missing")
-    // The NPC is named by number only; there is no definition, hence no coordinates to show.
+    // The NPC is named by number only; there is no definition, hence no placements to show.
     rows.push({
       label: "提交 NPC",
-      pieces: [plain(`NPC #${submission.npc.id}`)],
+      pieces: [npcPiece(null, submission.npc.id, [])],
     });
   // `_Complete_Remote` only proves a configuration flag: shown as the raw value.
   if (submission.remoteFlag === 1)
@@ -401,6 +432,11 @@ export function chainLayers(chain: ChainsRow, currentId: number, lookup: Lookup)
 export type ActivityPlacement = {
   levelBand: LevelBand | null;
   activityValueRaw: number;
+  randomWeightRaw: number;
+  /** The 种类 the quest was entered from (the chip's own label); null when it cannot be told. */
+  kind: string | null;
+  /** The 活跃 short title; null when the row has none. */
+  title: string | null;
 };
 
 /**

@@ -14,7 +14,7 @@ export function PriceInput({ id, label }: { id: string; label: string }) {
         aria-label={`${label} 单价`}
         inputMode="decimal"
         autoComplete="off"
-        placeholder="—"
+        placeholder="未定价"
         value={draft}
         aria-invalid={invalid}
         data-material={id}
@@ -26,7 +26,6 @@ export function PriceInput({ id, label }: { id: string; label: string }) {
           else if (next.kind === "value") store.update((s) => setPrice(s, id, next.value));
         }}
       />
-      <span className="muted">Ely</span>
     </span>
   );
 }

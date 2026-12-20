@@ -7,7 +7,6 @@ import {
   Limited,
   Rule,
   Section,
-  Unproven,
   useAllRuleRows,
   useItemId,
   useRelated,
@@ -93,9 +92,9 @@ function Target({ entry }: { entry: UseEntry }): ReactNode {
                 {row.previewItem ? (
                   <ItemRefView item={row.previewItem} count={row.previewCount} />
                 ) : row.resultPoolId !== null ? (
-                  <span className="muted">结果池 #{row.resultPoolId}（未展开）</span>
+                  <span className="muted">结果池 #{row.resultPoolId}</span>
                 ) : (
-                  <span className="muted">成品资料缺失</span>
+                  <span className="muted">—</span>
                 )}
               </Product>
               <MaterialList materials={row.materials} />
@@ -115,7 +114,7 @@ function Target({ entry }: { entry: UseEntry }): ReactNode {
                 {row.result ? (
                   <ItemRefView item={row.result} />
                 ) : (
-                  <span className="muted">成品资料缺失</span>
+                  <span className="muted">—</span>
                 )}
               </Product>
               <MaterialList materials={row.materials} />
@@ -135,7 +134,7 @@ function Target({ entry }: { entry: UseEntry }): ReactNode {
                 {row.result ? (
                   <ItemRefView item={row.result} />
                 ) : (
-                  <span className="muted">成品资料缺失</span>
+                  <span className="muted">—</span>
                 )}
               </Product>
               <MaterialList materials={row.materials} />
@@ -158,15 +157,14 @@ function UseRow({ entry }: { entry: UseEntry }) {
       {entry.count !== null && (
         <small className="quantity"> 所需 × {entry.count}</small>
       )}
-      {entry.evidence === "unverified" && <Unproven>读法待证</Unproven>}
-    </li>
+          </li>
   );
 }
 
 /**
  * 用途（消耗品栏、其他栏）：先分组，组内一行一条（目标或配方｜所需数量｜成品）。
  * 消耗品栏：任务提交｜兑换消耗｜制作与升级材料｜超能探索消耗；其他栏：制造材料｜兑换材料。
- * 只列已证的关系，不按名称猜用途；没有记录不表示无法使用。
+ * 只列已证的关系，不按名称猜用途；没有记录写「—」。
  */
 export function UseTab() {
   const id = useItemId();
@@ -182,7 +180,6 @@ export function UseTab() {
               <Section
                 key={group.key}
                 title={group.label}
-                note={group.unproven ? <Unproven>读法待证</Unproven> : undefined}
                 aside={<span className="muted">{group.rows.length} 条</span>}
               >
                 <ul className="source-list" data-use-group={group.key}>
@@ -196,7 +193,6 @@ export function UseTab() {
                 </ul>
               </Section>
             ))}
-            <p className="muted">只列已证的关系；没有用途记录不表示无法使用。</p>
           </div>
         );
       }}

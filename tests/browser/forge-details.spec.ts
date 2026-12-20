@@ -141,6 +141,19 @@ test.describe("强化各级详情与配方块（结构测试行）", () => {
     await expect(page.locator(".recipe-stage-head")).toHaveCount(1);
     await expect(page.getByTestId("recipe-stages")).not.toContainText("晶石");
     await expect(page.getByTestId("recipe-stages")).not.toContainText("资料未接入");
+    // 标题「强化 · 各级详情」；表头上一行写路线与阶数
+    await expect(page.getByTestId("stage-details").locator(".sub-head h3")).toHaveText("强化 · 各级详情");
+    const route = page.getByTestId("recipe-route");
+    await expect(route).toContainText("路线");
+    await expect(route.locator("div").nth(1).locator("dd")).toHaveText("4");
+    // 本件标签蓝底白字；目标道具是纯文字，不带链接
+    const mark = page.locator(".recipe-mark-current");
+    expect(await mark.evaluate((node) => getComputedStyle(node).color)).toBe("rgb(255, 255, 255)");
+    await expect(page.locator(".recipe-target a")).toHaveCount(0);
+    // 配方块浅灰底、无边框
+    expect(
+      await page.locator('.recipe-block:not([data-current="true"])').first().evaluate((node) => getComputedStyle(node).borderTopWidth),
+    ).toBe("0px");
   });
 
   test("目标道具列在最左；「失败后／失败产物」只在配了失败结果的配方出现", async ({ page }) => {
@@ -152,6 +165,8 @@ test.describe("强化各级详情与配方块（结构测试行）", () => {
     await expect(blocks.nth(0).locator(".recipe-failure")).toHaveCount(0); // 9701 没配失败结果
     for (const index of [1, 2, 3]) {
       await expect(blocks.nth(index).locator(".recipe-failure")).toContainText("失败后");
+      // 桌面也显示「失败后」「失败产物」小标签
+      await expect(blocks.nth(index).locator(".recipe-failure dt").first()).toBeVisible();
     }
     // 失败产物：道具 × 数量；没配的写「—」
     await expect(blocks.nth(2).locator(".recipe-failure")).toContainText("失败产物");
@@ -214,7 +229,7 @@ test.describe("强化各级详情与配方块（结构测试行）", () => {
     expect(params(page).get("sub")).toBeNull();
   });
 
-  test("手机 390 宽：每块竖排、标签在左，不横向撑破页面；材料行 44 高、图标 24", async ({ page }) => {
+  test("手机 390 宽：每块竖排、标签在左，不横向撑破页面；材料行 32 高、图标 24", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mountForge(page, chain);
     await open(page, A);
@@ -224,7 +239,7 @@ test.describe("强化各级详情与配方块（结构测试行）", () => {
     expect(overflow).toBeLessThanOrEqual(0);
     await expect(page.locator(".recipe-stage-head")).toBeHidden();
     const row = await page.locator(".recipe-block .material-row").first().boundingBox();
-    expect(Math.round(row!.height)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(row!.height)).toBeGreaterThanOrEqual(32);
     const icon = await page.locator(".recipe-block .material-icon").first().boundingBox();
     expect(Math.round(icon!.width)).toBe(24);
     // 每项一行：成功率格与主件格上下排列

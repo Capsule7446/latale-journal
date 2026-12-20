@@ -202,8 +202,9 @@ test.describe("道具 → 任务", () => {
     const questUrl = page.url();
     expect(questUrl).toContain("area=quests");
     expect(questUrl).not.toContain("item=");
-    const back = page.locator("#quest-back");
-    await expect(back).toHaveText("返回道具");
+    // 桌面没有「返回道具」顶栏，用右上角「×」（同样等于浏览器后退）
+    const back = page.getByRole("button", { name: "关闭", exact: true });
+    await expect(page.locator("#quest-back")).toBeHidden();
 
     // 按钮 = 浏览器后退：回到同一件道具的同一标签，来源行还在
     await back.click();
@@ -215,7 +216,7 @@ test.describe("道具 → 任务", () => {
     // 前进再后退
     await page.goForward();
     await expect(questTitle(page)).toBeVisible();
-    await expect(page.locator("#quest-back")).toHaveText("返回道具");
+    await expect(page.getByRole("button", { name: "关闭", exact: true })).toBeVisible();
     await page.goBack();
     await expect(page.locator("#detail-panel")).toHaveAttribute("data-tab", "quests");
   });
@@ -305,8 +306,9 @@ test.describe("任务 → 道具", () => {
     await expect(page.locator("#detail-title")).toHaveText(itemName(ROLE_ITEMS.goal));
     expect(page.url()).toContain(`item=${ROLE_ITEMS.goal}`);
     expect(page.url()).not.toContain("quest=");
-    const back = page.locator(".back-button");
-    await expect(back).toContainText("返回任务");
+    // 桌面没有顶栏「返回任务」，用右上角「×」；手机的「返回任务」另在窄屏用例里看
+    const back = page.getByRole("button", { name: "关闭", exact: true });
+    await expect(back).toBeVisible();
     await back.click();
     await expect(page).toHaveURL(questUrl);
     await expect(questTitle(page)).toHaveText(questById.get(ROLE_QUEST)!.name);
@@ -316,21 +318,22 @@ test.describe("任务 → 道具", () => {
     await page.setViewportSize({ width: 375, height: 560 });
     await mount(page, { rules: roleRules(), quests: pack });
     await openQuest(page);
-    // 详情卡自己滚动（下面的列表被锁住）
-    const card = page.locator(".quest-dialog");
+    // 手机详情是整页：整个窗口滚动
+    const scrollY = () => page.evaluate(() => window.scrollY);
     const link = itemLink(page, ROLE_ITEMS.consume).last();
     await expect(link).toBeVisible();
     await link.scrollIntoViewIfNeeded();
-    await card.evaluate((el) => el.scrollBy(0, 80));
-    await expect.poll(() => card.evaluate((el) => el.scrollTop)).toBeGreaterThan(150);
-    const before = await card.evaluate((el) => el.scrollTop);
+    await page.evaluate(() => window.scrollBy(0, 80));
+    await expect.poll(scrollY).toBeGreaterThan(150);
+    const before = await scrollY();
     await link.click();
     await expect(page.locator("#detail-title")).toHaveText(itemName(ROLE_ITEMS.consume));
+    // 手机整页：顶栏左上「‹ 返回任务」，没有圆形「×」
+    await expect(page.locator(".back-button")).toContainText("返回任务");
+    await expect(page.getByRole("button", { name: "关闭", exact: true })).toBeHidden();
     await page.goBack();
     await expect(questTitle(page)).toBeVisible();
-    await expect
-      .poll(() => page.locator(".quest-dialog").evaluate((el) => el.scrollTop), { timeout: 5000 })
-      .toBeGreaterThan(before - 60);
+    await expect.poll(scrollY, { timeout: 5000 }).toBeGreaterThan(before - 60);
   });
 
   test("键盘：焦点到道具链接，Enter 打开；浏览器后退回任务", async ({ page }) => {
@@ -344,7 +347,7 @@ test.describe("任务 → 道具", () => {
     await expect(questTitle(page)).toBeVisible();
     await page.goForward();
     await expect(page.locator("#detail-title")).toBeVisible();
-    await expect(page.locator(".back-button")).toContainText("返回任务");
+    await expect(page.getByRole("button", { name: "关闭", exact: true })).toBeVisible();
   });
 
   test("道具资料未接入时任务详情照常显示，道具不生成链接", async ({ page }) => {

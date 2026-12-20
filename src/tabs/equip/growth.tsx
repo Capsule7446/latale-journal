@@ -1,7 +1,7 @@
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { formatCount, formatPercentRange } from "../shared/format";
 import { MaterialList } from "../shared/parts";
-import { ItemRefView, Unproven } from "../shared/rule-data";
+import { ItemRefView } from "../shared/rule-data";
 import { useRuleQuery } from "../../use-reading-rules";
 import { CHAIN_LIMIT, walkChain, walkRoute } from "./growth-chain";
 import type { RoutePlan } from "../../display-model.ts";
@@ -192,7 +192,7 @@ export function ForgeProbability({ probability }: { probability: ForgeRecipe["pr
     );
   return (
     <span data-probability={probability.state} className="muted">
-      {probability.state === "closed" ? "未开放" : "区间异常"}（配置原值 {raw}，不报百分比）
+      {probability.state === "closed" ? "未开放" : "区间异常"}（配置原值 {raw}）
     </span>
   );
 }
@@ -205,7 +205,7 @@ export function ForgeFailure({ failure }: { failure: ForgeRecipe["failure"] }) {
         {failure.hint ? (
           <span className="original-text">{failure.hint}</span>
         ) : (
-          <span className="muted">原文未收录（提示代码 {failure.hintCode}）</span>
+          <span className="muted">—</span>
         )}
       </li>
       <li>
@@ -213,7 +213,7 @@ export function ForgeFailure({ failure }: { failure: ForgeRecipe["failure"] }) {
         {failure.result ? (
           <ItemRefView item={failure.result} />
         ) : (
-          <span className="muted">未配置独立失败结果</span>
+          <span className="muted">—</span>
         )}
       </li>
       {failure.extra && (
@@ -228,8 +228,6 @@ export function ForgeFailure({ failure }: { failure: ForgeRecipe["failure"] }) {
 
 /** "疑似配置错误" marks the 4 advance rows whose part changes (PANELS 三 升阶). */
 export function PartChange({ partChange }: { partChange: Route["partChange"] }) {
-  if (partChange === "changed") return <Unproven>疑似配置错误：部位改变</Unproven>;
-  if (partChange === "unknown") return <small className="muted">部位是否改变未知</small>;
   return null;
 }
 
@@ -281,7 +279,7 @@ export function ForgeRows({
               </>
             ) : (
               <td colSpan={5} className="muted">
-                配方 #{route.recipeId} 在资料中没有记录
+                —
               </td>
             )}
           </tr>
@@ -321,13 +319,12 @@ export function RefiningRows({ options }: { options: AbyssCandidate[] }) {
                 <td>{formatCount(recipe.feeEly)}</td>
                 <td>{recipe.basePercent}%</td>
                 <td className="muted">
-                  失败提示代码 {recipe.failureHintCode}（原文未导出）；
-                  燃练表没有失败结果列，失败后果不在资料中。
+                  失败提示代码 {recipe.failureHintCode}
                 </td>
               </>
             ) : (
               <td colSpan={6} className="muted">
-                燃练方案 #{recipeId} 在资料中没有记录
+                —
               </td>
             )}
           </tr>

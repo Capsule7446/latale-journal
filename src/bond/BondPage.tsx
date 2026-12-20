@@ -7,7 +7,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "react-aria-components";
-import { Search, X } from "lucide-react";
+import { ArrowRight, Search, X } from "lucide-react";
 import type { Manifest } from "../../contracts/items-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
 import type { Update } from "../navigation";
@@ -276,7 +276,7 @@ export function BondPage({
             <kbd aria-hidden="true">/</kbd>
           </SearchField>
           <button className="bond-search-submit" type="submit" aria-label="搜索" disabled={!ready}>
-            <Search aria-hidden="true" />
+            <ArrowRight aria-hidden="true" />
           </button>
         </form>
         {ready && (

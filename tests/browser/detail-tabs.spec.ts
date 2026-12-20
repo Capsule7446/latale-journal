@@ -68,19 +68,19 @@ test("rules not connected: all 11 battle tabs listed, only 展示 usable and ope
   await expect(page.locator("#detail-title")).toHaveText(battle.name);
   expect(await tabNames(page)).toEqual([
     "展示",
-    "套装（未接入）",
-    "普通候选词条（未接入）",
-    "镶嵌（未接入）",
-    "使用效果（未接入）",
-    "觉醒词条（未接入）",
-    "获取方式（未接入）",
-    "强化（未接入）",
-    "升阶（未接入）",
-    "分解（未接入）",
-    "材料（未接入）",
+    "套装",
+    "普通候选词条",
+    "镶嵌",
+    "使用效果",
+    "觉醒词条",
+    "获取方式",
+    "强化",
+    "升阶",
+    "分解",
+    "材料",
   ]);
   await expect(selected(page)).toHaveText("展示");
-  await expect(page.getByRole("tab", { name: "强化（未接入）" })).toBeDisabled();
+  await expect(page.getByRole("tab", { name: "强化" })).toBeDisabled();
   await expect(page.locator('[data-description-status="success"]')).toHaveText(
     battle.description.value,
   );
@@ -88,8 +88,9 @@ test("rules not connected: all 11 battle tabs listed, only 展示 usable and ope
   expect(new URL(page.url()).searchParams.has("tab")).toBe(false);
   // A shared link to a not-connected tab keeps that tab and says why.
   await page.goto(`/?item=${battle.id}&tab=awakening`);
-  await expect(selected(page)).toHaveText("觉醒词条（未接入）");
-  await expect(page.getByText("资料未接入", { exact: true }).last()).toBeVisible();
+  await expect(selected(page)).toHaveText("觉醒词条");
+  await expect(page.locator("#detail-panel [data-rule-status=\"unconnected\"]")).toHaveText("—");
+  await expect(page.locator("#detail-panel")).not.toContainText("资料未接入");
   expect(transport.apiCalls).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -138,7 +139,7 @@ test("a type that is not proven shows only 展示", async ({ page }) => {
   await expect(page.locator("#detail-title")).toHaveText(missing.name);
   expect(await tabNames(page)).toEqual(["展示"]);
   await expect(selected(page)).toHaveText("展示");
-  await expect(page.getByText("道具类型未辨识")).toBeVisible();
+  await expect(page.getByText("道具类型未辨识")).toHaveCount(0);
 });
 
 test("rules connected: only tabs with a record appear; the tab lives in the URL and survives reload and history", async ({

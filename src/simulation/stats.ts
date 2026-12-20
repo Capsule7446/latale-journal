@@ -94,6 +94,10 @@ export interface SeriesStats {
   hitLimit: boolean;
   attempts: Summary;
   successes: Summary;
+  /** 失败后降到别的阶的次数（每轮）。 */
+  downgrades: Summary;
+  /** 各阶每轮平均尝试次数（与配置的阶同序）。 */
+  stageAttempts: number[];
   ely: Summary;
   /** 每种材料的单轮用量统计。 */
   materials: Record<string, Summary>;
@@ -172,6 +176,8 @@ export function summarizeSeries(
     hitLimit: status.limit > 0,
     attempts: summarize(attempts),
     successes: summarize(successes),
+    downgrades: summarize(series.downgrades.subarray(0, n)),
+    stageAttempts: Array.from(series.stageAttempts, (total) => total / n),
     ely: summarize(ely),
     materials,
     value,

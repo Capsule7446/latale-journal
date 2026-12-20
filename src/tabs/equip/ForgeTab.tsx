@@ -4,7 +4,7 @@ import { ForgeSim } from "./ForgeSim";
 import { RecipeCards } from "./RecipeCards";
 import { RefiningRows, useRefiningChain } from "./growth";
 import { StageDetails } from "./StageDetails";
-import { SubLink, useSubPage } from "./sub-pages";
+import { SubEntry, useSubPage } from "./sub-pages";
 
 type Links = RuleRows["itemGrowthLinks"];
 
@@ -27,31 +27,33 @@ function ForgeBody({ id, links }: { id: number; links: Links }) {
   if (sub === "sim") return <ForgeSim id={id} links={links} />;
   // 本件同时有强化和升阶两条路线时，试算先替玩家选好强化的那一条；升阶标签里的入口选升阶。
   const first = strengthen[0];
+  const entries = (
+    <nav className="sub-entries" aria-label="强化">
+      {strengthen.length > 0 && (
+        <SubEntry sub="stages" testId="entry-stages">
+          各级详情
+        </SubEntry>
+      )}
+      <SubEntry
+        sub="sim"
+        testId="entry-sim"
+        patch={first && links.routes.length > strengthen.length ? { "forge-plan": String(first.recipeId) } : {}}
+      >
+        试算
+      </SubEntry>
+    </nav>
+  );
   return (
     <>
-      {strengthen.length > 0 && <RecipeCards routes={strengthen} />}
+      {strengthen.length > 0 ? <RecipeCards routes={strengthen} actions={entries} /> : entries}
       {hasRefining && <Refining id={id} />}
-      <nav className="sub-entries" aria-label="强化">
-        {strengthen.length > 0 && (
-          <SubLink sub="stages" testId="entry-stages">
-            各级详情
-          </SubLink>
-        )}
-        <SubLink
-          sub="sim"
-          testId="entry-sim"
-          patch={first && links.routes.length > strengthen.length ? { "forge-plan": String(first.recipeId) } : {}}
-        >
-          试算
-        </SubLink>
-      </nav>
     </>
   );
 }
 
 /**
- * 强化（评审第十六节）：标题只写目标道具全名，下面是配方块，再放「各级详情」「试算」两个入口；
- * 两个子页写进网址（`sub`），后退回到原处。燃练另成一块。
+ * 强化（评审第十六节）：标题只写目标道具全名（20px），「各级详情 →」「试算 →」是标题行右边的描边胶囊
+ * （手机在标题下、配方块上），下面是配方块。两个子页写进网址（`sub`），后退回到原处。燃练另成一块。
  */
 export function ForgeTab() {
   const id = useItemId();

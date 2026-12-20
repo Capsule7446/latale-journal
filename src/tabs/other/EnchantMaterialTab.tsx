@@ -33,7 +33,7 @@ function Materials({ row }: { row: MergedOperation }) {
       {choice.length > 0 && (
         <span className="either-of" data-either-of="true">
           {joined(choice, "或")}
-          <small className="muted"> · 二选一，只扣所选</small>
+          <small className="muted"> · 二选一</small>
         </span>
       )}
       {required.length > 0 && (
@@ -42,7 +42,7 @@ function Materials({ row }: { row: MergedOperation }) {
           {joined(required, "＋")}
         </span>
       )}
-      {choice.length + required.length === 0 && <span className="muted">无材料</span>}
+      {choice.length + required.length === 0 && <span className="muted">—</span>}
     </>
   );
 }
@@ -51,9 +51,9 @@ function Result({ row, option }: { row: MergedOperation; option: Option | undefi
   const { operation } = row;
   if (!option)
     return operation.resultState === "missing" ? (
-      <span className="muted">结果词条 #{operation.resultOptionId}（目标缺失）</span>
+      <span className="muted">结果词条 #{operation.resultOptionId}</span>
     ) : (
-      <span className="muted">无结果词条</span>
+      <span className="muted">—</span>
     );
   const span = operation.action === "addOption" ? option.initialRange : option.operationRange;
   return (
@@ -101,7 +101,6 @@ function Rows({
             </td>
             <td data-option-types={row.optionTypes.join(",")}>
               装备类型码 {row.optionTypes.join("、")}
-              <small className="muted block">按部位计件：对照资料未接入，只列规则表里的类型码原值</small>
             </td>
             <td>{range(row.ely.min, row.ely.max)}</td>
             <td>{formatPercentRange(row.probability.min, row.probability.max)}</td>
@@ -145,7 +144,7 @@ function Resolved({
               <Rows rows={mergeOperations(operations, seriesRows)} options={optionRows} />
               {missing.length > 0 && (
                 <p className="muted" data-missing-operations={missing.join(",")}>
-                  规则 {missing.map((id) => `#${id}`).join("、")} 在规则资料里无记录，未列出。
+                  —
                 </p>
               )}
             </>
@@ -170,9 +169,7 @@ export function EnchantMaterialTab() {
       {(row) => {
         const ids = enchantOperationIds(row.entries);
         if (ids.length === 0)
-          return (
-            <Empty title="无记录">本件没有作为镶嵌材料的规则记录；这不表示游戏里没有。</Empty>
-          );
+          return <p className="muted">—</p>;
         return (
           <div data-testid="enchant-material">
             <Section title="可使用的种类">
@@ -183,13 +180,10 @@ export function EnchantMaterialTab() {
                   </p>
                 ))
               ) : (
-                <p className="muted">材料说明里没有「可使用的种类／可附加种类」一行。</p>
+                <p className="muted">—</p>
               )}
             </Section>
-            <Section
-              title="镶嵌规则"
-              note="成功率是规则配置的上下界；适用装备以规则表为准，不按说明文字。"
-            >
+            <Section title="镶嵌规则">
               <Operations ids={ids} />
             </Section>
           </div>

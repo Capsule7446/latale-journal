@@ -66,5 +66,25 @@ export function filterMembers(
 
 export const pageCount = (total: number) => Math.max(1, Math.ceil(total / GROUP_PAGE_SIZE));
 
-export const pageSlice = <T,>(rows: readonly T[], page: number): T[] =>
+/**
+ * 分页条的页码：「‹ 1 2 3 … 13 ›」。最多 5 页全列；更多时列首页、末页、当前页及左右各一页，
+ * 并保证首三页（当前在前三页）或末三页（当前在后三页）连着；只缺一页的空隙直接补上。`null` 是「…」。
+ */
+export function groupPageWindow(current: number, pages: number): (number | null)[] {
+  if (pages <= 5) return Array.from({ length: pages }, (_, index) => index + 1);
+  const keep = new Set([1, pages, current - 1, current, current + 1]);
+  if (current <= 3) for (const page of [2, 3]) keep.add(page);
+  if (current >= pages - 2) for (const page of [pages - 2, pages - 1]) keep.add(page);
+  const sorted = [...keep].filter((page) => page >= 1 && page <= pages).sort((a, b) => a - b);
+  const result: (number | null)[] = [];
+  sorted.forEach((page, index) => {
+    const before = sorted[index - 1];
+    if (before !== undefined && page - before === 2) result.push(before + 1);
+    else if (before !== undefined && page - before > 2) result.push(null);
+    result.push(page);
+  });
+  return result;
+}
+
+export const pageSlice =<T,>(rows: readonly T[], page: number): T[] =>
   rows.slice((page - 1) * GROUP_PAGE_SIZE, page * GROUP_PAGE_SIZE);
