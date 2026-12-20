@@ -10,8 +10,9 @@ type Rows = { [K in keyof RuleRows]?: RuleRows[K][] };
  *
  * The four common fashion fields are the producer's own values (J#96, re-sliced after wiki-data#61):
  * `fashionScore` is set on every row, `renewal` is always null for beauty (counted per ticket),
- * `listOrder` is `BEAUTY_SHOP._PositionIndex`, the beauty-shop order within one page (gender, part, quality),
- * set on every row since wiki-data#90, and `isDefault` is false (beauty has no default row).
+ * `listOrder` is the beauty-shop rank within one page (gender, part, quality) taken from `BEAUTY_SHOP._PositionIndex`,
+ * set on every row since wiki-data#90 and 1..n in every page (the two 特殊 hair pages skip the unlisted styles at
+ * positions 2, 3, so their later styles are 2 lower), and `isDefault` is false (beauty has no default row).
  */
 export const beauty: {
   source: { gameVersion: string; databaseSha256: string };

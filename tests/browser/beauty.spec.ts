@@ -194,6 +194,19 @@ test.describe("美容", () => {
     expect(both[0]).toMatchObject({ gender: 1, listOrder: 1 });
   });
 
+  test("发型「特殊」男款按页内名次 1..30（wiki-data#90）：不收录的 11202、11201 不占位", async ({ page }) => {
+    await mount(page, rules);
+    await page.goto("/?area=beauty&lv=2&gender=1&bsize=48");
+    await expect(heading(page)).toHaveText("共 30 款");
+    const male = expected({ levels: ["2"], gender: "1" });
+    expect(male.map((style) => style.listOrder)).toEqual(Array.from({ length: 30 }, (_, at) => at + 1));
+    expect(await cardIds(page)).toEqual(male.map((style) => String(style.id)));
+    expect((await cardIds(page)).slice(0, 2)).toEqual(["11203", "59701"]);
+    await expect(page.locator(".fashion-card-name").nth(0)).toHaveText("燕尾头发型");
+    await expect(page.locator(".fashion-card-name").nth(1)).toHaveText("雅黑1.0");
+    await expect(page.locator(".fashion-card-name").last()).toHaveText("灰灵灵短发");
+  });
+
   test("发型「普通」芯片随资料包：包里没有发型普通款时不出现，也不计数", async ({ page }) => {
     const without = buildBeautyPackage(fixture.manifest.databaseSha256, (rows) => {
       rows.beautyStyles = rows.beautyStyles.filter((style) => !(style.position === 3 && style.category === 0));

@@ -135,8 +135,32 @@ test("发型「普通」（journal#173）：男女各 10 款，与脸型「普�
 });
 
 test("默认顺序：品质 → 性别 → 游戏美容店顺序 listOrder（没有的排后）→ 款式编号", () => {
-  // wiki-data#90：每款都有 listOrder，同一页（性别、子类、品质）里不重复。
+  // wiki-data#90：每款都有 listOrder，是收录款式在同一页（性别、子类、品质）里的名次，16 页各自正好 1..n。
   assert.ok(styles.every((style) => Number.isInteger(style.listOrder) && style.listOrder! > 0));
+  const pages = new Map<string, number[]>();
+  for (const style of styles) {
+    const page = `${style.gender}/${style.position}/${style.category}`;
+    pages.set(page, [...(pages.get(page) ?? []), style.listOrder!]);
+  }
+  assert.equal(pages.size, 16);
+  for (const [page, orders] of pages)
+    assert.deepEqual(
+      orders.sort((a, b) => a - b),
+      orders.map((_, at) => at + 1),
+      `页 ${page} 不是 1..${orders.length}`,
+    );
+  // 特殊发型两页：不收录的 _PositionIndex 2、3（11202／11201、12202／12201）不占名次，其后各款前移 2 位。
+  for (const [gender, head, second, last] of [
+    ["1", 11203, 59701, 59751],
+    ["2", 12203, 59702, 59752],
+  ] as const) {
+    const special = filterStyles(styles, query({ levels: ["2"], gender }));
+    assert.equal(special.length, 30);
+    assert.deepEqual(
+      [special[0]!.id, special[1]!.id, special.at(-1)!.id, special.at(-1)!.listOrder],
+      [head, second, last, 30],
+    );
+  }
   for (const part of ["hair", "face", "skin"] as const) {
     const rows = filterStyles(styles, query({ part }));
     for (let at = 1; at < rows.length; at++) {
