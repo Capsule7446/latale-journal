@@ -6,7 +6,7 @@ type Rows = { [K in keyof RuleRows]?: RuleRows[K][] };
 /**
  * The full producer `beautyStyles` collection (11.2.1.1, 1,631 public styles: hair 1,211 with the
  * 20 普通 styles of journal#173, face 401, skin 19) plus the `publicItems` rows it resolves, copied by
- * slice-beauty.mjs (never edited by hand; see there for the 普通 inclusion, wiki-data#89).
+ * slice-beauty.mjs from the producer's rules package (never edited by hand; 普通 included by wiki-data#89).
  *
  * The four common fashion fields are the producer's own values (J#96, re-sliced after wiki-data#61):
  * `fashionScore` is set on every row, `renewal` is always null for beauty (counted per ticket),
