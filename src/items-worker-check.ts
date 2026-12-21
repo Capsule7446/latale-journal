@@ -2,10 +2,11 @@ import type { ItemsCheck, ItemsCheckResult } from "./load-items.ts";
 
 /**
  * Worker 校验的上限。正式包（items.json 约 88.6 MB）在桌面 Chromium 上从新建 Worker 到收到回报，
- * 不限速中位 1.8 秒、最长 2.5 秒；CPU 降速 4 倍时最长 3.1 秒。取 10 秒，是所有实测最长值的 3 倍以上：
- * 慢机器照常等到 Worker 回报，只有 Worker 卡死或迟迟不回才放弃。
+ * 实测 15 次为 1.7～3.5 秒。Worker 在自己的线程上跑，CDP 的 CPU 降速只作用于页面主线程，测不出慢机器；
+ * 按手机比桌面慢约 6 倍估，最长约 21 秒。取 30 秒：慢机器照常等到 Worker 回报，
+ * 只有 Worker 卡死或被系统回收而不触发 onerror 时才放弃，退回本线程校验。
  */
-export const WORKER_CHECK_TIMEOUT_MS = 10_000;
+export const WORKER_CHECK_TIMEOUT_MS = 30_000;
 
 /** 校验用到的 Worker 接口（浏览器的 `Worker`；单测传假的）。 */
 export type CheckWorker = {
