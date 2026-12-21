@@ -128,7 +128,7 @@ export type RequirementText =
  * One requirement row of the client panel, in slot order, from its own label template
  * (`rows[].label`). `null` = no row: the game does not draw it (`notDrawn`), the package could
  * not say (`unknown`), or the game draws it but the name table has no text (`noText`: a row of
- * only "—" without its label says nothing; ruled 2026-12-10, same rule as `unknown`).
+ * only "—" without its label says nothing, same rule as `unknown`).
  * Placeholders whose meaning is not proven (skill ids, quest ids, gender…) are "—"; nothing is
  * guessed from the name or the number.
  */

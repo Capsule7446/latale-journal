@@ -359,7 +359,8 @@ export function EnchantSim({
                 bonus,
                 burstChance: (burstParsed.kind === "value" ? burstParsed.value : 0) / 100,
               });
-  // 签名含加成与全部选择：任何一项变了，旧结果就不再显示。
+  // 签名就是整份计划，含加成与全部选择：任何一项变了，旧结果就不再显示。加成在镶嵌模型里是计划的一部分
+  // （和耐久度一起逐次定成功率），所以随计划进签名；强化试算的签名不含加成（ForgeSim.tsx），两处规则不同是现状。
   const sig = built.ok ? JSON.stringify(built.plan) : "";
 
   const check = (): string | null => {

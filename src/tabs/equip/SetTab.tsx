@@ -57,7 +57,7 @@ function SetBody({ setId, currentId }: { setId: number; currentId: number }) {
   const rules = useRelated("equipmentSetRules", setId);
   return (
     <>
-      {/* 套名 → 套装效果（件数｜效果）→ 套装成员（2026-12-11 用户裁定，原型 Wk578／cPMph）；缺效果规则时成员照常显示。 */}
+      {/* 套名 → 套装效果（件数｜效果）→ 套装成员（用户裁定，原型 Wk578／cPMph）；缺效果规则时成员照常显示。 */}
       {rules.status === "ready" && (
         <h3 className="set-name" data-testid="set-name">
           {rules.value.name ?? `套装 #${rules.value.id}`}

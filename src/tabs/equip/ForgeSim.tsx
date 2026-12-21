@@ -53,7 +53,10 @@ function simStages<T>(plan: RoutePlan<T>, toOption: (data: T, fromId: number) =>
   }));
 }
 
-/** 本次结果；sig 是路线与选择（不含加成、单价），换了路线结果就不再显示。 */
+/**
+ * 本次结果；sig 是路线与选择（不含加成、单价），换了路线结果就不再显示。加成、单价是共用设置（#12 的定法），
+ * 改了不作废已有结果。镶嵌试算的签名含加成（EnchantSim.tsx），两处规则不同是现状。
+ */
 type Outcome = {
   sig: string;
   seed: Seed;
@@ -225,7 +228,7 @@ function SimGroupView({
   const route = target === null ? [] : picked.slice(start, target);
   const inputs = route.map((stage) => optionOf(stage)!.input);
   const build = target === null ? null : buildSimulation(inputs, inputs.length, { unset: "stay", percents, bonus });
-  // 加成属于设置，不进签名：改了加成，结果仍在，按运行时的设置算。
+  // 加成属于共用设置，不进签名（#12 的定法）：改了加成，结果仍在，按运行时的设置算。
   const sig = build?.ok ? JSON.stringify([group, start, { ...build.config, bonus: 0 }]) : "";
   const more = plan.end === "choose" || plan.end === "limit";
   const theory = useMemo(() => (build?.ok ? theoreticalAverage(build.config) : null), [build]);
