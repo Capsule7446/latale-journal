@@ -66,6 +66,14 @@ const openQuest = async (page: Page, id: number, query = "") => {
   await page.goto(`/?area=quests&quest=${id}${query}`);
   await expect(detail(page)).toHaveAttribute("data-quest-id", String(id));
 };
+/** 已在应用里时换一个任务：pushState 加 popstate，与浏览器前进后退走同一条路，不重新加载整页。 */
+const switchQuest = async (page: Page, id: number) => {
+  await page.evaluate((href) => {
+    history.pushState(null, "", href);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, `/?area=quests&quest=${id}`);
+  await expect(detail(page)).toHaveAttribute("data-quest-id", String(id));
+};
 const sectionKeys = (page: Page) =>
   detail(page).locator("section[data-section]").evaluateAll((list) =>
     list.map((section) => (section as HTMLElement).dataset.section as string),
@@ -97,18 +105,24 @@ test.describe("任务详情（真实任务包测试子集）", () => {
     const state = await mount(page, pack);
     // a spread over every quest category of the subset, including ones with and without chains
     const sample = quests.filter((_, at) => at % 37 === 0).slice(0, 40);
+    expect(sample).toHaveLength(40);
     const seen = new Set<string>();
-    for (const quest of sample) {
-      await openQuest(page, quest.id);
-      const keys = await sectionKeys(page);
+    for (const [at, quest] of sample.entries()) {
+      await (at === 0 ? openQuest(page, quest.id) : switchQuest(page, quest.id));
+      // 分区、全文、各值和标题来自同一次渲染，一次读出，省去逐项往返。
+      const { keys, text, values, heading } = await detail(page).evaluate((article) => ({
+        keys: [...article.querySelectorAll<HTMLElement>("section[data-section]")].map((node) => node.dataset.section!),
+        text: (article as HTMLElement).innerText,
+        values: [...article.querySelectorAll<HTMLElement>("dd")].map((node) => node.innerText),
+        heading: (document.querySelector("#quest-detail-title") as HTMLElement).innerText,
+      }));
       expect(keys, `quest ${quest.id}`).toEqual(expectedKeys(quest.id));
       expect(keys).toEqual([...keys].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)));
       keys.forEach((key) => seen.add(key));
-      const text = await detail(page).innerText();
       expect(text).not.toContain("无限制");
       // an empty value is never drawn as a dash
-      expect(await detail(page).locator("dd").allInnerTexts()).not.toContain("-");
-      await expect(title(page)).toHaveText(quest.name);
+      expect(values).not.toContain("-");
+      expect(heading).toBe(quest.name);
     }
     expect([...seen].length).toBeGreaterThanOrEqual(6);
     expect(state.apiCalls).toEqual([]);
