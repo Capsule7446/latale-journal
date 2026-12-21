@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import schema from '../contracts/icons-v1/schema.json' with { type: 'json' };
-import { FRAME_REASONS, ITEM_REASONS } from '../contracts/icons-v1/model.mjs';
+import { FRAME_REASONS, ITEM_REASONS, FRAME_SIZES, BEAUTY_GRID } from '../contracts/icons-v1/model.mjs';
 import { assertManifest, assertPointer, assertChunk, assertRow, assertPackage, computeStats, frameKey, imageName, versionInput, collectionNames, formatVersion, pageSize } from '../contracts/icons-v1/validate.mjs';
 import { inspectWebp, assertImageFile } from '../contracts/icons-v1/webp.mjs';
 import { validPackage, validSamples, invalidSamples, invalidPackages, manifestFor, webpSamples } from '../contracts/icons-v1/samples.mjs';
@@ -39,6 +39,24 @@ test('合法样本覆盖 ok 与每一种缺图原因', () => {
   // 两个帧键共用同一文件（像素去重）。
   const files = validPackage.frames.filter(r => r.frame.state === 'ok').map(r => r.frame.file);
   assert.ok(new Set(files).size < files.length);
+  // 32×32 与 54×54（美容图集）两种尺寸都有 ok 帧。
+  const sizes = new Set(validPackage.frames.filter(r => r.frame.state === 'ok').map(r => `${r.frame.width}x${r.frame.height}`));
+  assert.deepEqual([...sizes].sort(), FRAME_SIZES.map(size => `${size}x${size}`).sort());
+});
+
+test('格子规则：美容图集 54×54、每行 9 格、格号 1..81', () => {
+  assert.deepEqual(FRAME_SIZES, [32, 54]);
+  assert.deepEqual(BEAUTY_GRID, { size: 54, columns: 9, cells: 81 });
+  assert.equal(BEAUTY_GRID.columns * BEAUTY_GRID.size, 486); // 512×512 图集只用左上 486×486
+  const beauty = validPackage.frames.find(r => r.frame.state === 'ok' && r.frame.width === 54);
+  assert.deepEqual([beauty.resourceId, beauty.index, beauty.frame.height], [10002105, 59, 54]);
+  // 第 1、81 格是边界，合法（越界、混尺寸见 invalidPackages）。
+  for (const index of [1, 81]) {
+    const rows = clone(validPackage);
+    rows.frames.find(r => r.resourceId === 10002105).index = index;
+    rows.frames.sort((a, b) => a.resourceId - b.resourceId || a.index - b.index);
+    assertPackage(rows);
+  }
 });
 
 test('每个集合的合法行都通过校验器与 schema.json', () => {
@@ -58,10 +76,11 @@ test('错误样本被校验器拒绝，且 schema.json 的结论一致', () => {
 });
 
 test('整包错误被 assertPackage 拒绝', () => {
-  for (const { why, mutate } of invalidPackages) {
+  for (const { why, mutate, error } of invalidPackages) {
     const rows = clone(validPackage);
     mutate(rows);
     assert.throws(() => assertPackage(rows), /icons-v1/, why);
+    if (error) assert.throws(() => assertPackage(rows), error, why);
   }
 });
 
@@ -141,11 +160,18 @@ test('帧键与文件名派生', () => {
   assert.deepEqual(Object.keys(ref).sort(), ['index', 'resourceId', 'state']);
 });
 
-test('WebP 头部：无损 32×32 通过，有损、动画、错尺寸被拒绝', () => {
-  for (const { why, bytes } of webpSamples.valid) {
-    assert.deepEqual(inspectWebp(bytes), { format: 'lossless', width: 32, height: 32 }, why);
+test('WebP 头部：无损 32×32、54×54 通过，有损、动画、错尺寸被拒绝', () => {
+  for (const { why, size, bytes } of webpSamples.valid) {
+    assert.deepEqual(inspectWebp(bytes), { format: 'lossless', width: size, height: size }, why);
     assertImageFile(bytes, { bytes: bytes.length });
+    assertImageFile(bytes, { bytes: bytes.length }, { width: size, height: size });
+    // 帧行写的尺寸与图片不同：拒绝（54×54 的帧不能拿到 32×32 的图，反之亦然）。
+    const other = size === 32 ? 54 : 32;
+    rejects(() => assertImageFile(bytes, { bytes: bytes.length }, { width: other, height: other }), /frame row says/);
   }
+  const square = webpSamples.nonSquare.bytes;
+  assert.deepEqual(inspectWebp(square), { format: 'lossless', width: 54, height: 32 });
+  rejects(() => assertImageFile(square, { bytes: square.length }), /32x32 or 54x54/);
   for (const { why, bytes } of webpSamples.invalid) assert.throws(() => inspectWebp(bytes), /icons-v1 webp/, why);
   const { bytes } = webpSamples.wrongSize;
   assert.deepEqual(inspectWebp(bytes), { format: 'lossless', width: 16, height: 16 });

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { ChainLayer, ChainNode } from "./quest-display-model";
 
 /**
@@ -12,10 +12,13 @@ import type { ChainLayer, ChainNode } from "./quest-display-model";
 type Box = { left: number; right: number; top: number; bottom: number };
 type Drawn = { key: string; d: string; skip: boolean };
 
-/** Lane spacing, the first lane's distance from the nodes, and the room kept on both sides for lanes. */
+/**
+ * Lane spacing, and the first lane's distance from the nodes when the stylesheet gives none. The distance
+ * comes from `--chain-lane-gap` (原型 K6A3tH 56, 手机 JVVpk 36); the room the lanes need on the sides of
+ * the graph is the stylesheet's too, keyed on `data-lanes`.
+ */
 const LANE = 10;
-const LANE_GAP = 22;
-const LANE_PAD = 33;
+const LANE_GAP = 56;
 
 export function QuestChain({
   layers,
@@ -70,7 +73,8 @@ export function QuestChain({
         0,
         ...[...nodeEls.current.values()].map((el) => el.getBoundingClientRect().right - base.left),
       );
-      const laneX = (index: number) => rightMost + LANE_GAP + index * LANE;
+      const gap = parseFloat(getComputedStyle(root).getPropertyValue("--chain-lane-gap"));
+      const laneX = (index: number) => rightMost + (Number.isFinite(gap) ? gap : LANE_GAP) + index * LANE;
       const next: Drawn[] = [];
       let lane = 0;
       for (const edge of edges) {
@@ -106,7 +110,8 @@ export function QuestChain({
     <div
       ref={box}
       className="quest-chain-graph"
-      style={lanes ? { paddingInline: LANE_PAD + (lanes - 1) * LANE } : undefined}
+      data-lanes={lanes || undefined}
+      style={lanes ? ({ "--chain-lanes": lanes } as CSSProperties) : undefined}
     >
       <svg className="quest-chain-edges" aria-hidden="true" focusable="false">
         <defs>

@@ -491,6 +491,7 @@ legend {
   flex: none;
   width: 40px;
   height: 44px;
+  --icon-fit: 40px;
 }
 .item-icon img {
   width: 38px;
@@ -502,12 +503,18 @@ legend {
   height: 25px;
   color: var(--muted-foreground);
 }
-/* icons-v1 images are 32×32 pixel art: native size, nearest-neighbour, never stretched or smoothed. */
+/* icons-v1 images are pixel art: native size, nearest-neighbour, never stretched or smoothed. */
 .item-icon img.pixel-icon {
   width: 32px;
   height: 32px;
   object-fit: fill;
   image-rendering: pixelated;
+}
+/* journal#173：美容图集的格子是 54×54，按原尺寸画、在槽位里居中，不放大、不裁切；只有槽位比 54 小时缩进槽位。
+   --icon-fit 是各槽位放图的边长（内容区，不含边框）。下面各槽位放大或缩小 32×32 的规则只管 32×32，所以这里用 !important。 */
+.item-icon img.pixel-icon[data-frame="54x54"] {
+  width: min(54px, var(--icon-fit, 54px)) !important;
+  height: min(54px, var(--icon-fit, 54px)) !important;
 }
 .quest-item {
   display: inline-flex;
@@ -523,6 +530,7 @@ legend {
 .item-icon.quest-item-icon {
   width: 32px;
   height: 32px;
+  --icon-fit: 32px;
 }
 .item-icon.quest-item-icon > svg {
   width: 20px;
@@ -645,6 +653,7 @@ legend {
 .detail-heading > .item-icon.has-image {
   width: 72px;
   height: 72px;
+  --icon-fit: 70px;
 }
 .detail-heading > div {
   min-width: 0;
@@ -1230,6 +1239,7 @@ legend {
   .detail-heading > .item-icon.has-image {
     width: 52px;
     height: 52px;
+    --icon-fit: 50px;
   }
   .detail-heading h2 {
     font-size: 20px;
@@ -1313,10 +1323,11 @@ legend {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+/* 摘要 14／1.5 灰（原型 iR2Z1、D27cq） */
 .quest-purpose {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -1432,16 +1443,16 @@ legend {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
-/* 分页列表的一行：名称、大类标签、编号，下面是摘要 */
+/* 分页列表的一行：名称、大类标签、编号，下面是摘要；首行各项垂直居中（原型 k9cQuV、mmIwT） */
 .quest-result-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 4px 10px;
 }
 .quest-result-head .quest-link {
   color: var(--foreground);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 .quest-tags {
@@ -1449,12 +1460,17 @@ legend {
   flex-wrap: wrap;
   gap: 4px;
 }
+/* 大类标签 高 22、左右 8，文字 12／1.4 居中（原型 b9JT6、HluF2，详情头部 eFgtW 相同） */
 .quest-tag {
-  padding: 2px 10px;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
   border-radius: 999px;
   background: var(--secondary);
   color: var(--muted-foreground);
   font-size: 12px;
+  line-height: 1.4;
 }
 .quest-id,
 .quest-stop-id {
@@ -1621,6 +1637,7 @@ legend {
   .quest-result-head .quest-id {
     flex-basis: 100%;
     margin-left: 0;
+    font-size: 12px;
   }
   .quest-card-trigger,
   .quest-hits-heading {
@@ -1629,24 +1646,39 @@ legend {
   .quest-stop {
     padding-inline: 16px;
   }
+  /* 活跃任务行（原型 y8G6fr › l2FKX）：内边距 12／16，名称 15／500／1.5，下隔 4 是数值行（高 20，居中）；
+     标签与数值相隔 6，两组之间 18（6＋6 间隔块＋6）；行高 12＋22.5＋4＋20＋12。 */
   .quest-stop-item[data-activity] .quest-stop {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: 4px 16px;
+    align-items: center;
+    gap: 4px 18px;
+    padding-block: 12px;
   }
   .quest-stop-item[data-activity] .quest-stop .game-name {
     grid-column: 1 / -1;
+    line-height: 1.5;
   }
   .quest-stop-item[data-activity] .quest-activity-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: 12px;
+    line-height: 20px;
   }
+  /* 标签 12／1.5（原型 cGjhI、pdI1R）：<small> 默认再缩一级会变成 10 */
+  .quest-stop-item[data-activity] .quest-activity-value small {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  /* 数值 13／600（原型 A42Vcx、eIGRu），行高 20 */
   .quest-stop-item[data-activity] .quest-activity-value b {
     font-size: 13px;
   }
   .quest-stop-item[data-activity] .quest-stop-id {
     justify-self: end;
     font-size: 12px;
+    line-height: 1.5;
   }
 }
 .quest-directory-note {
@@ -2337,6 +2369,12 @@ legend {
   font-size: 12px;
   font-weight: 400;
 }
+/* B-R4-2：紫字「全套装属性」下一行紧挨着效果（原型 p1STYC→H5u9Ts、vhcOT→G54TaC 都是 15 px 一行、无间距）；
+   这个 ul 不在列表里，浏览器默认上下各 1em 外边距要清掉；标题也不吃 `.detail-body h4` 的下边距 5。 */
+.show-set-full > .show-set-full-title,
+.show-set-full > .show-lines {
+  margin: 0;
+}
 .show-below {
   max-width: 760px;
 }
@@ -2352,16 +2390,17 @@ legend {
 .fashion-page {
   --fashion-dark: #191c21;
 }
-/* 装扮导航：当前页深底白字，手机横向滑动。 */
+/* 装扮导航：当前页深底白字，手机横向滑动。条内边距 3、项间距 2、底色 #ebedf0（原型 ABKFc／ogwzA，Q5ifLU、sFDax）；
+   条高 50，下面到搜索框 18：页头间距 8 再加 10（lUvrB：导航底 292.54 → 搜索框 310.53）。 */
 .fashion-nav {
   display: flex;
   gap: 2px;
   width: fit-content;
   max-width: 100%;
-  margin-bottom: 4px;
-  padding: 4px;
+  margin-bottom: 10px;
+  padding: 3px;
   border-radius: 999px;
-  background: var(--secondary);
+  background: var(--tag-bg);
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -2387,16 +2426,19 @@ legend {
 .fashion-nav::-webkit-scrollbar {
   display: none;
 }
+/* 项高 44、左右 20、字 15（ABKFc 的 pEJFr 等）；手机见 list-chrome.css。
+   原型的字框两字 31、四字 61（Q5ifLU›JbCn8、qAdD6），浏览器同字号量出 30／60，左右各补 0.5，
+   项宽才是原型的 71／101、条宽 665，七项的左缘与原型一致。 */
 .fashion-nav-link {
   flex: none;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 20.5px;
   border-radius: 999px;
   background: transparent;
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 15px;
   white-space: nowrap;
   text-decoration: none;
 }
@@ -2563,6 +2605,7 @@ legend {
 .fashion-dialog-icon .item-icon {
   width: 64px;
   height: 64px;
+  --icon-fit: 64px;
 }
 .fashion-dialog-title {
   flex: 1;
@@ -2634,14 +2677,24 @@ legend {
   border-radius: 12px;
   background: var(--muted);
 }
+/* 原型游戏面板是 2px 内描边、内边距 [10,5,6,5]：描边不占位，所以这里边框 2 加内边距 8／3／4，
+   字从框外沿 10／5／6 起、文字宽 194，框高美容 61、坐骑 136（n3ePB4、fzfpa、GdGuI）。 */
+.fashion-show .game-panel {
+  padding: 8px 3px 4px;
+}
 /* 框里各段紧挨着（只有名称和说明之间空一行）；名片没有名称时框顶不空行。 */
 .fashion-show .game-panel > p {
   margin-top: 0;
   white-space: pre-line;
 }
+/* 名称行高 15 同其他行；道具类（坐骑 GdGuI 等）名称 700，美容（n3ePB4、fzfpa）400。 */
 .fashion-show .game-panel > p.game-name {
   font-weight: 700;
+  line-height: 15px;
   text-align: center;
+}
+.fashion-show .game-panel > p.game-name[data-plain] {
+  font-weight: 400;
 }
 .fashion-show .game-panel > .fashion-show-desc {
   margin-top: 15px;
@@ -2709,7 +2762,8 @@ legend {
 }
 .fashion-table td {
   padding: 12px;
-  border-bottom: 1px solid var(--border);
+  /* 行分隔线 #ebedf0（原型获取 f8nAtL›YucNL、兑换 gKgZV、副本 JhSif、染色 a6Orq 的行）。 */
+  border-bottom: 1px solid var(--tag-bg);
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
@@ -2791,6 +2845,7 @@ legend {
   flex: none;
   width: 24px;
   height: 24px;
+  --icon-fit: 24px;
   border-radius: 6px;
   background: #e4e4e7;
   overflow: hidden;
@@ -2833,6 +2888,19 @@ legend {
 .fashion-exchange td,
 .fashion-dungeon td {
   vertical-align: top;
+}
+/* 桌面兑换、副本表：数据行高 48，含底边 1px 分隔线（原型 UOQ6G›gKgZV、M6R0k›JhSif：高 48、内描边）；
+   图标上下各 12（分隔线占下面 1）。道具链接独占一行盒，免得 inline-flex 多出基线空隙；材料多行时行照常撑高。 */
+@media (min-width: 768px) {
+  .fashion-exchange td,
+  .fashion-dungeon td {
+    box-sizing: border-box;
+    height: 48px;
+    padding-block: 12px 11px;
+  }
+  .fashion-exchange .fashion-item {
+    display: flex;
+  }
 }
 .fashion-error {
   display: grid;
@@ -2932,7 +3000,7 @@ legend {
     gap: 8px;
     min-height: 44px;
     padding: 6px 8px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--tag-bg); /* 同桌面行分隔线 #ebedf0（RpXqq›z3Wsc、Pe8ge›K0nTtL） */
     text-align: right;
   }
   .fashion-exchange td::before,
@@ -2969,6 +3037,7 @@ legend {
   .fashion-dialog-icon .item-icon {
     width: 56px;
     height: 56px;
+    --icon-fit: 56px;
   }
   .fashion-dialog-title h2 {
     font-size: 22px;
@@ -3024,10 +3093,13 @@ legend {
   .fashion-table th.fashion-col-count {
     display: none;
   }
+  /* 方式字 12、行高 17，下面隔 2 才是道具链接（PwLDk›YS7n2 的 gap 2、S2ccwT 高 17）。 */
   .fashion-method-inline {
     display: block;
+    margin-bottom: 2px;
     color: var(--muted-foreground);
     font-size: 12px;
+    line-height: 17px;
   }
   .fashion-count-inline {
     display: inline;
@@ -3047,8 +3119,15 @@ legend {
   .fashion-acquire th {
     padding-inline: 3px;
   }
+  /* 数据行高 67，含底边 1px 分隔线（原型 PwLDk›um4J2：padding [12,8]、内描边）：上 12、内容 43（方式 17＋2＋图标 24）、下 11。 */
+  .fashion-acquire td {
+    padding-block: 12px 11px;
+  }
+  /* 方式列在手机上隐藏，紧跟它的道具列成了第一个看得见的格，左边同样 8（原型 PwLDk›um4J2 的 padding [12,8]）。 */
   .fashion-acquire td:first-child,
-  .fashion-acquire th:first-child {
+  .fashion-acquire th:first-child,
+  .fashion-acquire .fashion-col-method + td,
+  .fashion-acquire .fashion-col-method + th {
     padding-left: 8px;
   }
   .fashion-acquire td:last-child,
@@ -3397,9 +3476,11 @@ legend {
 .quest-neighbor-next:only-child {
   grid-column: 2;
 }
+/* 详情分区（原型 N3FTRj、N9yjd、zpOH0 等）：内边距 24，标题 17／600／1.5（高 25.5），标题与各行相隔 14；
+   手机（Myt8A、kww04）内边距 16、标题 16／600／1.5、相隔 12。 */
 .quest-block {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
   padding: 24px;
   border-radius: 16px;
@@ -3409,6 +3490,7 @@ legend {
   margin: 0;
   font-size: 17px;
   font-weight: 600;
+  line-height: 1.5;
 }
 /* 「查看任务链」是灰底上的胶囊按钮（C25），不是一节白卡；展开后的任务链才是白卡。 */
 .quest-chain-toggle {
@@ -3436,6 +3518,41 @@ legend {
 }
 .quest-row:has(.quest-item) .quest-item {
   min-height: 32px;
+}
+/* 任务详情的行（原型 nwLHK／iMuK6）：值 15／1.5、标签 14／1.6；道具行图标 24、行高 24，
+   行距桌面 38（24＋14）、手机 36（24＋12）；同一格里的道具相隔 8，行距 32。 */
+.quest-detail .quest-rows {
+  gap: 14px;
+}
+.quest-detail .quest-row {
+  line-height: 1.5;
+}
+.quest-detail .quest-row > dt {
+  line-height: 1.6;
+}
+.quest-detail .quest-row:has(.quest-item) > dt {
+  line-height: 24px;
+}
+.quest-detail .quest-row:has(.quest-item) .quest-item {
+  min-height: 24px;
+}
+.quest-detail .quest-row:has(.quest-item) .quest-pieces {
+  gap: 8px;
+}
+/* 道具条：图标、名称、数量相隔 8；名称 14／600 蓝，数量 14／400 正文色（原型 SeUYh、Y8atd；手机 kRy5k、z6bWcR） */
+.quest-detail .quest-item {
+  gap: 8px;
+  font-size: 14px;
+}
+.quest-detail .item-icon.quest-item-icon,
+.quest-detail .item-icon.quest-item-icon img.pixel-icon {
+  width: 24px;
+  height: 24px;
+  --icon-fit: 24px;
+}
+.quest-detail .item-icon.quest-item-icon > svg {
+  width: 16px;
+  height: 16px;
 }
 .quest-row > dd {
   display: grid;
@@ -3523,7 +3640,7 @@ section.quest-tier {
 }
 .quest-successors a .game-name,
 .quest-row a .game-name,
-.quest-chain-node a .game-name {
+.quest-chain-node .game-name {
   font-weight: 600;
 }
 .quest-chain-section {
@@ -3549,14 +3666,19 @@ section.quest-tier {
   display: grid;
   min-width: 0;
 }
+/* 任务链白卡（原型 cxPTd／w5rYe）：标题与链图相隔 14（手机 12），即 .quest-block 的 gap，标题自身不再加下边距 */
 .quest-chain > h3 {
-  margin: 0 0 12px;
-  font-size: 17px;
-  font-weight: 600;
+  margin: 0;
 }
+/* 跨层线（原型 K6A3tH／JVVpk）从节点右缘外伸 56（手机 36）再竖下；有跨层线时链图两侧留出线的位置：
+   桌面两侧各 60，节点仍居中；手机左 20、右 46，260 宽的节点靠左（QZARs x20）。多一条线再加 10。 */
 .quest-chain-graph {
+  --chain-lane-gap: 56px;
   position: relative;
   min-width: 0;
+}
+.quest-chain-graph[data-lanes] {
+  padding-inline: calc(60px + (var(--chain-lanes) - 1) * 10px);
 }
 .quest-chain-edges {
   position: absolute;
@@ -3574,9 +3696,10 @@ section.quest-tier {
 .quest-chain-arrow {
   fill: var(--muted-foreground);
 }
+/* 层与层之间 36（原型 odfPK／u873xB 的连线高度） */
 .quest-chain-layers {
   display: grid;
-  gap: 28px;
+  gap: 36px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -3594,21 +3717,24 @@ section.quest-tier {
 .quest-chain-layer > ul[data-count="1"] {
   grid-template-columns: minmax(0, 320px) !important;
 }
+/* 节点（原型 fW4Ac／HiTfS）：320×60、圆角 14、左右内边距 16，名称 15／600／1.5 与编号 12／1.5 垂直居中、
+   两端对齐；描边是内描边，不占位。上下 8 只在名称折行时起作用。 */
 .quest-chain-node {
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-content: center;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 2px 8px;
   min-width: 0;
   min-height: 60px;
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--border);
   background: var(--background);
   font-size: 15px;
+  line-height: 1.5;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -3619,16 +3745,17 @@ section.quest-tier {
 .quest-chain-node > small {
   flex: none;
   font-size: 12px;
+  line-height: 1.5;
   color: var(--muted-foreground);
 }
 .quest-chain-node.is-current {
-  border-color: var(--foreground);
+  box-shadow: none;
   background: var(--foreground);
   color: var(--background);
 }
+/* 当前节点：名称 15／600 白，编号 70% 白（原型 #ffffffb3） */
 .quest-chain-node.is-current > small {
-  color: inherit;
-  opacity: 0.75;
+  color: color-mix(in srgb, var(--background) 70%, transparent);
 }
 @media (max-width: 767px) {
   .quest-detail-header {
@@ -3641,11 +3768,15 @@ section.quest-tier {
     padding: 16px 12px 24px;
   }
   .quest-block {
+    gap: 12px;
     padding: 16px;
   }
   /* 标签放左列、值放右列，同一行（C15） */
   .quest-row {
     grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .quest-detail .quest-rows {
     gap: 12px;
   }
   .quest-neighbors ul {
@@ -3654,17 +3785,29 @@ section.quest-tier {
   .quest-neighbor-next:only-child {
     grid-column: 1;
   }
+  /* 手机节点（原型 QZARs／eALy3）：260×64，左右 14，名称在上、编号在下，紧挨着整体垂直居中 */
   .quest-chain-node {
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: flex-start;
     justify-content: center;
-    gap: 2px;
+    gap: 0;
     min-height: 64px;
-    padding: 8px 12px;
+    padding: 8px 14px;
+  }
+  /* 竖排时名称不撑满剩余高度，否则编号被挤到底边 */
+  .quest-chain-node > :first-child {
+    flex: none;
   }
   .quest-chain-layer > ul[data-count="1"] {
     grid-template-columns: minmax(0, 260px) !important;
+  }
+  .quest-chain-graph {
+    --chain-lane-gap: 36px;
+  }
+  .quest-chain-graph[data-lanes] {
+    padding-left: 20px;
+    padding-right: calc(46px + (var(--chain-lanes) - 1) * 10px);
   }
   .quest-block > h3,
   .quest-chain > h3 {
@@ -3842,6 +3985,7 @@ section.quest-tier {
 .item-icon.material-icon {
   width: 24px;
   height: 24px;
+  --icon-fit: 24px;
 }
 .item-icon.material-icon img.pixel-icon {
   width: 24px;
@@ -4140,6 +4284,14 @@ section.quest-tier {
 /* 镶嵌：属性行（名称｜Lv.1～10 十根竖柱｜满级累计｜成功率｜试算 →），行本身不是链接（原型 O31jj）。 */
 .enchant-counts {
   margin-bottom: 0;
+}
+/* B-R4-5：「基础封印次数 2」14/400、行高 1.6、#525760，标签和数值之间一个空格宽（原型 nDoFi、UffYY：整段一个文字节点，宽 95）。 */
+.enchant-top .enchant-counts {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.enchant-top .enchant-counts > div {
+  gap: 4px;
 }
 /* 顶部一行：左基础封印次数，右「普通｜超级」分段（原型 O31jj：灰底胶囊，当前项 #191c21 白字）。 */
 .enchant-top {
@@ -4448,10 +4600,12 @@ section.quest-tier {
   font-weight: 600;
   line-height: 1.38;
 }
+/* 状态行高 37.08（手机 29.06），44 高的版本号按钮上下溢出、不撑高（原型 Am5LA›h67nat、Q7HbS›J9nNe）。 */
 .bond-status {
   display: flex;
   align-items: center;
   gap: 9px;
+  height: 37.08px;
   margin: 0;
   font-size: 13px;
   color: var(--muted-foreground);
@@ -4607,15 +4761,18 @@ section.quest-tier {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+/* 原型分隔线是 1px 内描边、不占位：线顶到计数行 47.52（手机 22），这里边框 1 加上内边距 46.52／21（Am5LA›n4Np0、Q7HbS›ZnegR）。 */
 .bond-results {
-  padding: 48px var(--bond-pad) 66px;
-  border-top: 1px solid var(--border);
+  padding: 46.52px var(--bond-pad) 66px;
+  /* 分隔线同装扮页（.items-workspace）：#d7dbe09e（Am5LA›n4Np0、Q7HbS›ZnegR）。 */
+  border-top: 1px solid #d7dbe09e;
   background: var(--muted);
 }
+/* 计数行只有一行字，高 20（原型 Am5LA›SWhUf、Q7HbS›f0Mb5）。 */
 .bond-count {
   display: flex;
   align-items: center;
-  min-height: 50px;
+  min-height: 20px;
   margin: 0 0 24px;
   font-size: 13px;
   color: var(--muted-foreground);
@@ -4684,9 +4841,16 @@ section.quest-tier {
   .bond-head h1 {
     font-size: 36px;
   }
+  .bond-status {
+    height: 29.06px;
+  }
   .bond-search {
     width: 100%;
     padding-left: 15px;
+  }
+  /* 搜索框到地区芯片 10（原型 Q7HbS›mf1L7 的 gap）：网格间距 8 再加 2。 */
+  .bond-chips-wrap {
+    margin-top: 2px;
   }
   .bond-search-field kbd {
     display: none;
@@ -4711,10 +4875,9 @@ section.quest-tier {
     pointer-events: none;
   }
   .bond-results {
-    padding: 22px var(--bond-pad) 32px;
+    padding: 21px var(--bond-pad) 32px;
   }
   .bond-count {
-    min-height: 44px;
     margin-bottom: 16px;
   }
   .bond-grid {
@@ -5345,6 +5508,7 @@ section.quest-tier {
   flex: none;
   width: 64px;
   height: 64px;
+  --icon-fit: 64px;
   border-radius: 10px;
   background: var(--slot-bg);
 }
@@ -5614,8 +5778,16 @@ section.quest-tier {
   .pager-edge-icon {
     display: block;
   }
+  /* 两颗内侧按钮之间固定 108px（原型 QQWqy／UUgze／AurXl：按钮 x 37、81 ｜ 233、277），按钮不随页码宽度移动；
+     页码 14px、行高 1.5，不折行，整块 108 都留给文字。宽度定死 108：四位／四位（「第 3348 / 3348 页」约 109）
+     比 108 宽时文字居中向两侧各溢出不到 1px，落在按钮 2px 的透明边里，按钮仍不动。 */
   .pager-compact {
-    display: block;
+    display: flex;
+    justify-content: center;
+    flex: none;
+    width: 108px;
+    line-height: 1.5;
+    white-space: nowrap;
   }
   .pager-jump {
     align-self: center;
@@ -5971,6 +6143,7 @@ section.quest-tier {
   .item-dialog .detail-heading > .item-icon.has-image {
     width: 52px;
     height: 52px;
+    --icon-fit: 50px;
   }
 }
 
@@ -6227,6 +6400,7 @@ section.quest-tier {
   flex: none;
   width: 24px;
   height: 24px;
+  --icon-fit: 24px;
   border-radius: 6px;
   background: #e4e4e7;
   overflow: hidden;
@@ -6932,6 +7106,44 @@ section.quest-tier {
   flex: 0 1 340px;
   min-width: 0;
 }
+/* B-R4-3：开包行照原型 a3BmK（桌面）／YmSLl（手机）。
+   名称和「× N」同一行：桌面数量在 x=350 成列；手机名称占满、数量在行尾 x=298；放不下 340 时名称这一格收窄，数量不换行。
+   行高 44 含底线 1（上留 1，图标在 y=10 居中），文字行高 1.5；「开启」16/400、「× N」15/600，都是 #191c21（OecSb、wXNSx、HNbSh），
+   深色主题仍用 --foreground。「开启」与名称隔 6（开包来源 gap 6）；图标与「开启」桌面隔 10（开包来源 x=34）、手机隔 8（YmSLl gap 8）。
+   行与行隔 2（ul os9jG／uURO7 gap 2）。 */
+.source-group .source-row[data-source="openBoxContents"] {
+  flex-wrap: nowrap;
+  min-height: 44px;
+  padding: 1px 0 0;
+  line-height: 1.5;
+}
+.source-group .source-row[data-source="openBoxContents"] + .source-row[data-source="openBoxContents"] {
+  margin-top: 2px;
+}
+.source-group .source-row[data-source="openBoxContents"] .material-row {
+  gap: 6px;
+}
+.source-group .source-row[data-source="openBoxContents"] .material-icon {
+  margin-right: 4px;
+}
+.source-group .source-row[data-source="openBoxContents"] .material-verb {
+  font-size: 16px;
+  font-weight: 400;
+  color: #191c21;
+}
+.source-group .source-row[data-source="openBoxContents"] .quantity {
+  flex: none;
+  color: #191c21;
+}
+:root.dark .source-group .source-row[data-source="openBoxContents"] .material-verb,
+:root.dark .source-group .source-row[data-source="openBoxContents"] .quantity {
+  color: var(--foreground);
+}
+@media (max-width: 719px) {
+  .source-group .source-row[data-source="openBoxContents"] .material-icon {
+    margin-right: 2px;
+  }
+}
 .source-group .source-row:has(> .recipe-block) {
   border-bottom: 0;
 }
@@ -6991,6 +7203,28 @@ section.quest-tier {
   font-size: 12px;
   font-weight: 400;
 }
+/* B-R4-4：普通候选词条桌面表（原型 BQyZM）：表头 13/600（N6Bdn 等），数值 15（jNyt7、jGPLf）；
+   「85% 参考」「刷出」两列灰 #525760（cZrkS、zxSvq），范围与档内占比是正文色。
+   这些文字节点行高 1.65（数据行 15×1.65＋上下 8＋线 1＝41.75，同原型），不吃 .detail-body 的 1.9。
+   深色字照原型 #191c21（力量 r7Jcn、范围 jNyt7、占比 jGPLf；手机 rq71i、RVdl7），不是全站 --foreground 的 #1d1d1f；
+   深色主题仍用 --foreground。 */
+.affix-tiers {
+  font-size: 15px;
+  line-height: 1.65;
+  color: #191c21;
+}
+:root.dark .affix-tiers {
+  color: var(--foreground);
+}
+.affix-tiers thead th {
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.affix-tiers .affix-ref,
+.affix-tiers .affix-spawn {
+  color: var(--muted-foreground);
+}
 .affix-tiers .num,
 .awakening-pool .num {
   text-align: right;
@@ -7004,10 +7238,18 @@ section.quest-tier {
   font-weight: 600;
   vertical-align: middle;
 }
+/* 单元格内边距照原型 [8,10]（表头 JVTCD 的 bcki7 等、数据行 vvoHS 的 P0jpkz 等），最后一列「刷出」[8,16,8,10]（wmo1Y、WX3Bo）；
+   表头行 13×1.65＋上下 8＝37.94，同原型。手机卡片在下面另排。 */
 .affix-tiers td,
 .affix-tiers th.affix-name {
-  padding: 8px;
+  padding: 8px 10px;
   vertical-align: middle;
+}
+@media (min-width: 720px) {
+  .affix-tiers thead th:last-child,
+  .affix-tiers td:last-child {
+    padding-right: 16px;
+  }
 }
 .affix-tiers .affix-tier {
   color: var(--muted-foreground);
@@ -7053,28 +7295,42 @@ section.quest-tier {
   .affix-tiers thead {
     display: none;
   }
+  /* B-R4-4：卡片照原型 EYwH5 的 yGfVV：内边距 [12,14]、圆角 14、卡间 10（ol gap 10）；
+     「力量」15/600 行高 1.38 在 y=12（v7wUj4），下隔 4 是档位列表（Kyq7d）。
+     每档（IUSlE 等）上线 1、上留 6、下留 6，档间 2：档位行 24.75，隔 1 是「85% 参考 · 刷出」12 行高 1.55（IxnKR）。
+     第一张卡 12＋20.7＋4＋3×57.34＋2×2＋12≈224.72，同原型。 */
   .affix-tiers tbody {
-    margin-bottom: 12px;
-    padding: 12px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 14px;
     background: var(--muted);
   }
   .affix-tiers th.affix-name {
     grid-area: name;
-    padding: 0 0 8px;
+    margin-bottom: 6px;
+    padding: 0 0 4px;
     border: 0;
+    border-bottom: 1px solid var(--border);
     font-size: 15px;
+    line-height: 1.38;
   }
+  /* 档位列 39.2：范围在 x=47（rq71i），「85% 参考」行从 x=39.2 起（N1L8pT 左内边距 39.2）。 */
   .affix-tiers tbody tr {
     display: grid;
-    grid-template-columns: 40px max-content minmax(0, 1fr) auto;
+    grid-template-columns: 39.2px max-content minmax(0, 1fr) auto;
     grid-template-areas:
       "name name name name"
       "tier range range share"
       ". ref spawn spawn";
     column-gap: 8px;
-    padding: 8px 0;
+    padding: 6px 0 8px;
+  }
+  .affix-tiers tbody tr:first-child {
+    padding-top: 0;
+  }
+  .affix-tiers tbody tr:last-child {
+    padding-bottom: 6px;
   }
   .affix-tiers tbody tr + tr {
     border-top: 1px solid var(--border);
@@ -7098,6 +7354,7 @@ section.quest-tier {
   }
   .affix-tiers .affix-ref {
     grid-area: ref;
+    margin-left: -8px;
   }
   .affix-tiers .affix-spawn {
     grid-area: spawn;
@@ -7111,13 +7368,17 @@ section.quest-tier {
     color: var(--muted-foreground);
     font-size: 12px;
   }
-  /* 原型 EYwH5：「占比」13 在右上；范围下一行左对齐「85% 参考 3 · 刷出 ≈3.08%」12。 */
+  /* 原型 EYwH5：「占比」13 在右上；范围下一行左对齐「85% 参考 3 · 刷出 ≈3.08%」12。
+     B-R4-4：「占比 36.90%」是正文色（RVdl7 #191c21），下一行仍灰（IxnKR #525760）。 */
   .affix-tiers .affix-share {
     font-size: 13px;
+    color: inherit;
   }
   .affix-tiers .affix-ref,
   .affix-tiers .affix-spawn {
+    margin-top: 1px;
     text-align: left;
+    line-height: 1.55;
   }
   .affix-tiers td[data-label]::before {
     content: attr(data-label) " ";

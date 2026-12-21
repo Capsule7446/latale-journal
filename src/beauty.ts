@@ -89,7 +89,8 @@ export function levelOptions(styles: BeautyStyle[], key: PartKey) {
 
 /**
  * 默认顺序：品质 → 性别 → 游戏列表顺序（`listOrder`，没有的排后）→ 款式编号。
- * 评审记录第二十七节第 21 条：不放排序控件，按游戏列表顺序；`listOrder` 在资料包重导前是 null。
+ * 评审记录第二十七节第 21 条：不放排序控件，按游戏列表顺序。`listOrder` 是游戏美容店每页（性别、子类、品质）里的
+ * 名次，取自 `_PositionIndex`，wiki-data#90 起每款都有、每页 1..n；「全部」性别先男后女，各自按它排。
  */
 export const compareStyles = (a: BeautyStyle, b: BeautyStyle) =>
   a.category - b.category ||

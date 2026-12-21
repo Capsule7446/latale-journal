@@ -1,5 +1,5 @@
 // 两侧共用校验：生产者验证导出文件，消费者验证读取结果。结构由 model.mjs 的描述符解释，业务规则写在本文件。
-import { collections, collectionNames, Manifest, Pointer, formatVersion, pageSize, FRAME_REASONS } from './model.mjs';
+import { collections, collectionNames, Manifest, Pointer, formatVersion, pageSize, FRAME_REASONS, BEAUTY_GRID } from './model.mjs';
 
 export { formatVersion, pageSize, collections, collectionNames };
 const own = (o, k) => Object.hasOwn(o, k);
@@ -145,13 +145,18 @@ export function assertPackage(rows, manifest) {
     need(ascending(name, rows[name]), `${name}: rows must be strictly ascending by key`);
   }
   // 帧 → 图片：ok 帧必须指向包内图片；每张图片至少被一个 ok 帧使用（不留孤儿文件）。
+  // 尺寸是图集的属性：同一图集的 ok 帧、同一图片都只有一种尺寸；54×54（美容图集）的格号在 1..81。
   const images = new Set(rows.images.map(image => image.pixelSha256));
-  const used = new Set();
+  const used = new Map(), atlasSize = new Map();
   for (const { resourceId, index, frame } of rows.frames) {
     if (frame.state !== 'ok') continue;
-    const pixelSha256 = frame.file.slice(0, 64);
-    need(images.has(pixelSha256), `frames/${frameKey(resourceId, index)}: image ${frame.file} absent from images`);
-    used.add(pixelSha256);
+    const key = frameKey(resourceId, index), pixelSha256 = frame.file.slice(0, 64);
+    need(images.has(pixelSha256), `frames/${key}: image ${frame.file} absent from images`);
+    need((used.get(pixelSha256) ?? frame.width) === frame.width, `frames/${key}: image ${frame.file} used at two sizes`);
+    need((atlasSize.get(resourceId) ?? frame.width) === frame.width, `frames/${key}: atlas ${resourceId} has frames of two sizes`);
+    if (frame.width === BEAUTY_GRID.size) need(index >= 1 && index <= BEAUTY_GRID.cells, `frames/${key}: ${BEAUTY_GRID.size}x${BEAUTY_GRID.size} cell outside 1..${BEAUTY_GRID.cells}`);
+    used.set(pixelSha256, frame.width);
+    atlasSize.set(resourceId, frame.width);
   }
   for (const pixelSha256 of images) need(used.has(pixelSha256), `images/${pixelSha256}: not used by any ok frame`);
   // 道具 → 帧：frame 引用必须有帧行（缺的帧不能靠“没有行”表达）。

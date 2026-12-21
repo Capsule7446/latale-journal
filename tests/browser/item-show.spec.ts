@@ -284,6 +284,14 @@ test("套装并排：套名｜(2)～(5)套装｜紫字全套装属性；(4)套�
     setPanel.locator(".show-set-tiers").boundingBox(),
   ]);
   expect(fullBox!.y + fullBox!.height).toBeLessThanOrEqual(tiersBox!.y);
+  // B-R4-2：紫字下一行紧挨着第一条效果，满套效果到 (2)套装 之间只空一行 15 px（原型 p1STYC→H5u9Ts）。
+  const [titleBox, firstLineBox, lastLineBox] = await Promise.all([
+    title.boundingBox(),
+    setPanel.locator(".show-set-full .show-lines > li").first().boundingBox(),
+    setPanel.locator(".show-set-full .show-lines > li").last().boundingBox(),
+  ]);
+  expect(Math.abs(firstLineBox!.y - (titleBox!.y + titleBox!.height))).toBeLessThan(0.5);
+  expect(Math.abs(tiersBox!.y - (lastLineBox!.y + lastLineBox!.height) - 15)).toBeLessThan(0.5);
   // panelColors.set.header (154, 65, 176)
   await expect(title).toHaveCSS("color", "rgb(154, 65, 176)");
   // 51000644 的名称色 255,204,100 来自资料；套装面板与道具面板同宽。

@@ -902,8 +902,49 @@ test.describe("道具图鉴列表手机（390 宽）", () => {
     expect(Math.round(box.x + box.width)).toBe(390 - 16);
     const pager = page.getByRole("navigation", { name: "道具分页" });
     await expect(pager).toContainText("第 1 / 7 页");
+    // 按钮位置固定：行起点 x=16，按钮在 37、81 ｜ 233、277，内侧两颗之间留 108（原型 d4Tdn › QQWqy，C9）。
+    const xs: number[] = [];
+    for (const name of ["首页", "上一页", "下一页", "末页"]) {
+      const button = (await pager.getByRole("button", { name }).boundingBox())!;
+      expect(Math.round(button.width)).toBe(44);
+      xs.push(Math.round(button.x - 16));
+    }
+    expect(xs).toEqual([37, 81, 233, 277]);
     await expect(page.getByRole("textbox", { name: "道具跳转页码" })).toBeVisible();
     await expect(page.getByRole("button", { name: /每页/ })).toBeHidden();
     await expect(cells(page)).toHaveCount(24);
+  });
+
+  test("320 宽三位、四位页码都是一行，内侧两颗按钮之间固定 108、按钮不随页码移动（C9）", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    // 夹具复制到 2,412 条：每页 24 得 101 页。
+    await mountFixture(page, enlargedFixture(fixture, 200));
+    await page.goto("/?area=items&page=100");
+    const pager = page.getByRole("navigation", { name: "道具分页" });
+    await expect(pager).toContainText("第 100 / 101 页");
+    // 页码不折行，宽度定死 108、整块留给文字（没有左右内边距，「第 1000 / 3348 页」在 320 宽也是一行）。
+    const text = pager.locator(".pager-compact");
+    await expect(text).toHaveCSS("white-space", "nowrap");
+    await expect(text).toHaveCSS("padding-left", "0px");
+    await expect(text).toHaveCSS("padding-right", "0px");
+    const compact = (await text.boundingBox())!;
+    expect(Math.round(compact.height)).toBe(21);
+    const buttonXs = async () => {
+      const xs: number[] = [];
+      for (const name of ["首页", "上一页", "下一页", "末页"])
+        xs.push((await pager.getByRole("button", { name }).boundingBox())!.x);
+      return xs;
+    };
+    const before = await buttonXs();
+    expect(Math.round(before[2] - (before[1] + 44))).toBe(108);
+    // 全量道具包是 3,348 页：换成最长的四位／四位页码（约 109 宽，比 108 宽），页码块仍是 108，按钮一个像素都不动。
+    await text.evaluate((node) => {
+      node.textContent = "第 3348 / 3348 页";
+    });
+    expect(Math.round((await text.boundingBox())!.width)).toBe(108);
+    expect(await buttonXs()).toEqual(before);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(0);
   });
 });

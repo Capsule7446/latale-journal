@@ -223,8 +223,11 @@ test.describe("桌面外壳（原型 xLMks、LEYoN、lVJUc）", () => {
     await expect(page.locator(".home-hero")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(page.locator(".home-page")).toHaveCSS("background-color", "rgb(245, 245, 247)");
     await expect(page.locator("#data-status .status-dot")).toHaveCount(1);
+    // 状态行 13px、版本号 600（原型 xLMks › BMUt8／Jxef5，A-R4-1）。
+    await expect(page.locator("#data-status")).toHaveCSS("font-size", "13px");
     const version = page.locator("#data-status .version-link");
-    await expect(version).toHaveCSS("font-weight", "700");
+    await expect(version).toHaveCSS("font-size", "13px");
+    await expect(version).toHaveCSS("font-weight", "600");
     await expect(version).toHaveCSS("color", "rgb(29, 29, 31)");
     // 卡片里：图标块和「↗」在上，名称在下，条数最后。
     const card = page.locator("#home-card-items");
@@ -413,6 +416,15 @@ test.describe("手机 390 宽", () => {
     await menu(page).locator("#shell-menu-quests").click();
     await expect(page).toHaveURL(/\?area=quests$/);
     await expect(page.locator("#shell-tab-all")).toHaveAttribute("data-current", "true");
+  });
+
+  test("首页状态行 13px、版本号 600（原型 obfDg › RY8R5／QfED5）", async ({ page }) => {
+    await mount(page);
+    await page.goto("/");
+    await expect(page.locator("#data-status")).toHaveCSS("font-size", "13px");
+    const version = page.locator("#data-status .version-link");
+    await expect(version).toHaveCSS("font-size", "13px");
+    await expect(version).toHaveCSS("font-weight", "600");
   });
 
   test("页脚在页面底部；顶栏有设置", async ({ page }) => {
