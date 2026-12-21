@@ -127,7 +127,9 @@ function staticData(
         );
         // JSON 按请求的 Accept-Encoding 压缩（图片本身已压缩，不再压）；HEAD 与 GET 发同样的头。
         if (json) {
-          response.setHeader("Vary", "Accept-Encoding");
+          // 追加在已有的 Vary（开发服务的 CORS 中间件写的 Origin）后面，不覆盖它。
+          const vary = response.getHeader("Vary");
+          response.setHeader("Vary", vary ? `${String(vary)}, Accept-Encoding` : "Accept-Encoding");
           if (acceptsGzip(request.headers["accept-encoding"]))
             return gzippedFile(file, info.size, info.mtimeMs).then((body) => {
               response.setHeader("Content-Encoding", "gzip");
@@ -146,7 +148,7 @@ function staticData(
         stream.pipe(response);
       })
       .catch(() => {
-        for (const name of ["Content-Type", "Cache-Control", "Vary", "Content-Encoding", "Content-Length"])
+        for (const name of ["Content-Type", "Cache-Control", "Content-Encoding", "Content-Length"])
           response.removeHeader(name);
         response.statusCode = 404;
         response.end("Static data unavailable");
