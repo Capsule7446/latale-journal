@@ -1,10 +1,12 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import type { ReactNode } from "react";
 import { ToggleButton, ToggleButtonGroup } from "react-aria-components";
 import { ImageOff } from "lucide-react";
 import { Empty, Loading, Retry } from "./components";
-import { ItemPager } from "./ItemPager";
-import { LIST_SIZES, ListField, ListHead, ListSearch, ListStatus, useListPage } from "./ListChrome";
+import { formatCount } from "./format";
+import { itemNames } from "./item-names";
+import { ListField, ListHead, ListSearch, ListStatus, useListPage } from "./ListChrome";
+import { ListPager } from "./ListPager";
 import { FashionCard, FashionGrid } from "./fashion/FashionCard";
 import { FashionDialog, ItemRefText, ShowPanel, orDash } from "./fashion/FashionDialog";
 import type { DialogTab } from "./fashion/FashionDialog";
@@ -34,8 +36,8 @@ import {
 } from "./beauty";
 import type { BeautyStyle, PartKey, SortMode } from "./beauty";
 import { useBeautyStyles } from "./use-beauty";
+import { useDocumentTitle } from "./use-document-title";
 
-const count = (value: number) => value.toLocaleString("zh-CN");
 const partKeyOf = (position: number): PartKey =>
   BEAUTY_PARTS.find((part) => part.position === position)?.key ?? "hair";
 const iconTarget = (style: BeautyStyle) => ({
@@ -228,7 +230,7 @@ export function BeautyPage({
     () => new Map((listed ?? []).map((style) => [style.id, style])),
     [listed],
   );
-  const byItem = useMemo(() => new Map(items.map((item) => [item.id, item.name])), [items]);
+  const byItem = itemNames(items);
   const nameOf = (id: number) => byItem.get(String(id)) ?? null;
   const requested = params.get("style");
   const selected = requested && /^[1-9]\d*$/.test(requested) ? byStyle.get(Number(requested)) : undefined;
@@ -243,13 +245,7 @@ export function BeautyPage({
   const levels = useMemo(() => (listed ? levelOptions(listed, part) : []), [listed, part]);
   const { listParams, page } = useListPage(params, filtered.length, "b");
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "美容 · 彩虹岛手札";
-    return () => {
-      document.title = previous;
-    };
-  }, []);
+  useDocumentTitle("美容 · 彩虹岛手札");
 
   const filter = (patch: Patch) => update({ ...patch, bpage: "1" });
   const choosePart = (key: PartKey) =>
@@ -272,7 +268,7 @@ export function BeautyPage({
   const status = !manifest
     ? statusText
     : rules.status === "ready"
-      ? `已接入 ${count(listed!.length)} 款`
+      ? `已接入 ${formatCount(listed!.length)} 款`
       : rules.status === "loading"
         ? "正在读取资料…"
         : rules.status === "error"
@@ -386,7 +382,7 @@ export function BeautyPage({
       <div className="items-workspace">
         <section className="items-results fashion-results" id="beauty-results" aria-label="款式">
           <div className="items-count items-count-bar fashion-count">
-            <p>共 {listed ? count(filtered.length) : "—"} 款</p>
+            <p>共 {listed ? formatCount(filtered.length) : "—"} 款</p>
             {listed && sortable && (
               <ListField label="排序" className="fashion-sort">
                 <ToggleButtonGroup
@@ -430,12 +426,11 @@ export function BeautyPage({
               </FashionGrid>
               {!filtered.length && <Empty title="没有匹配的款式" />}
               {filtered.length > 0 && (
-                <ItemPager
+                <ListPager
                   total={filtered.length}
                   params={listParams}
                   update={update}
                   prefix="b"
-                  sizes={LIST_SIZES}
                   label="款式"
                 />
               )}
