@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, Key } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -18,9 +18,12 @@ import {
 import { ChevronLeft, ChevronRight, PackageOpen, Printer, Search, X } from "lucide-react";
 import type { Manifest } from "../../contracts/items-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
+import { formatCount } from "../format";
 import { GameIcon } from "../icons/GameIcon";
+import { useSearchDraft } from "../ListChrome";
 import { SegmentedTab, SegmentedTabList } from "../SegmentedTabs";
 import type { Update } from "../navigation";
+import { useDocumentTitle } from "../use-document-title";
 import type { Supporter } from "./bond-model";
 import {
   GIFT_SIZES,
@@ -46,7 +49,6 @@ import { useBondGifts, useRewardItemNames } from "./use-bond";
 import type { BondList } from "./use-bond";
 
 type Ready = Extract<BondList, { status: "ready" }>;
-const count = (value: number) => value.toLocaleString("zh-CN");
 
 /** 道具单元：图标位、名称（链接到道具详情）、数量。没有名称或不是公开道具时不是链接。 */
 function ItemCell({
@@ -172,16 +174,16 @@ function AbilityPanel({
         <dl className="bond-stats">
           <div>
             <dt>支援力</dt>
-            <dd>{count(level.supportCost)}</dd>
+            <dd>{formatCount(level.supportCost)}</dd>
           </div>
           <div>
             <dt>支援次数</dt>
-            <dd>{count(level.supportCount)}</dd>
+            <dd>{formatCount(level.supportCount)}</dd>
           </div>
           {level.nextSupportId !== null && (
             <div>
               <dt>升到 Lv.{level.level + 1} 所需羁绊值</dt>
-              <dd>{count(level.upgradePoints)}</dd>
+              <dd>{formatCount(level.upgradePoints)}</dd>
             </div>
           )}
         </dl>
@@ -194,7 +196,7 @@ function AbilityPanel({
               {titled && (
                 <h4>
                   奖励组 {index + 1}
-                  {group.kind === "items" && <small>{count(group.lines.length)} 项</small>}
+                  {group.kind === "items" && <small>{formatCount(group.lines.length)} 项</small>}
                 </h4>
               )}
               {group.kind === "items" ? (
@@ -242,7 +244,7 @@ function AbilityPanel({
 }
 
 /** 小分页：上一页、页码（7 页以上折叠成「…」）、下一页，页多时加「跳至 N 页」。 */
-function Pager({
+function GiftPager({
   page,
   pages,
   go,
@@ -337,13 +339,13 @@ function GiftTable({
               <ItemCell item={{ id: gift.id, state: "resolved" }} name={names?.get(gift.id)} />
             </td>
             <td className="num base" data-label="基础">
-              {count(gift.base)}
+              {formatCount(gift.base)}
             </td>
             <td className="num extra" data-label="额外">
-              {count(gift.extra)}
+              {formatCount(gift.extra)}
             </td>
             <td className="num total" data-label="合计">
-              {count(gift.total)}
+              {formatCount(gift.total)}
             </td>
           </tr>
         ))}
@@ -383,16 +385,7 @@ function GiftsPanel({
   const visible = printing ? filtered : filtered.slice((page - 1) * size, page * size);
 
   // 搜索框：组字时不写网址，停手 220ms 后写；换搜索词回到第 1 页。
-  const [draft, setDraft] = useState(q);
-  const [composing, setComposing] = useState(false);
-  const latest = useRef(update);
-  latest.current = update;
-  useEffect(() => setDraft(q), [q]);
-  useEffect(() => {
-    if (composing || draft === q) return;
-    const timer = setTimeout(() => latest.current({ gq: draft || null, gpage: null }), 220);
-    return () => clearTimeout(timer);
-  }, [draft, composing, q]);
+  const search = useSearchDraft(q, (next) => update({ gq: next || null, gpage: null }));
 
   if (all.status === "error")
     return (
@@ -408,25 +401,21 @@ function GiftsPanel({
         <SearchField
           aria-label="搜索礼物"
           className="bond-gift-search"
-          value={draft}
-          onChange={setDraft}
+          value={search.draft}
+          onChange={search.setDraft}
           onClear={() => update({ gq: null, gpage: null })}
         >
           <Search aria-hidden="true" />
           <Input
             placeholder="搜索礼物"
-            onCompositionStart={() => setComposing(true)}
-            onCompositionEnd={(event) => {
-              setComposing(false);
-              setDraft(event.currentTarget.value);
-            }}
+            {...search.composition}
           />
           <Button className="bond-search-clear" aria-label="清空搜索">
             <X aria-hidden="true" />
           </Button>
         </SearchField>
         <p className="bond-count-inline" role="status">
-          共 {count(filtered.length)} 件
+          共 {formatCount(filtered.length)} 件
         </p>
       </div>
       {filtered.length === 0 ? (
@@ -457,7 +446,7 @@ function GiftsPanel({
               ))}
             </ToggleButtonGroup>
           </div>
-          <Pager page={page} pages={pages} go={(next) => update({ gpage: next === 1 ? null : String(next) })} />
+          <GiftPager page={page} pages={pages} go={(next) => update({ gpage: next === 1 ? null : String(next) })} />
         </div>
       )}
     </div>
@@ -501,13 +490,7 @@ export function BondDetail({
   const hasGifts = gifts.status !== "ready" || giftsOf(supporter.personType, gifts.value).length > 0;
   const tab: DetailTab = pickTab(params.get("tab"), hasGifts);
   const level = pickLevel(params.get("lv"), supporter.levels);
-  useEffect(() => {
-    const previous = document.title;
-    document.title = `${supporter.name} · 羁绊 · 彩虹岛手札`;
-    return () => {
-      document.title = previous;
-    };
-  }, [supporter.name]);
+  useDocumentTitle(`${supporter.name} · 羁绊 · 彩虹岛手札`);
   const print = () => window.print();
   return (
     <ModalOverlay

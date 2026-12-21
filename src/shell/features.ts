@@ -1,13 +1,14 @@
 /**
  * 功能注册表：顶栏的「全部功能」、手机底部弹层、首页卡片都从这里生成。
  *
- * 后续单子上线一个功能（任务、羁绊、装扮各类）时只改这里和 `use-feature-counts.ts`：
- * 1. 把该项的 `online` 改成 `true`（没上线的功能不出入口，整组都没上线时分组也不画）；
- * 2. 在 `use-feature-counts.ts` 补它的条数来源；
- * 3. 在 `App.tsx` 的页面分支里接上页面组件。
- * `id` 同时是 URL 里 `?area=` 的值，所以上线后不要再改。
+ * - `online` 决定有没有入口：为 `false` 的功能不出现在任何入口里；一组里一项都没上线，整组不画。
+ * - 条数来自 `use-feature-counts.ts`，页面在 `App.tsx` 的页面分支里接上。
+ * - `id` 就是网址里 `?area=` 的值，上线后不能再改，否则旧链接打不开。
+ *
  * 纯数据、不引入图标组件，便于 node 直接测试；图标见 `feature-icons.ts`。
  */
+import { formatCount } from "../format.ts";
+
 export type FeatureGroupId = "data" | "growth" | "outfit";
 export type FeatureId =
   | "items"
@@ -37,7 +38,7 @@ export const FEATURE_GROUPS: readonly { id: FeatureGroupId; label: string }[] = 
   { id: "outfit", label: "装扮" },
 ];
 
-/** 装扮七类按评审记录第二十七节排序；J#64 起「美容美发」改名「美容」。 */
+/** 装扮七类按评审记录第二十七节排序。 */
 export const FEATURES: readonly Feature[] = [
   { id: "items", label: "道具图鉴", group: "data", unit: "条", online: true },
   { id: "quests", label: "任务", group: "data", unit: "条", online: true },
@@ -87,5 +88,5 @@ export const inAllFeatures = (area: AreaId) => area !== "home" && area !== "item
 
 /** `N 条`；没有资料写「—」，不写 0。 */
 export function countText(feature: Feature, count: number | undefined) {
-  return count === undefined ? "—" : `${count.toLocaleString("zh-CN")} ${feature.unit}`;
+  return count === undefined ? "—" : `${formatCount(count)} ${feature.unit}`;
 }
