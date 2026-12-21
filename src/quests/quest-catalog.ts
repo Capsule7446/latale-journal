@@ -8,9 +8,6 @@ import { normalize } from "../catalog.ts";
 
 export type Category = CategoriesRow;
 
-/** The category the 任务 entry opens: the first one in table order (主线). */
-export const DEFAULT_CATEGORY_KEY: Category["key"] = "main";
-
 export function currentCategory(
   categories: Category[],
   key: string | null,

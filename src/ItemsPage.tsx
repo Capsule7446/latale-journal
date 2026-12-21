@@ -4,15 +4,17 @@ import { Button } from "react-aria-components";
 import { PAGE_SIZES, filterItems, pageState } from "./catalog";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import { Empty, Loading, Retry } from "./components";
-import { FilterPanel, FilterToggle, SearchBar } from "./Filters";
+import { formatCount } from "./format";
+import { FilterPanel, FilterToggle } from "./Filters";
 import { GameIcon } from "./icons/GameIcon";
 import { ItemCatalogContext } from "./item-catalog";
 import { categoryPath } from "./item-data";
 import type { Item } from "./item-data";
 import { DetailBar, ItemDetailCard } from "./ItemDetailCard";
 import { ItemDetails } from "./ItemDetails";
-import { ItemPager } from "./ItemPager";
 import { useCellPreview } from "./ItemPreview";
+import { ListSearch, ListStatus } from "./ListChrome";
+import { ListPager } from "./ListPager";
 import type { ItemsRelease } from "./load-items";
 import type { Update } from "./navigation";
 import { useShell } from "./shell/shell-context";
@@ -24,52 +26,16 @@ type Data = {
   retry: () => void;
 };
 
-const count = (value: number) => value.toLocaleString("zh-CN");
-
 /** 状态行：已接入条数与游戏版本；读取中、失败、没接资料各写各的，没有值写「—」。 */
 function statusOf(data: Data) {
   const coverage = data.release?.manifest.coverage;
   if (data.status === "unconnected") return "—";
-  if (data.status === "loading")
-    return data.release ? "正在检查资料更新…" : "正在读取资料…";
-  if (data.status === "error")
-    return data.release ? "更新失败，继续显示已验证资料。" : "资料加载失败";
+  if (data.status === "loading") return data.release ? "正在检查资料更新…" : "正在读取资料…";
+  if (data.status === "error") return data.release ? "更新失败，继续显示已验证资料。" : "资料加载失败";
   if (!coverage) return "—";
   return coverage.kind === "producer-test-subset"
-    ? `真实测试子集：${count(coverage.count)} / ${count(coverage.fullPublicCount)} 条`
-    : `已接入 ${count(coverage.count)} 条基础道具`;
-}
-
-function StatusRow({ data }: { data: Data }) {
-  const { gameVersion, openSettings } = useShell();
-  const showVersion = data.status === "ready" && !!gameVersion;
-  return (
-    <div className="items-status">
-      <p id="data-status" role="status">
-        <span className="status-dot" aria-hidden="true" />
-        {statusOf(data)}
-        {showVersion && (
-          <>
-            {" "}
-            ·{" "}
-            <Button
-              className="version-link"
-              onPress={() => openSettings("data-version")}
-            >
-              {gameVersion}
-            </Button>
-          </>
-        )}
-      </p>
-      {data.release && data.error && <p role="alert">{data.error}</p>}
-      {/* 检查更新在设置的「资料版本」里；这里只留失败后的重试。 */}
-      {data.release && data.status === "error" && (
-        <Button className="status-action" onPress={data.retry}>
-          重试
-        </Button>
-      )}
-    </div>
-  );
+    ? `真实测试子集：${formatCount(coverage.count)} / ${formatCount(coverage.fullPublicCount)} 条`
+    : `已接入 ${formatCount(coverage.count)} 条基础道具`;
 }
 
 function ItemCell({
@@ -126,11 +92,7 @@ function ItemCell({
 
 function GridSkeleton() {
   return (
-    <div
-      className="item-grid item-grid-loading"
-      role="status"
-      aria-label="正在读取资料"
-    >
+    <div className="item-grid item-grid-loading" role="status" aria-label="正在读取资料">
       {Array.from({ length: 12 }, (_, index) => (
         <span className="item-cell-skeleton" key={index} aria-hidden="true" />
       ))}
@@ -159,10 +121,8 @@ export function ItemsPage({
 }) {
   const requestedId = params.get("item");
   const selected = requestedId ? byId.get(requestedId) : undefined;
-  const catalog = useMemo(
-    () => ({ byId, manifest: data.release?.manifest }),
-    [byId, data.release?.manifest],
-  );
+  const { gameVersion } = useShell();
+  const catalog = useMemo(() => ({ byId, manifest: data.release?.manifest }), [byId, data.release?.manifest]);
   const search = useDeferredValue(params.toString());
   const listParams = useMemo(() => new URLSearchParams(search), [search]);
   const filtered = useMemo(() => filterItems(items, listParams), [items, listParams]);
@@ -170,13 +130,10 @@ export function ItemsPage({
   // 面板开合记在网址里：刷新、后退都能还原。
   const panelOpen = params.get("filters") === "1";
   useEffect(() => {
-    if (selected)
-      document.getElementById("detail-title")?.focus({ preventScroll: true });
+    if (selected) document.getElementById("detail-title")?.focus({ preventScroll: true });
   }, [selected?.id]);
   // 详情是盖在列表上的弹出卡／整页：列表不动，页码、滚动和焦点自然还在。
-  const selectItem = (id: string) => {
-    update({ item: id, tab: null, "open-routes": null }, true);
-  };
+  const selectItem = (id: string) => update({ item: id, tab: null, "open-routes": null }, true);
   const release = data.release;
   const body = !release ? (
     data.status === "loading" ? (
@@ -214,12 +171,28 @@ export function ItemsPage({
     >
       <section className="items-head" aria-label="搜索与筛选">
         <h1>道具图鉴</h1>
-        <StatusRow data={data} />
+        <ListStatus
+          text={statusOf(data)}
+          version={data.status === "ready" ? gameVersion : undefined}
+          alert={data.release && data.error}
+          // 检查更新在设置的「资料版本」里；这里只留失败后的重试。
+          action={
+            data.release &&
+            data.status === "error" && (
+              <Button className="status-action" onPress={data.retry}>
+                重试
+              </Button>
+            )
+          }
+        />
         <div className="items-bar">
-          <SearchBar
-            params={release ? params : new URLSearchParams()}
-            update={update}
+          <ListSearch
+            id="item-search"
+            label="搜索道具名称"
+            placeholder="搜索道具名称"
+            value={release ? params.get("q") ?? "" : ""}
             disabled={!release}
+            onCommit={(q) => update({ q, page: "1" })}
           />
           <FilterToggle
             items={items}
@@ -229,22 +202,14 @@ export function ItemsPage({
             onToggle={() => update({ filters: panelOpen ? null : "1" })}
           />
         </div>
-        {release && panelOpen && (
-          <FilterPanel items={items} params={params} update={update} />
-        )}
+        {release && panelOpen && <FilterPanel items={items} params={params} update={update} />}
       </section>
       <div className="items-workspace">
-        <section
-          id="items-results"
-          className="items-results"
-          aria-label="道具搜索结果"
-        >
-          <p className="items-count">
-            共 {release ? count(filtered.length) : "—"} 条
-          </p>
+        <section id="items-results" className="items-results" aria-label="道具搜索结果">
+          <p className="items-count">共 {release ? formatCount(filtered.length) : "—"} 条</p>
           {body}
           {release && filtered.length > 0 && (
-            <ItemPager params={listParams} total={filtered.length} update={update} />
+            <ListPager params={listParams} total={filtered.length} update={update} />
           )}
         </section>
       </div>

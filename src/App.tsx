@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { BeautyPage } from "./BeautyPage";
 import { BondPage } from "./bond/BondPage";
 import { Empty, Loading, Retry } from "./components";
 import { KIND_BY_AREA } from "./fashion/categories";
 import { FashionPage } from "./FashionPage";
+import { formatCount } from "./format";
 import { HomePage } from "./HomePage";
 import { ItemsPage } from "./ItemsPage";
 import type { Item } from "./item-data";
@@ -12,6 +13,7 @@ import { QuestsPage } from "./quests/QuestsPage";
 import { resolveArea } from "./shell/features";
 import { Shell } from "./shell/Shell";
 import { useItems } from "./use-items";
+import { preopenRules } from "./use-reading-rules";
 
 const NO_ITEMS: Item[] = [];
 /**
@@ -35,8 +37,8 @@ export function App() {
   const coverage = data.release?.manifest.coverage;
   const coverageText = coverage
     ? coverage.kind === "producer-test-subset"
-      ? `真实测试子集：${coverage.count.toLocaleString("zh-CN")} / ${coverage.fullPublicCount.toLocaleString("zh-CN")} 条公开道具，仅搜索此测试范围。`
-      : `已接入 ${coverage.count.toLocaleString("zh-CN")} 条基础道具。`
+      ? `真实测试子集：${formatCount(coverage.count)} / ${formatCount(coverage.fullPublicCount)} 条公开道具，仅搜索此测试范围。`
+      : `已接入 ${formatCount(coverage.count)} 条基础道具。`
     : "资料未接入";
   const statusText =
     data.status === "unconnected"
@@ -60,12 +62,22 @@ export function App() {
     ) : (
       <Empty title="资料未接入" />
     );
+  // 清单一到就开始打开规则包（入口、清单、配对校验），页面要查规则时不用再等这一步。
+  useEffect(() => {
+    if (data.manifest) preopenRules(data.manifest);
+  }, [data.manifest]);
+  const itemsCheck = useMemo(
+    () => ({ status: data.status, error: data.error, retry: data.retry }),
+    [data.status, data.error, data.retry],
+  );
   return (
     <Shell
       params={params}
       update={update}
       items={data.release}
-      itemsCheck={{ status: data.status, error: data.error, retry: data.retry }}
+      itemsById={byId}
+      manifest={data.manifest}
+      itemsCheck={itemsCheck}
     >
       {area === "home" ? (
         <HomePage items={data} />
@@ -73,7 +85,7 @@ export function App() {
         <QuestsPage params={params} update={update} hasItem={hasItem} />
       ) : area === "bond" ? (
         <BondPage
-          manifest={data.release?.manifest}
+          manifest={data.manifest}
           params={params}
           update={update}
           itemsUnavailable={unavailable}

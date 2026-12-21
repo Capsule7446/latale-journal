@@ -12,37 +12,19 @@
  *
  * 取消：Worker 在每个时间片之间让出线程处理消息；收到取消后丢弃已跑的轮次，
  * 不发 `done`。新的 `run` 会先取消正在跑的那次。
- * 停止（2026-12-10 起）：保留已跑的轮次，把它们当作结果发回；一轮也没跑完则同取消。
+ * 停止：保留已跑的轮次，把它们当作结果发回；一轮也没跑完则同取消。
+ * 三种模拟（`run`、`run-enchant`、`run-awakening`）共用同一个切片执行骨架 `runSliced`。
  *
  * 控制器 `createSimulationController` 与运行环境无关，测试里直接注入 `post`。
  * 只有真的运行在 Worker 里时才挂 `onmessage`，所以在主线程 / Node 里导入本文件没有副作用。
  */
 
-import {
-  FAILURE_TEXT,
-  compileAwakening,
-  simulateAwakening,
-  type AwakeningTarget,
-  type PoolCandidate,
-} from "./awakening.ts";
-import {
-  MAX_ROUNDS,
-  compileModel,
-  createSeries,
-  runRounds,
-  type SimConfig,
-} from "./engine.ts";
-import {
-  compileEnchant,
-  createEnchantSeries,
-  runEnchantRounds,
-  summarizeEnchant,
-  type EnchantLogLine,
-  type EnchantPlan,
-  type EnchantStats,
-} from "./enchant.ts";
+import { FAILURE_TEXT, compileAwakening, simulateAwakening } from "./awakening.ts";
+import type { AwakeningTarget, PoolCandidate } from "./awakening.ts";
+import { MAX_ROUNDS, compileModel, createSeries, runRounds, type SimConfig } from "./engine.ts";
+import { compileEnchant, createEnchantSeries, runEnchantRounds, summarizeEnchant } from "./enchant.ts";
+import type { EnchantLogLine, EnchantPlan, EnchantStats } from "./enchant.ts";
 import { createRng, randomSeed, type Seed } from "./rng.ts";
-import { socketExtras, type SocketExtras, type SocketPlan } from "./socket.ts";
 import { summarizeSeries, type SeriesStats } from "./stats.ts";
 
 export interface RunRequest {
@@ -54,8 +36,6 @@ export interface RunRequest {
   seed?: Seed;
   prices?: Record<string, number | undefined>;
   buckets?: number;
-  /** 镶嵌：跑完后再按每轮成功次数补抽数值，结果放在 `done.socket`。 */
-  socket?: SocketPlan;
 }
 
 /** 觉醒：每一轮是「洗练到命中（或到上限）」一次，返回每轮的洗练次数。 */
@@ -89,16 +69,9 @@ export interface EnchantRunRequest {
   prices?: Record<string, number | undefined>;
 }
 
-export interface CancelRequest {
-  type: "cancel";
-  id: number;
-}
-
+export type CancelRequest = { type: "cancel"; id: number };
 /** 停止：保留已跑的轮次，当作结果发回（一轮也没跑完则同取消）。 */
-export interface StopRequest {
-  type: "stop";
-  id: number;
-}
+export type StopRequest = { type: "stop"; id: number };
 
 export type WorkerRequest = RunRequest | AwakeningRunRequest | EnchantRunRequest | CancelRequest | StopRequest;
 
@@ -129,7 +102,6 @@ export type WorkerResponse =
       id: number;
       seed: Seed;
       stats: SeriesStats;
-      socket?: SocketExtras;
       /** 被「停止」打断：`stats.rounds` 是已跑的轮数，少于请求的轮数。 */
       stopped?: boolean;
     }
@@ -160,6 +132,26 @@ export interface SimulationController {
   handle(message: WorkerRequest): void;
 }
 
+type ProgressMessage = Extract<WorkerResponse, { type: "progress" }>;
+
+/** 一次模拟交给切片骨架的部分：要跑几轮、已跑几轮、再跑一轮、中间统计、结果消息。 */
+interface SlicedJob {
+  total: number;
+  filled(): number;
+  step(): void;
+  /** 附在进度消息上的已跑轮次统计（隔 PARTIAL_MS 取一次）。 */
+  partial(): Pick<ProgressMessage, "partial" | "partialEnchant" | "partialAwakening">;
+  /** `stopped`：被「停止」打断，结果只含已跑的轮次。 */
+  finish(stopped: boolean): WorkerResponse;
+}
+
+/** 觉醒、镶嵌请求自带的轮数在这里校验（强化的轮数由 `createSeries` 校验）。 */
+function assertRounds(rounds: number): void {
+  if (!Number.isInteger(rounds) || rounds < 1 || rounds > MAX_ROUNDS) {
+    throw new RangeError(`轮数必须是 1～${MAX_ROUNDS} 的整数`);
+  }
+}
+
 export function createSimulationController(
   post: (message: WorkerResponse) => void,
   now: () => number = () => performance.now(),
@@ -167,84 +159,74 @@ export function createSimulationController(
   /** 正在跑的那次的 id、取消标记与停止标记。 */
   let active: { id: number; cancelled: boolean; stopped: boolean } | null = null;
 
-  async function run(request: RunRequest): Promise<void> {
+  /**
+   * 切片执行：先取消上一次；按 SLICE_MS 切片跑，每片后发进度（隔 PARTIAL_MS 带一次已跑轮次的统计）
+   * 并让出线程处理取消／停止；取消只发 `cancelled`，停止把已跑的轮次当结果发回，一轮也没跑完则同取消。
+   * `compile` 抛错（配置或轮数不合法）发 `error`，已被取消的不发。
+   */
+  async function runSliced(id: number, compile: () => SlicedJob): Promise<void> {
     if (active) active.cancelled = true;
-    const token = { id: request.id, cancelled: false, stopped: false };
+    const token = { id, cancelled: false, stopped: false };
     active = token;
     try {
-      const model = compileModel(request.config);
-      const seed = request.seed ?? randomSeed();
-      const rng = createRng(seed);
-      const series = createSeries(model, request.rounds);
-      const scratch = new Float64Array(model.stageCount);
+      const job = compile();
+      const { total } = job;
       let lastPartial = now();
 
-      post({ type: "progress", id: request.id, done: 0, total: series.rounds });
-      while (series.filled < series.rounds) {
+      post({ type: "progress", id, done: 0, total });
+      while (job.filled() < total) {
         const sliceEnd = now() + SLICE_MS;
         do {
-          runRounds(model, rng, series, 1, scratch);
-        } while (series.filled < series.rounds && now() < sliceEnd);
+          job.step();
+        } while (job.filled() < total && now() < sliceEnd);
 
-        // 每跑完一批就带一份已跑轮次的统计，界面据此更新；统计要排序，所以隔 PARTIAL_MS 才算一次。
-        const sendPartial = series.filled < series.rounds && now() - lastPartial >= PARTIAL_MS;
+        // 中间统计要排序，所以隔 PARTIAL_MS 才算一次。
+        const done = job.filled();
+        const sendPartial = done < total && now() - lastPartial >= PARTIAL_MS;
         if (sendPartial) lastPartial = now();
-        post({
-          type: "progress",
-          id: request.id,
-          done: series.filled,
-          total: series.rounds,
-          ...(sendPartial
-            ? { partial: summarizeSeries(model, series, { prices: request.prices, buckets: request.buckets }) }
-            : {}),
-        });
+        post({ type: "progress", id, done, total, ...(sendPartial ? job.partial() : {}) });
         await yieldToMessages();
         if (token.cancelled) {
-          post({ type: "cancelled", id: request.id });
+          post({ type: "cancelled", id });
           return;
         }
         if (token.stopped) break;
       }
 
-      if (series.filled === 0) {
-        post({ type: "cancelled", id: request.id });
+      if (job.filled() === 0) {
+        post({ type: "cancelled", id });
         return;
       }
-      const stats = summarizeSeries(model, series, {
-        prices: request.prices,
-        buckets: request.buckets,
-      });
-      const stopped = series.filled < series.rounds;
-      const socket = request.socket ? socketExtras(request.socket, seed, series) : undefined;
-      post({
-        type: "done",
-        id: request.id,
-        seed,
-        stats,
-        ...(socket ? { socket } : {}),
-        ...(stopped ? { stopped } : {}),
-      });
+      post(job.finish(job.filled() < total));
     } catch (error) {
       if (!token.cancelled) {
-        post({
-          type: "error",
-          id: request.id,
-          message: error instanceof Error ? error.message : String(error),
-        });
+        post({ type: "error", id, message: error instanceof Error ? error.message : String(error) });
       }
     } finally {
       if (active === token) active = null;
     }
   }
 
-  async function runAwakening(request: AwakeningRunRequest): Promise<void> {
-    if (active) active.cancelled = true;
-    const token = { id: request.id, cancelled: false, stopped: false };
-    active = token;
-    try {
-      if (!Number.isInteger(request.rounds) || request.rounds < 1 || request.rounds > MAX_ROUNDS) {
-        throw new RangeError(`轮数必须是 1～${MAX_ROUNDS} 的整数`);
-      }
+  const run = (request: RunRequest) =>
+    runSliced(request.id, () => {
+      const model = compileModel(request.config);
+      const seed = request.seed ?? randomSeed();
+      const rng = createRng(seed);
+      const series = createSeries(model, request.rounds);
+      const scratch = new Float64Array(model.stageCount);
+      const stats = () => summarizeSeries(model, series, { prices: request.prices, buckets: request.buckets });
+      return {
+        total: series.rounds,
+        filled: () => series.filled,
+        step: () => runRounds(model, rng, series, 1, scratch),
+        partial: () => ({ partial: stats() }),
+        finish: (stopped) => ({ type: "done", id: request.id, seed, stats: stats(), ...(stopped ? { stopped } : {}) }),
+      };
+    });
+
+  const runAwakening = (request: AwakeningRunRequest) =>
+    runSliced(request.id, () => {
+      assertRounds(request.rounds);
       const compiled = compileAwakening(request.candidates, request.thresholds);
       if (!compiled.ok) throw new RangeError(FAILURE_TEXT[compiled.reason]);
       const seed = request.seed ?? randomSeed();
@@ -252,134 +234,52 @@ export function createSimulationController(
       const attempts = new Float64Array(request.rounds);
       let finished = 0;
       let limited = 0;
-      let lastPartial = now();
-
-      post({ type: "progress", id: request.id, done: 0, total: request.rounds });
-      while (finished < request.rounds) {
-        const sliceEnd = now() + SLICE_MS;
-        do {
-          const run = simulateAwakening(compiled.model, request.target, rng);
-          attempts[finished] = run.attempts;
-          if (run.status === "limit") limited += 1;
+      return {
+        total: request.rounds,
+        filled: () => finished,
+        step: () => {
+          const result = simulateAwakening(compiled.model, request.target, rng);
+          attempts[finished] = result.attempts;
+          if (result.status === "limit") limited += 1;
           finished += 1;
-        } while (finished < request.rounds && now() < sliceEnd);
+        },
+        partial: () => ({
+          partialAwakening: { attempts: attempts.slice(0, finished), limited, last: attempts[finished - 1]! },
+        }),
+        finish: (stopped) => {
+          const kept = stopped ? attempts.slice(0, finished) : attempts;
+          return { type: "done-awakening", id: request.id, seed, attempts: kept, limited, ...(stopped ? { stopped } : {}) };
+        },
+      };
+    });
 
-        const sendPartial = finished < request.rounds && now() - lastPartial >= PARTIAL_MS;
-        if (sendPartial) lastPartial = now();
-        post({
-          type: "progress",
-          id: request.id,
-          done: finished,
-          total: request.rounds,
-          ...(sendPartial
-            ? { partialAwakening: { attempts: attempts.slice(0, finished), limited, last: attempts[finished - 1]! } }
-            : {}),
-        });
-        await yieldToMessages();
-        if (token.cancelled) {
-          post({ type: "cancelled", id: request.id });
-          return;
-        }
-        if (token.stopped) break;
-      }
-      if (finished === 0) {
-        post({ type: "cancelled", id: request.id });
-        return;
-      }
-      const stopped = finished < request.rounds;
-      post({
-        type: "done-awakening",
-        id: request.id,
-        seed,
-        attempts: stopped ? attempts.slice(0, finished) : attempts,
-        limited,
-        ...(stopped ? { stopped } : {}),
-      });
-    } catch (error) {
-      if (!token.cancelled) {
-        post({
-          type: "error",
-          id: request.id,
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-    } finally {
-      if (active === token) active = null;
-    }
-  }
-
-  async function runEnchant(request: EnchantRunRequest): Promise<void> {
-    if (active) active.cancelled = true;
-    const token = { id: request.id, cancelled: false, stopped: false };
-    active = token;
-    try {
-      if (!Number.isInteger(request.rounds) || request.rounds < 1 || request.rounds > MAX_ROUNDS) {
-        throw new RangeError(`轮数必须是 1～${MAX_ROUNDS} 的整数`);
-      }
+  const runEnchant = (request: EnchantRunRequest) =>
+    runSliced(request.id, () => {
+      assertRounds(request.rounds);
       const model = compileEnchant(request.plan);
       const seed = request.seed ?? randomSeed();
       const rng = createRng(seed);
       const series = createEnchantSeries(model, request.rounds);
-      let lastPartial = now();
-
-      post({ type: "progress", id: request.id, done: 0, total: series.rounds });
-      while (series.filled < series.rounds) {
-        const sliceEnd = now() + SLICE_MS;
-        do {
-          runEnchantRounds(model, rng, series, 1);
-        } while (series.filled < series.rounds && now() < sliceEnd);
-
-        const sendPartial = series.filled < series.rounds && now() - lastPartial >= PARTIAL_MS;
-        if (sendPartial) lastPartial = now();
-        post({
-          type: "progress",
-          id: request.id,
-          done: series.filled,
-          total: series.rounds,
-          ...(sendPartial ? { partialEnchant: summarizeEnchant(model, series, request.prices) } : {}),
-        });
-        await yieldToMessages();
-        if (token.cancelled) {
-          post({ type: "cancelled", id: request.id });
-          return;
-        }
-        if (token.stopped) break;
-      }
-      if (series.filled === 0) {
-        post({ type: "cancelled", id: request.id });
-        return;
-      }
-      const stopped = series.filled < series.rounds;
-      post({
-        type: "done-enchant",
-        id: request.id,
-        seed,
-        stats: summarizeEnchant(model, series, request.prices),
-        log: series.log,
-        ...(stopped ? { stopped } : {}),
-      });
-    } catch (error) {
-      if (!token.cancelled) {
-        post({ type: "error", id: request.id, message: error instanceof Error ? error.message : String(error) });
-      }
-    } finally {
-      if (active === token) active = null;
-    }
-  }
+      const stats = () => summarizeEnchant(model, series, request.prices);
+      return {
+        total: series.rounds,
+        filled: () => series.filled,
+        step: () => void runEnchantRounds(model, rng, series, 1),
+        partial: () => ({ partialEnchant: stats() }),
+        finish: (stopped) => {
+          const log = series.log;
+          return { type: "done-enchant", id: request.id, seed, stats: stats(), log, ...(stopped ? { stopped } : {}) };
+        },
+      };
+    });
 
   return {
     handle(message) {
-      if (message.type === "run") {
-        void run(message);
-      } else if (message.type === "run-enchant") {
-        void runEnchant(message);
-      } else if (message.type === "run-awakening") {
-        void runAwakening(message);
-      } else if (message.type === "cancel" && active && active.id === message.id) {
-        active.cancelled = true;
-      } else if (message.type === "stop" && active && active.id === message.id) {
-        active.stopped = true;
-      }
+      if (message.type === "run") void run(message);
+      else if (message.type === "run-enchant") void runEnchant(message);
+      else if (message.type === "run-awakening") void runAwakening(message);
+      else if (message.type === "cancel" && active?.id === message.id) active.cancelled = true;
+      else if (message.type === "stop" && active?.id === message.id) active.stopped = true;
     },
   };
 }

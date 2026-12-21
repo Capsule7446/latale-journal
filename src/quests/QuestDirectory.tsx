@@ -11,6 +11,8 @@ import type {
   QuestIndexRow,
 } from "../../contracts/quests-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
+import { formatCount } from "../format";
+import { itemNames } from "../item-names";
 import { ListField } from "../ListChrome";
 import type { Update } from "../navigation";
 import {
@@ -244,7 +246,7 @@ export function QuestDirectory({
   if (search) {
     return (
       <div className="quest-directory" data-mode="search">
-        <p className="items-count">共 {search.rows.toLocaleString("zh-CN")} 条</p>
+        <p className="items-count">共 {formatCount(search.rows)} 条</p>
         {search.groups.flatMap((entry) =>
           entry.sections.map((section) => {
             const group = nodeName(entry.group, entry.groupIndex + 1).text;
@@ -328,10 +330,10 @@ export function QuestDirectory({
     node.kind === "section" ? "节" : node.kind === "levelBand" ? "段" : "组";
   const total = cards.reduce((sum, card) => sum + card.members.length, 0);
   const countLine = onChests
-    ? `${chests.length.toLocaleString("zh-CN")} 段`
+    ? `${formatCount(chests.length)} 段`
     : direct
-      ? `共 ${direct.members.length.toLocaleString("zh-CN")} 条`
-      : `${cards.length.toLocaleString("zh-CN")} ${cards[0] ? unit(cards[0].node) : "段"} · ${total.toLocaleString("zh-CN")} 条`;
+      ? `共 ${formatCount(direct.members.length)} 条`
+      : `${formatCount(cards.length)} ${cards[0] ? unit(cards[0].node) : "段"} · ${formatCount(total)} 条`;
   return (
     <div className="quest-directory" data-mode="browse" data-screen={onChests ? "chests" : undefined}>
       {/* 只有一个「任务链顺序」时没有可选的东西，不画芯片；其余分组（路线、召唤兽、圣物…）总要写出名字。 */}
@@ -434,7 +436,7 @@ export function PointMissionList({
     return <Empty title={category.memberCount === 0 ? DASH : "没有匹配的点数任务"} />;
   return (
     <>
-    <p className="items-count">共 {found.length.toLocaleString("zh-CN")} 条</p>
+    <p className="items-count">共 {formatCount(found.length)} 条</p>
     <ol className="quest-point-cards" aria-label={`${category.label}点数任务`}>
       {found.map((row) => {
         const view = pointView(row, lookup);
@@ -478,7 +480,7 @@ function ChestScreen({
   update: Update;
   hasItem?: (id: number) => boolean;
 }) {
-  const names = useMemo(() => new Map(items.map((item) => [item.id, item.name])), [items]);
+  const names = itemNames(items);
   const lookup = useMemo<Lookup>(
     () => ({ questName: () => undefined, itemName: (id) => names.get(id) }),
     [names],

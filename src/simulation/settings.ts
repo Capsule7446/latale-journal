@@ -5,7 +5,7 @@
  * 约定：
  * - 单价按“材料键”存，键就是道具 ID 字符串；没填的材料没有键，界面显示“未定价”，绝不当 0。
  *   填 `0` 是玩家明确写的“0 Ely”，与没填不同。**单价只放内存，不写本机、不导出**
- *   （2026-12-09 定：先不缓存道具价格；试算里当场填）。
+ *   （道具价格不缓存，试算里当场填）。
  * - 人民币比例＝**1 元人民币兑多少 Ely**（`elyPerRmb`）；没填则不折算人民币。
  * - 加成只列资料包里 `evidence: "verified"` 的来源；是否叠加不在此推断，合计按勾选项相加，
  *   超过 100% 的部分由引擎截到 100%。
@@ -321,17 +321,29 @@ export function hundredths(percent: string): number | null {
 }
 
 /**
- * 当前场景能列出的加成：只要已证（`verified`）、加值合法、适用于该场景的来源。
- * 未证来源不出现；觉醒场景没有已证加成，返回空。
+ * 能列出的加成来源：已证（`verified`）、加值合法、适用于 `scene`；不传 `scene`＝适用于强化或镶嵌之一
+ * （设置面板列全部）。未证来源不出现，也就不会计入。
  */
+export function isListableBonus(row: BonusRow, scene?: "forge" | "enchant"): boolean {
+  const applies = scene
+    ? row.appliesTo === "both" || row.appliesTo === scene
+    : row.appliesTo === "forge" || row.appliesTo === "enchant" || row.appliesTo === "both";
+  return row.evidence === "verified" && hundredths(row.addedPercent) !== null && applies;
+}
+
+/** 当前场景能列出的加成（`isListableBonus`）；觉醒场景没有已证加成，返回空。 */
 export function listBonuses(rows: readonly BonusRow[], scene: SimScene): BonusRow[] {
   if (scene === "awakening") return [];
-  return rows.filter(
-    (row) =>
-      row.evidence === "verified" &&
-      hundredths(row.addedPercent) !== null &&
-      (row.appliesTo === "both" || row.appliesTo === scene),
-  );
+  return rows.filter((row) => isListableBonus(row, scene));
+}
+
+/** 加成来源的界面分组：称号；妙药组、神药组（`exclusiveGroup`）；其余归「其他」。各处只配自己的文案。 */
+export type BonusGroupKey = "title" | "enchantTonic" | "enchantElixir" | "other";
+
+export function bonusGroupOf(row: BonusRow): BonusGroupKey {
+  if (row.source.kind === "title") return "title";
+  const group = row.exclusiveGroup.value;
+  return group === "enchantTonic" || group === "enchantElixir" ? group : "other";
 }
 
 export interface BonusTotal {

@@ -1,4 +1,5 @@
 import type { RuleRows } from "../../contracts/reading-rules-v1/types.d.ts";
+import { formatCount } from "../format.ts";
 
 /**
  * 羁绊：把 reading-rules-v1 的 diplomacy* 集合整理成列表要用的形状。纯函数，不读网络，也不引入 React，
@@ -73,9 +74,6 @@ export const regionChips = (areas: readonly AreaRow[]) =>
     .map((area) => ({ id: area.id, name: area.name ?? "—" }));
 
 /* ---- 网址里的筛选 ------------------------------------------------------------------------ */
-
-/** 本页用到的网址参数；离开本页时都要清掉（`viewPatch` 会清掉全部参数）。 */
-export const BOND_KEYS = ["bq", "bregion", "supporter", "lv", "tab", "gq", "gpage", "gsize"] as const;
 
 /** `bregion=1,5` → [1, 5]；只认已有地区，去重，其余忽略。 */
 export function parseRegions(value: string | null, known: readonly number[]) {
@@ -159,5 +157,4 @@ export function filterSupporters(
 }
 
 /** 列表上方的计数「共 56 位」。 */
-export const supporterCountText = (count: number) =>
-  `共 ${count.toLocaleString("zh-CN")} 位`;
+export const supporterCountText = (count: number) => `共 ${formatCount(count)} 位`;

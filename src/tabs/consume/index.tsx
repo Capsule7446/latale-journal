@@ -1,11 +1,10 @@
 import type { ComponentType } from "react";
-import type { DetailPanelProps } from "../../ItemDetails";
-import type { TabKey } from "../../detail-tabs";
-import { UseEffectTab as EquipUseEffectTab } from "../equip/UseEffectTab";
+import type { DetailPanelProps, TabKey } from "../../detail-tabs";
+import { UseEffectTab as EquipUseEffectTab } from "../shared/UseEffectTab";
 import { SourceTab } from "../shared";
 import { tabPanel } from "../shared/rule-data";
 import { BeautySourceTab } from "./BeautySourceTab";
-import { ConsumeUseEffectTab } from "./UseEffectTab";
+import { ConsumeUseEffectTab } from "./ConsumeUseEffectTab";
 import { SeedStageTab } from "./SeedStageTab";
 import { UseTab } from "./UseTab";
 

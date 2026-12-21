@@ -15,7 +15,8 @@ import {
 } from "../../simulation/awakening.ts";
 import { AWAKEN_PARAMS, readInteger } from "../../routes.ts";
 import { runAwakeningInWorker } from "../../simulation/client.ts";
-import { PriceInput, usePrefersReducedMotion } from "../../simulation/PriceInput.tsx";
+import { PriceInput } from "../../simulation/PriceInput.tsx";
+import { usePrefersReducedMotion } from "../../simulation/use-reduced-motion.ts";
 import { useRestoredResult } from "../../simulation/result-cache.ts";
 import { kpiNumber, percentText, tableNumber } from "../../simulation/sim-format.ts";
 import {

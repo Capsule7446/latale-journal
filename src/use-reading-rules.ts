@@ -66,6 +66,15 @@ function sourceFor(root: string, items: Manifest) {
   return source;
 }
 
+/**
+ * 道具清单一到就打开配对的规则包（入口、清单、配对校验），之后页面的查询直接用已打开的读取器。
+ * 失败不出声：打开失败会被资料源忘掉，页面自己的查询照常报错并可重试。
+ */
+export function preopenRules(items: Manifest) {
+  const root = rulesRoot();
+  if (root) sourceFor(root, items).reader().catch(() => {});
+}
+
 export function useRuleQuery<T>(
   items: Manifest | undefined,
   scope: string,

@@ -14,6 +14,10 @@ const listedCount = listed(items).length.toLocaleString("zh-CN");
 const byName = (list: typeof items, name: string) =>
   listed(list).filter((item) => item.name.toLowerCase().includes(name.toLowerCase()));
 const total = (n: number | string) => `共 ${n} 条`;
+// 「没有发生」的断言前用 page.clock 把时间推过对应延迟：桌面悬停约 0.3 秒出浮窗，搜索框停止输入约 0.22 秒才搜索。
+// 推进 1 秒一定越过，不必和实现里的数值逐毫秒对齐。
+const PAST_HOVER_DELAY = 1000;
+const PAST_SEARCH_DELAY = 1000;
 const cells = (page: Page) => page.locator(".item-cell");
 const count = (page: Page) => page.locator(".items-count");
 const resultIds = (page: Page) =>
@@ -444,6 +448,7 @@ test.describe("手机整页详情（390 宽）（#57）", () => {
     page,
   }) => {
     await mountFixture(page, fixture);
+    await page.clock.install();
     // 带着搜索词滚到列表中段，返回后搜索、滚动位置和焦点都要还在。
     await page.goto("/?area=items&size=10");
     const target = cells(page).nth(6);
@@ -452,7 +457,7 @@ test.describe("手机整页详情（390 宽）（#57）", () => {
     const scrolled = await page.evaluate(() => scrollY);
     expect(scrolled).toBeGreaterThan(0);
     await target.hover();
-    await page.waitForTimeout(500);
+    await page.clock.runFor(PAST_HOVER_DELAY);
     await expect(page.locator("[data-cell-preview]")).toHaveCount(0);
     await target.tap();
     const card = page.locator(".item-modal");
@@ -483,12 +488,13 @@ test("IME composition completes before applying an actual producer name query", 
   page,
 }) => {
   await mountFixture(page, fixture);
+  await page.clock.install();
   await page.goto("/?area=items");
   await expect(count(page)).toHaveText(total(listedCount));
   const input = searchBox(page);
   await input.dispatchEvent("compositionstart");
   await input.fill(anchor.name);
-  await page.waitForTimeout(300);
+  await page.clock.runFor(PAST_SEARCH_DELAY);
   await expect(count(page)).toHaveText(total(listedCount));
   await input.dispatchEvent("compositionend", { data: anchor.name });
   await expect
