@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, Switch, ToggleButton } from "react-aria-components";
 import { Empty, Loading, Retry } from "../components";
-import { ItemPager } from "../ItemPager";
-import { LIST_SIZES, ListHead, ListSearch, ListStatus, useListPage } from "../ListChrome";
+import { formatCount } from "../format";
+import { ListHead, ListSearch, ListStatus, useListPage } from "../ListChrome";
+import { ListPager } from "../ListPager";
+import { useNarrow } from "../media";
 import type { Update } from "../navigation";
 import { CategoryName } from "./CategoryName";
 import {
   DETAIL_KEYS,
   DetailModal,
   DetailPage,
-  useNarrow,
   QuestDetails,
   QuestLink,
   positiveId,
@@ -23,6 +24,7 @@ import {
 } from "./quest-catalog";
 import type { Category } from "./quest-catalog";
 import { useQuestsQuery } from "./use-quests";
+import { useDocumentTitle } from "../use-document-title";
 import { searchDirectory } from "./directory-model";
 import {
   DIRECTORY_KEYS,
@@ -81,13 +83,7 @@ export function QuestsPage({
   /** Whether the items package has this item (undefined until it is loaded): decides item links. */
   hasItem?: (id: number) => boolean;
 }) {
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "任务 · 彩虹岛手札";
-    return () => {
-      document.title = previous;
-    };
-  }, []);
+  useDocumentTitle("任务 · 彩虹岛手札");
   const base = useQuestsQuery("base", async (source) => ({
     manifest: (await source.reader()).manifest,
     categories: await source.all("categories"),
@@ -173,7 +169,7 @@ export function QuestsPage({
     collectionCount("questIndex") === undefined || collectionCount("pointMissions") === undefined
       ? undefined
       : collectionCount("questIndex")! + collectionCount("pointMissions")!;
-  const joined = total === undefined ? "—" : `已接入 ${total.toLocaleString("zh-CN")} 条`;
+  const joined = total === undefined ? "—" : `已接入 ${formatCount(total)} 条`;
   const notice = !manifest
     ? base.status === "unconnected"
       ? "—"
@@ -185,7 +181,7 @@ export function QuestsPage({
       : manifest.kind === "workspace-candidate"
         ? `候选包 · ${joined}`
         : joined;
-  const countText = (rows: number) => `共 ${rows.toLocaleString("zh-CN")} 条`;
+  const countText = (rows: number) => `共 ${formatCount(rows)} 条`;
 
   let body;
   if (base.status === "unconnected") body = <Empty title="—" />;
@@ -294,12 +290,11 @@ export function QuestsPage({
         </ol>
         {!found.length && <Empty title="没有匹配的任务" />}
         {found.length > 0 && (
-          <ItemPager
+          <ListPager
             total={found.length}
             params={listParams}
             update={update}
             prefix={PAGER}
-            sizes={LIST_SIZES}
             label="任务"
           />
         )}

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import {
   activeCategories,
   categoryState,
+  categoryTrails,
   categoryTree,
   classOptions,
   filterCount,
@@ -19,7 +20,7 @@ import {
 } from "../src/catalog.ts";
 import { assertDocument } from "../contracts/items-v1/validate.mjs";
 import type { Item } from "../src/item-data.ts";
-import { categoryKey, categoryPath } from "../src/item-data.ts";
+import { categoryPath } from "../src/item-data.ts";
 import { readFixture } from "./fixture-package.ts";
 
 const {
@@ -75,17 +76,19 @@ test("invalid filter input is rejected without rewriting the user's text", () =>
 });
 
 test("pagination normalizes invalid page input and handles no records", () => {
-  assert.deepEqual(pageState(new URLSearchParams("page=99&size=10"), 0), {
+  assert.deepEqual(pageState(new URLSearchParams("page=99&size=10"), 0, "", [10, 20, 40]), {
     size: 10,
     page: 1,
     pages: 1,
     start: 0,
   });
-  assert.equal(pageState(new URLSearchParams("page=2.5&size=11"), 17).page, 1);
-  const original = pageState(new URLSearchParams("page=2&size=10"), 17);
+  assert.equal(pageState(new URLSearchParams("page=2.5&size=11"), 17, "", [10, 20, 40]).page, 1);
+  const original = pageState(new URLSearchParams("page=2&size=10"), 17, "", [10, 20, 40]);
   const resized = pageState(
     new URLSearchParams(`page=${Math.floor(original.start / 20) + 1}&size=20`),
     17,
+    "",
+    [10, 20, 40],
   );
   assert.ok(
     original.start >= resized.start &&
@@ -683,4 +686,33 @@ test("道具图鉴每页条数：默认 24，可选 24／48／96，旧链接的 
   assert.equal(sizeOf("size=96").size, 96);
   const second = sizeOf("page=2&size=10");
   assert.deepEqual([second.page, second.pages, second.start], [2, 21, 24]);
+});
+
+test("filterItems returns the same array while only item, tab or page change, and refilters on any filter change", () => {
+  const list = [...items];
+  const base = new URLSearchParams("q=a&cats=equipment&lvmin=1&trade=1");
+  const first = filterItems(list, base);
+  for (const extra of ["item=84905009", "tab=set", "page=3", "size=48", "item=1&tab=enchant&page=2"]) {
+    const params = new URLSearchParams(`${base}&${extra}`);
+    assert.equal(filterItems(list, params), first, extra);
+  }
+  for (const change of ["q=b", "exact=1", "job=1", "cats=consumables", "lvmax=9", "limin=1", "liimax=2", "storage=0", "auction=1", "initial=1"]) {
+    const params = new URLSearchParams(base);
+    const [key, value] = change.split("=");
+    params.set(key!, value!);
+    const result = filterItems(list, params);
+    assert.notEqual(result, first, change);
+    assert.deepEqual(result, filterItems([...list], params), change);
+  }
+  // Another items array (a new release) never reuses a result.
+  assert.notEqual(filterItems([...list], base), first);
+  assert.deepEqual(filterItems([...list], base), first);
+});
+
+test("derived lists are computed once per items array and per tree", () => {
+  const list = [...items];
+  assert.equal(classOptions(list), classOptions(list));
+  assert.equal(categoryTree(list), categoryTree(list));
+  assert.equal(categoryTrails(categoryTree(list)), categoryTrails(categoryTree(list)));
+  assert.deepEqual(categoryTree([...list]), categoryTree(list));
 });

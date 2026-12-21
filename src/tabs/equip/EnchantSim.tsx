@@ -5,9 +5,10 @@ import { ENCHANT_PARAMS, readInteger, readRulePicks } from "../../routes.ts";
 import { BonusFields, bonusFraction, useBonusModel } from "../../simulation/BonusFields";
 import type { BonusModel } from "../../simulation/BonusFields";
 import { runEnchantInWorker } from "../../simulation/client.ts";
-import { expectedEnchantOperations } from "../../simulation/enchant.ts";
+import { SOCKET_TOTAL_BUDGET, expectedEnchantOperations } from "../../simulation/enchant.ts";
 import type { EnchantFailure, EnchantLogLine, EnchantStats } from "../../simulation/enchant.ts";
-import { PriceInput, usePrefersReducedMotion } from "../../simulation/PriceInput";
+import { PriceInput } from "../../simulation/PriceInput";
+import { usePrefersReducedMotion } from "../../simulation/use-reduced-motion";
 import { useRestoredResult } from "../../simulation/result-cache.ts";
 import { kpiNumber, percentText, tableNumber } from "../../simulation/sim-format.ts";
 import {
@@ -30,7 +31,6 @@ import {
 } from "../../simulation/SimParts";
 import type { TableRow } from "../../simulation/SimParts";
 import { chooseBonus, elyToRmb, priceTable, useSimSettings } from "../../simulation/settings.ts";
-import { SOCKET_TOTAL_BUDGET } from "../../simulation/socket.ts";
 import { useMultiRun } from "../../simulation/use-multi-run.ts";
 import { formatCount } from "../shared/format";
 import { plainName } from "./affix-format";
@@ -359,7 +359,8 @@ export function EnchantSim({
                 bonus,
                 burstChance: (burstParsed.kind === "value" ? burstParsed.value : 0) / 100,
               });
-  // 签名含加成与全部选择：任何一项变了，旧结果就不再显示。
+  // 签名就是整份计划，含加成与全部选择：任何一项变了，旧结果就不再显示。加成在镶嵌模型里是计划的一部分
+  // （和耐久度一起逐次定成功率），所以随计划进签名；强化试算的签名不含加成（ForgeSim.tsx），两处规则不同是现状。
   const sig = built.ok ? JSON.stringify(built.plan) : "";
 
   const check = (): string | null => {

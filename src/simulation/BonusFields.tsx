@@ -5,6 +5,7 @@ import { useAllRuleRows, useRuleRowsByIds } from "../tabs/shared/rule-data";
 import { SimField, SimSegmented, SimSelect } from "./SimParts";
 import {
   DIPLOMACY_LEVELS,
+  bonusGroupOf,
   bonusKey,
   bonusOptions,
   chooseBonus,
@@ -14,7 +15,7 @@ import {
   totalBonus,
   useSimSettings,
 } from "./settings.ts";
-import type { BonusRow, BonusTotal } from "./settings.ts";
+import type { BonusGroupKey, BonusRow, BonusTotal } from "./settings.ts";
 
 /* ---------------------------------------------------------------------------------------------
  * 「成功率」卡里的加成项（原型 e3SF1／P65FsS）：称号、妙药、神药按名称下拉，外交按等级分段，
@@ -22,19 +23,12 @@ import type { BonusRow, BonusTotal } from "./settings.ts";
  * 外交各级加成资料未证（#68 裁决 3），只记等级、不计入合计。
  * ------------------------------------------------------------------------------------------- */
 
-export type BonusGroupKey = "title" | "enchantTonic" | "enchantElixir" | "other";
 const GROUP_LABEL: Record<BonusGroupKey, string> = {
   title: "称号",
   enchantTonic: "妙药",
   enchantElixir: "神药",
   other: "其他",
 };
-
-function groupOf(row: BonusRow): BonusGroupKey {
-  if (row.source.kind === "title") return "title";
-  const group = row.exclusiveGroup.value;
-  return group === "enchantTonic" || group === "enchantElixir" ? group : "other";
-}
 
 /** 下拉里的一项：同一互斥组里同增益（合并效果与加成都相同）的道具合成一项，`keys` 是全部成员的键。 */
 export type SimBonusOption = { key: string; keys: string[]; name: string; percent: number; row: BonusRow };
@@ -75,7 +69,7 @@ export function useBonusModel(scene: "forge" | "enchant", manifest: Manifest | u
           : source.kind === "item" && source.item.id !== null && items.status === "ready"
             ? items.value.get(source.item.id)?.name
             : undefined;
-      if (name) named[groupOf(row)].push({ row, name });
+      if (name) named[bonusGroupOf(row)].push({ row, name });
     }
     for (const group of Object.keys(named) as BonusGroupKey[]) {
       const members = named[group];

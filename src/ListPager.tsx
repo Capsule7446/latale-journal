@@ -18,7 +18,7 @@ import type { Update } from "./navigation";
  *
  * 道具、任务、装扮等列表共用：`prefix` 给网址参数加前缀（`qpage`、`qsize`），`sizes` 换每页选项。
  */
-export function ItemPager({
+export function ListPager({
   params,
   total,
   update,

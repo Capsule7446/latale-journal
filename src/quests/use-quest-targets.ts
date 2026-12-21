@@ -9,8 +9,8 @@ export type QuestTarget = { categoryKey: string; name: string };
 /**
  * Link targets for the quests an item mentions (道具 → 任务). Only the quests package decides: a quest
  * with no row in it, or with no category the package lists, gets no entry, so no link is made. Opens
- * the first category in table order the quest belongs to (用户 2026-12-05 确认). Each id reads only its
- * own shard; the 18 category rows are tiny.
+ * the first category in table order the quest belongs to. Each id reads only its own shard; the 18
+ * category rows are tiny.
  */
 export function useQuestTargets(
   ids: readonly number[],

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { Key, ReactNode } from "react";
 import {
   Button,
@@ -10,8 +10,12 @@ import {
 import { ArrowRight, Search, X } from "lucide-react";
 import type { Manifest } from "../../contracts/items-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
+import { formatCount } from "../format";
+import { useSearchDraft, useSlashFocus } from "../ListChrome";
+import { isPlainClick } from "../navigation";
 import type { Update } from "../navigation";
 import { useShell } from "../shell/shell-context";
+import { useDocumentTitle } from "../use-document-title";
 import {
   allRewardItemIds,
   filterSupporters,
@@ -25,10 +29,9 @@ import { DETAIL_KEYS } from "./detail-model";
 import { useBondList, useRewardItemNames } from "./use-bond";
 
 const ALL = "all";
-const count = (value: number) => value.toLocaleString("zh-CN");
 
 /** 状态行：圆点＋「已接入 N 位支援者」＋可点的版本号（打开资料版本）。没读到写「—」。 */
-function StatusRow({ text }: { text: ReactNode }) {
+function BondStatus({ text }: { text: ReactNode }) {
   const { gameVersion, openSettings } = useShell();
   return (
     <p id="data-status" className="bond-status" role="status">
@@ -67,7 +70,7 @@ export function SupporterCell({
         data-open={open ? "true" : undefined}
         aria-haspopup="dialog"
         onClick={(event) => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+          if (!isPlainClick(event)) return;
           event.preventDefault();
           select(supporter.personType);
         }}
@@ -120,37 +123,11 @@ export function BondPage({
     [ready, regions.join(","), q, itemNames],
   );
 
-  // 搜索框：和道具搜索一样，输入法组字时不写网址，停手 220ms 后写。
-  const [draft, setDraft] = useState(q);
-  const [composing, setComposing] = useState(false);
+  // 搜索框：和道具搜索一样，输入法组字时不写网址，停手 220ms 后写；「/」把焦点放到搜索框。
+  const search = useSearchDraft(q, (next) => update({ bq: next || null }));
   const input = useRef<HTMLInputElement>(null);
-  const latestUpdate = useRef(update);
-  latestUpdate.current = update;
-  useEffect(() => setDraft(q), [q]);
-  useEffect(() => {
-    if (composing || draft === q) return;
-    const timer = setTimeout(() => latestUpdate.current({ bq: draft || null }), 220);
-    return () => clearTimeout(timer);
-  }, [draft, composing, q]);
-  // 「/」把焦点放到搜索框（不在输入框里时）。
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
-      event.preventDefault();
-      input.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "羁绊 · 彩虹岛手札";
-    return () => {
-      document.title = previous;
-    };
-  }, []);
+  useSlashFocus(input);
+  useDocumentTitle("羁绊 · 彩虹岛手札");
 
   const chooseRegions = (keys: Set<Key>) => {
     // 「全部」＝没选任何地区：点它清空；选了地区后点「全部」同样清空。
@@ -181,14 +158,10 @@ export function BondPage({
     );
   };
   const closeDetail = () => {
-    const from = openId;
     if (history.state?.journal?.bondDialog) history.back();
     else update(Object.fromEntries(DETAIL_KEYS.map((key) => [key, null])));
-    // 关闭后焦点回到原来的格子。
-    if (from !== undefined)
-      setTimeout(() => document.getElementById(`bond-cell-${from}`)?.focus({ preventScroll: true }), 50);
   };
-  // 后退、点外面等其他方式关掉卡时，焦点同样回到格子。
+  // 不管怎么关掉卡（关闭键、Esc、后退、点外面），焦点都回到原来的格子。
   const wasOpen = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (wasOpen.current !== undefined && openId === undefined) {
@@ -227,7 +200,7 @@ export function BondPage({
   );
 
   const statusText = ready
-    ? `已接入 ${count(ready.supporters.length)} 位支援者`
+    ? `已接入 ${formatCount(ready.supporters.length)} 位支援者`
     : list.status === "loading" && manifest
       ? "正在读取资料…"
       : list.status === "error"
@@ -242,19 +215,19 @@ export function BondPage({
     >
       <section className="bond-head" aria-label="羁绊搜索与筛选">
         <h1>羁绊</h1>
-        <StatusRow text={statusText} />
+        <BondStatus text={statusText} />
         <form
           className="bond-search"
           role="search"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!composing) update({ bq: draft || null });
+            search.submit();
           }}
         >
           <SearchField
             aria-label="搜索人物名或支援奖励"
-            value={draft}
-            onChange={setDraft}
+            value={search.draft}
+            onChange={search.setDraft}
             onClear={() => update({ bq: null })}
             isDisabled={!ready}
             className="bond-search-field"
@@ -264,11 +237,7 @@ export function BondPage({
               id="bond-search"
               ref={input}
               placeholder="搜索人物名或支援奖励"
-              onCompositionStart={() => setComposing(true)}
-              onCompositionEnd={(event) => {
-                setComposing(false);
-                setDraft(event.currentTarget.value);
-              }}
+              {...search.composition}
             />
             <Button className="bond-search-clear" aria-label="清空搜索">
               <X aria-hidden="true" />

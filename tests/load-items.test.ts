@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ITEMS_CONTRACT } from "../src/items-contract-lock.ts";
-import { ItemsLoadError, loadItemsRelease } from "../src/load-items.ts";
+import { ItemsLoadError, loadItemsRelease, parseItemsText } from "../src/load-items.ts";
 import { assertDocument } from "../contracts/items-v1/validate.mjs";
 import type { Item } from "../contracts/items-v1/types.d.ts";
 import {
@@ -460,4 +460,232 @@ test("manifest carries gameVersion and databaseSha256 that match the rules packa
     }),
     "document",
   );
+});
+
+test("only current.json revalidates; the immutable manifest and items.json may come from the HTTP cache", async () => {
+  const modes = new Map<string, RequestCache | undefined>();
+  const files = fixtureFetcher(fixture.files);
+  await loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    fetcher: async (input, init) => {
+      modes.set(new URL(input.toString()).pathname.split("/").pop()!, init?.cache);
+      return files(input, init);
+    },
+  });
+  assert.deepEqual(Object.fromEntries(modes), {
+    "current.json": "no-cache",
+    "manifest.json": "force-cache",
+    "items.json": "force-cache",
+  });
+});
+
+test("a body longer than the manifest says is refused as integrity while streaming", async () => {
+  const path = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const longer = new Map(fixture.files);
+  longer.set(path, Buffer.concat([fixture.files.get(path)!, Buffer.from(" ")]));
+  await rejects(longer, "integrity");
+  const shorter = new Map(fixture.files);
+  shorter.set(path, fixture.files.get(path)!.subarray(1));
+  await rejects(shorter, "integrity");
+});
+
+test("checkItems gets the verified items.json bytes; its verdict decides, and unchecked falls back to this thread", async () => {
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const withCheck = (files: Map<string, Buffer>, verdict: "valid" | "invalid" | "unchecked" | undefined) => {
+    const seen: string[] = [];
+    const release = loadItemsRelease({
+      root: DATA_ROOT,
+      contract: ITEMS_CONTRACT,
+      fetcher: fixtureFetcher(files),
+      checkItems: (bytes) => {
+        seen.push(sha256(bytes));
+        return verdict === undefined ? undefined : Promise.resolve(verdict);
+      },
+    });
+    return { release, seen };
+  };
+  const valid = withCheck(fixture.files, "valid");
+  assert.deepEqual((await valid.release).items, fixture.document.items);
+  assert.deepEqual(valid.seen, [sha256(fixture.files.get(itemsPath)!)]);
+
+  await assert.rejects(withCheck(fixture.files, "invalid").release, {
+    code: "document",
+    message: "资料不符合 items-v1 格式，未展示该资料包。",
+  });
+  // A worker that could not start or run leaves the check to this thread, which still rejects bad data.
+  const broken = invalidPackage(fixture, (document) => {
+    document.items.reverse();
+  });
+  for (const verdict of ["unchecked", undefined] as const) {
+    assert.deepEqual((await withCheck(fixture.files, verdict).release).items, fixture.document.items);
+    await assert.rejects(withCheck(broken, verdict).release, {
+      code: "document",
+      message: "资料不符合 items-v1 格式，未展示该资料包。",
+    });
+  }
+});
+
+test("a matching verified mark skips checkItems; changed bytes still fail integrity, and a new pass is remembered", async () => {
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const expected = `${ITEMS_CONTRACT.sha256}\n${fixture.manifest.items.sha256}`;
+  let stored: string | null = null;
+  const verified = { read: () => stored, write: (value: string) => void (stored = value) };
+  let checks = 0;
+  const load = (files: Map<string, Buffer>) =>
+    loadItemsRelease({
+      root: DATA_ROOT,
+      contract: ITEMS_CONTRACT,
+      fetcher: fixtureFetcher(files),
+      verified,
+      checkItems: () => {
+        checks += 1;
+        return Promise.resolve("valid");
+      },
+    });
+  await load(fixture.files);
+  assert.equal(checks, 1);
+  assert.equal(stored, expected);
+  const again = await load(fixture.files);
+  assert.equal(checks, 1, "the mark matches, so the contract check is skipped");
+  assert.deepEqual(again.items, fixture.document.items);
+
+  const changed = new Map(fixture.files);
+  const bytes = Buffer.from(fixture.files.get(itemsPath)!);
+  bytes[bytes.length - 2] ^= 1;
+  changed.set(itemsPath, bytes);
+  await assert.rejects(load(changed), { code: "integrity" });
+  assert.equal(checks, 1);
+
+  // A mark for other bytes or another contract is not trusted; storage failures count as no mark.
+  stored = `${ITEMS_CONTRACT.sha256}\n${"0".repeat(64)}`;
+  await load(fixture.files);
+  assert.equal(checks, 2);
+  const throwing = {
+    read: () => {
+      throw new Error("blocked");
+    },
+    write: () => {
+      throw new Error("blocked");
+    },
+  };
+  const release = await loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    fetcher: fixtureFetcher(fixture.files),
+    verified: throwing,
+  });
+  assert.equal(release.items.length, fixture.document.items.length);
+});
+
+test("an unchanged pointer returns the previous release as is, without requesting items.json", async () => {
+  const first = await load();
+  const requests: string[] = [];
+  const again = await loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    fetcher: fixtureFetcher(fixture.files, requests),
+    previous: first,
+  });
+  assert.equal(again, first);
+  assert.deepEqual(requests, [
+    `${DATA_PREFIX}current.json`,
+    `${DATA_PREFIX}${fixture.current.manifest.path}`,
+  ]);
+  // The small manifest is still checked, so a damaged copy is an update failure, not "unchanged".
+  const damaged = new Map(fixture.files);
+  damaged.set(`${DATA_PREFIX}${fixture.current.manifest.path}`, Buffer.from(" "));
+  await assert.rejects(
+    loadItemsRelease({ root: DATA_ROOT, contract: ITEMS_CONTRACT, fetcher: fixtureFetcher(damaged), previous: first }),
+    { code: "integrity" },
+  );
+
+  // A release this loader did not hand out, or a pointer to other bytes, is read again in full.
+  const copy = { ...first };
+  const reread: string[] = [];
+  const fresh = await loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    fetcher: fixtureFetcher(fixture.files, reread),
+    previous: copy,
+  });
+  assert.notEqual(fresh, copy);
+  assert.equal(reread.length, 3);
+  const moved = new Map(fixture.files);
+  moved.set(
+    `${DATA_PREFIX}current.json`,
+    Buffer.from(JSON.stringify({ ...fixture.current, manifest: { ...fixture.current.manifest, sha256: "0".repeat(64) } })),
+  );
+  await assert.rejects(
+    loadItemsRelease({ root: DATA_ROOT, contract: ITEMS_CONTRACT, fetcher: fixtureFetcher(moved), previous: first }),
+    { code: "integrity" },
+  );
+});
+
+test("onManifest hands out the verified manifest before items.json is requested, and only then", async () => {
+  const events: string[] = [];
+  const requests: string[] = [];
+  const files = fixtureFetcher(fixture.files, requests);
+  const release = await loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    fetcher: (input, init) => {
+      events.push(`request ${new URL(input.toString()).pathname.split("/").pop()}`);
+      return files(input, init);
+    },
+    onManifest: (manifest) => {
+      events.push("manifest");
+      assert.deepEqual(manifest, fixture.manifest);
+    },
+  });
+  assert.deepEqual(events, [
+    "request current.json",
+    "request manifest.json",
+    "manifest",
+    "request items.json",
+  ]);
+  assert.deepEqual(release.manifest, fixture.manifest);
+  // A manifest that fails its identity checks is never handed out.
+  let called = false;
+  await assert.rejects(
+    loadItemsRelease({
+      root: DATA_ROOT,
+      contract: { ...ITEMS_CONTRACT, sha256: "0".repeat(64) },
+      fetcher: fixtureFetcher(fixture.files),
+      onManifest: () => (called = true),
+    }),
+    { code: "contract" },
+  );
+  assert.equal(called, false);
+});
+
+test("items.json parsed in slices equals JSON.parse, and anything unusual falls back to one JSON.parse", async () => {
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const text = fixture.files.get(itemsPath)!.toString("utf8");
+  for (const slice of [1, 64, 4096, 1 << 21])
+    assert.deepEqual(await parseItemsText(text, slice), JSON.parse(text), `slice ${slice}`);
+  const nested = JSON.stringify({
+    formatVersion: "items-v2",
+    items: [
+      { id: "1", parts: [{ id: "a" }, { id: "b" }], text: '},{"id":' },
+      { id: "2", parts: [] },
+    ],
+  });
+  assert.deepEqual(await parseItemsText(nested, 1), JSON.parse(nested));
+  for (const other of [
+    JSON.stringify(JSON.parse(nested), null, 2),
+    JSON.stringify({ items: [], formatVersion: "items-v2" }),
+    '{"formatVersion":"items-v2","items":[]}\n',
+    '{"formatVersion":"items-v2","items":[],"items":[{"id":"1"}]}',
+  ])
+    assert.deepEqual(await parseItemsText(other, 1), JSON.parse(other));
+  for (const broken of ['{"formatVersion":"items-v2","items":[{"id":"1"},{"id":]}', '{"formatVersion":"items-v2","items":[{"id":"1"}'])
+    await assert.rejects(parseItemsText(broken, 1), SyntaxError);
+});
+
+test("sliced parsing finishes while timers are frozen, so it never waits on setTimeout", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "setImmediate"] });
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const text = fixture.files.get(itemsPath)!.toString("utf8");
+  assert.deepEqual(await parseItemsText(text, 64), JSON.parse(text));
 });

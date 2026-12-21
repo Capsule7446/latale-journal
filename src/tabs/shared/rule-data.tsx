@@ -6,7 +6,7 @@ import type {
 } from "../../../contracts/reading-rules-v1/types.d.ts";
 import type { Manifest } from "../../../contracts/items-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../../components";
-import type { DetailPanelProps } from "../../ItemDetails";
+import type { DetailPanelProps } from "../../detail-tabs";
 import { PreviewLink } from "../../ItemPreview";
 import { useRuleQuery, useRuleRow } from "../../use-reading-rules";
 import type { RuleResult } from "../../use-reading-rules";

@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { viewPatch } from "../beauty";
+import type { Manifest } from "../../contracts/items-v1/types.d.ts";
 import type { ItemsRelease } from "../load-items";
 import type { Update } from "../navigation";
 import { FEATURE_ICONS } from "./feature-icons";
@@ -47,12 +48,16 @@ export function Shell({
   params,
   update,
   items,
+  manifest,
   itemsCheck,
   children,
 }: {
   params: URLSearchParams;
   update: Update;
+  /** 道具资料，设置的「资料版本」页用。 */
   items: ItemsRelease | undefined;
+  /** 道具资料清单（读取中可能先于 `items` 到），版本号和功能计数用。 */
+  manifest: Manifest | undefined;
   /** 道具资料的读取状态与重新检查，设置的「资料版本」页用。 */
   itemsCheck: ItemsCheck;
   children: ReactNode;
@@ -67,7 +72,7 @@ export function Shell({
   const desktopTrigger = useRef<HTMLButtonElement>(null);
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const counts = useFeatureCounts(items, area === "home" || menuOpen);
+  const counts = useFeatureCounts(manifest, area === "home" || menuOpen);
   const search = params.toString();
 
   const navigate = useCallback(
@@ -142,7 +147,7 @@ export function Shell({
     () => ({
       area,
       counts,
-      gameVersion: items?.manifest.gameVersion,
+      gameVersion: manifest?.gameVersion,
       openSettings: (section?: "data-version") => {
         setMenuOpen(false);
         if (!settingsOpener.current && document.activeElement instanceof HTMLElement)
@@ -151,7 +156,7 @@ export function Shell({
         setSettingsOpen(true);
       },
     }),
-    [area, counts, items?.manifest.gameVersion],
+    [area, counts, manifest?.gameVersion],
   );
 
   const allFeaturesCurrent = inAllFeatures(area);

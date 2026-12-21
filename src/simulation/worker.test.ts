@@ -52,6 +52,20 @@ function drive(
 
 const terminal = (m: WorkerResponse) => m.type === "done" || m.type === "cancelled" || m.type === "error";
 
+/** 直接驱动控制器并收集输出；`waitFor` 等到出现满足条件的消息（不靠固定等待）。 */
+function collect() {
+  const out: WorkerResponse[] = [];
+  const waiters: Array<() => void> = [];
+  const controller = createSimulationController((m) => {
+    out.push(m);
+    waiters.splice(0).forEach((w) => w());
+  });
+  const waitFor = async (predicate: (m: WorkerResponse) => boolean) => {
+    while (!out.some(predicate)) await new Promise<void>((r) => waiters.push(r));
+  };
+  return { out, controller, waitFor };
+}
+
 test("controller: 1,000 rounds finish with progress and stats", async () => {
   const messages = await drive(
     (all) => all.some(terminal),
@@ -131,10 +145,16 @@ test("controller: stop mid-run keeps the finished rounds as the result (stopped)
 });
 
 test("controller: progress carries stats of the rounds run so far while a long run goes on", async () => {
+  // 收到第一份中间统计就停止，不必把 20,000 轮跑完。
+  let stopSent = false;
   const messages = await drive(
     (all) => all.some(terminal),
     (send, all) => {
       if (all.length === 0) send(run({ config: endless, rounds: 20_000 }));
+      else if (!stopSent && all.some((m) => m.type === "progress" && m.partial)) {
+        stopSent = true;
+        send({ type: "stop", id: 1 });
+      }
     },
   );
   const partials = messages.flatMap((m) => (m.type === "progress" && m.partial ? [m.partial] : []));
@@ -144,22 +164,20 @@ test("controller: progress carries stats of the rounds run so far while a long r
 
 test("controller: results never follow a cancel, even if it arrives late in the run", async () => {
   // 取消紧跟在 run 之后同步发出：第一个时间片结束后必须停下。
-  const out: WorkerResponse[] = [];
-  const controller = createSimulationController((m) => out.push(m));
+  const { out, controller, waitFor } = collect();
   controller.handle(run({ rounds: 100, config: helmet }));
   controller.handle({ type: "cancel", id: 1 });
-  await new Promise((r) => setTimeout(r, 100));
+  await waitFor(terminal);
   assert.ok(!out.some((m) => m.type === "done"));
   assert.equal(out.at(-1)!.type, "cancelled");
 });
 
 test("controller: a new run cancels the one in progress; cancel of another id is ignored", async () => {
-  const out: WorkerResponse[] = [];
-  const controller = createSimulationController((m) => out.push(m));
+  const { out, controller, waitFor } = collect();
   controller.handle(run({ id: 1, config: endless, rounds: 100_000 }));
   controller.handle({ type: "cancel", id: 99 }); // 无关 id，不影响
   controller.handle(run({ id: 2, rounds: 50 }));
-  await new Promise((r) => setTimeout(r, 300));
+  await waitFor((m) => terminal(m) && m.id === 2);
   assert.ok(out.some((m) => m.type === "cancelled" && m.id === 1));
   assert.ok(!out.some((m) => m.type === "done" && m.id === 1));
   assert.ok(out.some((m) => m.type === "done" && m.id === 2));
@@ -227,8 +245,11 @@ test("real Worker: cancelling mid-run produces no result", async () => {
     await waitFor((m) => m.type === "progress" && m.done > 0);
     worker.postMessage({ type: "cancel", id: 1 });
     await waitFor((m) => m.type === "cancelled");
-    // 再等一会儿，确认之后也没有任何结果冒出来。
-    await new Promise((r) => setTimeout(r, 200));
+    // 确认之后也没有结果冒出来：再开一次（id 2）并取消，Worker 的消息按序到达，
+    // 等到它的 cancelled 时，id 1 若有迟到的结果必然已经收到。
+    worker.postMessage(run({ id: 2, config: endless, rounds: 100_000 }));
+    worker.postMessage({ type: "cancel", id: 2 });
+    await waitFor((m) => m.type === "cancelled" && m.id === 2);
     assert.ok(!messages.some((m) => m.type === "done"));
     assert.ok(!messages.some((m) => m.type === "error"));
   } finally {

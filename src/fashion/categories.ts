@@ -344,8 +344,11 @@ export const compareEntries = (a: Entry, b: Entry) =>
   (a.listOrder ?? Infinity) - (b.listOrder ?? Infinity) ||
   a.id - b.id;
 
-/** 在本子类的全部款里筛，不只是当前页。不同筛选同时满足；同一筛选里多选任一满足即可。 */
-export function filterEntries(kind: FashionKind, entries: Entry[], query: FashionQuery) {
+/**
+ * 在本子类的全部款里筛，不只是当前页。不同筛选同时满足；同一筛选里多选任一满足即可。
+ * 第一个参数（种类）不参与筛选；现有测试按三个参数调用，所以保留。
+ */
+export function filterEntries(_kind: FashionKind, entries: Entry[], query: FashionQuery) {
   const needle = normalize(query.q);
   return entries
     .filter((entry) => {

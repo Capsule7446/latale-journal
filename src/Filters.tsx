@@ -1,5 +1,5 @@
-import { ArrowRight, Check, ChevronDown, ChevronRight, Minus, Search, SlidersHorizontal, X } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Check, ChevronDown, ChevronRight, Minus, SlidersHorizontal, X } from "lucide-react";
+import { Fragment, useMemo } from "react";
 import type { ReactNode } from "react";
 import {
   Button,
@@ -31,100 +31,8 @@ import {
   toggleCategory,
   values,
 } from "./catalog";
+import { useNarrow } from "./media";
 import type { Patch, Update } from "./navigation";
-
-/** 手机宽度：分类改折叠树，条件竖排。与外壳的底栏断点一致。 */
-const NARROW = "(max-width: 767px)";
-export function useNarrow() {
-  return useSyncExternalStore(
-    (notify) => {
-      const query = matchMedia(NARROW);
-      query.addEventListener("change", notify);
-      return () => query.removeEventListener("change", notify);
-    },
-    () => matchMedia(NARROW).matches,
-    () => false,
-  );
-}
-
-/** 搜索只查名称。输入法组字期间不应用，组字完成后再写进网址。 */
-export function SearchBar({
-  params,
-  update,
-  disabled,
-}: {
-  params: URLSearchParams;
-  update: Update;
-  disabled: boolean;
-}) {
-  const query = params.get("q") || "";
-  const [draft, setDraft] = useState(query);
-  const [composing, setComposing] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const latestUpdate = useRef(update);
-  latestUpdate.current = update;
-  useEffect(() => setDraft(query), [query]);
-  useEffect(() => {
-    if (composing || draft === query) return;
-    const timer = setTimeout(
-      () => latestUpdate.current({ q: draft, page: "1" }),
-      220,
-    );
-    return () => clearTimeout(timer);
-  }, [draft, composing, query]);
-  // 「/」聚焦搜索框（不在输入控件里、没有修饰键时）。
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey)
-        return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input,textarea,select,[contenteditable='true']"))
-        return;
-      event.preventDefault();
-      input.current?.focus();
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, []);
-  return (
-    <form
-      className="items-search"
-      role="search"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!composing) update({ q: draft, page: "1" });
-      }}
-    >
-      <Search aria-hidden="true" className="items-search-icon" />
-      <input
-        ref={input}
-        id="item-search"
-        aria-label="搜索道具名称"
-        placeholder="搜索道具名称"
-        autoComplete="off"
-        disabled={disabled}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onCompositionStart={() => setComposing(true)}
-        onCompositionEnd={(event) => {
-          setComposing(false);
-          setDraft(event.currentTarget.value);
-        }}
-      />
-      <kbd className="items-search-key" aria-hidden="true">
-        /
-      </kbd>
-      <button
-        className="items-search-submit"
-        type="submit"
-        aria-label="搜索"
-        disabled={disabled}
-      >
-        <ArrowRight aria-hidden="true" />
-      </button>
-    </form>
-  );
-}
 
 /** 「分类与条件（N）」：N 是已设的条件数，分类选择合起来算一项。 */
 export function FilterToggle({

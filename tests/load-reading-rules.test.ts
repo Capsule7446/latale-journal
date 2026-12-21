@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { rulesMatchItems } from "../src/item-data.ts";
+import { openRules } from "../contracts/reading-rules-v1/read.mjs";
 import {
+  READER_MESSAGES,
   RulesLoadError,
+  classify,
   createRulesSource,
   openRulesRelease,
 } from "../src/load-reading-rules.ts";
@@ -276,4 +279,111 @@ test("hook reports 未接入 without a data root and 加载中 until the read se
   } finally {
     page.document = previous;
   }
+});
+
+test("three concurrent reads of one shard send one request; all() reads every shard once and is cached", async () => {
+  const requests: string[] = [];
+  const rules = source(paired, requests);
+  const pages = await Promise.all([
+    rules.page("forgeRecipes", 0),
+    rules.page("forgeRecipes", 0),
+    rules.page("forgeRecipes", 0),
+  ]);
+  assert.ok(pages.every((rows) => rows === pages[0]));
+  assert.equal(requests.filter((path) => path.endsWith("forgeRecipes/0.json")).length, 1);
+
+  const before = requests.length;
+  const [first, second] = await Promise.all([rules.all("publicItems"), rules.all("publicItems")]);
+  assert.equal(first, second);
+  assert.deepEqual(first, slice.collections.publicItems);
+  const parts = paired.manifest.collections.find((c) => c.name === "publicItems")!.parts.length;
+  assert.equal(requests.length - before, parts);
+  assert.equal(await rules.all("publicItems"), first);
+  assert.equal(requests.length - before, parts);
+  // A collection the package does not hold has no rows; that is not a failure.
+  assert.deepEqual(await rules.all("noSuchCollection" as "forgeRecipes"), []);
+});
+
+test("a failed all() is forgotten, so retry reads again", async () => {
+  let broken = true;
+  const pack = paired;
+  const fetcher = fixtureFetcher(pack.files);
+  const rules = createRulesSource({
+    root: RULES_ROOT,
+    contractSha256,
+    sameRelease,
+    fetcher: async (input, init) =>
+      broken && String(input).includes("/forgeRecipes/")
+        ? new Response(null, { status: 503 })
+        : fetcher(input, init),
+  });
+  await assert.rejects(rules.all("forgeRecipes"), code("request"));
+  broken = false;
+  assert.deepEqual(await rules.all("forgeRecipes"), forgeRecipes);
+});
+
+test("every reader message in READER_MESSAGES is what read.mjs really throws, and classifies as intended", async () => {
+  const version = paired.pointer.dataVersion;
+  const manifestBytes = paired.files.get(`${paired.base}manifest.json`)!;
+  const realError = async (run: () => Promise<unknown>) => {
+    try {
+      await run();
+    } catch (error) {
+      return error;
+    }
+    assert.fail("the reader did not throw");
+  };
+  const classified = (error: unknown) => {
+    try {
+      classify(error);
+    } catch (thrown) {
+      return thrown;
+    }
+    assert.fail("classify did not throw");
+  };
+  const read = (path: string) =>
+    Promise.resolve(
+      path === "manifest.json" ? manifestBytes : Buffer.from("[]"),
+    );
+  const cases = [
+    {
+      key: "missingIdentity",
+      error: await realError(() => openRules(read, "not-a-version", contractSha256)),
+      code: "configuration",
+      message: "规则资料契约身份未配置，资料未接入。",
+    },
+    {
+      key: "untrustedManifest",
+      error: await realError(() => openRules(read, "0".repeat(64), contractSha256)),
+      code: "version",
+      message: "规则资料版本身份不一致，未展示该资料包。",
+    },
+    {
+      key: "damagedShard",
+      error: await realError(async () =>
+        (await openRules(read, version, contractSha256)).page("forgeRecipes", 0),
+      ),
+      code: "integrity",
+      message: "规则资料分片校验失败，未展示该资料。",
+    },
+  ] as const;
+  assert.deepEqual(
+    cases.map((entry) => entry.key).sort(),
+    Object.keys(READER_MESSAGES).sort(),
+  );
+  for (const entry of cases) {
+    const text = (entry.error as Error).message;
+    const expected = READER_MESSAGES[entry.key];
+    assert.ok(
+      entry.key === "damagedShard" ? text.startsWith(expected) : text === expected,
+      `${entry.key}: ${text}`,
+    );
+    const result = classified(entry.error);
+    assert.ok(result instanceof RulesLoadError);
+    assert.equal(result.code, entry.code);
+    assert.equal(result.message, entry.message);
+  }
+  // Anything else the reader throws is a format failure, never "no record".
+  const other = classified(new Error("unexpected"));
+  assert.ok(other instanceof RulesLoadError && other.code === "document");
 });

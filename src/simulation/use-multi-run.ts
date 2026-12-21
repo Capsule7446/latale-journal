@@ -14,13 +14,10 @@ export type RunState<P = SeriesStats> =
   | { status: "cancelled" }
   | { status: "error"; message: string };
 
-/** 多次模拟可选的轮数，默认最后一项（10,000）。 */
-export const MULTI_ROUNDS = [100, 1_000, 10_000] as const;
-export const DEFAULT_ROUNDS = 10_000;
-
 /**
  * 管理一次后台多轮模拟：进度、已跑轮次的统计、停止、取消、出错。同一时间只有一次；离开页面（组件卸载）自动取消。
- * 停止（2026-12-10 起）保留已跑的轮次：`start` 得到只含这些轮次的结果；取消仍然什么也不留（`null`）。
+ * 停止保留已跑的轮次：`start` 得到只含这些轮次的结果；取消什么也不留（`null`）。
+ * 可选轮数见 SimParts.tsx 的 `ROUND_CHOICES`、`DEFAULT_SIM_ROUNDS`。
  */
 export function useMultiRun<P = SeriesStats>() {
   const [state, setState] = useState<RunState<P>>({ status: "idle" });

@@ -18,9 +18,6 @@ export const BEAUTY_PARTS = [
 ] as const;
 export type PartKey = (typeof BEAUTY_PARTS)[number]["key"];
 
-export const partLabel = (position: number) =>
-  BEAUTY_PARTS.find((part) => part.position === position)?.label ?? "—";
-
 /** 肤色不分性别，性别筛选只在发型、脸型出现。 */
 export const hasGender = (key: PartKey) => key !== "skin";
 
@@ -64,9 +61,10 @@ export const genderMatches = (code: number, filter: GenderFilter) =>
 export const genderText = (style: Pick<BeautyStyle, "gender" | "genderLabel">) =>
   style.gender === 0 ? "不限" : (style.genderLabel ?? "—");
 
-/** 多色＝至少有一个非零 `_ColorIndexNN`；契约只导出非零槽，所以单色款 `colors` 为空。 */
-export const isMultiColor = (style: BeautyStyle) => style.colors.length > 0;
-/** 染色标签两色以上才有（评审记录第二十七节第 9 条）。 */
+/**
+ * 染色标签两色以上才有（评审记录第二十七节第 9 条）。契约只导出非零的 `_ColorIndexNN` 槽，
+ * 所以单色款 `colors` 为空。
+ */
 export const hasDyeTab = (style: BeautyStyle) => style.colors.length >= 2;
 
 /** 品质名取资料原文（普通／专家／特殊／闪耀）；缺失写「—」。 */
@@ -248,12 +246,6 @@ export function ticketRows(style: BeautyStyle): TicketRow[] {
     rows.push({ key: "dye", method: "换色", item: style.randomColorItem, count: null });
   return rows;
 }
-
-/** Query key that selects the page; absent means the item catalogue. */
-export const VIEW_KEY = "area";
-export const BEAUTY_VIEW = "beauty";
-export const isBeautyView = (params: URLSearchParams) =>
-  params.get(VIEW_KEY) === BEAUTY_VIEW;
 
 /**
  * Patch that leaves the current page: every query key of the page being left is cleared (the item
