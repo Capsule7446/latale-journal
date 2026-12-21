@@ -577,3 +577,37 @@ test("a matching verified mark skips checkItems; changed bytes still fail integr
   });
   assert.equal(release.items.length, fixture.document.items.length);
 });
+
+test("an unchanged pointer returns the previous release as is, without requesting the manifest or items.json", async () => {
+  const first = await load();
+  const requests: string[] = [];
+  const again = await loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    fetcher: fixtureFetcher(fixture.files, requests),
+    previous: first,
+  });
+  assert.equal(again, first);
+  assert.deepEqual(requests, [`${DATA_PREFIX}current.json`]);
+
+  // A release this loader did not hand out, or a pointer to other bytes, is read again in full.
+  const copy = { ...first };
+  const reread: string[] = [];
+  const fresh = await loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    fetcher: fixtureFetcher(fixture.files, reread),
+    previous: copy,
+  });
+  assert.notEqual(fresh, copy);
+  assert.equal(reread.length, 3);
+  const moved = new Map(fixture.files);
+  moved.set(
+    `${DATA_PREFIX}current.json`,
+    Buffer.from(JSON.stringify({ ...fixture.current, manifest: { ...fixture.current.manifest, sha256: "0".repeat(64) } })),
+  );
+  await assert.rejects(
+    loadItemsRelease({ root: DATA_ROOT, contract: ITEMS_CONTRACT, fetcher: fixtureFetcher(moved), previous: first }),
+    { code: "integrity" },
+  );
+});

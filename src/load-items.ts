@@ -78,6 +78,9 @@ export type VerifiedMark = {
   write(value: string): void;
 };
 
+/** 每个交出的 release 读自哪个入口登记的清单（路径、长度、SHA-256），用来判断版本没变。 */
+const pointerOf = new WeakMap<ItemsRelease, Pointer["manifest"]>();
+
 export async function loadItemsRelease({
   root,
   contract,
@@ -85,6 +88,7 @@ export async function loadItemsRelease({
   fetcher = fetch,
   checkItems,
   verified,
+  previous,
 }: {
   root: string;
   contract: Contract;
@@ -94,6 +98,11 @@ export async function loadItemsRelease({
   checkItems?: ItemsCheck;
   /** 不传就每次都校验（Node 单测默认）；浏览器里由 `use-items` 传入本机存储版本。 */
   verified?: VerifiedMark;
+  /**
+   * 上一次交出的 release。入口里的资料版本和清单登记（路径、长度、SHA-256）都没变时原样返回它，
+   * 不再请求清单和 items.json。
+   */
+  previous?: ItemsRelease;
 }): Promise<ItemsRelease> {
   const base = dataRoot(root);
   if (!base) return fail("configuration", "资料地址配置无效，资料未接入。");
@@ -185,6 +194,16 @@ export async function loadItemsRelease({
     "pointer",
     documentJson(await read(new URL("current.json", base), "资料入口")),
   );
+  const before = previous && pointerOf.get(previous);
+  if (
+    previous &&
+    before &&
+    previous.manifest.dataVersion === current.dataVersion &&
+    before.path === current.manifest.path &&
+    before.bytes === current.manifest.bytes &&
+    before.sha256 === current.manifest.sha256
+  )
+    return previous;
   const manifestUrl = new URL(current.manifest.path, base);
   const manifest = validate(
     "manifest",
@@ -219,5 +238,7 @@ ${manifest.items.sha256}`,
   )
     return fail("coverage", "资料覆盖数量或测试范围不符，未展示该资料包。");
   signal?.throwIfAborted();
-  return { manifest, items };
+  const release = { manifest, items };
+  pointerOf.set(release, current.manifest);
+  return release;
 }

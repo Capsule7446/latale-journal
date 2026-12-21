@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ITEMS_CONTRACT } from "./items-contract-lock";
 import { ItemsLoadError, loadItemsRelease } from "./load-items";
 import type {
@@ -65,6 +65,9 @@ export function useItems() {
   const [state, setState] = useState<LoadState>({
     status: root ? "loading" : "unconnected",
   });
+  // 最近一次读到的 release：再检查时版本没变就原样沿用，不重读清单和 items.json。
+  const latest = useRef<ItemsRelease | undefined>(undefined);
+  latest.current = state.release;
   useEffect(() => {
     if (!root) return;
     const controller = new AbortController();
@@ -75,6 +78,7 @@ export function useItems() {
       signal: controller.signal,
       checkItems: typeof Worker === "undefined" ? undefined : checkInWorker,
       verified: localMark,
+      previous: latest.current,
     }).then(
       (release) => {
         if (!controller.signal.aborted) setState({ status: "ready", release });
@@ -100,5 +104,6 @@ export function useItems() {
     addEventListener("online", onOnline);
     return () => removeEventListener("online", onOnline);
   }, [root]);
-  return { ...state, retry: () => setAttempt((value) => value + 1) };
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
+  return { ...state, retry };
 }

@@ -60,12 +60,16 @@ export function App() {
     ) : (
       <Empty title="资料未接入" />
     );
+  const itemsCheck = useMemo(
+    () => ({ status: data.status, error: data.error, retry: data.retry }),
+    [data.status, data.error, data.retry],
+  );
   return (
     <Shell
       params={params}
       update={update}
       items={data.release}
-      itemsCheck={{ status: data.status, error: data.error, retry: data.retry }}
+      itemsCheck={itemsCheck}
     >
       {area === "home" ? (
         <HomePage items={data} />
