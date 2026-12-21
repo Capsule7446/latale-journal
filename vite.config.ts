@@ -179,6 +179,25 @@ export default defineConfig(({ mode }) => {
   const questsRoot = env.VITE_QUESTS_DATA_ROOT || "";
   const iconsRoot = env.VITE_ICONS_DATA_ROOT || "";
   return {
+    build: {
+      rolldownOptions: {
+        output: {
+          // 第三方库分两块（版本不变时浏览器缓存可复用），应用代码一块；样式仍是一个文件。
+          codeSplitting: {
+            groups: [
+              {
+                name: "react",
+                test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
+              },
+              {
+                name: "react-aria",
+                test: /[\\/]node_modules[\\/](?:react-aria|react-aria-components|react-stately|@internationalized|@react-aria|@react-stately)[\\/]/,
+              },
+            ],
+          },
+        },
+      },
+    },
     define: {
       __READING_RULES_CONTRACT_SHA256__: JSON.stringify(
         readingRulesContractSha256(),
