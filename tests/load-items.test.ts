@@ -489,3 +489,39 @@ test("a body longer than the manifest says is refused as integrity while streami
   shorter.set(path, fixture.files.get(path)!.subarray(1));
   await rejects(shorter, "integrity");
 });
+
+test("checkItems gets the verified items.json bytes; its verdict decides, and unchecked falls back to this thread", async () => {
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const withCheck = (files: Map<string, Buffer>, verdict: "valid" | "invalid" | "unchecked" | undefined) => {
+    const seen: string[] = [];
+    const release = loadItemsRelease({
+      root: DATA_ROOT,
+      contract: ITEMS_CONTRACT,
+      fetcher: fixtureFetcher(files),
+      checkItems: (bytes) => {
+        seen.push(sha256(bytes));
+        return verdict === undefined ? undefined : Promise.resolve(verdict);
+      },
+    });
+    return { release, seen };
+  };
+  const valid = withCheck(fixture.files, "valid");
+  assert.deepEqual((await valid.release).items, fixture.document.items);
+  assert.deepEqual(valid.seen, [sha256(fixture.files.get(itemsPath)!)]);
+
+  await assert.rejects(withCheck(fixture.files, "invalid").release, {
+    code: "document",
+    message: "资料不符合 items-v1 格式，未展示该资料包。",
+  });
+  // A worker that could not start or run leaves the check to this thread, which still rejects bad data.
+  const broken = invalidPackage(fixture, (document) => {
+    document.items.reverse();
+  });
+  for (const verdict of ["unchecked", undefined] as const) {
+    assert.deepEqual((await withCheck(fixture.files, verdict).release).items, fixture.document.items);
+    await assert.rejects(withCheck(broken, verdict).release, {
+      code: "document",
+      message: "资料不符合 items-v1 格式，未展示该资料包。",
+    });
+  }
+});
