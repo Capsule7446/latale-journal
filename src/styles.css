@@ -174,30 +174,8 @@ legend {
   min-width: 0;
   container-type: inline-size;
 }
-.data-notice {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 28px;
-  background: var(--accent);
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  line-height: 1.7;
-  color: var(--primary);
-}
-.data-feedback {
-  flex: 1;
-  min-width: 180px;
-}
-.data-notice .button {
-  font-size: 11px;
-}
 .conditions > #unsupported-filters {
   margin-bottom: 12px;
-}
-.data-notice svg {
-  width: 14px;
 }
 .section-heading {
   display: flex;
@@ -666,14 +644,6 @@ legend {
 .skeleton-row i + i {
   width: 55%;
 }
-.data-footer {
-  font-size: 10px;
-  color: var(--muted-foreground);
-  padding: 20px 28px;
-  text-align: right;
-  border-top: 1px solid var(--border);
-  line-height: 1.8;
-}
 .compact .detail-body > section + section {
   margin-top: 20px;
 }
@@ -724,18 +694,6 @@ legend {
   }
   .detail-tabs button {
     font-size: 12px;
-  }
-  .data-notice {
-    padding: 10px 18px;
-    align-items: flex-start;
-    font-size: 10px;
-  }
-  .data-notice svg {
-    margin-top: 2px;
-  }
-  .data-footer {
-    padding: 18px;
-    font-size: 10px;
   }
   .category-tree .category-tree {
     margin-left: 7px;
@@ -2930,9 +2888,6 @@ section.quest-tier {
 }
 
 /* —— 手机任务详情整页：顶栏、页脚、底栏保留，左上文字「‹ 返回」（C14，原型 h21wRt／iMuK6） —— */
-.quests-page[data-detail="page"] .data-notice {
-  display: none;
-}
 .quest-page {
   display: grid;
   align-content: start;
