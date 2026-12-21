@@ -7,7 +7,7 @@ import type { IconTarget } from "./use-icons.ts";
 /**
  * One icon slot (journal#36). A verified image renders at its frame row's real size (journal#173): 32×32
  * for item atlases, 54×54 for a beauty atlas cell, `pixelated`, never blurred or stretched. The slot's CSS
- * may draw a 32×32 at an integer factor or fit it into a small inline slot, as before; a 54×54 is never
+ * may draw a 32×32 at an integer factor or fit it into a small inline slot; a 54×54 is never
  * enlarged or cropped — it stays 54×54, centred, and only shrinks into a slot smaller than itself (the
  * slot's `--icon-fit`, see `styles.css`). Anything else keeps `placeholder` and says why on hover. A load
  * failure never affects the text next to it.
