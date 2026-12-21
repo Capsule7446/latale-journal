@@ -21,6 +21,15 @@ export function markOrigin(origin: Origin) {
   );
 }
 
+/** 普通左键点链接（没按 Ctrl／⌘／Shift／Alt）：页面自己处理；其余交给浏览器（新标签、新窗口等）。 */
+export const isPlainClick = (event: {
+  button: number;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}) => event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+
 export function useNavigation() {
   const [search, setSearch] = useState(location.search);
   const restore = useRef<Position | null>(null);
