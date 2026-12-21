@@ -3,6 +3,7 @@ import type {
   RuleManifest,
   RuleRows,
 } from "../contracts/reading-rules-v1/types.d.ts";
+import { dataRoot, readBytes, sha256Hex, utf8Json } from "./data/verified-fetch.ts";
 
 export const DEFAULT_RULES_ROOT = "/data/reading-rules-v1/";
 export type RuleName = keyof RuleRows;
@@ -55,14 +56,9 @@ type Pointer = {
   manifest: { path: string; bytes: number; sha256: string };
 };
 
-const hash = async (bytes: Uint8Array<ArrayBuffer>) =>
-  [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-
 function documentJson(bytes: Uint8Array): unknown {
   try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return utf8Json(bytes);
   } catch {
     return fail("document", "规则资料不是有效的 UTF-8 JSON，未展示该资料包。");
   }
@@ -114,76 +110,24 @@ function classify(error: unknown): never {
 }
 
 function dataBase(root: string): URL {
-  try {
-    const base = new URL(
-      root.endsWith("/") ? root : `${root}/`,
-      globalThis.location?.href,
-    );
-    if (
-      !["http:", "https:"].includes(base.protocol) ||
-      base.search ||
-      base.hash ||
-      base.username ||
-      base.password
-    )
-      throw new Error("Invalid data root");
-    return base;
-  } catch {
-    return fail("configuration", "规则资料地址配置无效，资料未接入。");
-  }
+  return dataRoot(root) ?? fail("configuration", "规则资料地址配置无效，资料未接入。");
 }
 
-async function fetchBytes(
+const fetchBytes = (
   fetcher: typeof fetch,
   url: URL,
   label: string,
-  limit: number,
+  limit: number | undefined,
   cache: RequestCache,
-): Promise<Uint8Array<ArrayBuffer>> {
-  let response: Response;
-  try {
-    response = await fetcher(url, {
-      credentials: "omit",
-      redirect: "error",
-      cache,
-    });
-  } catch {
-    return fail("request", `${label}请求失败，请检查网络后重试。`);
-  }
-  if (!response.ok)
-    return fail(
-      "request",
-      `${label}请求失败（HTTP ${response.status}），请重试。`,
-    );
-  const reader = response.body?.getReader();
-  if (!reader) return fail("request", `${label}响应为空，请重试。`);
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > limit) {
-        await reader.cancel();
-        return fail("integrity", `${label}字节长度不符，未展示该资料。`);
-      }
-      chunks.push(value);
-    }
-  } catch (error) {
-    if (error instanceof RulesLoadError) throw error;
-    return fail("request", `${label}读取中断，请重试。`);
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-}
+) =>
+  readBytes(url, {
+    fetcher,
+    label,
+    cache,
+    fail,
+    tooLong: "未展示该资料。",
+    expectedBytes: limit,
+  });
 
 /**
  * Opens one immutable reading-rules-v1 version: pointer → manifest → pairing check.
@@ -216,7 +160,7 @@ export async function openRulesRelease({
       probe,
       new URL("current.json", base),
       "规则资料入口",
-      16384,
+      undefined,
       "no-cache",
     );
   } catch (error) {
@@ -225,7 +169,7 @@ export async function openRulesRelease({
       fetcher,
       new URL("current.json", base),
       "规则资料入口",
-      16384,
+      undefined,
       "force-cache",
     );
   }
@@ -240,7 +184,7 @@ export async function openRulesRelease({
   );
   if (
     manifestBytes.byteLength !== pointer.manifest.bytes ||
-    (await hash(manifestBytes)) !== pointer.manifest.sha256
+    (await sha256Hex(manifestBytes)) !== pointer.manifest.sha256
   )
     return fail("integrity", "规则资料清单内容校验失败，未展示该资料包。");
 

@@ -10,6 +10,8 @@ import type {
   Pointer,
 } from "../../contracts/quests-v1/types.d.ts";
 
+import { dataRoot, readBytes, sha256Hex, utf8Json } from "../data/verified-fetch.ts";
+
 export const DEFAULT_QUESTS_ROOT = "/data/quests-v1/";
 export type QuestsName = keyof CollectionRows;
 export type QuestsLoadErrorCode =
@@ -33,7 +35,6 @@ const fail = (code: QuestsLoadErrorCode, message: string): never => {
   throw new QuestsLoadError(code, message);
 };
 const SHA256 = /^[a-f0-9]{64}$/;
-const POINTER_LIMIT = 16384;
 /** Parallel shard requests; the browser multiplexes them, this only bounds memory and sockets. */
 const CONCURRENCY = 6;
 
@@ -44,90 +45,33 @@ export type QuestsSourceOptions = {
   fetcher?: typeof fetch;
 };
 
-const hash = async (bytes: Uint8Array<ArrayBuffer>) =>
-  [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-
 function documentJson(bytes: Uint8Array, label: string): unknown {
   try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return utf8Json(bytes);
   } catch {
     return fail("document", `${label}不是有效的 UTF-8 JSON，未展示该资料包。`);
   }
 }
 
 function dataBase(root: string): URL {
-  try {
-    const base = new URL(
-      root.endsWith("/") ? root : `${root}/`,
-      globalThis.location?.href,
-    );
-    if (
-      !["http:", "https:"].includes(base.protocol) ||
-      base.search ||
-      base.hash ||
-      base.username ||
-      base.password
-    )
-      throw new Error("Invalid data root");
-    return base;
-  } catch {
-    return fail("configuration", "任务资料地址配置无效，资料未接入。");
-  }
+  return dataRoot(root) ?? fail("configuration", "任务资料地址配置无效，资料未接入。");
 }
 
-async function fetchBytes(
+const fetchBytes = (
   fetcher: typeof fetch,
   url: URL,
   label: string,
-  limit: number,
+  limit: number | undefined,
   cache: RequestCache,
-): Promise<Uint8Array<ArrayBuffer>> {
-  let response: Response;
-  try {
-    response = await fetcher(url, {
-      credentials: "omit",
-      redirect: "error",
-      cache,
-    });
-  } catch {
-    return fail("request", `${label}请求失败，请检查网络后重试。`);
-  }
-  if (!response.ok)
-    return fail(
-      "request",
-      `${label}请求失败（HTTP ${response.status}），请重试。`,
-    );
-  const reader = response.body?.getReader();
-  if (!reader) return fail("request", `${label}响应为空，请重试。`);
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > limit) {
-        await reader.cancel();
-        return fail("integrity", `${label}字节长度不符，未展示该资料。`);
-      }
-      chunks.push(value);
-    }
-  } catch (error) {
-    if (error instanceof QuestsLoadError) throw error;
-    return fail("request", `${label}读取中断，请重试。`);
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-}
+) =>
+  readBytes(url, {
+    fetcher,
+    label,
+    cache,
+    fail,
+    tooLong: "未展示该资料。",
+    expectedBytes: limit,
+  });
 
 export type QuestsReader = {
   manifest: Manifest;
@@ -164,7 +108,7 @@ export async function openQuestsRelease({
       probe,
       new URL("current.json", base),
       "任务资料入口",
-      POINTER_LIMIT,
+      undefined,
       "no-cache",
     );
   } catch (error) {
@@ -173,7 +117,7 @@ export async function openQuestsRelease({
       fetcher,
       new URL("current.json", base),
       "任务资料入口",
-      POINTER_LIMIT,
+      undefined,
       "force-cache",
     );
   }
@@ -194,7 +138,7 @@ export async function openQuestsRelease({
   );
   if (
     manifestBytes.byteLength !== pointer.manifest.bytes ||
-    (await hash(manifestBytes)) !== pointer.manifest.sha256
+    (await sha256Hex(manifestBytes)) !== pointer.manifest.sha256
   )
     return fail("integrity", "任务资料清单内容校验失败，未展示该资料包。");
   const raw = documentJson(manifestBytes, "任务资料清单");
@@ -211,7 +155,7 @@ export async function openQuestsRelease({
   if (
     manifest.contractSha256 !== contractSha256 ||
     manifest.dataVersion !== pointer.dataVersion ||
-    (await hash(new TextEncoder().encode(versionInput(manifest)) as Uint8Array<ArrayBuffer>)) !==
+    (await sha256Hex(new TextEncoder().encode(versionInput(manifest)) as Uint8Array<ArrayBuffer>)) !==
       pointer.dataVersion
   )
     return fail("version", "任务资料版本身份不一致，未展示该资料包。");
@@ -226,7 +170,7 @@ export async function openQuestsRelease({
       part.bytes,
       "force-cache",
     );
-    if (bytes.byteLength !== part.bytes || (await hash(bytes)) !== part.sha256)
+    if (bytes.byteLength !== part.bytes || (await sha256Hex(bytes)) !== part.sha256)
       return fail("integrity", "任务资料分片校验失败，未展示该资料。");
     try {
       return assertChunk(name, documentJson(bytes, "任务资料分片"), part).rows;

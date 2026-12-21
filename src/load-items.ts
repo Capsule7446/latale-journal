@@ -10,6 +10,7 @@ import type {
   Manifest,
   Pointer,
 } from "../contracts/items-v1/types.d.ts";
+import { dataRoot, readBytes, sha256Hex, utf8Json } from "./data/verified-fetch.ts";
 
 export const DEFAULT_ITEMS_ROOT = "/data/items-v1/";
 export type ItemsRelease = { manifest: Manifest; items: Item[] };
@@ -34,14 +35,10 @@ export class ItemsLoadError extends Error {
 const fail = (code: LoadErrorCode, message: string): never => {
   throw new ItemsLoadError(code, message);
 };
-const hash = async (bytes: Uint8Array<ArrayBuffer>) =>
-  [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
 
 function documentJson(bytes: Uint8Array<ArrayBuffer>): unknown {
   try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return utf8Json(bytes);
   } catch {
     return fail("document", "资料不是有效的 UTF-8 JSON，未展示该资料包。");
   }
@@ -58,73 +55,22 @@ export async function loadItemsRelease({
   signal?: AbortSignal;
   fetcher?: typeof fetch;
 }): Promise<ItemsRelease> {
-  let base: URL;
-  try {
-    base = new URL(
-      root.endsWith("/") ? root : `${root}/`,
-      globalThis.location?.href,
-    );
-    if (
-      !["http:", "https:"].includes(base.protocol) ||
-      base.search ||
-      base.hash ||
-      base.username ||
-      base.password
-    )
-      throw new Error("Invalid data root");
-  } catch {
-    return fail("configuration", "资料地址配置无效，资料未接入。");
-  }
+  const base = dataRoot(root);
+  if (!base) return fail("configuration", "资料地址配置无效，资料未接入。");
 
   async function read(url: URL, label: string, expected?: File) {
-    let response: Response;
-    try {
-      response = await fetcher(url, {
-        signal,
-        credentials: "omit",
-        redirect: "error",
-        cache: "no-cache",
-      });
-    } catch (error) {
-      if (signal?.aborted) throw error;
-      return fail("request", `${label}请求失败，请检查网络后重试。`);
-    }
-    if (!response.ok)
-      return fail(
-        "request",
-        `${label}请求失败（HTTP ${response.status}），请重试。`,
-      );
-    const limit = expected?.bytes ?? 16384;
-    const chunks: Uint8Array[] = [];
-    let length = 0;
-    const reader = response.body?.getReader();
-    try {
-      if (!reader) return fail("request", `${label}响应为空，请重试。`);
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        length += value.byteLength;
-        if (length > limit) {
-          await reader.cancel();
-          return fail("integrity", `${label}字节长度不符，未展示该资料包。`);
-        }
-        chunks.push(value);
-      }
-    } catch (error) {
-      if (signal?.aborted || error instanceof ItemsLoadError) throw error;
-      return fail("request", `${label}读取中断，请重试。`);
-    } finally {
-      reader?.releaseLock();
-    }
-    if (expected && length !== expected.bytes)
+    const bytes = await readBytes(url, {
+      fetcher,
+      label,
+      cache: "no-cache",
+      fail,
+      tooLong: "未展示该资料包。",
+      expectedBytes: expected?.bytes,
+      signal,
+    });
+    if (expected && bytes.byteLength !== expected.bytes)
       return fail("integrity", `${label}字节长度不符，未展示该资料包。`);
-    const bytes = new Uint8Array(length);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    if (expected && (await hash(bytes)) !== expected.sha256)
+    if (expected && (await sha256Hex(bytes)) !== expected.sha256)
       return fail("integrity", `${label}内容校验失败，未展示该资料包。`);
     signal?.throwIfAborted();
     return bytes;
@@ -166,7 +112,7 @@ export async function loadItemsRelease({
     return fail("contract", "资料契约身份不受此应用信任，未展示该资料包。");
   if (
     manifest.dataVersion !== current.dataVersion ||
-    (await hash(new TextEncoder().encode(releaseIdentity(manifest)))) !==
+    (await sha256Hex(new TextEncoder().encode(releaseIdentity(manifest)))) !==
       current.dataVersion
   )
     return fail("version", "资料版本身份不一致，未展示该资料包。");
