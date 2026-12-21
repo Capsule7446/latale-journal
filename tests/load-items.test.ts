@@ -461,3 +461,31 @@ test("manifest carries gameVersion and databaseSha256 that match the rules packa
     "document",
   );
 });
+
+test("only current.json revalidates; the immutable manifest and items.json may come from the HTTP cache", async () => {
+  const modes = new Map<string, RequestCache | undefined>();
+  const files = fixtureFetcher(fixture.files);
+  await loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    fetcher: async (input, init) => {
+      modes.set(new URL(input.toString()).pathname.split("/").pop()!, init?.cache);
+      return files(input, init);
+    },
+  });
+  assert.deepEqual(Object.fromEntries(modes), {
+    "current.json": "no-cache",
+    "manifest.json": "force-cache",
+    "items.json": "force-cache",
+  });
+});
+
+test("a body longer than the manifest says is refused as integrity while streaming", async () => {
+  const path = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const longer = new Map(fixture.files);
+  longer.set(path, Buffer.concat([fixture.files.get(path)!, Buffer.from(" ")]));
+  await rejects(longer, "integrity");
+  const shorter = new Map(fixture.files);
+  shorter.set(path, fixture.files.get(path)!.subarray(1));
+  await rejects(shorter, "integrity");
+});

@@ -58,11 +58,13 @@ export async function loadItemsRelease({
   const base = dataRoot(root);
   if (!base) return fail("configuration", "资料地址配置无效，资料未接入。");
 
+  // 只有入口 current.json 会变，每次向服务器确认；versions/<sha>/ 下的清单和道具资料不可变，
+  // 长度和 SHA-256 照样逐字节校验，所以可以直接用浏览器缓存里的副本。
   async function read(url: URL, label: string, expected?: File) {
     const bytes = await readBytes(url, {
       fetcher,
       label,
-      cache: "no-cache",
+      cache: expected ? "force-cache" : "no-cache",
       fail,
       tooLong: "未展示该资料包。",
       expectedBytes: expected?.bytes,
