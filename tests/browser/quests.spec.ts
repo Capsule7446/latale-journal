@@ -98,15 +98,6 @@ test.describe("任务页（真实任务包测试子集，见 tests/fixtures/ques
     expect(state.errors).toEqual([]);
   });
 
-  test("默认打开的主线已是目录浏览：不再有「尚未接入」，搜索可用（详见 quest-directory.spec.ts）", async ({ page }) => {
-    await mount(page, pack);
-    await open(page);
-    await expect(page.getByText("目录浏览尚未接入")).toHaveCount(0);
-    await expect(search(page)).toBeEnabled();
-    await expect(page.locator(".quest-stop").first()).toBeVisible();
-    await expect(page.locator(".items-count")).toHaveText(/^[\d,]+ 节 · [\d,]+ 条$/);
-  });
-
   test("每日：分页列表每页 24 条，一行写名称、大类标签、编号，摘要开关默认开", async ({ page }) => {
     const state = await mount(page, pack);
     await open(page, "&qcat=everyday");

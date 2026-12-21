@@ -1,5 +1,8 @@
 /**
- * 强化、镶嵌、觉醒三处共用的随机模拟核心（纯逻辑，无界面、无 DOM）。
+ * 强化／升阶（含燃练）的阶梯模拟核心（纯逻辑，无界面、无 DOM）。
+ * 镶嵌、觉醒各有自己的模型，不走这里：镶嵌（enchant.ts）的成功率随剩余耐久逐次变化，每级要记数值、
+ * 降级时回到那一级的数值，成功后还要抽人品爆发，每阶固定概率的阶梯放不下这些状态；觉醒（awakening.ts）
+ * 一次洗练按权重抽多条词条，没有逐阶升级。
  *
  * 模型：一条“阶梯”。位置 p（0 起）表示当前所在阶，`stages[p]` 是从 p 升到 p+1 的一次尝试；
  * 升到 `stages.length` 即完成。每次尝试：
@@ -18,7 +21,7 @@ import type { Rng } from "./rng.ts";
 export const ENHANCE_ATTEMPT_LIMIT = 100_000;
 /** 镶嵌单轮上限：10,000,000 次操作。 */
 export const SOCKET_OPERATION_LIMIT = 10_000_000;
-/** 多轮模拟的轮数上限（防止误传超大数撑爆内存；界面只提供 100/1,000/10,000）。 */
+/** 多轮模拟的轮数上限（防止误传超大数撑爆内存）；界面可选的轮数见 SimParts.tsx 的 `ROUND_CHOICES`、`DEFAULT_SIM_ROUNDS`。 */
 export const MAX_ROUNDS = 100_000;
 
 export type FailOutcome =

@@ -1,8 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { viewPatch } from "../../beauty";
-import { markOrigin } from "../../navigation";
-import { Empty } from "../../components";
+import { isPlainClick, markOrigin } from "../../navigation";
 import { questHref } from "../../quests/QuestDetails";
 import type { QuestTarget } from "../../quests/use-quest-targets";
 import { useQuestTargets } from "../../quests/use-quest-targets";
@@ -35,8 +34,7 @@ function QuestOpen({ id, target, children }: { id: number; target: QuestTarget |
       href={questHref(id, target.categoryKey)}
       data-quest-open={id}
       onClick={(event) => {
-        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
-          return;
+        if (!isPlainClick(event)) return;
         event.preventDefault();
         // 离开道具区：道具区的筛选、标签和模拟参数都不属于任务页（返回时由历史项还原）。
         update(viewPatch(params, { area: "quests", qcat: target.categoryKey, quest: String(id) }), true);

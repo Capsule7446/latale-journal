@@ -22,7 +22,6 @@ export const stateFilters = [
   ["storage", "存仓"],
   ["auction", "拍卖"],
 ] as const;
-export type StateKey = (typeof stateFilters)[number][0];
 /** URL value of a state filter: `1` = 可以, `0` = 不可以, absent = 不限. */
 export const stateValues = { "1": "yes", "0": "no" } as const;
 
@@ -147,8 +146,24 @@ export function pageWindow(page: number, pages: number): (number | null)[] {
   return result;
 }
 
+/**
+ * 按输入数组（一份 release 的 items，或由它建出的分类树）记住的派生结果。调用方只读不改，
+ * 所以同一个数组再要一次直接返回同一份结果。
+ */
+function cachedBy<K extends object, V>(compute: (key: K) => V) {
+  const cache = new WeakMap<K, V>();
+  return (key: K) => {
+    let value = cache.get(key);
+    if (value === undefined) {
+      value = compute(key);
+      cache.set(key, value);
+    }
+    return value;
+  };
+}
+
 /** Category key → labels from the bag down, e.g. `["装备栏", "战斗物品", "雨伞"]`, for chips. */
-export function categoryTrails(tree: CategoryNode[]) {
+export const categoryTrails = cachedBy((tree: CategoryNode[]) => {
   const trails = new Map<string, string[]>();
   const walk = (nodes: CategoryNode[], trail: string[]) =>
     nodes.forEach((node) => {
@@ -158,7 +173,7 @@ export function categoryTrails(tree: CategoryNode[]) {
     });
   walk(tree, []);
   return trails;
-}
+});
 
 /** Placement keys of one item, bag first: `bag`, `bag/type`, `bag/type/second`. */
 const placementCache = new WeakMap<Item, string[]>();
@@ -179,6 +194,16 @@ export function placementKeys(item: Item): string[] {
 }
 
 const searchable = (item: Item) => item.search.scope === "included";
+/** 搜索用的规范化名称，每个道具只算一次。 */
+const nameCache = new WeakMap<Item, string>();
+function searchName(item: Item) {
+  let name = nameCache.get(item);
+  if (name === undefined) {
+    name = normalize(item.name);
+    nameCache.set(item, name);
+  }
+  return name;
+}
 const naturalOrder = (a: string, b: string) =>
   a.localeCompare(b, "en", { numeric: true });
 
@@ -203,7 +228,7 @@ export function activeCategories(items: Item[], params: URLSearchParams) {
 }
 
 /** Class members across the release, one entry per key, in key order. */
-export function classOptions(items: Item[]) {
+export const classOptions = cachedBy((items: Item[]) => {
   const options = new Map<string, string>();
   for (const item of items)
     for (const member of item.requirements.classes.members)
@@ -211,7 +236,7 @@ export function classOptions(items: Item[]) {
   return [...options]
     .sort(([a], [b]) => naturalOrder(a, b))
     .map(([key, label]) => ({ key, label }));
-}
+});
 
 /** A requirement filter: required items must pass `test`; `none` items pass unless exact. */
 const requirementHit = (
@@ -220,7 +245,21 @@ const requirementHit = (
   exact: boolean,
 ) => (status === "required" ? test() : status === "none" && !exact);
 
+/** 决定筛选结果的网址参数；其余参数（道具、页签、页码……）变了结果不变。 */
+const resultKeys = ["q", ...filterKeys] as const;
+/** 每份 items 最近一次的筛选结果：参数相同就返回同一个数组，翻页、开详情不再重筛。 */
+const lastFilter = new WeakMap<Item[], { key: string; result: Item[] }>();
+
 export function filterItems(items: Item[], params: URLSearchParams): Item[] {
+  const key = JSON.stringify(resultKeys.map((name) => params.get(name)));
+  const last = lastFilter.get(items);
+  if (last?.key === key) return last.result;
+  const result = filterUncached(items, params);
+  lastFilter.set(items, { key, result });
+  return result;
+}
+
+function filterUncached(items: Item[], params: URLSearchParams): Item[] {
   const query = normalize(params.get("q") || "");
   const selected = new Set(activeCategories(items, params));
   const exactMatch = params.get("exact") === "1";
@@ -278,15 +317,16 @@ export function filterItems(items: Item[], params: URLSearchParams): Item[] {
     )
       continue;
     // 搜索只查名称（H01 Q21）：不查编号、说明、Buff、套装名。
-    if (query && !normalize(item.name).includes(query)) continue;
-    (query && normalize(item.name) === query ? exact : rest).push(item);
+    const name = query ? searchName(item) : "";
+    if (query && !name.includes(query)) continue;
+    (query && name === query ? exact : rest).push(item);
   }
   // The validated release is already sorted by numeric ID. Keep that order within each rank.
   return exact.concat(rest);
 }
 
 /** Bag > item type > second layer, built only from items that enter search. */
-export function categoryTree(items: Item[]): CategoryNode[] {
+export const categoryTree = cachedBy((items: Item[]): CategoryNode[] => {
   const roots = Object.entries(bagLabels).map(([key, label]) => ({
     key,
     label,
@@ -330,7 +370,7 @@ export function categoryTree(items: Item[]): CategoryNode[] {
   };
   roots.forEach((root) => order(root.children));
   return roots.filter((root) => root.children.length);
-}
+});
 
 const isWithin = (key: string, ancestor: string) =>
   key === ancestor || key.startsWith(`${ancestor}/`);
@@ -385,7 +425,7 @@ export function pageState(
   params: URLSearchParams,
   total: number,
   prefix = "",
-  sizes = [10, 20, 40],
+  sizes: number[],
 ) {
   const requestedSize = Number(params.get(`${prefix}size`));
   const size = sizes.includes(requestedSize) ? requestedSize : sizes[0];

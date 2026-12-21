@@ -81,7 +81,7 @@ export function ItemShow({ item, manifest, onOpenForm }: ItemShowProps) {
         {setId !== null && <SetPanel setId={setId} manifest={manifest} />}
       </div>
       <PetShowBelow nativeType={item.placement.nativeType} id={id} manifest={manifest} />
-      {/* 「分类状态」不在展示里（2026-12-07 用户定）；分类状态若要出现，只放资料状态等非展示位置。 */}
+      {/* 「分类状态」不在展示里（用户裁定）；分类状态若要出现，只放资料状态等非展示位置。 */}
       {(item.placement.bag === "other" || item.placement.bag === "quests") && (
         <section className="show-below" aria-label="游戏面板不显示的资料">
           {/* 称号书授予不在游戏面板里：其他栏、任务栏放在这里；消耗品栏放在「使用效果」。 */}

@@ -89,6 +89,8 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
       // 目录行只写名称和编号，没有摘要
       await expect(page.locator(".quest-stop .quest-purpose"), key).toHaveCount(0);
       await expect(page.getByRole("switch", { name: "摘要" }), key).toHaveCount(0);
+      // 主线计数行写「N 节 · M 条」
+      if (key === "main") await expect(page.locator(".items-count"), key).toHaveText(/^[\d,]+ 节 · [\d,]+ 条$/);
     }
     for (const key of ["awakenPoint1", "awakenPoint2", "ultraPoint"]) {
       await open(page, `&qcat=${key}`);
@@ -373,7 +375,7 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
     await expect(row).not.toContainText("%");
     // 表头与数据列对齐（C27）：表头有浅灰底、左缘与任务名一致，数值 15px 深色
     const head = page.locator('[data-section="0.0"] .quest-stops-head');
-    const columns = await head.evaluate((el, id) => {
+    const columns = await head.evaluate((el) => {
       const rowEl = document.querySelector(`[data-section="0.0"] .quest-stop-id`)!.closest(".quest-stop")!;
       const cells = [...el.children].map((cell) => cell.getBoundingClientRect().right);
       const cols = [...rowEl.querySelectorAll(".quest-activity-value, .quest-stop-id")].map((cell) => cell.getBoundingClientRect().right);
@@ -383,7 +385,7 @@ test.describe("任务目录型大类浏览（真实任务包测试子集，见 t
         rights: cells.slice(1).map((v, at) => Math.round(v - cols[at])),
         valueSize: getComputedStyle(rowEl.querySelector(".quest-activity-value b")!).fontSize,
       };
-    }, first.questId);
+    });
     expect(columns.background).not.toBe("rgba(0, 0, 0, 0)");
     expect(Math.abs(columns.nameLeft)).toBeLessThanOrEqual(1);
     expect(columns.rights.every((delta) => Math.abs(delta) <= 1)).toBe(true);

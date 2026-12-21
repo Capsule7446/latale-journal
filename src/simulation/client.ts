@@ -35,8 +35,6 @@ export type WorkerFactory = () => WorkerLike;
 export const defaultWorkerFactory: WorkerFactory = () =>
   new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }) as unknown as WorkerLike;
 
-export const workerSupported = () => typeof Worker !== "undefined";
-
 function launch<T extends WorkerResponse, P = SeriesStats>(
   request: Omit<RunRequest | AwakeningRunRequest | EnchantRunRequest, "id">,
   doneType: T["type"],

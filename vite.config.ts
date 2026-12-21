@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { createReadStream, readFileSync } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import { defineConfig, loadEnv } from "vite";
 import type { Connect, Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -57,6 +59,36 @@ function readingRulesContractSha256() {
   );
 }
 
+const gzipAsync = promisify(gzip);
+
+/** Accept-Encoding 是否接受 gzip（`gzip` 或 `*`，且 q 不为 0）。 */
+function acceptsGzip(header: string | string[] | undefined) {
+  return String(header ?? "")
+    .split(",")
+    .some((part) => {
+      const [name = "", ...params] = part.split(";").map((value) => value.trim());
+      if (!["gzip", "*"].includes(name.toLowerCase())) return false;
+      const q = params.find((value) => value.startsWith("q="));
+      return !q || Number(q.slice(2)) > 0;
+    });
+}
+
+/**
+ * 压缩后的 JSON，按文件路径记住一份；大小或修改时间变了就重新压缩。道具资料 items.json 原文约
+ * 88.6 MB，Chromium 的 HTTP 缓存存不下这么大的未压缩响应，压缩成约 2.7 MB 后才能命中缓存。
+ */
+const gzipped = new Map<string, { size: number; mtimeMs: number; body: Promise<Buffer> }>();
+function gzippedFile(file: string, size: number, mtimeMs: number) {
+  const cached = gzipped.get(file);
+  if (cached && cached.size === size && cached.mtimeMs === mtimeMs) return cached.body;
+  const body = readFile(file).then((bytes) => gzipAsync(bytes));
+  gzipped.set(file, { size, mtimeMs, body });
+  body.catch(() => {
+    if (gzipped.get(file)?.body === body) gzipped.delete(file);
+  });
+  return body;
+}
+
 function staticData(
   name: string,
   directory: string,
@@ -82,17 +114,30 @@ function staticData(
     void stat(file)
       .then((info) => {
         if (!info.isFile()) throw new Error("Not a static file");
+        const json = !file.endsWith(".webp");
         response.setHeader(
           "Content-Type",
-          file.endsWith(".webp") ? "image/webp" : "application/json; charset=utf-8",
+          json ? "application/json; charset=utf-8" : "image/webp",
         );
-        response.setHeader("Content-Length", info.size);
         response.setHeader(
           "Cache-Control",
           relative === "current.json"
             ? "no-cache"
             : "public, max-age=31536000, immutable",
         );
+        // JSON 按请求的 Accept-Encoding 压缩（图片本身已压缩，不再压）；HEAD 与 GET 发同样的头。
+        if (json) {
+          // 追加在已有的 Vary（开发服务的 CORS 中间件写的 Origin）后面，不覆盖它。
+          const vary = response.getHeader("Vary");
+          response.setHeader("Vary", vary ? `${String(vary)}, Accept-Encoding` : "Accept-Encoding");
+          if (acceptsGzip(request.headers["accept-encoding"]))
+            return gzippedFile(file, info.size, info.mtimeMs).then((body) => {
+              response.setHeader("Content-Encoding", "gzip");
+              response.setHeader("Content-Length", body.byteLength);
+              response.end(request.method === "HEAD" ? undefined : body);
+            });
+        }
+        response.setHeader("Content-Length", info.size);
         if (request.method === "HEAD") {
           response.end();
           return;
@@ -103,6 +148,8 @@ function staticData(
         stream.pipe(response);
       })
       .catch(() => {
+        for (const name of ["Content-Type", "Cache-Control", "Content-Encoding", "Content-Length"])
+          response.removeHeader(name);
         response.statusCode = 404;
         response.end("Static data unavailable");
       });
@@ -134,6 +181,25 @@ export default defineConfig(({ mode }) => {
   const questsRoot = env.VITE_QUESTS_DATA_ROOT || "";
   const iconsRoot = env.VITE_ICONS_DATA_ROOT || "";
   return {
+    build: {
+      rolldownOptions: {
+        output: {
+          // 第三方库分两块（版本不变时浏览器缓存可复用），应用代码一块；样式仍是一个文件。
+          codeSplitting: {
+            groups: [
+              {
+                name: "react",
+                test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
+              },
+              {
+                name: "react-aria",
+                test: /[\\/]node_modules[\\/](?:react-aria|react-aria-components|react-stately|@internationalized|@react-aria|@react-stately)[\\/]/,
+              },
+            ],
+          },
+        },
+      },
+    },
     define: {
       __READING_RULES_CONTRACT_SHA256__: JSON.stringify(
         readingRulesContractSha256(),

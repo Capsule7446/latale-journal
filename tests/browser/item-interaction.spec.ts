@@ -78,7 +78,8 @@ async function mount(page: Page, rules: RulesPackage) {
 
 /**
  * 让后台模拟的「完成」消息停在一道门后面：门不开，页面就一直处于「进行中」，进度与取消可以确定地验证。
- * 只改消息送达时机，计算本身仍在真正的 Worker 里跑。
+ * 只改消息送达时机，计算本身仍在真正的 Worker 里跑。`__simHeld`／`__simDelivered` 记被拦下和开门后
+ * 已交给页面的「完成」消息数，两者相等就是迟到的消息都已处理完。
  */
 async function gateSimulationDone(page: Page) {
   await page.addInitScript(() => {
@@ -86,7 +87,11 @@ async function gateSimulationDone(page: Page) {
       Worker: typeof Worker;
       __simGate: Promise<void> | null;
       __openSimGate: () => void;
+      __simHeld: number;
+      __simDelivered: number;
     };
+    w.__simHeld = 0;
+    w.__simDelivered = 0;
     w.__simGate = new Promise<void>((resolve) => (w.__openSimGate = resolve));
     const Native = w.Worker;
     w.Worker = class extends Native {
@@ -102,8 +107,12 @@ async function gateSimulationDone(page: Page) {
         });
         this.addEventListener("message", (event) => {
           const type = (event.data as { type?: string } | undefined)?.type;
-          if (type === "done") void w.__simGate!.then(() => inner?.(event));
-          else inner?.(event);
+          if (type !== "done") return inner?.(event);
+          w.__simHeld += 1;
+          void w.__simGate!.then(() => {
+            inner?.(event);
+            w.__simDelivered += 1;
+          });
         });
       }
     };
@@ -136,6 +145,12 @@ test.describe("道具详情整体交互（桌面）", () => {
   });
   const openGate = (page: Page) =>
     page.evaluate(() => (window as unknown as { __openSimGate: () => void }).__openSimGate());
+  /** 开门后被拦下的「完成」消息都已交给页面。 */
+  const lateMessagesHandled = (page: Page) =>
+    page.waitForFunction(() => {
+      const w = window as unknown as { __simHeld: number; __simDelivered: number };
+      return w.__simDelivered === w.__simHeld;
+    });
 
   test("验收 1：详情是 960 宽的弹出卡，遮罩模糊；切标签、刷新还原 ?item=&tab=；没有「展开」；没有查询 API 请求", async ({ page }) => {
     const errors: string[] = [];
@@ -207,7 +222,7 @@ test.describe("道具详情整体交互（桌面）", () => {
     await page.getByTestId("sub-back").click();
     await expect(page.getByTestId("forge-sim-page")).toHaveCount(0);
     await openGate(page);
-    await page.waitForTimeout(300);
+    await lateMessagesHandled(page);
     await page.getByTestId("entry-sim").click();
     await expect(page.getByTestId("forge-sim-page")).toBeVisible();
     await expect(page.getByTestId("sim-kpis")).toHaveCount(0);

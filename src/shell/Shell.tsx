@@ -12,7 +12,10 @@ import {
   X,
 } from "lucide-react";
 import { viewPatch } from "../beauty";
+import type { Manifest } from "../../contracts/items-v1/types.d.ts";
+import type { Item } from "../item-data";
 import type { ItemsRelease } from "../load-items";
+import { NARROW_QUERY } from "../media";
 import type { Update } from "../navigation";
 import { FEATURE_ICONS } from "./feature-icons";
 import {
@@ -32,7 +35,6 @@ import { useApplyAppearance } from "./local-config.ts";
 import { useFeatureCounts } from "./use-feature-counts";
 import type { FeatureCounts } from "./use-feature-counts";
 
-const MOBILE = "(max-width: 767px)";
 const inside = (box: HTMLElement | null, node: EventTarget | null) =>
   !!box && node instanceof Node && box.contains(node);
 
@@ -47,12 +49,19 @@ export function Shell({
   params,
   update,
   items,
+  itemsById,
+  manifest,
   itemsCheck,
   children,
 }: {
   params: URLSearchParams;
   update: Update;
+  /** 道具资料，设置的「资料版本」页用。 */
   items: ItemsRelease | undefined;
+  /** 同一份道具资料按编号查，设置的成功率加成取道具名称和装备栏用。 */
+  itemsById: ReadonlyMap<string, Item>;
+  /** 道具资料清单（读取中可能先于 `items` 到），版本号和功能计数用。 */
+  manifest: Manifest | undefined;
   /** 道具资料的读取状态与重新检查，设置的「资料版本」页用。 */
   itemsCheck: ItemsCheck;
   children: ReactNode;
@@ -67,7 +76,7 @@ export function Shell({
   const desktopTrigger = useRef<HTMLButtonElement>(null);
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const counts = useFeatureCounts(items, area === "home" || menuOpen);
+  const counts = useFeatureCounts(manifest, area === "home" || menuOpen);
   const search = params.toString();
 
   const navigate = useCallback(
@@ -97,7 +106,7 @@ export function Shell({
   const toggleMenu = () => {
     if (menuOpen) closeMenu(true);
     else {
-      if (!matchMedia(MOBILE).matches && scrollY > 0) scrollTo({ top: 0 });
+      if (!matchMedia(NARROW_QUERY).matches && scrollY > 0) scrollTo({ top: 0 });
       setMenuOpen(true);
     }
   };
@@ -123,7 +132,7 @@ export function Shell({
     document.addEventListener("keydown", onKey);
     document.addEventListener("focusin", onFocusIn);
     // 手机弹层盖在页面上，键盘用户从按钮进不了它，所以把焦点放到弹层里。
-    if (matchMedia(MOBILE).matches) panel.current?.focus();
+    if (matchMedia(NARROW_QUERY).matches) panel.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("focusin", onFocusIn);
@@ -142,7 +151,7 @@ export function Shell({
     () => ({
       area,
       counts,
-      gameVersion: items?.manifest.gameVersion,
+      gameVersion: manifest?.gameVersion,
       openSettings: (section?: "data-version") => {
         setMenuOpen(false);
         if (!settingsOpener.current && document.activeElement instanceof HTMLElement)
@@ -151,7 +160,7 @@ export function Shell({
         setSettingsOpen(true);
       },
     }),
-    [area, counts, items?.manifest.gameVersion],
+    [area, counts, manifest?.gameVersion],
   );
 
   const allFeaturesCurrent = inAllFeatures(area);
@@ -278,6 +287,7 @@ export function Shell({
           onTabChange={setSettingsTab}
           onClose={closeSettings}
           release={items}
+          itemsById={itemsById}
           check={itemsCheck}
         />
       </ShellContext.Provider>

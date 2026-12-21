@@ -23,24 +23,28 @@ import {
 } from "react-aria-components";
 import { Monitor, Moon, Sun, X } from "lucide-react";
 import type { RuleManifest } from "../../contracts/reading-rules-v1/types.d.ts";
+import { formatCount } from "../format";
+import type { Item } from "../item-data";
 import type { ItemsRelease } from "../load-items";
 import { useIconsNotice } from "../icons/use-icons";
 import { useQuestsQuery } from "../quests/use-quests";
 import {
   DIPLOMACY_LEVELS,
   bonusFormula,
+  bonusGroupOf,
   bonusKey,
   bonusOptions,
   chooseBonus,
   chosenOption,
-  hundredths,
+  isDiplomacyLevel,
+  isListableBonus,
   parsePriceInput,
   setDiplomacy,
   setFashionValue,
   setRate,
   useSimSettings,
 } from "../simulation/settings.ts";
-import type { BonusRow, DiplomacyLevel } from "../simulation/settings.ts";
+import type { BonusGroupKey, BonusRow } from "../simulation/settings.ts";
 import { useAllRuleRows, useRuleRowsByIds } from "../tabs/shared/rule-data";
 import { useRuleQuery } from "../use-reading-rules";
 import {
@@ -56,15 +60,20 @@ import {
 } from "./data-packages.ts";
 import type { PackageId, PackageRow } from "./data-packages.ts";
 import {
+  DENSITIES,
+  THEMES,
   parseConfig,
   resetAppearance,
   serializeConfig,
   setAppearance,
   useAppearance,
 } from "./local-config.ts";
-import type { Density, Theme } from "./local-config.ts";
 
 export type SettingsTab = "local" | "data-version";
+const SETTINGS_TABS: readonly SettingsTab[] = ["local", "data-version"];
+
+/** 类型守卫：`key` 是 `list` 里的一项（React Aria 的选择回调给的是宽类型的 Key）。 */
+const oneOf = <T extends string>(list: readonly T[], key: unknown): key is T => list.some((item) => item === key);
 
 /** 道具资料的读取状态与「检查资料更新」（重新读取入口）。 */
 export type ItemsCheck = {
@@ -86,6 +95,7 @@ export function Settings({
   onTabChange,
   onClose,
   release,
+  itemsById,
   check,
 }: {
   open: boolean;
@@ -93,6 +103,7 @@ export function Settings({
   onTabChange: (tab: SettingsTab) => void;
   onClose: () => void;
   release: ItemsRelease | undefined;
+  itemsById: ReadonlyMap<string, Item>;
   check: ItemsCheck;
 }) {
   return (
@@ -114,7 +125,9 @@ export function Settings({
           <Tabs
             className="settings-tabs"
             selectedKey={tab}
-            onSelectionChange={(key) => onTabChange(key as SettingsTab)}
+            onSelectionChange={(key) => {
+              if (oneOf(SETTINGS_TABS, key)) onTabChange(key);
+            }}
           >
             <TabList className="settings-tab-list" aria-label="设置">
               <Tab id="local" className="settings-tab">
@@ -125,7 +138,7 @@ export function Settings({
               </Tab>
             </TabList>
             <TabPanel id="local" className="settings-panel">
-              <LocalConfig release={release} />
+              <LocalConfig release={release} itemsById={itemsById} />
             </TabPanel>
             <TabPanel id="data-version" className="settings-panel">
               <DataVersion release={release} check={check} />
@@ -193,7 +206,9 @@ function Card({
   );
 }
 
-function LocalConfig({ release }: { release: ItemsRelease | undefined }) {
+type ItemsProps = { release: ItemsRelease | undefined; itemsById: ReadonlyMap<string, Item> };
+
+function LocalConfig({ release, itemsById }: ItemsProps) {
   return (
     <>
       <Section title="显示">
@@ -201,7 +216,7 @@ function LocalConfig({ release }: { release: ItemsRelease | undefined }) {
       </Section>
       <hr className="set-divider" />
       <Section title="模拟设置">
-        <BonusRows release={release} />
+        <BonusRows release={release} itemsById={itemsById} />
         <SimulationRows />
       </Section>
       <ConfigActions />
@@ -225,7 +240,7 @@ function AppearanceRows() {
           selectedKeys={[theme]}
           onSelectionChange={(keys) => {
             const [next] = keys;
-            if (next) setAppearance({ theme: next as Theme });
+            if (oneOf(THEMES, next)) setAppearance({ theme: next });
           }}
         >
           <ToggleButton id="system">
@@ -254,7 +269,7 @@ function AppearanceRows() {
           selectedKeys={[density]}
           onSelectionChange={(keys) => {
             const [next] = keys;
-            if (next) setAppearance({ density: next as Density });
+            if (oneOf(DENSITIES, next)) setAppearance({ density: next });
           }}
         >
           <ToggleButton id="standard">标准</ToggleButton>
@@ -275,33 +290,20 @@ const SCOPE_TEXT: Partial<Record<BonusRow["appliesTo"], string>> = {
 const percentText = (points: number) =>
   `+${Number.isInteger(points) ? points : points.toFixed(2).replace(/0+$/, "")}%`;
 
-type GroupKey = "title" | "enchantTonic" | "enchantElixir" | "other";
 /** 「其他」这一组在界面上就是「面具」卡（勾选项），其余三组是单选卡。 */
-const GROUPS: { key: GroupKey; label: string; none: string }[] = [
+const GROUPS: { key: BonusGroupKey; label: string; none: string }[] = [
   { key: "title", label: "称号", none: "不使用称号" },
   { key: "enchantTonic", label: "妙药", none: "不使用" },
   { key: "enchantElixir", label: "神药", none: "不使用" },
   { key: "other", label: "面具", none: "" },
 ];
 
-function groupOf(row: BonusRow): GroupKey {
-  if (row.source.kind === "title") return "title";
-  const group = row.exclusiveGroup.value;
-  return group === "enchantTonic" || group === "enchantElixir" ? group : "other";
-}
-
-/** 设置里能选的来源：已证、加值合法、范围已知。未证的来源不出现，也就不会计入。 */
-const selectable = (row: BonusRow) =>
-  row.evidence === "verified" &&
-  hundredths(row.addedPercent) !== null &&
-  (row.appliesTo === "forge" || row.appliesTo === "enchant" || row.appliesTo === "both");
-
-function BonusRows({ release }: { release: ItemsRelease | undefined }) {
+function BonusRows({ release, itemsById }: ItemsProps) {
   const { settings, store } = useSimSettings();
   const manifest = release?.manifest;
   const sources = useAllRuleRows("successRateBonusSources", manifest);
   const rows = useMemo(
-    () => (sources.status === "ready" ? sources.value.filter(selectable) : []),
+    () => (sources.status === "ready" ? sources.value.filter((row) => isListableBonus(row)) : []),
     [sources],
   );
   const titleIds = useMemo(
@@ -314,9 +316,12 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
       rows.flatMap((row) => (row.source.kind === "item" && row.source.item.id !== null ? [String(row.source.item.id)] : [])),
     );
     const names = new Map<string, string>();
-    if (wanted.size) for (const item of release?.items ?? []) if (wanted.has(item.id)) names.set(item.id, item.name);
+    for (const id of wanted) {
+      const item = itemsById.get(id);
+      if (item) names.set(id, item.name);
+    }
     return names;
-  }, [rows, release]);
+  }, [rows, itemsById]);
 
   // 面具卡的副文案前面加「穿戴物 · 有效 N 天」：穿戴物取自道具放在装备栏，有效期取自使用效果的有效期（小时）。
   const itemIds = useMemo(
@@ -325,13 +330,13 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
   );
   const useEffects = useRuleRowsByIds("itemUseEffects", itemIds, itemIds.length ? manifest : undefined);
   const wornItems = useMemo(() => {
-    const wanted = new Set(itemIds.map(String));
     const worn = new Set<string>();
-    if (wanted.size)
-      for (const item of release?.items ?? [])
-        if (wanted.has(item.id) && item.placement.status === "success" && item.placement.bag === "equipment") worn.add(item.id);
+    for (const id of new Set(itemIds.map(String))) {
+      const item = itemsById.get(id);
+      if (item?.placement.status === "success" && item.placement.bag === "equipment") worn.add(id);
+    }
     return worn;
-  }, [itemIds, release]);
+  }, [itemIds, itemsById]);
   const maskFacts = (row: BonusRow): string[] => {
     if (row.source.kind !== "item" || row.source.item.id === null) return [];
     const facts: string[] = [];
@@ -364,14 +369,14 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
     if (sources.status !== "ready") return DASH;
     const { terms, percentagePoints } = bonusFormula(sources.value, scene, settings.bonuses);
     if (terms.length === 0) return `未选加成 = ${percentText(0)}`;
-    const labelOf = (row: BonusRow) => GROUPS.find((group) => group.key === groupOf(row))!.label;
+    const labelOf = (row: BonusRow) => GROUPS.find((group) => group.key === bonusGroupOf(row))!.label;
     return `${terms.map(({ row, points }) => `${labelOf(row)} ${percentText(points)}`).join(" + ")} = ${percentText(percentagePoints)}`;
   };
   const forgeFormula = formulaText("forge");
   const enchantFormula = formulaText("enchant");
 
   const renderGroup = ({ key, label, none }: (typeof GROUPS)[number]) => {
-        const members = rows.filter((row) => groupOf(row) === key);
+        const members = rows.filter((row) => bonusGroupOf(row) === key);
         const keys = members.map(bonusKey);
         // 固定的几类没有来源时仍画一张卡，值写「—」，整卡置灰。
         if (members.length === 0)
@@ -501,7 +506,10 @@ function DiplomacyGroup({ who, name, hint }: { who: "balt" | "mary"; name: strin
         aria-label={`外交 · ${name}`}
         orientation="horizontal"
         value={String(settings.diplomacy[who])}
-        onChange={(next) => store.update((s) => setDiplomacy(s, who, Number(next) as DiplomacyLevel))}
+        onChange={(next) => {
+          const level = Number(next);
+          if (isDiplomacyLevel(level)) store.update((s) => setDiplomacy(s, who, level));
+        }}
       >
         <Label className="set-diplomacy-name">
           {name}
@@ -766,7 +774,7 @@ function DataVersion({ release, check }: { release: ItemsRelease | undefined; ch
                     </span>
                   </th>
                   <td data-label="格式版本">{row?.format ?? DASH}</td>
-                  <td data-label="文件数">{row ? row.files.toLocaleString("zh-CN") : DASH}</td>
+                  <td data-label="文件数">{row ? formatCount(row.files) : DASH}</td>
                   <td data-label="大小">{row ? formatBytes(row.bytes) : DASH}</td>
                 </tr>
               );
@@ -776,7 +784,7 @@ function DataVersion({ release, check }: { release: ItemsRelease | undefined; ch
             <tr data-package="total">
               <th scope="row">合计</th>
               <td />
-              <td data-label="文件数">{total ? total.files.toLocaleString("zh-CN") : DASH}</td>
+              <td data-label="文件数">{total ? formatCount(total.files) : DASH}</td>
               <td data-label="大小">{total ? formatBytes(total.bytes) : DASH}</td>
             </tr>
           </tfoot>

@@ -1,4 +1,5 @@
 import type { RuleRows } from "../../contracts/reading-rules-v1/types.d.ts";
+import { formatCount } from "../format.ts";
 import type { RewardGroupRow, RewardRow, SupportRow } from "./bond-model";
 
 /**
@@ -28,8 +29,6 @@ export const pickTab = (param: string | null, hasGifts: boolean): DetailTab =>
 
 /* ---- 数字写法 --------------------------------------------------------------------------- */
 
-const number = (value: number) => value.toLocaleString("zh-CN");
-
 /** 百分比最多两位小数，末尾的 0 去掉：「2.68%」「100%」。分母读不出写「—」。 */
 export function percentText(weight: number, total: number) {
   if (!(total > 0)) return "—";
@@ -38,7 +37,7 @@ export function percentText(weight: number, total: number) {
 
 /** 范围写全角「～」：「× 5」「× 3～5」。 */
 export const quantityText = (min: number, max: number) =>
-  min === max ? number(min) : `${number(min)}～${number(max)}`;
+  min === max ? formatCount(min) : `${formatCount(min)}～${formatCount(max)}`;
 
 /** 持续时间：资料单位是 0.1 秒。读不出（null）或 0 写「—」。 */
 export function durationText(tenths: number | null) {
@@ -54,7 +53,7 @@ export function durationText(tenths: number | null) {
 
 /** 效果参数：单位核验前（`evidence` 不是 verified）写「—」，不写「+N%」；核验后只写原值。 */
 export const effectParameterText = (effect: EffectRow) =>
-  effect.evidence === "verified" ? number(effect.parameterRaw) : "—";
+  effect.evidence === "verified" ? formatCount(effect.parameterRaw) : "—";
 
 /* ---- 支援奖励 --------------------------------------------------------------------------- */
 

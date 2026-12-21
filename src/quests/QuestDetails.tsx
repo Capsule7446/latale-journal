@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import type { ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, PackageOpen } from "lucide-react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useCardScroll, usePageScroll } from "../card-scroll";
@@ -7,7 +7,7 @@ import { ModalClose } from "../modal-shell";
 import { GameIcon } from "../icons/GameIcon";
 import type { QuestIndexRow } from "../../contracts/quests-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../components";
-import { markOrigin, originOf } from "../navigation";
+import { isPlainClick, markOrigin, originOf } from "../navigation";
 import type { Update } from "../navigation";
 import { viewPatch } from "../beauty";
 import { CategoryName } from "./CategoryName";
@@ -38,6 +38,7 @@ import type {
 } from "./quest-display-model";
 import { QuestChain } from "./QuestChain";
 import { useQuestsQuery } from "./use-quests";
+import { useDocumentTitle } from "../use-document-title";
 
 /** URL keys the detail views add to the quests page (all removed when leaving the area). */
 export const DETAIL_KEYS = ["quest", "qchain"] as const;
@@ -45,9 +46,6 @@ const CLEAR_DETAIL = { quest: null, qchain: null };
 
 export const positiveId = (value: string | null) =>
   value !== null && /^[1-9]\d{0,11}$/.test(value) ? Number(value) : null;
-
-const plainClick = (event: MouseEvent) =>
-  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 /**
  * Remembers that this history entry was opened straight from a list, so 「返回列表」 can use the
@@ -107,7 +105,7 @@ export function QuestLink({
       href={questHref(id, categoryKey, place)}
       data-quest-id={id}
       onClick={(event) => {
-        if (!plainClick(event)) return;
+        if (!isPlainClick(event)) return;
         event.preventDefault();
         // `qchain` is kept: walking a chain keeps the chain open.
         update(
@@ -158,7 +156,7 @@ function ItemOpen({
       href={`?item=${id}`}
       data-item-open={id}
       onClick={(event) => {
-        if (!plainClick(event)) return;
+        if (!isPlainClick(event)) return;
         event.preventDefault();
         links.update(viewPatch(links.params, { item: String(id) }), true);
         markOrigin("quest");
@@ -310,20 +308,6 @@ export function DetailModal({
   );
 }
 
-const NARROW = "(max-width: 767px)";
-const subscribeNarrow = (notify: () => void) => {
-  const query = matchMedia(NARROW);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-};
-/** Phone width: the detail is a page of its own there (C14), a card over the list on desktop. */
-export const useNarrow = () =>
-  useSyncExternalStore(
-    subscribeNarrow,
-    () => matchMedia(NARROW).matches,
-    () => false,
-  );
-
 /**
  * The phone's detail: a page inside the shell (top bar, footer and bottom bar stay), 「‹ 返回」 as
  * text at its top-left. The list is not shown while the page is up; the scroll position it had is
@@ -409,15 +393,11 @@ function TierBody({ tier, links }: { tier: TierView; links: Links }) {
   );
 }
 
+/** 详情的浏览器标题；名称读到后（换一个任务也一样）焦点放到标题上。 */
 function useDetailTitle(title: string | undefined, key: string) {
+  useDocumentTitle(title ? `${title} · 任务 · 彩虹岛手札` : undefined);
   useEffect(() => {
-    if (!title) return;
-    const previous = document.title;
-    document.title = `${title} · 任务 · 彩虹岛手札`;
-    document.getElementById("quest-detail-title")?.focus({ preventScroll: true });
-    return () => {
-      document.title = previous;
-    };
+    if (title) document.getElementById("quest-detail-title")?.focus({ preventScroll: true });
   }, [title, key]);
 }
 
@@ -439,12 +419,24 @@ export function QuestDetails({
   const state = useQuestsQuery(`quest-detail:${id}`, async (source) => {
     const quest = await source.find("quests", id);
     if (!quest) return { quest: undefined } as const;
-    const [index, items, chain, catalogs] = await Promise.all([
+    // 道具名只读这一项里出现的道具（领取、消耗、目标、奖励的 `item`），不读整个道具集合。
+    const itemIds = new Set<number>();
+    const collect = (value: unknown, key?: string): void => {
+      if (Array.isArray(value)) value.forEach((entry) => collect(entry));
+      else if (value && typeof value === "object") {
+        const ref = value as { state?: unknown; id?: unknown };
+        if (key === "item" && ref.state === "resolved" && typeof ref.id === "number") itemIds.add(ref.id);
+        else for (const [name, entry] of Object.entries(value)) collect(entry, name);
+      }
+    };
+    collect(quest);
+    const [index, found, chain, catalogs] = await Promise.all([
       source.all("questIndex"),
-      source.all("items"),
+      Promise.all([...itemIds].map((itemId) => source.find("items", itemId))),
       quest.chainId !== null ? source.find("chains", quest.chainId) : undefined,
       Promise.all(quest.categories.map((category) => source.find("catalogs", category))),
     ]);
+    const items = found.filter((row) => row !== undefined);
     return { quest, index, items, chain, catalogs } as const;
   });
   const loaded = state.status === "ready" ? state.value : undefined;
@@ -678,7 +670,7 @@ export function QuestDetails({
               aria-labelledby="quest-section-chain"
               role="group"
               onClickCapture={(event) => {
-                if (plainClick(event) && (event.target as HTMLElement).closest("a"))
+                if (isPlainClick(event) && (event.target as HTMLElement).closest("a"))
                   reveal.current = true;
               }}
             >

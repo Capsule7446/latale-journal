@@ -1,29 +1,31 @@
 import { useEffect, useRef } from "react";
 import type { ComponentType } from "react";
-import { ChevronDown, PackageOpen } from "lucide-react";
+import { PackageOpen } from "lucide-react";
 import { ModalClose, ModalHead, ModalStage } from "./modal-shell";
 import { SEGMENTED_TAB, SEGMENTED_TABLIST } from "./SegmentedTabs";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import { categoryPath } from "./item-data";
 import type { Item } from "./item-data";
-import type { ItemView, Reference, Relation } from "./display-model";
 import { DetailBar } from "./ItemDetailCard";
-import type { Update } from "./navigation";
 import { ItemShow } from "./item-show/ItemShow";
 import { TradeStatus } from "./item-show/TradeStatus";
-import { PreviewLink } from "./ItemPreview";
 import {
   EVIDENCE_COLLECTIONS,
   REQUIRED_COLLECTIONS,
   TAB_EVIDENCE,
-  TAB_LABELS,
   TAB_PARAM,
   activeTab,
   resolveTabs,
   tabsForNativeType,
   visibleTabs,
 } from "./detail-tabs";
-import type { ResolvedTab, RuleName, TabKey } from "./detail-tabs";
+import type {
+  DetailPanelProps,
+  ItemDetailsProps,
+  ResolvedTab,
+  RuleName,
+  TabKey,
+} from "./detail-tabs";
 import { consumeTabPanels } from "./tabs/consume";
 import { equipTabPanels } from "./tabs/equip";
 import { GameIcon } from "./icons/GameIcon";
@@ -33,444 +35,21 @@ import { questTabPanels } from "./tabs/quest";
 import { sharedTabPanels } from "./tabs/shared";
 import { useCollectionsExported, useRuleRow } from "./use-reading-rules";
 import type { RuleResult } from "./use-reading-rules";
-import { expandedRoutes, groupRoutes, toggleRoute } from "./routes";
-import {
-  CopyNames,
-  Empty,
-  Loading,
-  Paged,
-  Permissions,
-  Retry,
-  Stats,
-  Tabs,
-} from "./components";
+import { Empty, Loading, Retry } from "./components";
 
-export type Props = {
-  item: ItemView;
-  items: ItemView[];
-  params: URLSearchParams;
-  update: Update;
-  onOpen: (id: string) => void;
-  back: () => void;
-};
-const descriptions = (item: ItemView) => (
-  <p className="original-text">
-    {item.description || <span className="muted">—</span>}
-  </p>
-);
+/*
+ * Detail frame for items-v2 `Item` records: header, trade status, tab bar and one mount point.
+ * Tab content is registered in `tabPanels`; which tabs exist is decided by detail-tabs.ts.
+ */
 
-export function ItemLink({
-  reference,
-  items,
-  onOpen,
-  params,
-  focusKey,
-}: {
-  reference: Reference;
-  items: ItemView[];
-  onOpen: Props["onOpen"];
-  params: URLSearchParams;
-  focusKey: string;
-}) {
-  const target = items.find((item) => item.id === reference.id);
-  const query = new URLSearchParams(params);
-  query.set("item", reference.id);
-  query.delete("tab");
-  const available = reference.available !== false && target;
-  return (
-    <span className="reference">
-      {available ? (
-        <PreviewLink
-          itemId={reference.id}
-          id={`ref-${focusKey}`}
-          href={`?${query}`}
-          onClick={(e) => {
-            if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-              e.preventDefault();
-              onOpen(reference.id);
-            }
-          }}
-        >
-          {reference.name}
-        </PreviewLink>
-      ) : (
-        <span>
-          {reference.name}
-        </span>
-      )}
-      {reference.quantity && <small>× {reference.quantity}</small>}
-    </span>
-  );
-}
-export function RelationCard({
-  relation,
-  props,
-  scope,
-  index,
-}: {
-  relation: Relation;
-  props: Props;
-  scope: string;
-  index: number;
-}) {
-  const schemeKey = `${scope}-${encodeURIComponent(relation.id)}`;
-  const link = (role: string) => (reference: Reference, index: number) => (
-    <li key={`${reference.id}-${index}`}>
-      <ItemLink
-        reference={reference}
-        focusKey={`${schemeKey}-${role}-${index}`}
-        {...props}
-      />
-    </li>
-  );
-  return (
-    <article
-      className="relation-card route-scheme"
-      aria-labelledby={`${schemeKey}-title`}
-    >
-      <span className="eyebrow">方案 {index + 1}</span>
-      <h4 id={`${schemeKey}-title`}>{relation.title}</h4>
-      {relation.input && (
-        <div className="relation-input">
-          {relation.route?.kind === "decomposition"
-            ? "分解输入"
-            : relation.route?.kind === "upgrade"
-              ? "升级主道具"
-              : "主道具"}
-          ：
-          <ItemLink
-            reference={relation.input}
-            focusKey={`${schemeKey}-input`}
-            {...props}
-          />
-        </div>
-      )}
-      {relation.materials && (
-        <section>
-          <h5>材料</h5>
-          <ul className="reference-list">
-            {relation.materials.map(link("material"))}
-          </ul>
-        </section>
-      )}
-      {relation.products && (
-        <section>
-          <h5>产物</h5>
-          <ul className="reference-list">
-            {relation.products.map(link("product"))}
-          </ul>
-        </section>
-      )}
-      {relation.cost !== undefined && (
-        <p className="muted">
-          费用：{relation.cost === null ? "-" : `${relation.cost} Ely`}
-        </p>
-      )}
-      {relation.condition && (
-        <p className="muted">条件：{relation.condition}</p>
-      )}
-      {relation.location && <p>地点：{relation.location}</p>}
-      {relation.note && <p className="original-text">{relation.note}</p>}
-    </article>
-  );
-}
-export function Relations({
-  props,
-  direction,
-}: {
-  props: Props;
-  direction: "sources" | "uses";
-}) {
-  const { item, params, update } = props;
-  const rows = item[direction] || [];
-  const incoming = direction === "sources";
-  const groups = incoming
-    ? [
-        "制作",
-        "升级",
-        ...(rows.some((row) => row.group === "其他来源") ? ["其他来源"] : []),
-      ]
-    : ["全部", ...new Set(rows.map((row) => row.group))];
-  const parameter = `${direction}-group`;
-  const requested = params.get(parameter);
-  const group =
-    requested && groups.includes(requested)
-      ? requested
-      : incoming
-        ? rows[0]?.group || groups[0]
-        : groups[0];
-  const selected = rows.filter(
-    (row) => group === "全部" || row.group === group,
-  );
-  const prefix = `${item.id}-${direction}-`;
-  const routes = groupRoutes(item.id, direction, selected);
-  const expanded = expandedRoutes(params);
-  return (
-    <>
-      <Tabs
-        tabs={groups.map((group) => [group, group])}
-        value={group}
-        label={incoming ? "获取方式分组" : "用途分组"}
-        onChange={(value) =>
-          update({ [parameter]: value, [`${prefix}page`]: "1" })
-        }
-      />
-      {routes.length ? (
-        <Paged
-          rows={routes.map((route) => {
-            const scope = `route-${encodeURIComponent(route.key)}`;
-            const open = expanded.includes(route.key);
-            return (
-              <section className="route-group" key={route.key}>
-                <h3 className="route-heading">
-                  <button
-                    className="route-toggle"
-                    type="button"
-                    id={`${scope}-toggle`}
-                    aria-expanded={open}
-                    aria-controls={`${scope}-schemes`}
-                    onClick={() =>
-                      update({ "open-routes": toggleRoute(params, route.key) })
-                    }
-                  >
-                    <span className="route-description">
-                      {route.description}
-                    </span>
-                    <span className="route-count">
-                      {route.schemes.length} 个方案
-                    </span>
-                    <ChevronDown aria-hidden="true" />
-                  </button>
-                </h3>
-                <div
-                  className="route-schemes"
-                  id={`${scope}-schemes`}
-                  hidden={!open}
-                >
-                  {route.schemes.map((relation, index) => (
-                    <RelationCard
-                      key={relation.id}
-                      relation={relation}
-                      props={props}
-                      scope={scope}
-                      index={index}
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-          params={params}
-          update={update}
-          prefix={prefix}
-        />
-      ) : (
-        <p className="muted">—</p>
-      )}
-    </>
-  );
-}
-export function Attributes({ props }: { props: Props }) {
-  const { item, items, update } = props;
-  const versions = (item.versions || [])
-    .map((id) => items.find((candidate) => candidate.id === id))
-    .filter((candidate): candidate is ItemView => !!candidate);
-  return (
-    <>
-      {versions.length > 0 && (
-        <section className="version-section">
-          <div className="section-heading">
-            <h3>强化版本</h3>
-            <span className="muted">{item.form}版 · 各自保留初始形态</span>
-          </div>
-          <div className="stage-options" role="group" aria-label="强化版本">
-            {versions.map((version) => (
-              <button
-                key={version.id}
-                className="button"
-                id={`stage-${version.id}`}
-                aria-pressed={version.id === item.id}
-                onClick={() => update({ item: version.id })}
-              >
-                {version.stage}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      {(item.jobs || item.levels) && (
-        <dl className="requirements" aria-label="使用要求">
-          {item.jobs && (
-            <div>
-              <dt>职业条件</dt>
-              <dd>{item.jobs.join("、")}</dd>
-            </div>
-          )}
-          {item.levels?.normal !== undefined && (
-            <div>
-              <dt>普通等级</dt>
-              <dd>{item.levels.normal}</dd>
-            </div>
-          )}
-          {item.levels?.transcend1 !== undefined && (
-            <div>
-              <dt>超越Ⅰ</dt>
-              <dd>{item.levels.transcend1}</dd>
-            </div>
-          )}
-          {item.levels?.transcend2 !== undefined && (
-            <div>
-              <dt>超越Ⅱ</dt>
-              <dd>{item.levels.transcend2}</dd>
-            </div>
-          )}
-        </dl>
-      )}
-      <section>
-        <h3>基础属性</h3>
-        <Stats rows={item.stats || []} />
-      </section>
-      {!!item.effects?.length && (
-        <section>
-          <h3>装备特效</h3>
-          {item.effects.map((effect, i) => (
-            <p className="original-text" key={i}>
-              {effect}
-            </p>
-          ))}
-        </section>
-      )}
-      {!!item.affixes?.length && (
-        <section>
-          <h3>普通词条候选</h3>
-          {item.affixes.some((affix) => affix.min !== undefined) ? (
-            <>
-              <table className="affix-table">
-                <thead>
-                  <tr>
-                    <th>词条</th>
-                    <th>最小</th>
-                    <th>最大</th>
-                    <th>80%</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {item.affixes.map((affix, i) => (
-                    <tr key={i}>
-                      <th scope="row">
-                        {affix.name}
-                        <small>{affix.unit || "单位暂缺"}</small>
-                      </th>
-                      <td>{affix.min ?? "-"}</td>
-                      <td>{affix.max ?? "-"}</td>
-                      <td
-                        title={
-                          !affix.unit ? "缺少单位，无法给出参考值" : undefined
-                        }
-                      >
-                        {affix.reference ?? "-"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          ) : (
-            <ul className="affix-list">
-              {item.affixes.map((affix, i) => (
-                <li key={i}>{affix.name}</li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-      {!!item.awakening?.length && (
-        <section>
-          <h3>武器觉醒词条</h3>
-          {item.awakening.map((stage) => (
-            <section className="awakening-stage" key={stage.stage}>
-              <h4>{stage.stage}</h4>
-              <ul>
-                {stage.candidates.map((candidate, i) => (
-                  <li key={i}>{candidate}</li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </section>
-      )}
-      <section className="item-notes">
-        <h3>道具说明</h3>
-        {descriptions(item)}
-      </section>
-      <Permissions item={item} />
-    </>
-  );
-}
-export function Effects({ item }: { item: ItemView }) {
-  return (
-    <>
-      {item.title && (
-        <section>
-          <h3>对应称号 · {item.title.name}</h3>
-          <p className="title-chance">
-            本书解锁成功率 <strong>{item.title.chance ?? "-"}</strong>
-          </p>
-          <Stats rows={item.title.stats} />
-          <p className="original-text">{item.title.effect}</p>
-        </section>
-      )}
-      {!!item.buffs?.length && (
-        <section>
-          <div className="section-heading">
-            <h3>关联 Buff</h3>
-            <CopyNames
-              names={item.buffs.flatMap((buff) =>
-                buff.name ? [buff.name] : [],
-              )}
-            />
-          </div>
-          {item.buffs.map((buff, index) => (
-            <article className="buff-row" key={index}>
-              <div>
-                <small className="muted">{buff.target}</small>
-                <h4>{buff.name ?? "-（名称暂缺）"}</h4>
-                <p className="original-text">
-                  {buff.description ?? "-（说明暂缺）"}
-                </p>
-              </div>
-              {buff.name && <CopyNames names={[buff.name]} label="复制名称" />}
-            </article>
-          ))}
-        </section>
-      )}
-      <section>
-        <h3>道具使用说明</h3>
-        {descriptions(item)}
-      </section>
-      <Permissions item={item} />
-    </>
-  );
-}
+// The props live in detail-tabs.ts so tab panels need not import this file; re-exported here.
+export type { DetailPanelProps, ItemDetailsProps };
 
-
-/* ------------------------------------------------------------------------------------------
- * Detail frame for items-v2 `Item` records (live path). Header, tab bar and one mount point.
- * Tab content is added by registering a component in `tabPanels`; nothing else here changes.
- * The components above are the earlier ItemView-based blocks, kept for those tickets to reuse.
- * ---------------------------------------------------------------------------------------- */
-
-export type ItemDetailsProps = {
-  item: Item;
-  /** Items release the record came from; rule lookups are paired with it. */
-  manifest: Manifest | undefined;
-  params: URLSearchParams;
-  update: Update;
-  back: () => void;
-};
-export type DetailPanelProps = ItemDetailsProps & { tab: TabKey };
-
-/** Mount point: later tickets register their tab content here (#21 展示, #22, #23, #25). */
+/**
+ * Tab content by key. A later spread overrides an earlier one for the same key; `consumeTabPanels`
+ * must come after `sharedTabPanels` and `equipTabPanels`, because it replaces their `sources` and
+ * `effects` (the consumable panels branch on the item and fall back to the shared ones).
+ */
 export const tabPanels: Partial<Record<TabKey, ComponentType<DetailPanelProps>>> =
   {
     display: ({ item, manifest, update }) => (
@@ -485,9 +64,9 @@ export const tabPanels: Partial<Record<TabKey, ComponentType<DetailPanelProps>>>
   };
 
 /**
- * Tab list for one item. Rule rows are read through the shared J#28 hooks, one per collection
- * some tab of this type depends on; the others are not requested. The hook list is constant
- * (every evidence collection) so hook order never changes between items.
+ * Tab list for one item. `useRuleRow` is called once for every evidence collection so hook order
+ * never changes between items; collections no tab of this type needs get `undefined` as manifest
+ * and send no request.
  */
 export function useDetailTabs(
   item: Item,
@@ -497,7 +76,7 @@ export function useDetailTabs(
   const { nativeType, bag } = item.placement;
   const { known, tabs } = tabsForNativeType(nativeType);
   const needed = new Set<RuleName>(
-    tabs.flatMap((key) => (key === "display" ? [] : (TAB_EVIDENCE[key]?.name ?? []))),
+    tabs.flatMap((key) => (key === "display" ? [] : [TAB_EVIDENCE[key].name])),
   );
   const id = Number(item.id);
   const results = new Map<RuleName, RuleResult<unknown>>();
@@ -508,7 +87,7 @@ export function useDetailTabs(
     );
   // Collections a tab of this type needs exported at all; read only when such a tab exists.
   const needsExport = tabs.some(
-    (key) => key !== "display" && TAB_EVIDENCE[key]?.requires,
+    (key) => key !== "display" && TAB_EVIDENCE[key].requires,
   );
   const exported = useCollectionsExported(
     REQUIRED_COLLECTIONS,
@@ -647,7 +226,7 @@ export function ItemDetails(props: ItemDetailsProps) {
           </div>
           <ModalClose onClick={back} />
         </header>
-        {/* 交易状态行的位置（#113 第 21 条填「× 不可交易」等标签）：头部下方、标签栏上方；空着不占高度。 */}
+        {/* 交易状态行：头部下方、标签栏上方，写交易、存仓、拍卖三项（TradeStatus）。 */}
         <div className="detail-status" data-slot="trade-status">
           <TradeStatus item={item} />
         </div>

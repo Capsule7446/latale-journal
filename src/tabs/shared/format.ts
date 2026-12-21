@@ -3,6 +3,8 @@
  * units follow the value, raw values stay raw, nothing is converted without a proven reading.
  */
 
+import { formatCount } from "../../format.ts";
+
 export type StatUnit = "points" | "percent" | "perMille" | "percentagePoints" | "tenthsOfPercentagePoint" | null | undefined;
 
 /** ‰ stays ‰ (PANELS 一: 千分比模板照写，不改成 %). */
@@ -12,8 +14,7 @@ export function unitSuffix(unit: StatUnit): string {
   return "";
 }
 
-export const formatCount = (value: number | string) =>
-  typeof value === "number" ? value.toLocaleString("en-US") : value.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+export { formatCount };
 
 export const formatEly = (value: number | string) => `${formatCount(value)} Ely`;
 

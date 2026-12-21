@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import type { ReactNode } from "react";
 import {
   Button,
@@ -12,8 +12,9 @@ import {
 } from "react-aria-components";
 import { ChevronDown, ImageOff } from "lucide-react";
 import { Empty, Loading, Retry } from "./components";
-import { ItemPager } from "./ItemPager";
-import { LIST_SIZES, ListField, ListHead, ListSearch, ListStatus, useListPage } from "./ListChrome";
+import { formatCount } from "./format";
+import { ListField, ListHead, ListSearch, ListStatus, useListPage } from "./ListChrome";
+import { ListPager } from "./ListPager";
 import { AcquireTab } from "./fashion/FashionAcquire";
 import { FashionCard, FashionGrid } from "./fashion/FashionCard";
 import { FashionDialog, ShowPanel, orDash } from "./fashion/FashionDialog";
@@ -35,10 +36,11 @@ import { useFashion } from "./fashion/use-fashion";
 import { useRenewalByItem } from "./fashion/use-renewal";
 import { GameIcon } from "./icons/GameIcon";
 import type { Item } from "./item-data";
+import { itemNames } from "./item-names";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import type { Patch, Update } from "./navigation";
+import { useDocumentTitle } from "./use-document-title";
 
-const count = (value: number) => value.toLocaleString("zh-CN");
 
 function EntryIcon({ entry, decorative = true }: { entry: Entry; decorative?: boolean }) {
   return (
@@ -229,7 +231,7 @@ export function FashionPage({
     () => new Map((entries ?? []).map((entry) => [entry.id, entry])),
     [entries],
   );
-  const byItem = useMemo(() => new Map(items.map((item) => [item.id, item.name])), [items]);
+  const byItem = itemNames(items);
   const nameOf = (id: number) => byItem.get(String(id)) ?? null;
   const requested = params.get("entry");
   const selected =
@@ -245,13 +247,7 @@ export function FashionPage({
   const levels = useMemo(() => (entries ? levelOptions(kind, entries, sub) : []), [kind, entries, sub]);
   const { listParams, page } = useListPage(params, filtered.length, "f");
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = `${def.label} · 彩虹岛手札`;
-    return () => {
-      document.title = previous;
-    };
-  }, [def.label]);
+  useDocumentTitle(`${def.label} · 彩虹岛手札`);
 
   const filter = (patch: Patch) => update({ ...patch, fpage: "1" });
   const firstSub = def.subs?.[0]?.key;
@@ -272,7 +268,7 @@ export function FashionPage({
   const status = !manifest
     ? statusText
     : rules.status === "ready"
-      ? `已接入 ${count(entries!.length)} 款`
+      ? `已接入 ${formatCount(entries!.length)} 款`
       : rules.status === "loading"
         ? "正在读取资料…"
         : rules.status === "error"
@@ -370,7 +366,7 @@ export function FashionPage({
       </ListHead>
       <div className="items-workspace">
         <section className="items-results fashion-results" id="fashion-results" aria-label={def.label}>
-          <p className="items-count fashion-count">共 {entries ? count(filtered.length) : "—"} 款</p>
+          <p className="items-count fashion-count">共 {entries ? formatCount(filtered.length) : "—"} 款</p>
           {!entries ? (
             unavailable
           ) : (
@@ -391,12 +387,11 @@ export function FashionPage({
               </FashionGrid>
               {!filtered.length && <Empty title="没有匹配的款" />}
               {filtered.length > 0 && (
-                <ItemPager
+                <ListPager
                   total={filtered.length}
                   params={listParams}
                   update={update}
                   prefix="f"
-                  sizes={LIST_SIZES}
                   label="款"
                 />
               )}

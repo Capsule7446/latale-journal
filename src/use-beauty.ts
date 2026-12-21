@@ -16,10 +16,7 @@ export function useBeautyStyles(items: Manifest | undefined) {
         (entry) => entry.name === "beautyStyles",
       );
       if (!collection?.parts.length) return undefined;
-      const pages = await Promise.all(
-        collection.parts.map((_, ordinal) => source.page("beautyStyles", ordinal)),
-      );
-      return pages.flat();
+      return source.all("beautyStyles");
     },
     (rows) => rows.length === 0,
   );

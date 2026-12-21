@@ -1,4 +1,3 @@
-import { Empty } from "../../components";
 import { SOURCE_LIMIT } from "../shared/source-groups";
 import {
   Gate,

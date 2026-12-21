@@ -6,16 +6,18 @@
  * - 没有资料的数不当 0：普通强化的 Ely、没填单价的材料都报「未接入／未定价」。
  */
 import type { ItemRef, RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
-import type { FailChoice } from "../../routes.ts";
 import {
   ENHANCE_ATTEMPT_LIMIT,
-  simulateRound,
   type FailOutcome,
-  type RoundResult,
   type SimConfig,
   type StageConfig,
 } from "../../simulation/engine.ts";
-import { createRng, randomSeed, type Seed } from "../../simulation/rng.ts";
+
+/**
+ * 没配失败结果的阶怎么算。界面一律传 "stay"：没配失败结果的阶留在本阶——原型去掉了「失败后」
+ * 单选（#141），资料里没有失败结果就不替玩家假设主件消失、从头再来。"restart" 只留给引擎和测试。
+ */
+export type FailChoice = "stay" | "restart";
 
 export type ForgeRecipe = RuleRows["forgeRecipes"];
 export type AbyssRecipe = RuleRows["abyssRefiningRecipes"];
@@ -218,38 +220,3 @@ export function buildSimulation(
     unsetStages,
   };
 }
-
-/** 单次模拟；不传种子就随机取一个（每次结果不同）。 */
-export function runSimulation(config: SimConfig, seed: Seed = randomSeed()): RoundResult & { seed: Seed } {
-  return { ...simulateRound(config, createRng(seed)), seed };
-}
-
-export type ResultValue = {
-  /** 材料折算的 Ely（只含已定价的材料）。 */
-  priced: number;
-  /** 本次用量大于 0、但玩家没填单价的材料。 */
-  unpriced: string[];
-  /** 全部用到的材料都有单价时才为 true。 */
-  complete: boolean;
-};
-
-/**
- * 折算：材料用量 × 玩家填的单价。没填的列入 `unpriced`，不按 0 计；Ely 单独报，
- * 是否并入总值由调用方按 `elyKnown` 决定。
- */
-export function valueOfUsage(
-  materials: Readonly<Record<string, number>>,
-  prices: Readonly<Record<string, number>>,
-): ResultValue {
-  let priced = 0;
-  const unpriced: string[] = [];
-  for (const [key, used] of Object.entries(materials)) {
-    if (used <= 0) continue;
-    if (Object.hasOwn(prices, key)) priced += used * prices[key]!;
-    else unpriced.push(key);
-  }
-  return { priced, unpriced, complete: unpriced.length === 0 };
-}
-
-/** 下拉里每个可选目标的标签：「+N · 共 k 阶」（k＝当前能读到的路线总阶数）。 */
-export const targetLabel = (target: number, total: number) => `+${target} · 共 ${total} 阶`;
