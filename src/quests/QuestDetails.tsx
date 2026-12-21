@@ -439,12 +439,24 @@ export function QuestDetails({
   const state = useQuestsQuery(`quest-detail:${id}`, async (source) => {
     const quest = await source.find("quests", id);
     if (!quest) return { quest: undefined } as const;
-    const [index, items, chain, catalogs] = await Promise.all([
+    // 道具名只读这一项里出现的道具（领取、消耗、目标、奖励的 `item`），不读整个道具集合。
+    const itemIds = new Set<number>();
+    const collect = (value: unknown, key?: string): void => {
+      if (Array.isArray(value)) value.forEach((entry) => collect(entry));
+      else if (value && typeof value === "object") {
+        const ref = value as { state?: unknown; id?: unknown };
+        if (key === "item" && ref.state === "resolved" && typeof ref.id === "number") itemIds.add(ref.id);
+        else for (const [name, entry] of Object.entries(value)) collect(entry, name);
+      }
+    };
+    collect(quest);
+    const [index, found, chain, catalogs] = await Promise.all([
       source.all("questIndex"),
-      source.all("items"),
+      Promise.all([...itemIds].map((itemId) => source.find("items", itemId))),
       quest.chainId !== null ? source.find("chains", quest.chainId) : undefined,
       Promise.all(quest.categories.map((category) => source.find("catalogs", category))),
     ]);
+    const items = found.filter((row) => row !== undefined);
     return { quest, index, items, chain, catalogs } as const;
   });
   const loaded = state.status === "ready" ? state.value : undefined;
