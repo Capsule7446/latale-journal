@@ -4,6 +4,7 @@ import { BondPage } from "./bond/BondPage";
 import { Empty, Loading, Retry } from "./components";
 import { KIND_BY_AREA } from "./fashion/categories";
 import { FashionPage } from "./FashionPage";
+import { formatCount } from "./format";
 import { HomePage } from "./HomePage";
 import { ItemsPage } from "./ItemsPage";
 import type { Item } from "./item-data";
@@ -36,8 +37,8 @@ export function App() {
   const coverage = data.release?.manifest.coverage;
   const coverageText = coverage
     ? coverage.kind === "producer-test-subset"
-      ? `真实测试子集：${coverage.count.toLocaleString("zh-CN")} / ${coverage.fullPublicCount.toLocaleString("zh-CN")} 条公开道具，仅搜索此测试范围。`
-      : `已接入 ${coverage.count.toLocaleString("zh-CN")} 条基础道具。`
+      ? `真实测试子集：${formatCount(coverage.count)} / ${formatCount(coverage.fullPublicCount)} 条公开道具，仅搜索此测试范围。`
+      : `已接入 ${formatCount(coverage.count)} 条基础道具。`
     : "资料未接入";
   const statusText =
     data.status === "unconnected"
@@ -74,6 +75,7 @@ export function App() {
       params={params}
       update={update}
       items={data.release}
+      itemsById={byId}
       manifest={data.manifest}
       itemsCheck={itemsCheck}
     >

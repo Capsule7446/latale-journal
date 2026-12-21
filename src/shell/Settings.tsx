@@ -23,6 +23,8 @@ import {
 } from "react-aria-components";
 import { Monitor, Moon, Sun, X } from "lucide-react";
 import type { RuleManifest } from "../../contracts/reading-rules-v1/types.d.ts";
+import { formatCount } from "../format";
+import type { Item } from "../item-data";
 import type { ItemsRelease } from "../load-items";
 import { useIconsNotice } from "../icons/use-icons";
 import { useQuestsQuery } from "../quests/use-quests";
@@ -93,6 +95,7 @@ export function Settings({
   onTabChange,
   onClose,
   release,
+  itemsById,
   check,
 }: {
   open: boolean;
@@ -100,6 +103,7 @@ export function Settings({
   onTabChange: (tab: SettingsTab) => void;
   onClose: () => void;
   release: ItemsRelease | undefined;
+  itemsById: ReadonlyMap<string, Item>;
   check: ItemsCheck;
 }) {
   return (
@@ -134,7 +138,7 @@ export function Settings({
               </Tab>
             </TabList>
             <TabPanel id="local" className="settings-panel">
-              <LocalConfig release={release} />
+              <LocalConfig release={release} itemsById={itemsById} />
             </TabPanel>
             <TabPanel id="data-version" className="settings-panel">
               <DataVersion release={release} check={check} />
@@ -202,7 +206,9 @@ function Card({
   );
 }
 
-function LocalConfig({ release }: { release: ItemsRelease | undefined }) {
+type ItemsProps = { release: ItemsRelease | undefined; itemsById: ReadonlyMap<string, Item> };
+
+function LocalConfig({ release, itemsById }: ItemsProps) {
   return (
     <>
       <Section title="显示">
@@ -210,7 +216,7 @@ function LocalConfig({ release }: { release: ItemsRelease | undefined }) {
       </Section>
       <hr className="set-divider" />
       <Section title="模拟设置">
-        <BonusRows release={release} />
+        <BonusRows release={release} itemsById={itemsById} />
         <SimulationRows />
       </Section>
       <ConfigActions />
@@ -292,7 +298,7 @@ const GROUPS: { key: BonusGroupKey; label: string; none: string }[] = [
   { key: "other", label: "面具", none: "" },
 ];
 
-function BonusRows({ release }: { release: ItemsRelease | undefined }) {
+function BonusRows({ release, itemsById }: ItemsProps) {
   const { settings, store } = useSimSettings();
   const manifest = release?.manifest;
   const sources = useAllRuleRows("successRateBonusSources", manifest);
@@ -310,9 +316,12 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
       rows.flatMap((row) => (row.source.kind === "item" && row.source.item.id !== null ? [String(row.source.item.id)] : [])),
     );
     const names = new Map<string, string>();
-    if (wanted.size) for (const item of release?.items ?? []) if (wanted.has(item.id)) names.set(item.id, item.name);
+    for (const id of wanted) {
+      const item = itemsById.get(id);
+      if (item) names.set(id, item.name);
+    }
     return names;
-  }, [rows, release]);
+  }, [rows, itemsById]);
 
   // 面具卡的副文案前面加「穿戴物 · 有效 N 天」：穿戴物取自道具放在装备栏，有效期取自使用效果的有效期（小时）。
   const itemIds = useMemo(
@@ -321,13 +330,13 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
   );
   const useEffects = useRuleRowsByIds("itemUseEffects", itemIds, itemIds.length ? manifest : undefined);
   const wornItems = useMemo(() => {
-    const wanted = new Set(itemIds.map(String));
     const worn = new Set<string>();
-    if (wanted.size)
-      for (const item of release?.items ?? [])
-        if (wanted.has(item.id) && item.placement.status === "success" && item.placement.bag === "equipment") worn.add(item.id);
+    for (const id of new Set(itemIds.map(String))) {
+      const item = itemsById.get(id);
+      if (item?.placement.status === "success" && item.placement.bag === "equipment") worn.add(id);
+    }
     return worn;
-  }, [itemIds, release]);
+  }, [itemIds, itemsById]);
   const maskFacts = (row: BonusRow): string[] => {
     if (row.source.kind !== "item" || row.source.item.id === null) return [];
     const facts: string[] = [];
@@ -765,7 +774,7 @@ function DataVersion({ release, check }: { release: ItemsRelease | undefined; ch
                     </span>
                   </th>
                   <td data-label="格式版本">{row?.format ?? DASH}</td>
-                  <td data-label="文件数">{row ? row.files.toLocaleString("zh-CN") : DASH}</td>
+                  <td data-label="文件数">{row ? formatCount(row.files) : DASH}</td>
                   <td data-label="大小">{row ? formatBytes(row.bytes) : DASH}</td>
                 </tr>
               );
@@ -775,7 +784,7 @@ function DataVersion({ release, check }: { release: ItemsRelease | undefined; ch
             <tr data-package="total">
               <th scope="row">合计</th>
               <td />
-              <td data-label="文件数">{total ? total.files.toLocaleString("zh-CN") : DASH}</td>
+              <td data-label="文件数">{total ? formatCount(total.files) : DASH}</td>
               <td data-label="大小">{total ? formatBytes(total.bytes) : DASH}</td>
             </tr>
           </tfoot>
