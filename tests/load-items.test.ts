@@ -525,3 +525,55 @@ test("checkItems gets the verified items.json bytes; its verdict decides, and un
     });
   }
 });
+
+test("a matching verified mark skips checkItems; changed bytes still fail integrity, and a new pass is remembered", async () => {
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const expected = `${ITEMS_CONTRACT.sha256}\n${fixture.manifest.items.sha256}`;
+  let stored: string | null = null;
+  const verified = { read: () => stored, write: (value: string) => void (stored = value) };
+  let checks = 0;
+  const load = (files: Map<string, Buffer>) =>
+    loadItemsRelease({
+      root: DATA_ROOT,
+      contract: ITEMS_CONTRACT,
+      fetcher: fixtureFetcher(files),
+      verified,
+      checkItems: () => {
+        checks += 1;
+        return Promise.resolve("valid");
+      },
+    });
+  await load(fixture.files);
+  assert.equal(checks, 1);
+  assert.equal(stored, expected);
+  const again = await load(fixture.files);
+  assert.equal(checks, 1, "the mark matches, so the contract check is skipped");
+  assert.deepEqual(again.items, fixture.document.items);
+
+  const changed = new Map(fixture.files);
+  const bytes = Buffer.from(fixture.files.get(itemsPath)!);
+  bytes[bytes.length - 2] ^= 1;
+  changed.set(itemsPath, bytes);
+  await assert.rejects(load(changed), { code: "integrity" });
+  assert.equal(checks, 1);
+
+  // A mark for other bytes or another contract is not trusted; storage failures count as no mark.
+  stored = `${ITEMS_CONTRACT.sha256}\n${"0".repeat(64)}`;
+  await load(fixture.files);
+  assert.equal(checks, 2);
+  const throwing = {
+    read: () => {
+      throw new Error("blocked");
+    },
+    write: () => {
+      throw new Error("blocked");
+    },
+  };
+  const release = await loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    fetcher: fixtureFetcher(fixture.files),
+    verified: throwing,
+  });
+  assert.equal(release.items.length, fixture.document.items.length);
+});

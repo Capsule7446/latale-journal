@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 import { ITEMS_CONTRACT } from "./items-contract-lock";
 import { ItemsLoadError, loadItemsRelease } from "./load-items";
-import type { ItemsCheck, ItemsCheckResult, ItemsRelease } from "./load-items";
+import type {
+  ItemsCheck,
+  ItemsCheckResult,
+  ItemsRelease,
+  VerifiedMark,
+} from "./load-items";
+
+/** 本机记的「已校验」标记（见 `VerifiedMark`），不属于本机配置，不进配置导出。 */
+const VERIFIED_KEY = "journal-items-verified-v1";
+const localMark: VerifiedMark = {
+  read: () => localStorage.getItem(VERIFIED_KEY),
+  write: (value) => localStorage.setItem(VERIFIED_KEY, value),
+};
 
 /**
  * items.json 的契约校验放进后台 Worker（`items-check.worker.ts`），本线程同时解析，不再在主线程
@@ -62,6 +74,7 @@ export function useItems() {
       contract: ITEMS_CONTRACT,
       signal: controller.signal,
       checkItems: typeof Worker === "undefined" ? undefined : checkInWorker,
+      verified: localMark,
     }).then(
       (release) => {
         if (!controller.signal.aborted) setState({ status: "ready", release });

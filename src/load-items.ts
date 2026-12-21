@@ -68,12 +68,23 @@ export type ItemsCheck = (
   signal?: AbortSignal,
 ) => Promise<ItemsCheckResult> | undefined;
 
+/**
+ * 「已校验」标记：记住最近一次通过契约校验的 items.json（由应用契约身份和清单登记的 SHA-256 组成）。
+ * 同一份契约校验同一份字节结果必然相同，所以标记一致时跳过契约校验，只做长度、哈希、解析和覆盖数检查。
+ * 读不到（没有存储、存储不可用）当作没有标记。
+ */
+export type VerifiedMark = {
+  read(): string | null;
+  write(value: string): void;
+};
+
 export async function loadItemsRelease({
   root,
   contract,
   signal,
   fetcher = fetch,
   checkItems,
+  verified,
 }: {
   root: string;
   contract: Contract;
@@ -81,6 +92,8 @@ export async function loadItemsRelease({
   fetcher?: typeof fetch;
   /** 不传就在本线程校验（Node 单测走这里）；浏览器里由 `use-items` 传入 Worker 版本。 */
   checkItems?: ItemsCheck;
+  /** 不传就每次都校验（Node 单测默认）；浏览器里由 `use-items` 传入本机存储版本。 */
+  verified?: VerifiedMark;
 }): Promise<ItemsRelease> {
   const base = dataRoot(root);
   if (!base) return fail("configuration", "资料地址配置无效，资料未接入。");
@@ -123,7 +136,10 @@ export async function loadItemsRelease({
    * 解码在本线程先做（字节随后可能被转移走），再把字节交给 `checkItems` 校验，同时本线程解析；
    * 两边都完成才算通过。坏的 UTF-8／JSON 照旧报「不是有效的 UTF-8 JSON」。
    */
-  async function itemsDocument(bytes: Uint8Array<ArrayBuffer>): Promise<Items> {
+  async function itemsDocument(
+    bytes: Uint8Array<ArrayBuffer>,
+    mark: string,
+  ): Promise<Items> {
     let text: string;
     try {
       text = utf8Text(bytes);
@@ -132,18 +148,37 @@ export async function loadItemsRelease({
     }
     // 先让出一次：解码和解析各成一段任务，不连成一个长任务。
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const elsewhere = checkItems?.(bytes, signal);
+    const known = readMark() === mark;
+    const elsewhere = known ? undefined : checkItems?.(bytes, signal);
     let value: unknown;
     try {
       value = JSON.parse(text);
     } catch {
       return fail("document", "资料不是有效的 UTF-8 JSON，未展示该资料包。");
     }
+    // 标记一致或别处校验通过时，解析结果就是同一份已校验字节的 JSON，按契约类型交出。
+    if (known) return value as Items;
     const result = (await elsewhere) ?? "unchecked";
     signal?.throwIfAborted();
     if (result === "invalid") return fail("document", FORMAT_MESSAGE);
-    // 别处校验通过时，解析结果就是同一份字节的 JSON，按契约类型交出。
-    return result === "valid" ? (value as Items) : validate("items", value);
+    const document = result === "valid" ? (value as Items) : validate("items", value);
+    writeMark(mark);
+    return document;
+  }
+
+  function readMark() {
+    try {
+      return verified?.read() ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function writeMark(value: string) {
+    try {
+      verified?.write(value);
+    } catch {
+      // 存不下标记只是下次再校验一遍。
+    }
   }
 
   const current = validate(
@@ -172,6 +207,8 @@ export async function loadItemsRelease({
       "道具资料",
       manifest.items,
     ),
+    `${contract.sha256}
+${manifest.items.sha256}`,
   );
   const { items } = document;
   const coverage = manifest.coverage;
