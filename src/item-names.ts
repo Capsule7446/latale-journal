@@ -6,7 +6,8 @@ const cache = new WeakMap<object, Map<unknown, string>>();
 export function itemNames<Id>(items: readonly { id: Id; name: string }[]): Map<Id, string> {
   let names = cache.get(items) as Map<Id, string> | undefined;
   if (!names) {
-    names = new Map(items.map((item) => [item.id, item.name]));
+    names = new Map();
+    for (const item of items) names.set(item.id, item.name);
     cache.set(items, names);
   }
   return names;
