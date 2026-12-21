@@ -1,15 +1,17 @@
+import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import type { RuleRows } from "../contracts/reading-rules-v1/types.d.ts";
+import type { Item } from "./item-data.ts";
+import type { Update } from "./navigation.ts";
 import { isUseListed } from "./tabs/consume/use-groups.ts";
 
 /**
  * Detail tabs by 道具类型 (PANELS 三～八). Pure data and rules: no React, no requests, so the
- * tab list is testable on its own. Tab *content* belongs to later tickets (#21 display panel,
- * #22 equipment, #23 consumables/other, #25 quests/pets); this module only decides which tabs
- * exist, in which order, and whether each one has data.
+ * tab list is testable on its own. This module only decides which tabs an item has, in which
+ * order, and whether each one has data; tab content lives in `src/tabs/*`, and the simulation
+ * URL parameters are `SIM_PARAMS` in routes.ts.
  */
 
-/** URL parameter that carries the active tab. Other detail parameters (target stage, scheme,
- * simulation settings) are added by later tickets next to it; the tab is never encoded elsewhere. */
+/** URL parameter that carries the active tab; the tab is never encoded elsewhere. */
 export const TAB_PARAM = "tab";
 
 export type TabKey =
@@ -174,6 +176,17 @@ export function tabsForNativeType(nativeType: string | null) {
   return { known: !!tabs, tabs: tabs ?? FALLBACK_TABS };
 }
 
+export type ItemDetailsProps = {
+  item: Item;
+  /** Items release the record came from; rule lookups are paired with it. */
+  manifest: Manifest | undefined;
+  params: URLSearchParams;
+  update: Update;
+  back: () => void;
+};
+/** Props every tab panel receives (`tabPanels` in ItemDetails.tsx). */
+export type DetailPanelProps = ItemDetailsProps & { tab: TabKey };
+
 export type RuleName = keyof RuleRows;
 /** Structural subset of `RuleResult` (use-reading-rules.ts), so this module needs no React. */
 export type RuleSnapshot =
@@ -189,24 +202,25 @@ type Evidence<K extends RuleName = RuleName> = {
   /** The row exists; does it actually hold something this tab would show? */
   has: (row: Row<K>, context: Context) => boolean;
   /**
-   * Collections the producer must have exported (at least one row anywhere in the package) before
-   * this tab can answer. A declared-but-empty one means 资料未接入 for every item, which is not the
-   * same as "this item has no record".
+   * Collections that must hold at least one row anywhere in the package before this tab can
+   * answer. A collection the package declares but leaves empty means its data is not wired in
+   * (资料未接入) for every item, which is not the same as "this item has no record".
    */
   requires?: readonly RuleName[];
 };
+/** One `Evidence<K>` per collection, as a union: each entry keeps its own row type. */
+type AnyEvidence = { [K in RuleName]: Evidence<K> }[RuleName];
 const evidence = <K extends RuleName>(
   name: K,
   has: Evidence<K>["has"] = () => true,
   requires?: readonly RuleName[],
-) => ({ name, has, requires }) as unknown as Evidence;
+): Evidence<K> => ({ name, has, requires });
 
 /**
  * The reading-rules collection (keyed by public item id) that proves a tab has data.
- * `null`: no collection in the shipped contract can answer for this tab yet → 资料未接入.
  * A missing row is "no record" (tab hidden); it is never read as "the game has none".
  */
-export const TAB_EVIDENCE: Record<Exclude<TabKey, "display">, Evidence | null> = {
+export const TAB_EVIDENCE: Record<Exclude<TabKey, "display">, AnyEvidence> = {
   set: evidence("itemEconomyDetails", (row) => row.setId !== null),
   // R2: the row is only the item → `setId` link, and the producer exports a link only for a set that
   // has lines or pools (README「R2」), so the row's existence is the evidence. The payload is read from
@@ -214,7 +228,7 @@ export const TAB_EVIDENCE: Record<Exclude<TabKey, "display">, Evidence | null> =
   candidates: evidence("itemAffixCandidates"),
   enchant: evidence("itemEnchantSettings"),
   // Reverse view of the enchant rules: the item is a material of some operation (itemUses →
-  // enchantOperations). Until the producer exports the operations the tab stays 未接入.
+  // enchantOperations); while the package's enchantOperations is empty the tab is 资料未接入.
   "enchant-material": evidence(
     "itemUses",
     (row) => row.entries.some((entry) => entry.use === "enchantMaterial"),
@@ -263,8 +277,8 @@ export const TAB_EVIDENCE: Record<Exclude<TabKey, "display">, Evidence | null> =
     "dreamlingFragments",
     "dreamlings",
   ]),
-  // wiki-data#9 has not exported itemQuestLinks yet: while the package declares it empty the tab is
-  // 资料未接入 (disabled), not 无记录 (hidden). Drop `requires` once every served package has rows.
+  // A package that declares itemQuestLinks but leaves it empty has not wired quest links in: the
+  // tab is 资料未接入 (disabled), not 无记录 (hidden).
   quests: evidence(
     "itemQuestLinks",
     (row) => row.links.length > 0 || row.ownerQuestRaw !== null,
@@ -286,7 +300,7 @@ export const TAB_EVIDENCE: Record<Exclude<TabKey, "display">, Evidence | null> =
 /** Every collection some tab reads; the hook subscribes to exactly these. */
 export const EVIDENCE_COLLECTIONS: readonly RuleName[] = [
   ...new Set(
-    Object.values(TAB_EVIDENCE).flatMap((entry) => (entry ? [entry.name] : [])),
+    Object.values(TAB_EVIDENCE).map((entry) => entry.name),
   ),
 ].sort();
 
@@ -294,7 +308,7 @@ export const EVIDENCE_COLLECTIONS: readonly RuleName[] = [
  * ready        record found → tab enabled
  * absent       verified package has no record → tab hidden (not "the game has none")
  * loading      request in flight
- * unconnected  no rules data root, or no collection can answer yet → 资料未接入, tab disabled
+ * unconnected  no rules data root, or a required collection is empty → 资料未接入, tab disabled
  * error        package could not be read → shown, panel offers retry
  */
 export type TabStatus = "ready" | "absent" | "loading" | "unconnected" | "error";
@@ -308,13 +322,13 @@ export type ResolvedTab = {
 /** Collections some tab needs the producer to have exported at all (see `Evidence.requires`). */
 export const REQUIRED_COLLECTIONS: readonly RuleName[] = [
   ...new Set(
-    Object.values(TAB_EVIDENCE).flatMap((entry) => entry?.requires ?? []),
+    Object.values(TAB_EVIDENCE).flatMap((entry) => entry.requires ?? []),
   ),
 ].sort();
 
 /**
  * Whether the verified package holds at least one row of the collection.
- * `false`: declared but empty (not exported yet); `undefined`: not known (still loading, or the
+ * `false`: declared but empty (data not wired in); `undefined`: not known (still loading, or the
  * package could not be read) — the tab then follows its own record read.
  */
 export type ExportedReader = (name: RuleName) => boolean | undefined;
@@ -327,7 +341,6 @@ export function tabStatus(
 ): Pick<ResolvedTab, "status" | "error"> {
   if (key === "display") return { status: "ready" };
   const proof = TAB_EVIDENCE[key];
-  if (!proof) return { status: "unconnected" };
   if (proof.requires?.some((name) => exported?.(name) === false))
     return { status: "unconnected" };
   const snapshot = read(proof.name);

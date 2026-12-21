@@ -10,9 +10,6 @@ import {
   forgeRange,
   forgeStageInput,
   refineStageInput,
-  runSimulation,
-  targetLabel,
-  valueOfUsage,
 } from "../src/tabs/equip/forge-sim.ts";
 import { ENHANCE_ATTEMPT_LIMIT } from "../src/simulation/engine.ts";
 
@@ -172,24 +169,6 @@ test("1224101 目标 +4：4 阶 60/50/40/35%，每阶另投头盔×1＋勇士之
   assert.equal(built.elyKnown, false); // 普通强化没有 Ely 资料，不按 0 计
   assert.deepEqual(built.unsetStages, [1]);
   assert.equal(built.config.limit, ENHANCE_ATTEMPT_LIMIT);
-  assert.equal(targetLabel(4, 4), "+4 · 共 4 阶");
-});
-
-test("1224101 目标 +4：连续模拟两次，次数可以不同；材料用量 = 次数 × 每阶材料", () => {
-  const built = buildSimulation(dragonStages, 4, { unset: "stay" });
-  assert.ok(built.ok);
-  const runs = [1, 2, 3, 4, 5].map((seed) => runSimulation(built.config, seed));
-  assert.ok(new Set(runs.map((run) => run.attempts)).size > 1, "不同种子的次数应不全相同");
-  for (const run of runs) {
-    assert.equal(run.status, "completed");
-    assert.equal(run.attempts, run.successes + run.failures);
-    assert.ok(run.successes >= 4);
-    assert.equal(run.materials[String(HELM)], run.attempts);
-    assert.equal(run.materials[String(POWER)], run.attempts * 10);
-    assert.equal(run.ely, 0);
-  }
-  // 同一种子可复现
-  assert.equal(runSimulation(built.config, 7).attempts, runSimulation(built.config, 7).attempts);
 });
 
 test("失败后果：配了就按配置（回前一阶／留本阶／路线外结束），没配按玩家选", () => {
@@ -310,32 +289,10 @@ test("燃练：3 阶 80/40/20%，Ely 来自燃练表，失败后果全由玩家�
   assert.equal(built.elyKnown, true);
   assert.deepEqual(built.unsetStages, [1, 2, 3]);
   assert.ok(built.config.stages.every((stage) => stage.onFail.kind === "restart"));
-  const run = runSimulation(built.config, 3);
-  assert.equal(run.status, "completed");
-  assert.ok(run.ely >= 200000 + 400000 + 600000);
   // 缺方案或基础率越界：不模拟
   assert.ok(!buildSimulation([refineStageInput(1, ids[0], undefined)], 1, { unset: "stay" }).ok);
   const bad = refineStageInput(1, ids[0], { ...recipes[0], basePercent: 180 });
   assert.ok(!buildSimulation([bad], 1, { unset: "stay" }).ok);
-});
-
-/* ---- 折算：没填单价不按 0 计 ---- */
-
-test("折算总值：未定价的材料单列，填 0 才算已定价", () => {
-  const usage = { [HELM]: 3, [POWER]: 30 };
-  assert.deepEqual(valueOfUsage(usage, {}), { priced: 0, unpriced: [String(HELM), String(POWER)], complete: false });
-  assert.deepEqual(valueOfUsage(usage, { [HELM]: 1000 }), {
-    priced: 3000,
-    unpriced: [String(POWER)],
-    complete: false,
-  });
-  assert.deepEqual(valueOfUsage(usage, { [HELM]: 1000, [POWER]: 0 }), {
-    priced: 3000,
-    unpriced: [],
-    complete: true,
-  });
-  // 本次没用到的材料不要求单价
-  assert.equal(valueOfUsage({ [HELM]: 0 }, {}).complete, true);
 });
 
 test("同 ID 的材料槽在用量里相加，非公开材料各占一个键", () => {

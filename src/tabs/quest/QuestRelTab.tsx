@@ -2,7 +2,6 @@ import { ChevronRight } from "lucide-react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 import { viewPatch } from "../../beauty";
 import { markOrigin } from "../../navigation";
-import { Empty } from "../../components";
 import { questHref } from "../../quests/QuestDetails";
 import type { QuestTarget } from "../../quests/use-quest-targets";
 import { useQuestTargets } from "../../quests/use-quest-targets";
