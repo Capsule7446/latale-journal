@@ -110,13 +110,21 @@ const yieldToPage = (): Promise<unknown> => {
 const DECODE_SLICE = 1 << 23;
 const PARSE_SLICE = 1 << 21;
 
-/** 严格 UTF-8 分段解码，段与段之间让出主线程；坏字节照样抛 `TypeError`。 */
-async function decodeInSlices(bytes: Uint8Array<ArrayBuffer>) {
+/**
+ * 严格 UTF-8 分段解码，段与段之间让出主线程；坏字节照样抛 `TypeError`。每段开始前看一眼 `signal`，
+ * 读取取消了就抛它的原因，不再解码剩下的段。
+ */
+export async function decodeInSlices(
+  bytes: Uint8Array<ArrayBuffer>,
+  signal?: AbortSignal,
+  sliceBytes = DECODE_SLICE,
+) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const parts: string[] = [];
-  for (let offset = 0; offset < bytes.byteLength; offset += DECODE_SLICE) {
+  for (let offset = 0; offset < bytes.byteLength; offset += sliceBytes) {
     if (offset) await yieldToPage();
-    const end = Math.min(offset + DECODE_SLICE, bytes.byteLength);
+    signal?.throwIfAborted();
+    const end = Math.min(offset + sliceBytes, bytes.byteLength);
     parts.push(decoder.decode(bytes.subarray(offset, end), { stream: end < bytes.byteLength }));
   }
   parts.push(decoder.decode());
@@ -132,10 +140,12 @@ const ITEM_GAP = '},{"id":';
  * 与 `JSON.parse(text)` 结果相同，但把 `items` 数组按道具切成若干段分别解析，段与段之间让出主线程，
  * 不形成一个几百毫秒的长任务。只认生产端的紧凑写法；不是这个样子，或某段切在了嵌套对象中间
  * （那一段的括号必然不配对，解析报错），就整份 `JSON.parse`，坏 JSON 照样抛 `SyntaxError`。
+ * 每段开始前看一眼 `signal`，读取取消了就抛它的原因，不退回整份解析。
  */
 export async function parseItemsText(
   text: string,
   sliceChars = PARSE_SLICE,
+  signal?: AbortSignal,
 ): Promise<unknown> {
   const head = ITEMS_HEAD.exec(text);
   let end = text.length;
@@ -148,6 +158,7 @@ export async function parseItemsText(
     let start = head[0].length;
     while (start < last) {
       await yieldToPage();
+      signal?.throwIfAborted();
       const gap = text.indexOf(ITEM_GAP, start + sliceChars);
       const stop = gap < 0 || gap >= last ? last : gap + 1;
       const rows: unknown = JSON.parse(`[${text.slice(start, stop)}]`);
@@ -156,6 +167,7 @@ export async function parseItemsText(
       start = stop === last ? last : stop + 1;
     }
   } catch {
+    signal?.throwIfAborted();
     return JSON.parse(text);
   }
   return { formatVersion: JSON.parse(head[1]!) as unknown, items };
@@ -250,18 +262,28 @@ export async function loadItemsRelease({
     let elsewhere: Promise<ItemsCheckResult> | undefined;
     try {
       const bytes = await read(url, "道具资料", expected, (raw) => {
-        if (!known) elsewhere = checkItems?.(raw.slice(), checking.signal);
+        if (known || !checkItems) return;
+        // 副本和原件一样大（正式包约 88 MB），内存紧时可能分配不出来：那就不交给别处，由本线程校验。
+        let copy: Uint8Array<ArrayBuffer>;
+        try {
+          copy = raw.slice();
+        } catch {
+          return;
+        }
+        elsewhere = checkItems(copy, checking.signal);
       });
       let text: string;
       try {
-        text = await decodeInSlices(bytes);
+        text = await decodeInSlices(bytes, signal);
       } catch {
+        signal?.throwIfAborted();
         return fail("document", "资料不是有效的 UTF-8 JSON，未展示该资料包。");
       }
       let value: unknown;
       try {
-        value = await parseItemsText(text);
+        value = await parseItemsText(text, PARSE_SLICE, signal);
       } catch {
+        signal?.throwIfAborted();
         return fail("document", "资料不是有效的 UTF-8 JSON，未展示该资料包。");
       }
       // 标记一致或别处校验通过时，解析结果就是同一份已校验字节的 JSON，按契约类型交出。

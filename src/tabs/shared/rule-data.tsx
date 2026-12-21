@@ -8,6 +8,7 @@ import type { Manifest } from "../../../contracts/items-v1/types.d.ts";
 import { Empty, Loading, Retry } from "../../components";
 import type { DetailPanelProps } from "../../detail-tabs";
 import { PreviewLink } from "../../ItemPreview";
+import { isPlainClick } from "../../navigation";
 import { useRuleQuery, useRuleRow } from "../../use-reading-rules";
 import type { RuleResult } from "../../use-reading-rules";
 import type { RuleName } from "../../load-reading-rules";
@@ -70,16 +71,7 @@ export function useAllRuleRows<K extends RuleName>(
   return useRuleQuery<RuleRows[K][]>(
     items,
     `all\n${name}`,
-    async (source) => {
-      const collection = (await source.reader()).manifest.collections.find(
-        (entry) => entry.name === name,
-      );
-      if (!collection || collection.parts.length === 0) return undefined;
-      const pages = await Promise.all(
-        collection.parts.map((_, ordinal) => source.page(name, ordinal)),
-      );
-      return pages.flat();
-    },
+    (source) => source.all(name),
     (rows) => rows.length === 0,
   );
 }
@@ -255,8 +247,7 @@ function ResolvedItem({ id }: { id: number }) {
       href={`?${query}`}
       data-item-ref={id}
       onClick={(event) => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
-          return;
+        if (!isPlainClick(event)) return;
         event.preventDefault();
         update({ item: String(id), tab: null, "open-routes": null }, true);
       }}

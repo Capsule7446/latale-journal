@@ -2,12 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import { ITEMS_CONTRACT } from "./items-contract-lock";
 import { ItemsLoadError, loadItemsRelease } from "./load-items";
-import type {
-  ItemsCheck,
-  ItemsCheckResult,
-  ItemsRelease,
-  VerifiedMark,
-} from "./load-items";
+import type { ItemsRelease, VerifiedMark } from "./load-items";
+import { workerItemsCheck } from "./items-worker-check";
 
 /** 本机记的「已校验」标记（见 `VerifiedMark`），不属于本机配置，不进配置导出。 */
 const VERIFIED_KEY = "journal-items-verified-v1";
@@ -16,41 +12,10 @@ const localMark: VerifiedMark = {
   write: (value) => localStorage.setItem(VERIFIED_KEY, value),
 };
 
-/**
- * items.json 的契约校验放进后台 Worker（`items-check.worker.ts`），本线程同时解析，不再在主线程
- * 上连着跑解析和整份校验。请求、长度和哈希校验仍在本线程（浏览器验收用的 `page.route` 拦得到）。
- * Worker 建不起来返回 `undefined`、加载失败回报 `unchecked`，两种都由本线程照常校验。
- */
-const checkInWorker: ItemsCheck = (bytes, signal) => {
-  let worker: Worker;
-  try {
-    worker = new Worker(new URL("./items-check.worker.ts", import.meta.url), {
-      type: "module",
-    });
-  } catch {
-    return undefined;
-  }
-  return new Promise<ItemsCheckResult>((resolve) => {
-    const finish = (result: ItemsCheckResult) => {
-      worker.terminate();
-      signal?.removeEventListener("abort", onAbort);
-      resolve(result);
-    };
-    const onAbort = () => finish("unchecked");
-    worker.onmessage = (event: MessageEvent<boolean>) =>
-      finish(event.data === true ? "valid" : "invalid");
-    worker.onerror = (event) => {
-      event.preventDefault();
-      finish("unchecked");
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-    const whole =
-      bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
-        ? bytes
-        : bytes.slice();
-    worker.postMessage(whole.buffer, [whole.buffer]);
-  });
-};
+/** 浏览器里的 Worker 校验（超时、取消和加载失败的处理见 `items-worker-check.ts`）。 */
+const checkInWorker = workerItemsCheck(
+  () => new Worker(new URL("./items-check.worker.ts", import.meta.url), { type: "module" }),
+);
 
 type LoadState = {
   status: "unconnected" | "loading" | "ready" | "error";

@@ -1,10 +1,11 @@
-import { useEffect } from "react";
 import { Button, Link } from "react-aria-components";
 import { ArrowUpRight } from "lucide-react";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
+import { formatCount } from "./format";
 import { FEATURE_ICONS } from "./shell/feature-icons";
 import { areaHref, countText, visibleGroups } from "./shell/features";
 import { useShell } from "./shell/shell-context";
+import { useDocumentTitle } from "./use-document-title";
 
 type Items = {
   status: "unconnected" | "loading" | "ready" | "error";
@@ -55,10 +56,10 @@ function StatusRow({ items }: { items: Items }) {
   const coverage = items.manifest?.coverage;
   let content;
   if (coverage && gameVersion) {
-    const total = coverage.count.toLocaleString("zh-CN");
+    const total = formatCount(coverage.count);
     const count =
       coverage.kind === "producer-test-subset"
-        ? `${total} / ${coverage.fullPublicCount.toLocaleString("zh-CN")}`
+        ? `${total} / ${formatCount(coverage.fullPublicCount)}`
         : total;
     content = (
       <>
@@ -89,13 +90,7 @@ function StatusRow({ items }: { items: Items }) {
 
 export function HomePage({ items }: { items: Items }) {
   const { counts } = useShell();
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "彩虹岛手札";
-    return () => {
-      document.title = previous;
-    };
-  }, []);
+  useDocumentTitle("彩虹岛手札");
   return (
     <main id="main-content" className="home-page">
       <section className="home-hero">

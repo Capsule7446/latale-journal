@@ -28,7 +28,6 @@ const itemName = (id: number) => collections.items.find((item) => item.id === id
 
 const SOUL = 13000035; // 苏生药剂：任务包里 60 条关系的真实道具（子集里 3 条）
 const soulLinks = collections.itemLinks.find((row) => row.id === SOUL)!.links;
-const SOUL_QUESTS = soulLinks.map((link) => link.questId);
 // 子集里这三个任务各给一份苏生药剂：两个在主线，一个在支线。
 const [SUPPLY_QUEST, MAIN_QUEST, MAIN_QUEST_2] = [89400010, 901000017, 901000019];
 
