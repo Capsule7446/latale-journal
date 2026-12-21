@@ -831,16 +831,6 @@
   color: var(--background);
   font-weight: 600;
 }
-.sx-log {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-.sx-log ol {
-  margin: 0;
-  padding: 4px 14px 14px 34px;
-  font-size: 14px;
-  line-height: 1.8;
-}
 
 /* 手机：单列，数字不折行 */
 @media (max-width: 719px) {
