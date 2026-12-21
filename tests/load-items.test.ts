@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ITEMS_CONTRACT } from "../src/items-contract-lock.ts";
-import { ItemsLoadError, loadItemsRelease } from "../src/load-items.ts";
+import { ItemsLoadError, loadItemsRelease, parseItemsText } from "../src/load-items.ts";
 import { assertDocument } from "../contracts/items-v1/validate.mjs";
 import type { Item } from "../contracts/items-v1/types.d.ts";
 import {
@@ -647,4 +647,28 @@ test("onManifest hands out the verified manifest before items.json is requested,
     { code: "contract" },
   );
   assert.equal(called, false);
+});
+
+test("items.json parsed in slices equals JSON.parse, and anything unusual falls back to one JSON.parse", async () => {
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const text = fixture.files.get(itemsPath)!.toString("utf8");
+  for (const slice of [1, 64, 4096, 1 << 21])
+    assert.deepEqual(await parseItemsText(text, slice), JSON.parse(text), `slice ${slice}`);
+  const nested = JSON.stringify({
+    formatVersion: "items-v2",
+    items: [
+      { id: "1", parts: [{ id: "a" }, { id: "b" }], text: '},{"id":' },
+      { id: "2", parts: [] },
+    ],
+  });
+  assert.deepEqual(await parseItemsText(nested, 1), JSON.parse(nested));
+  for (const other of [
+    JSON.stringify(JSON.parse(nested), null, 2),
+    JSON.stringify({ items: [], formatVersion: "items-v2" }),
+    '{"formatVersion":"items-v2","items":[]}\n',
+    '{"formatVersion":"items-v2","items":[],"items":[{"id":"1"}]}',
+  ])
+    assert.deepEqual(await parseItemsText(other, 1), JSON.parse(other));
+  for (const broken of ['{"formatVersion":"items-v2","items":[{"id":"1"},{"id":]}', '{"formatVersion":"items-v2","items":[{"id":"1"}'])
+    await assert.rejects(parseItemsText(broken, 1), SyntaxError);
 });

@@ -15,7 +15,6 @@ import {
   readBytes,
   sha256Hex,
   utf8Json,
-  utf8Text,
 } from "./data/verified-fetch.ts";
 
 export type ItemsRelease = { manifest: Manifest; items: Item[] };
@@ -58,9 +57,9 @@ const FORMAT_MESSAGE = "资料不符合 items-v1 格式，未展示该资料包�
  */
 export type ItemsCheckResult = "valid" | "invalid" | "unchecked";
 /**
- * 拿到已通过长度和 SHA-256 校验的 items.json 字节去做契约校验。字节可能被转移走（Worker），
- * 调用之后本线程不再读它。返回 `undefined` 表示这次没法在别处校验（例如 Worker 建不起来），
- * 由本线程校验。
+ * 拿一份 items.json 字节的副本去做契约校验（长度已相符；哈希由本线程同时核对，不符时结果不用、
+ * `signal` 随即取消）。副本归调用方，可以转移给 Worker。返回 `undefined` 表示这次没法在别处校验
+ * （例如 Worker 建不起来），由本线程校验。
  */
 export type ItemsCheck = (
   bytes: Uint8Array<ArrayBuffer>,
@@ -76,6 +75,78 @@ export type VerifiedMark = {
   read(): string | null;
   write(value: string): void;
 };
+
+/**
+ * 让出主线程：用后台优先级（`scheduler.postTask`），页面自己的请求回调、渲染排在前面；
+ * 没有这个接口（Node、旧浏览器）就用 `setTimeout`。
+ */
+const yieldToPage = (): Promise<unknown> => {
+  const scheduler = (
+    globalThis as {
+      scheduler?: {
+        postTask?: (task: () => void, options: { priority: "background" }) => Promise<void>;
+      };
+    }
+  ).scheduler;
+  return scheduler?.postTask
+    ? scheduler.postTask(() => {}, { priority: "background" })
+    : new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+/** 每段解码的字节数、每段解析的字符数：每段只占主线程十几毫秒。 */
+const DECODE_SLICE = 1 << 23;
+const PARSE_SLICE = 1 << 21;
+
+/** 严格 UTF-8 分段解码，段与段之间让出主线程；坏字节照样抛 `TypeError`。 */
+async function decodeInSlices(bytes: Uint8Array<ArrayBuffer>) {
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const parts: string[] = [];
+  for (let offset = 0; offset < bytes.byteLength; offset += DECODE_SLICE) {
+    if (offset) await yieldToPage();
+    const end = Math.min(offset + DECODE_SLICE, bytes.byteLength);
+    parts.push(decoder.decode(bytes.subarray(offset, end), { stream: end < bytes.byteLength }));
+  }
+  parts.push(decoder.decode());
+  return parts.join("");
+}
+
+/** 生产端写出的 items.json 开头：`{"formatVersion":"…","items":[`（紧凑 JSON，没有别的键）。 */
+const ITEMS_HEAD = /^\{"formatVersion":("(?:[^"\\]|\\.)*"),"items":\[/;
+/** 两个相邻道具之间：上一个对象结束、下一个以 `"id"` 键开头。JSON 字符串里不会有未转义的 `"`。 */
+const ITEM_GAP = '},{"id":';
+
+/**
+ * 与 `JSON.parse(text)` 结果相同，但把 `items` 数组按道具切成若干段分别解析，段与段之间让出主线程，
+ * 不形成一个几百毫秒的长任务。只认生产端的紧凑写法；不是这个样子，或某段切在了嵌套对象中间
+ * （那一段的括号必然不配对，解析报错），就整份 `JSON.parse`，坏 JSON 照样抛 `SyntaxError`。
+ */
+export async function parseItemsText(
+  text: string,
+  sliceChars = PARSE_SLICE,
+): Promise<unknown> {
+  const head = ITEMS_HEAD.exec(text);
+  let end = text.length;
+  while (end > 0 && " \t\n\r".includes(text[end - 1]!)) end -= 1;
+  if (!head || !text.startsWith("]}", end - 2) || end - 2 < head[0].length)
+    return JSON.parse(text);
+  const last = end - 2;
+  const items: unknown[] = [];
+  try {
+    let start = head[0].length;
+    while (start < last) {
+      await yieldToPage();
+      const gap = text.indexOf(ITEM_GAP, start + sliceChars);
+      const stop = gap < 0 || gap >= last ? last : gap + 1;
+      const rows: unknown = JSON.parse(`[${text.slice(start, stop)}]`);
+      if (!Array.isArray(rows)) throw new SyntaxError("not an array");
+      for (const row of rows) items.push(row);
+      start = stop === last ? last : stop + 1;
+    }
+  } catch {
+    return JSON.parse(text);
+  }
+  return { formatVersion: JSON.parse(head[1]!) as unknown, items };
+}
 
 /** 每个交出的 release 读自哪个入口登记的清单（路径、长度、SHA-256），用来判断版本没变。 */
 const pointerOf = new WeakMap<ItemsRelease, Pointer["manifest"]>();
@@ -114,7 +185,13 @@ export async function loadItemsRelease({
 
   // 只有入口 current.json 会变，每次向服务器确认；versions/<sha>/ 下的清单和道具资料不可变，
   // 长度和 SHA-256 照样逐字节校验，所以可以直接用浏览器缓存里的副本。
-  async function read(url: URL, label: string, expected?: File) {
+  async function read(
+    url: URL,
+    label: string,
+    expected?: File,
+    /** 长度相符后、算哈希之前拿到字节（items.json 用它提前开始契约校验）。 */
+    beforeHash?: (bytes: Uint8Array<ArrayBuffer>) => void,
+  ) {
     const bytes = await readBytes(url, {
       fetcher,
       label,
@@ -126,6 +203,7 @@ export async function loadItemsRelease({
     });
     if (expected && bytes.byteLength !== expected.bytes)
       return fail("integrity", `${label}字节长度不符，未展示该资料包。`);
+    beforeHash?.(bytes);
     if (expected && (await sha256Hex(bytes)) !== expected.sha256)
       return fail("integrity", `${label}内容校验失败，未展示该资料包。`);
     signal?.throwIfAborted();
@@ -147,37 +225,44 @@ export async function loadItemsRelease({
   }
 
   /**
-   * 解码在本线程先做（字节随后可能被转移走），再把字节交给 `checkItems` 校验，同时本线程解析；
-   * 两边都完成才算通过。坏的 UTF-8／JSON 照旧报「不是有效的 UTF-8 JSON」。
+   * 读 items.json 并得到通过契约校验的文档。契约校验（整份 `assertDocument`）最慢，所以字节长度一相符，
+   * 就把一份副本交给 `checkItems`，与本线程的哈希、分段解码和解析同时进行；校验结果只在哈希相符后采用，
+   * 两边都完成才算通过。哈希不符或读取失败时停掉校验。坏的 UTF-8／JSON 照旧报「不是有效的 UTF-8 JSON」。
    */
-  async function itemsDocument(
-    bytes: Uint8Array<ArrayBuffer>,
-    mark: string,
-  ): Promise<Items> {
-    let text: string;
-    try {
-      text = utf8Text(bytes);
-    } catch {
-      return fail("document", "资料不是有效的 UTF-8 JSON，未展示该资料包。");
-    }
-    // 先让出一次：解码和解析各成一段任务，不连成一个长任务。
-    await new Promise((resolve) => setTimeout(resolve, 0));
+  async function itemsDocument(url: URL, expected: File, mark: string): Promise<Items> {
     const known = readMark() === mark;
-    const elsewhere = known ? undefined : checkItems?.(bytes, signal);
-    let value: unknown;
+    const checking = new AbortController();
+    const stop = () => checking.abort();
+    signal?.addEventListener("abort", stop, { once: true });
+    let elsewhere: Promise<ItemsCheckResult> | undefined;
     try {
-      value = JSON.parse(text);
-    } catch {
-      return fail("document", "资料不是有效的 UTF-8 JSON，未展示该资料包。");
+      const bytes = await read(url, "道具资料", expected, (raw) => {
+        if (!known) elsewhere = checkItems?.(raw.slice(), checking.signal);
+      });
+      let text: string;
+      try {
+        text = await decodeInSlices(bytes);
+      } catch {
+        return fail("document", "资料不是有效的 UTF-8 JSON，未展示该资料包。");
+      }
+      let value: unknown;
+      try {
+        value = await parseItemsText(text);
+      } catch {
+        return fail("document", "资料不是有效的 UTF-8 JSON，未展示该资料包。");
+      }
+      // 标记一致或别处校验通过时，解析结果就是同一份已校验字节的 JSON，按契约类型交出。
+      if (known) return value as Items;
+      const result = (await elsewhere) ?? "unchecked";
+      signal?.throwIfAborted();
+      if (result === "invalid") return fail("document", FORMAT_MESSAGE);
+      const document = result === "valid" ? (value as Items) : validate("items", value);
+      writeMark(mark);
+      return document;
+    } finally {
+      stop();
+      signal?.removeEventListener("abort", stop);
     }
-    // 标记一致或别处校验通过时，解析结果就是同一份已校验字节的 JSON，按契约类型交出。
-    if (known) return value as Items;
-    const result = (await elsewhere) ?? "unchecked";
-    signal?.throwIfAborted();
-    if (result === "invalid") return fail("document", FORMAT_MESSAGE);
-    const document = result === "valid" ? (value as Items) : validate("items", value);
-    writeMark(mark);
-    return document;
   }
 
   function readMark() {
@@ -228,13 +313,9 @@ export async function loadItemsRelease({
   signal?.throwIfAborted();
   onManifest?.(manifest);
   const document = await itemsDocument(
-    await read(
-      new URL(manifest.items.path, manifestUrl),
-      "道具资料",
-      manifest.items,
-    ),
-    `${contract.sha256}
-${manifest.items.sha256}`,
+    new URL(manifest.items.path, manifestUrl),
+    manifest.items,
+    `${contract.sha256}\n${manifest.items.sha256}`,
   );
   const { items } = document;
   const coverage = manifest.coverage;
