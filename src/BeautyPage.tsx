@@ -66,6 +66,7 @@ function ShowTab({ style }: { style: BeautyStyle }) {
   return (
     <ShowPanel
       name={style.name ?? "—"}
+      plainName
       lines={[{ label: "永久激活时尚值", value: orDash(style.fashionScore) }]}
       outside={
         style.position === 3 && style.category === SHINING
@@ -384,7 +385,7 @@ export function BeautyPage({
       </ListHead>
       <div className="items-workspace">
         <section className="items-results fashion-results" id="beauty-results" aria-label="款式">
-          <div className="items-count items-count-bar">
+          <div className="items-count items-count-bar fashion-count">
             <p>共 {listed ? count(filtered.length) : "—"} 款</p>
             {listed && sortable && (
               <ListField label="排序" className="fashion-sort">

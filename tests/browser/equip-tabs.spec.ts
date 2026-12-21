@@ -133,6 +133,26 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(first.nth(1).locator(".affix-ref")).toHaveText("—");
     await expect(first.nth(1).locator(".affix-share")).toHaveText("33.21%");
     await expect(first.nth(1).locator(".affix-spawn")).toHaveText("—");
+    // B-R4-4 桌面（原型 BQyZM）：表头 13/600 灰；数值 15；85% 参考、刷出灰（cZrkS、zxSvq），词条、范围、占比 #191c21（r7Jcn、jNyt7、jGPLf）
+    const head = page.getByRole("columnheader", { name: "85% 参考", exact: true });
+    await expect(head).toHaveCSS("font-size", "13px");
+    await expect(head).toHaveCSS("font-weight", "600");
+    await expect(head).toHaveCSS("color", "rgb(82, 87, 96)");
+    for (const cell of ["affix-range", "affix-ref", "affix-share", "affix-spawn"])
+      await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("font-size", "15px");
+    await expect(first.nth(0).locator(".affix-name")).toHaveCSS("font-size", "15px");
+    for (const cell of ["affix-ref", "affix-spawn"])
+      await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("color", "rgb(82, 87, 96)");
+    for (const cell of ["affix-name", "affix-range", "affix-share"])
+      await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("color", "rgb(25, 28, 33)");
+    // 单元格内边距 [8,10]，最后一列「刷出」[8,16,8,10]；表头行 37.94（原型 JVTCD／vvoHS、wmo1Y／WX3Bo）
+    await expect(head).toHaveCSS("padding", "8px 10px");
+    await expect(page.getByRole("columnheader", { name: "刷出", exact: true })).toHaveCSS("padding", "8px 16px 8px 10px");
+    for (const cell of ["affix-name", "affix-tier", "affix-range", "affix-ref", "affix-share"])
+      await expect(first.nth(0).locator(`.${cell}`)).toHaveCSS("padding", "8px 10px");
+    await expect(first.nth(0).locator(".affix-spawn")).toHaveCSS("padding", "8px 16px 8px 10px");
+    const headRow = await page.locator(".affix-lines thead tr").first().boundingBox();
+    expect(Math.abs(headRow!.height - 37.94)).toBeLessThan(0.5);
     // 档读不到：档写「—」，范围用词条自己的（％ 写成 %）
     const second = page.locator('.affix-lines tbody[data-slot="2"] tr');
     await expect(second.locator(".affix-tier")).toHaveText("—");
@@ -153,6 +173,37 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(cells.nth(3)).toHaveAttribute("data-reference85", "1745");
     // 界面是模板：不写「不是几率」之类的说明句
     await expect(panel(page)).not.toContainText("不是几率");
+  });
+
+  test("普通候选词条手机卡片：「占比 36.90%」13 #191c21，下一行「85% 参考 · 刷出」12 灰（B-R4-4，原型 RVdl7／IxnKR）", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mount(page, rules);
+    await open(page, BATTLE, "candidates");
+    const tier = page.locator('.affix-lines tbody[data-slot="1"] tr').first();
+    const share = tier.locator(".affix-share");
+    await expect(share).toHaveText("36.90%"); // 「占比 」是 ::before
+    await expect(share).toHaveCSS("font-size", "13px");
+    await expect(share).toHaveCSS("color", "rgb(25, 28, 33)");
+    expect(await share.evaluate((el) => getComputedStyle(el, "::before").color)).toBe("rgb(25, 28, 33)");
+    await expect(tier.locator(".affix-range")).toHaveCSS("color", "rgb(25, 28, 33)"); // rq71i「2 ~ 3」
+    for (const cell of ["affix-ref", "affix-spawn"]) {
+      await expect(tier.locator(`.${cell}`)).toHaveCSS("font-size", "12px");
+      await expect(tier.locator(`.${cell}`)).toHaveCSS("color", "rgb(82, 87, 96)");
+    }
+    // 卡片 yGfVV：内边距 [12,14]、圆角 14；「力量」在 y=12（v7wUj4），档位行在 y=44，范围 x=47（rq71i），「85% 参考」行 x=39.2（N1L8pT）
+    const card = page.locator('.affix-lines tbody[data-slot="1"]');
+    await expect(card).toHaveCSS("padding", "12px 14px");
+    await expect(card).toHaveCSS("border-radius", "14px");
+    const [cardBox, nameBox, rangeBox, refBox] = await Promise.all([
+      card.boundingBox(),
+      card.locator(".affix-name").boundingBox(),
+      tier.locator(".affix-range").boundingBox(),
+      tier.locator(".affix-ref").boundingBox(),
+    ]);
+    expect(Math.abs(nameBox!.y - cardBox!.y - 12)).toBeLessThan(0.5);
+    expect(Math.abs(rangeBox!.y - cardBox!.y - 44)).toBeLessThan(1);
+    expect(Math.abs(rangeBox!.x - cardBox!.x - 14 - 47)).toBeLessThan(1);
+    expect(Math.abs(refBox!.x - cardBox!.x - 14 - 39.2)).toBeLessThan(0.5);
   });
 
   test("使用效果：时间读法、授予技能、效果概率写百分比、说明持续冲突并列、取消槽不列", async ({ page }) => {
@@ -297,6 +348,44 @@ test.describe("装备栏标签（结构测试行，见 equip-rows.ts）", () => 
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator('[data-how="openBox"]')).toBeVisible();
     for (const word of ["待证", "读法", "只列得到", "不表示"]) await expect(panel(page)).not.toContainText(word);
+  });
+
+  test("开包行带数量：名称与「× N」同一行；桌面数量在 350 成列，手机在行尾（B-R4-3，原型 a3BmK／YmSLl）", async ({ page }) => {
+    const counted = buildEquipPackage(databaseSha256, {
+      itemSources: [
+        {
+          id: BATTLE,
+          entries: [
+            { slot: 1, how: "openBox", source: "openBoxContents", sourceId: 40101901, count: 90, evidence: "verified" },
+          ],
+        },
+      ],
+    });
+    await mount(page, counted);
+    for (const size of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await open(page, BATTLE, "sources");
+      const row = page.locator('[data-how="openBox"] .source-row').first();
+      await expect(row.locator(".quantity")).toHaveText("× 90");
+      const [rowBox, nameBox, countBox] = await Promise.all([
+        row.boundingBox(),
+        row.locator("a[data-item-ref]").boundingBox(),
+        row.locator(".quantity").boundingBox(),
+      ]);
+      // 同一行：数量与名称垂直中线对齐，不另起一行
+      expect(Math.abs(countBox!.y + countBox!.height / 2 - (nameBox!.y + nameBox!.height / 2))).toBeLessThan(2);
+      if (size.width > 760) expect(Math.abs(countBox!.x - rowBox!.x - 350)).toBeLessThan(1);
+      else expect(Math.abs(countBox!.x + countBox!.width - (rowBox!.x + rowBox!.width))).toBeLessThan(1);
+      // 行高 44（YmSLl／a3BmK）；「开启」16/400、「× N」15/600 都是 #191c21（OecSb、wXNSx、HNbSh）
+      expect(Math.abs(rowBox!.height - 44)).toBeLessThan(0.5);
+      const verb = row.locator(".material-verb");
+      await expect(verb).toHaveCSS("font-size", "16px");
+      await expect(verb).toHaveCSS("font-weight", "400");
+      await expect(verb).toHaveCSS("color", "rgb(25, 28, 33)");
+      await expect(row.locator(".quantity")).toHaveCSS("font-size", "15px");
+      await expect(row.locator(".quantity")).toHaveCSS("font-weight", "600");
+      await expect(row.locator(".quantity")).toHaveCSS("color", "rgb(25, 28, 33)");
+    }
   });
 
   test("材料：用材料行写「主件 → 成品」，数量跟在后面；主件不算材料；没有说明句和证据标签", async ({ page }) => {

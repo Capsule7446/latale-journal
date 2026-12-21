@@ -3,7 +3,11 @@ import { I, pos, nonneg, between, NonEmpty, Hash, Commit, enm, opt, list, obj, t
 export const formatVersion = 'icons-v1';
 export const gameVersion = '11.2.1.1';
 export const pageSize = 2048;
-export const frameSize = 32;
+// 帧尺寸（正方形边长，像素）是图集的属性，不随引用方变：美容图集按 54×54 切，道具等其他图集按 32×32 切。
+// 同一图集（resourceId）的 ok 帧只有一种尺寸，同一图片也只有一种尺寸（assertPackage 核对）。
+export const FRAME_SIZES = [32, 54];
+// 美容图集的格子：512×512 图的左上 486×486，54×54、每行 9 格、格号 1..81（右边与下边各空 26px）。
+export const BEAUTY_GRID = { size: 54, columns: 9, cells: 81 };
 export const maxItemId = 4294967295;
 // 图片字节放在数据根的 files/<像素哈希>.webp（内容寻址、跨版本共用）；各集合分片放在版本目录的 <集合名>/<序号>.json。
 export const imageDirectory = 'files';
@@ -17,9 +21,10 @@ export const ITEM_REASONS = ['noResource', 'notConfigured'];
 export const FrameKey = define('FrameKey', obj({ resourceId: I, index: I }));
 export const ImageFile = { type: 'string', pattern: '^[a-f0-9]{64}\.webp$' };
 
-// 帧：ok 带无损 WebP 文件名（文件名＝解码后 RGBA 像素 SHA-256 + .webp），固定 32×32；missing 带原因，不补造、不借图。
+// 帧：ok 带无损 WebP 文件名（文件名＝解码后 RGBA 像素 SHA-256 + .webp）与真实宽高（32×32 或 54×54，宽高相同）；
+// missing 带原因，不补造、不借图。
 export const Frame = define('Frame', union(
-  tag('ok', { file: ImageFile, width: enm(frameSize), height: enm(frameSize) }),
+  ...FRAME_SIZES.map(size => tag('ok', { file: ImageFile, width: enm(size), height: enm(size) })),
   tag('missing', { reason: enm(...FRAME_REASONS) }),
 ));
 // 道具的图标引用：frame 指向 frames 中的帧键；missing 表示该道具行没有可组成帧键的引用。

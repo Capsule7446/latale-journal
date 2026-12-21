@@ -4,12 +4,15 @@ import { buildRulesPackage, slice } from "./package.ts";
 
 type Rows = { [K in keyof RuleRows]?: RuleRows[K][] };
 /**
- * The full producer `beautyStyles` collection (11.2.1.1, 1,611 public styles) plus the
- * `publicItems` rows it resolves, copied by slice-beauty.mjs (never edited by hand).
+ * The full producer `beautyStyles` collection (11.2.1.1, 1,631 public styles: hair 1,211 with the
+ * 20 普通 styles of journal#173, face 401, skin 19) plus the `publicItems` rows it resolves, copied by
+ * slice-beauty.mjs from the producer's rules package (never edited by hand; 普通 included by wiki-data#89).
  *
  * The four common fashion fields are the producer's own values (J#96, re-sliced after wiki-data#61):
  * `fashionScore` is set on every row, `renewal` is always null for beauty (counted per ticket),
- * `listOrder` is null (reading unproven) and `isDefault` is false (beauty has no default row).
+ * `listOrder` is the beauty-shop rank within one page (gender, part, quality) taken from `BEAUTY_SHOP._PositionIndex`,
+ * set on every row since wiki-data#90 and 1..n in every page (the two 特殊 hair pages skip the unlisted styles at
+ * positions 2, 3, so their later styles are 2 lower), and `isDefault` is false (beauty has no default row).
  */
 export const beauty: {
   source: { gameVersion: string; databaseSha256: string };

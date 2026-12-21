@@ -10,13 +10,14 @@ import { ICONS_CONTRACT } from "./icons-contract-lock.ts";
  * unconnected no icons data root configured, or a test subset that does not cover the key: 图标资料未接入
  * error       the package could not be read or failed a check: 图标读取失败 — never "no icon"
  * missing     the package says there is no image, with a reason from the fixed vocabulary
- * ok          a verified 32×32 lossless WebP, as an object URL
+ * ok          a verified lossless WebP as an object URL, with its frame row's real size (32×32, or 54×54 for a
+ *             beauty atlas cell, journal#173)
  */
 export type IconView =
   | { status: "loading" | "unconnected" }
   | { status: "error"; message: string }
   | { status: "missing"; reason: ItemMissingReason | FrameMissingReason }
-  | { status: "ok"; url: string };
+  | { status: "ok"; url: string; width: number; height: number };
 
 /** Which icon a slot wants: an item by id, or a frame key (null resource id: no key can be formed). */
 export type IconTarget =
@@ -64,7 +65,7 @@ export async function resolveIcon(source: IconsSource, target: IconTarget): Prom
       : await source.frame(target.resourceId as number, target.index);
   if (lookup.state === "uncovered") return { status: "unconnected" };
   if (lookup.state === "missing") return { status: "missing", reason: lookup.reason };
-  return { status: "ok", url: objectUrl(lookup.file, lookup.bytes) };
+  return { status: "ok", url: objectUrl(lookup.file, lookup.bytes), width: lookup.width, height: lookup.height };
 }
 
 const targetKey = (target: IconTarget | null) =>

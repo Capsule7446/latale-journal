@@ -149,15 +149,17 @@ export function ItemRefText({ view, suffix }: { view: RefView; suffix?: ReactNod
 /**
  * 「展示」标签：照游戏提示框画（评审记录第二十七节第 20 条），版式同道具展示面板（`.game-panel`）。
  * 灰底上居中一个 204 宽的框：名称居中，下面是说明原文，再是衬线字的数值行（`lines`）；
- * `outside` 的行放在框外，白底一行，值靠右。
+ * `outside` 的行放在框外，白底一行，值靠右。名称默认粗体（原型坐骑 GdGuI）；`plainName` 时常规字重（原型美容 n3ePB4）。
  */
 export function ShowPanel({
   name,
+  plainName = false,
   description,
   lines,
   outside,
 }: {
   name: string | null;
+  plainName?: boolean;
   description?: string | null;
   lines: { label: string; value: string }[];
   outside?: { label: string; value: string }[];
@@ -167,7 +169,11 @@ export function ShowPanel({
       <div className="fashion-show-stage">
         <div className="game-panel">
           {/* 名称已是弹窗标题，框里的名称不再是标题层级，免得读屏重复。 */}
-          {name !== null && <p className="game-name">{name}</p>}
+          {name !== null && (
+            <p className="game-name" data-plain={plainName || undefined}>
+              {name}
+            </p>
+          )}
           {description && <p className="fashion-show-desc">{description}</p>}
           {lines.map((line) => (
             <p key={line.label}>

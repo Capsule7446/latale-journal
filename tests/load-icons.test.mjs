@@ -13,15 +13,20 @@ import { fixtureFetcher } from "./fixture-package.ts";
 const PREFIX = "/data/icons-v1/";
 const ROOT = `http://localhost${PREFIX}`;
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-// One lossless 32×32 WebP stands in for every image: the reader checks bytes, not pixels.
-const webp = Buffer.from(webpSamples.valid[0].bytes);
+// One lossless WebP header per contract size stands in for every image of that size: the reader checks
+// bytes, not pixels. Each image gets the size of the ok frames that use it (the sample has 32×32 and 54×54).
+const webpOf = (size) => Buffer.from(webpSamples.valid.find((sample) => sample.size === size).bytes);
+const webp = webpOf(32);
+const webp54 = webpOf(54);
 
-function build({ scope = "full-public", kind = "workspace-candidate", contract = ICONS_CONTRACT.sha256 } = {}) {
+function build({ scope = "full-public", kind = "workspace-candidate", contract = ICONS_CONTRACT.sha256, sizeOf } = {}) {
   const rows = structuredClone(validPackage);
+  const frameSize = new Map(rows.frames.filter((row) => row.frame.state === "ok").map((row) => [row.frame.file.slice(0, 64), row.frame.width]));
+  const bytesOf = (pixelSha256) => webpOf(sizeOf?.(pixelSha256) ?? frameSize.get(pixelSha256));
   rows.images = rows.images.map((row) => ({
     pixelSha256: row.pixelSha256,
-    bytes: webp.byteLength,
-    sha256: sha(webp),
+    bytes: bytesOf(row.pixelSha256).byteLength,
+    sha256: sha(bytesOf(row.pixelSha256)),
   }));
   const manifest = manifestFor(rows, { scope, kind, contractSha256: contract }) ;
   const files = new Map();
@@ -47,7 +52,7 @@ function build({ scope = "full-public", kind = "workspace-candidate", contract =
       }),
     ),
   );
-  for (const row of rows.images) files.set(`${PREFIX}files/${row.pixelSha256}.webp`, webp);
+  for (const row of rows.images) files.set(`${PREFIX}files/${row.pixelSha256}.webp`, bytesOf(row.pixelSha256));
   return { files, manifest, rows, base };
 }
 const source = (files, requests = []) =>
@@ -60,6 +65,22 @@ test("an item resolves to its frame and a verified image", async () => {
   const lookup = await icons.item(13000035);
   assert.equal(lookup.state, "ok");
   assert.ok(lookup.state === "ok" && lookup.bytes.byteLength === webp.byteLength);
+});
+
+test("a lookup carries the frame's real size: 32×32 for items, 54×54 for a beauty atlas frame", async () => {
+  const icons = source(build().files);
+  const item = await icons.item(13000035);
+  assert.ok(item.state === "ok" && item.width === 32 && item.height === 32);
+  const beauty = await icons.frame(10002105, 59);
+  assert.ok(beauty.state === "ok" && beauty.width === 54 && beauty.height === 54);
+  assert.equal(beauty.state === "ok" && beauty.bytes.byteLength, webp54.byteLength);
+});
+
+test("an image whose size differs from its frame row is an integrity failure", async () => {
+  // the 54×54 frame is served a valid 32×32 file (registered with matching length and hash)
+  const icons = source(build({ sizeOf: () => 32 }).files);
+  await assert.rejects(icons.frame(10002105, 59), code("integrity"));
+  assert.equal((await icons.item(13000035)).state, "ok");
 });
 
 test("item-level and frame-level reasons come back as the fixed vocabulary", async () => {
@@ -118,7 +139,9 @@ test("changed shard, image or length are integrity failures and are not cached",
   broken.set(shard, Buffer.from(files.get(shard).toString().replace("13000035", "13000036")));
   await assert.rejects(source(broken).item(13000035), code("integrity"));
 
-  const image = [...files.keys()].find((p) => p.endsWith(".webp"));
+  // the image of item 13000035 (frame 22002102:15)
+  const used = validPackage.frames.find((row) => row.resourceId === 22002102 && row.index === 15).frame.file;
+  const image = [...files.keys()].find((p) => p.endsWith(`/files/${used}`));
   const lossy = new Map(files);
   lossy.set(image, Buffer.from(webpSamples.invalid[0].bytes));
   const icons = source(lossy);
@@ -146,6 +169,10 @@ test("resolveIcon: null resource id is noResource; ok gives an object URL", asyn
   });
   const view = await resolveIcon(icons, { kind: "item", id: 13000035 });
   assert.ok(view.status === "ok" && view.url.startsWith("blob:"));
+  // the view carries the frame row's real size, so the slot draws it as is (journal#173)
+  assert.ok(view.status === "ok" && view.width === 32 && view.height === 32);
+  const beauty = await resolveIcon(icons, { kind: "frame", resourceId: 10002105, index: 59 });
+  assert.ok(beauty.status === "ok" && beauty.width === 54 && beauty.height === 54 && beauty.url.startsWith("blob:"));
   assert.deepEqual(await resolveIcon(icons, { kind: "item", id: 1986300 }), { status: "missing", reason: "noResource" });
   const subset = source(build({ scope: "producer-test-subset" }).files);
   assert.deepEqual(await resolveIcon(subset, { kind: "item", id: 2 }), { status: "unconnected" });
@@ -157,5 +184,5 @@ test("every reason in the contract vocabulary has fixed wording, and the states 
   assert.equal(new Set(Object.values(MISSING_REASON_TEXT)).size, Object.keys(MISSING_REASON_TEXT).length);
   assert.equal(placeholderText({ status: "unconnected" }, "图标资料未接入"), "图标资料未接入");
   assert.match(placeholderText({ status: "error", message: "校验失败" }, "x") ?? "", /^图标读取失败/);
-  assert.equal(placeholderText({ status: "ok", url: "blob:x" }, "x"), null);
+  assert.equal(placeholderText({ status: "ok", url: "blob:x", width: 32, height: 32 }, "x"), null);
 });
