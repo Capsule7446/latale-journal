@@ -713,21 +713,44 @@ test("cancelling between slices stops decoding and parsing with the abort reason
   await assert.rejects(parseItemsText('{"formatVersion":"items-v2","items":[{"id":"1"},{"id":]}', 1, new AbortController().signal), SyntaxError);
 });
 
-test("a load cancelled while items.json is being decoded rejects with the abort reason, not a document error", async () => {
+test("a load cancelled once items.json is decoded parses nothing more and rejects with the abort reason, not a document error", async () => {
   const controller = new AbortController();
   const reason = new Error("left the page");
-  const release = loadItemsRelease({
-    root: DATA_ROOT,
-    contract: ITEMS_CONTRACT,
-    signal: controller.signal,
-    fetcher: fixtureFetcher(fixture.files),
-    // 字节长度一相符就会调用：此时取消，解码和解析的下一段开始前就停。
-    checkItems: () => {
-      queueMicrotask(() => controller.abort(reason));
-      return undefined;
-    },
-  });
-  await assert.rejects(release, (error) => error === reason);
+  const decode = TextDecoder.prototype.decode;
+  const parse = JSON.parse;
+  let reading = false;
+  let aborted = false;
+  let parsedAfterAbort = 0;
+  // 字节已读完、哈希已核对之后才取消（解码收尾那次不带参数的 decode()），只有解析的下一段能发现。
+  TextDecoder.prototype.decode = function (this: TextDecoder, ...args: Parameters<typeof decode>) {
+    if (reading && args.length === 0 && !aborted) {
+      aborted = true;
+      controller.abort(reason);
+    }
+    return decode.apply(this, args);
+  };
+  JSON.parse = ((...args: Parameters<typeof parse>) => {
+    if (aborted) parsedAfterAbort += 1;
+    return parse(...args);
+  }) as typeof parse;
+  try {
+    const release = loadItemsRelease({
+      root: DATA_ROOT,
+      contract: ITEMS_CONTRACT,
+      signal: controller.signal,
+      fetcher: fixtureFetcher(fixture.files),
+      checkItems: () => {
+        reading = true;
+        return undefined;
+      },
+    });
+    await assert.rejects(release, (error) => error === reason);
+    assert.equal(aborted, true);
+    assert.equal(parsedAfterAbort, 0);
+  } finally {
+    TextDecoder.prototype.decode = decode;
+    JSON.parse = parse;
+  }
 });
 
 test("when the copy for checkItems cannot be allocated, checkItems is skipped and this thread validates", async () => {
