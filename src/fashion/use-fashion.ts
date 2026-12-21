@@ -1,18 +1,10 @@
 import type { Manifest } from "../../contracts/items-v1/types.d.ts";
-import type { RuleRows } from "../../contracts/reading-rules-v1/types.d.ts";
 import type { RuleName, RulesSource } from "../load-reading-rules.ts";
 import { useRuleQuery } from "../use-reading-rules.ts";
 import { COLLECTION, toEntries } from "./categories.ts";
 import type { Entry, FashionKind, WeaponGroup } from "./categories.ts";
 import { buildExchangeIndex, dungeonRows, exchangeRows } from "./exchange.ts";
 import type { DungeonRow, ExchangeIndex, ExchangeRow } from "./exchange.ts";
-
-/** 一个集合的全部页；清单里没有这个集合或它是空的，就是没有行（不是读取失败）。 */
-export async function allRows<K extends RuleName>(source: RulesSource, name: K) {
-  const collection = (await source.reader()).manifest.collections.find((entry) => entry.name === name);
-  if (!collection?.parts.length) return [] as RuleRows[K][];
-  return (await Promise.all(collection.parts.map((_, ordinal) => source.page(name, ordinal)))).flat();
-}
 
 /** 按编号取一行；集合不在清单里当作没有这一行。 */
 async function findRow<K extends RuleName>(source: RulesSource, name: K, id: number) {
@@ -27,11 +19,11 @@ export type KindData = { entries: Entry[]; groups: WeaponGroup[] };
 /** 一类装扮的全部款（已去掉默认款）；集合是空的返回 undefined，界面写「—」。 */
 export async function loadKind(source: RulesSource, kind: FashionKind): Promise<KindData | undefined> {
   const name = COLLECTION[kind];
-  const rows = await allRows(source, name);
+  const rows = await source.all(name);
   if (!rows.length) return undefined;
   return {
     entries: toEntries(kind, { [name]: rows }),
-    groups: kind === "weaponSkin" ? await allRows(source, "weaponSkinGroups") : [],
+    groups: kind === "weaponSkin" ? await source.all("weaponSkinGroups") : [],
   };
 }
 
@@ -56,9 +48,9 @@ function exchangeIndex(source: RulesSource) {
   let index = indexes.get(source);
   if (!index) {
     index = Promise.all([
-      allRows(source, "npcExchangeGroups"),
-      allRows(source, "npcExchangeLists"),
-      allRows(source, "npcs"),
+      source.all("npcExchangeGroups"),
+      source.all("npcExchangeLists"),
+      source.all("npcs"),
     ]).then(([groups, lists, npcs]) => buildExchangeIndex({ groups, lists, npcs }));
     indexes.set(source, index);
     index.catch(() => indexes.delete(source));

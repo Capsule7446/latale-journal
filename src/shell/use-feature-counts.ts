@@ -1,4 +1,4 @@
-import type { ItemsRelease } from "../load-items";
+import type { Manifest } from "../../contracts/items-v1/types.d.ts";
 import { useRuleQuery } from "../use-reading-rules";
 import { useQuestsQuery } from "../quests/use-quests";
 import type { FeatureId } from "./features.ts";
@@ -20,7 +20,7 @@ const collectionCount = (
  * 新功能上线后在这里加一项：键用 `features.ts` 里的 id。
  */
 export function useFeatureCounts(
-  items: ItemsRelease | undefined,
+  items: Manifest | undefined,
   enabled: boolean,
 ): FeatureCounts {
   const quests = useQuestsQuery(
@@ -29,35 +29,33 @@ export function useFeatureCounts(
     enabled,
   );
   const beauty = useRuleQuery(
-    enabled ? items?.manifest : undefined,
+    enabled ? items : undefined,
     "shell\ncount\nbeauty",
     async (source) =>
       collectionCount((await source.reader()).manifest.collections, "beautyStyles"),
   );
   // 支援者人数＝diplomacySupports 里不同 personType 的个数（清单里的 252 是等级行数，不是人数）。
   const bond = useRuleQuery(
-    enabled ? items?.manifest : undefined,
+    enabled ? items : undefined,
     "shell\ncount\nbond",
     async (source) => {
       const collection = (await source.reader()).manifest.collections.find(
         (entry) => entry.name === "diplomacySupports",
       );
       if (!collection?.parts.length) return undefined;
-      const pages = await Promise.all(
-        collection.parts.map((_, ordinal) => source.page("diplomacySupports", ordinal)),
-      );
-      return new Set(pages.flat().map((row) => row.personType)).size;
+      const rows = await source.all("diplomacySupports");
+      return new Set(rows.map((row) => row.personType)).size;
     },
   );
   // 其余六类装扮：数的是列出的款（默认款不计、名片只数游戏里显示的），清单的 `listedCounts` 直接给出，
   // 首页不加载装扮资料行（约 2 MB）。
   const fashion = useRuleQuery(
-    enabled ? items?.manifest : undefined,
+    enabled ? items : undefined,
     "shell\ncount\nfashion",
     async (source) => (await source.reader()).manifest.listedCounts,
   );
   const counts: FeatureCounts = {};
-  if (items) counts.items = items.manifest.coverage.count;
+  if (items) counts.items = items.coverage.count;
   if (fashion.status === "ready")
     for (const kind of KINDS) counts[kind] = fashion.value[kind];
   if (quests.status === "ready") {

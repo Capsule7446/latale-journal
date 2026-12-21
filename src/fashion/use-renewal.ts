@@ -12,11 +12,9 @@ export function useRenewalByItem(items: Manifest | undefined) {
       (entry) => entry.name === "fashionRenewalItems",
     );
     if (!collection?.parts.length) return undefined;
-    const pages = await Promise.all(
-      collection.parts.map((_, ordinal) => source.page("fashionRenewalItems", ordinal)),
-    );
     const byItem = new Map<number, number>();
-    for (const row of pages.flat()) if (row.item.id !== null) byItem.set(row.item.id, row.renewal);
+    for (const row of await source.all("fashionRenewalItems"))
+      if (row.item.id !== null) byItem.set(row.item.id, row.renewal);
     return byItem;
   });
   return result.status === "ready" ? result.value : undefined;
