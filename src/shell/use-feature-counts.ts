@@ -43,10 +43,8 @@ export function useFeatureCounts(
         (entry) => entry.name === "diplomacySupports",
       );
       if (!collection?.parts.length) return undefined;
-      const pages = await Promise.all(
-        collection.parts.map((_, ordinal) => source.page("diplomacySupports", ordinal)),
-      );
-      return new Set(pages.flat().map((row) => row.personType)).size;
+      const rows = await source.all("diplomacySupports");
+      return new Set(rows.map((row) => row.personType)).size;
     },
   );
   // 其余六类装扮：数的是列出的款（默认款不计、名片只数游戏里显示的），清单的 `listedCounts` 直接给出，
