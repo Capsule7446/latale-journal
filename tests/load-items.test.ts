@@ -682,3 +682,10 @@ test("items.json parsed in slices equals JSON.parse, and anything unusual falls 
   for (const broken of ['{"formatVersion":"items-v2","items":[{"id":"1"},{"id":]}', '{"formatVersion":"items-v2","items":[{"id":"1"}'])
     await assert.rejects(parseItemsText(broken, 1), SyntaxError);
 });
+
+test("sliced parsing finishes while timers are frozen, so it never waits on setTimeout", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "setImmediate"] });
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const text = fixture.files.get(itemsPath)!.toString("utf8");
+  assert.deepEqual(await parseItemsText(text, 64), JSON.parse(text));
+});

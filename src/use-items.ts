@@ -68,7 +68,7 @@ export function useItems() {
   const [state, setState] = useState<LoadState>({
     status: root ? "loading" : "unconnected",
   });
-  // 最近一次读到的 release：再检查时版本没变就原样沿用，不重读清单和 items.json。
+  // 最近一次读到的 release：再检查时入口的资料版本和清单登记都没变，就原样沿用，不再请求 items.json（清单照常请求并校验）。
   const latest = useRef<ItemsRelease | undefined>(undefined);
   latest.current = state.release;
   useEffect(() => {

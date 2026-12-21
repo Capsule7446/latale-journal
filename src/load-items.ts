@@ -77,20 +77,33 @@ export type VerifiedMark = {
 };
 
 /**
- * 让出主线程：用后台优先级（`scheduler.postTask`），页面自己的请求回调、渲染排在前面；
- * 没有这个接口（Node、旧浏览器）就用 `setTimeout`。
+ * 让出主线程，按顺序判断：
+ * 1. 页面在后台（`visibilityState === "hidden"`）就不让出：没人看得到卡顿，而后台标签的计时器
+ *    和任务会被浏览器限到约每秒一次，一份 items.json 要让出几十次，会拖成近一分钟。
+ * 2. 有 `scheduler.postTask` 就用后台优先级，页面自己的请求回调、渲染排在前面。
+ * 3. 否则用 `MessageChannel`：消息任务没有嵌套 `setTimeout` 的 4ms 下限。收到后先关端口，
+ *    否则 Node 单测的进程不会退出。连它都没有才用 `setTimeout`。
  */
 const yieldToPage = (): Promise<unknown> => {
-  const scheduler = (
-    globalThis as {
-      scheduler?: {
-        postTask?: (task: () => void, options: { priority: "background" }) => Promise<void>;
+  const runtime = globalThis as {
+    document?: { visibilityState?: string };
+    scheduler?: {
+      postTask?: (task: () => void, options: { priority: "background" }) => Promise<void>;
+    };
+  };
+  if (runtime.document?.visibilityState === "hidden") return Promise.resolve();
+  if (runtime.scheduler?.postTask)
+    return runtime.scheduler.postTask(() => {}, { priority: "background" });
+  if (typeof MessageChannel === "function")
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        resolve(undefined);
       };
-    }
-  ).scheduler;
-  return scheduler?.postTask
-    ? scheduler.postTask(() => {}, { priority: "background" })
-    : new Promise((resolve) => setTimeout(resolve, 0));
+      channel.port2.postMessage(null);
+    });
+  return new Promise((resolve) => setTimeout(resolve, 0));
 };
 
 /** 每段解码的字节数、每段解析的字符数：每段只占主线程十几毫秒。 */
