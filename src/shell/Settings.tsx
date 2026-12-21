@@ -29,18 +29,20 @@ import { useQuestsQuery } from "../quests/use-quests";
 import {
   DIPLOMACY_LEVELS,
   bonusFormula,
+  bonusGroupOf,
   bonusKey,
   bonusOptions,
   chooseBonus,
   chosenOption,
-  hundredths,
+  isDiplomacyLevel,
+  isListableBonus,
   parsePriceInput,
   setDiplomacy,
   setFashionValue,
   setRate,
   useSimSettings,
 } from "../simulation/settings.ts";
-import type { BonusRow, DiplomacyLevel } from "../simulation/settings.ts";
+import type { BonusGroupKey, BonusRow } from "../simulation/settings.ts";
 import { useAllRuleRows, useRuleRowsByIds } from "../tabs/shared/rule-data";
 import { useRuleQuery } from "../use-reading-rules";
 import {
@@ -56,15 +58,20 @@ import {
 } from "./data-packages.ts";
 import type { PackageId, PackageRow } from "./data-packages.ts";
 import {
+  DENSITIES,
+  THEMES,
   parseConfig,
   resetAppearance,
   serializeConfig,
   setAppearance,
   useAppearance,
 } from "./local-config.ts";
-import type { Density, Theme } from "./local-config.ts";
 
 export type SettingsTab = "local" | "data-version";
+const SETTINGS_TABS: readonly SettingsTab[] = ["local", "data-version"];
+
+/** 类型守卫：`key` 是 `list` 里的一项（React Aria 的选择回调给的是宽类型的 Key）。 */
+const oneOf = <T extends string>(list: readonly T[], key: unknown): key is T => list.some((item) => item === key);
 
 /** 道具资料的读取状态与「检查资料更新」（重新读取入口）。 */
 export type ItemsCheck = {
@@ -114,7 +121,9 @@ export function Settings({
           <Tabs
             className="settings-tabs"
             selectedKey={tab}
-            onSelectionChange={(key) => onTabChange(key as SettingsTab)}
+            onSelectionChange={(key) => {
+              if (oneOf(SETTINGS_TABS, key)) onTabChange(key);
+            }}
           >
             <TabList className="settings-tab-list" aria-label="设置">
               <Tab id="local" className="settings-tab">
@@ -225,7 +234,7 @@ function AppearanceRows() {
           selectedKeys={[theme]}
           onSelectionChange={(keys) => {
             const [next] = keys;
-            if (next) setAppearance({ theme: next as Theme });
+            if (oneOf(THEMES, next)) setAppearance({ theme: next });
           }}
         >
           <ToggleButton id="system">
@@ -254,7 +263,7 @@ function AppearanceRows() {
           selectedKeys={[density]}
           onSelectionChange={(keys) => {
             const [next] = keys;
-            if (next) setAppearance({ density: next as Density });
+            if (oneOf(DENSITIES, next)) setAppearance({ density: next });
           }}
         >
           <ToggleButton id="standard">标准</ToggleButton>
@@ -275,33 +284,20 @@ const SCOPE_TEXT: Partial<Record<BonusRow["appliesTo"], string>> = {
 const percentText = (points: number) =>
   `+${Number.isInteger(points) ? points : points.toFixed(2).replace(/0+$/, "")}%`;
 
-type GroupKey = "title" | "enchantTonic" | "enchantElixir" | "other";
 /** 「其他」这一组在界面上就是「面具」卡（勾选项），其余三组是单选卡。 */
-const GROUPS: { key: GroupKey; label: string; none: string }[] = [
+const GROUPS: { key: BonusGroupKey; label: string; none: string }[] = [
   { key: "title", label: "称号", none: "不使用称号" },
   { key: "enchantTonic", label: "妙药", none: "不使用" },
   { key: "enchantElixir", label: "神药", none: "不使用" },
   { key: "other", label: "面具", none: "" },
 ];
 
-function groupOf(row: BonusRow): GroupKey {
-  if (row.source.kind === "title") return "title";
-  const group = row.exclusiveGroup.value;
-  return group === "enchantTonic" || group === "enchantElixir" ? group : "other";
-}
-
-/** 设置里能选的来源：已证、加值合法、范围已知。未证的来源不出现，也就不会计入。 */
-const selectable = (row: BonusRow) =>
-  row.evidence === "verified" &&
-  hundredths(row.addedPercent) !== null &&
-  (row.appliesTo === "forge" || row.appliesTo === "enchant" || row.appliesTo === "both");
-
 function BonusRows({ release }: { release: ItemsRelease | undefined }) {
   const { settings, store } = useSimSettings();
   const manifest = release?.manifest;
   const sources = useAllRuleRows("successRateBonusSources", manifest);
   const rows = useMemo(
-    () => (sources.status === "ready" ? sources.value.filter(selectable) : []),
+    () => (sources.status === "ready" ? sources.value.filter((row) => isListableBonus(row)) : []),
     [sources],
   );
   const titleIds = useMemo(
@@ -364,14 +360,14 @@ function BonusRows({ release }: { release: ItemsRelease | undefined }) {
     if (sources.status !== "ready") return DASH;
     const { terms, percentagePoints } = bonusFormula(sources.value, scene, settings.bonuses);
     if (terms.length === 0) return `未选加成 = ${percentText(0)}`;
-    const labelOf = (row: BonusRow) => GROUPS.find((group) => group.key === groupOf(row))!.label;
+    const labelOf = (row: BonusRow) => GROUPS.find((group) => group.key === bonusGroupOf(row))!.label;
     return `${terms.map(({ row, points }) => `${labelOf(row)} ${percentText(points)}`).join(" + ")} = ${percentText(percentagePoints)}`;
   };
   const forgeFormula = formulaText("forge");
   const enchantFormula = formulaText("enchant");
 
   const renderGroup = ({ key, label, none }: (typeof GROUPS)[number]) => {
-        const members = rows.filter((row) => groupOf(row) === key);
+        const members = rows.filter((row) => bonusGroupOf(row) === key);
         const keys = members.map(bonusKey);
         // 固定的几类没有来源时仍画一张卡，值写「—」，整卡置灰。
         if (members.length === 0)
@@ -501,7 +497,10 @@ function DiplomacyGroup({ who, name, hint }: { who: "balt" | "mary"; name: strin
         aria-label={`外交 · ${name}`}
         orientation="horizontal"
         value={String(settings.diplomacy[who])}
-        onChange={(next) => store.update((s) => setDiplomacy(s, who, Number(next) as DiplomacyLevel))}
+        onChange={(next) => {
+          const level = Number(next);
+          if (isDiplomacyLevel(level)) store.update((s) => setDiplomacy(s, who, level));
+        }}
       >
         <Label className="set-diplomacy-name">
           {name}

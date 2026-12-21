@@ -321,17 +321,29 @@ export function hundredths(percent: string): number | null {
 }
 
 /**
- * 当前场景能列出的加成：只要已证（`verified`）、加值合法、适用于该场景的来源。
- * 未证来源不出现；觉醒场景没有已证加成，返回空。
+ * 能列出的加成来源：已证（`verified`）、加值合法、适用于 `scene`；不传 `scene`＝适用于强化或镶嵌之一
+ * （设置面板列全部）。未证来源不出现，也就不会计入。
  */
+export function isListableBonus(row: BonusRow, scene?: "forge" | "enchant"): boolean {
+  const applies = scene
+    ? row.appliesTo === "both" || row.appliesTo === scene
+    : row.appliesTo === "forge" || row.appliesTo === "enchant" || row.appliesTo === "both";
+  return row.evidence === "verified" && hundredths(row.addedPercent) !== null && applies;
+}
+
+/** 当前场景能列出的加成（`isListableBonus`）；觉醒场景没有已证加成，返回空。 */
 export function listBonuses(rows: readonly BonusRow[], scene: SimScene): BonusRow[] {
   if (scene === "awakening") return [];
-  return rows.filter(
-    (row) =>
-      row.evidence === "verified" &&
-      hundredths(row.addedPercent) !== null &&
-      (row.appliesTo === "both" || row.appliesTo === scene),
-  );
+  return rows.filter((row) => isListableBonus(row, scene));
+}
+
+/** 加成来源的界面分组：称号；妙药组、神药组（`exclusiveGroup`）；其余归「其他」。各处只配自己的文案。 */
+export type BonusGroupKey = "title" | "enchantTonic" | "enchantElixir" | "other";
+
+export function bonusGroupOf(row: BonusRow): BonusGroupKey {
+  if (row.source.kind === "title") return "title";
+  const group = row.exclusiveGroup.value;
+  return group === "enchantTonic" || group === "enchantElixir" ? group : "other";
 }
 
 export interface BonusTotal {

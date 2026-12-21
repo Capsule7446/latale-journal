@@ -7,7 +7,8 @@ import type { BonusModel } from "../../simulation/BonusFields";
 import { runEnchantInWorker } from "../../simulation/client.ts";
 import { SOCKET_TOTAL_BUDGET, expectedEnchantOperations } from "../../simulation/enchant.ts";
 import type { EnchantFailure, EnchantLogLine, EnchantStats } from "../../simulation/enchant.ts";
-import { PriceInput, usePrefersReducedMotion } from "../../simulation/PriceInput";
+import { PriceInput } from "../../simulation/PriceInput";
+import { usePrefersReducedMotion } from "../../simulation/use-reduced-motion";
 import { useRestoredResult } from "../../simulation/result-cache.ts";
 import { kpiNumber, percentText, tableNumber } from "../../simulation/sim-format.ts";
 import {
