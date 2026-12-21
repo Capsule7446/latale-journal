@@ -18,7 +18,6 @@ import {
   utf8Text,
 } from "./data/verified-fetch.ts";
 
-export const DEFAULT_ITEMS_ROOT = "/data/items-v1/";
 export type ItemsRelease = { manifest: Manifest; items: Item[] };
 export type LoadErrorCode =
   | "configuration"

@@ -5,7 +5,6 @@ import type {
 } from "../contracts/reading-rules-v1/types.d.ts";
 import { dataRoot, readBytes, sha256Hex, utf8Json } from "./data/verified-fetch.ts";
 
-export const DEFAULT_RULES_ROOT = "/data/reading-rules-v1/";
 export type RuleName = keyof RuleRows;
 export type RulesLoadErrorCode =
   | "configuration"

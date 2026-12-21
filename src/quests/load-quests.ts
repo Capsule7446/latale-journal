@@ -12,7 +12,6 @@ import type {
 
 import { dataRoot, readBytes, sha256Hex, utf8Json } from "../data/verified-fetch.ts";
 
-export const DEFAULT_QUESTS_ROOT = "/data/quests-v1/";
 export type QuestsName = keyof CollectionRows;
 export type QuestsLoadErrorCode =
   | "configuration"

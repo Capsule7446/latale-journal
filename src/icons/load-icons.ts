@@ -19,7 +19,6 @@ import type {
 
 import { dataRoot, readBytes, sha256Hex, utf8Json } from "../data/verified-fetch.ts";
 
-export const DEFAULT_ICONS_ROOT = "/data/icons-v1/";
 export type IconsName = keyof CollectionRows;
 export type IconsLoadErrorCode =
   | "configuration"
