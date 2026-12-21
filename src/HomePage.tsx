@@ -1,14 +1,15 @@
 import { useEffect } from "react";
 import { Button, Link } from "react-aria-components";
 import { ArrowUpRight } from "lucide-react";
-import type { ItemsRelease } from "./load-items";
+import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import { FEATURE_ICONS } from "./shell/feature-icons";
 import { areaHref, countText, visibleGroups } from "./shell/features";
 import { useShell } from "./shell/shell-context";
 
 type Items = {
   status: "unconnected" | "loading" | "ready" | "error";
-  release?: ItemsRelease;
+  /** 已验证的道具资料清单；读取中可能先于道具资料本身到。 */
+  manifest?: Manifest;
   retry: () => void;
 };
 
@@ -51,7 +52,7 @@ function Decoration({ side }: { side: "left" | "right" }) {
 /** 状态行：「已接入 N 条基础道具 · 11.2.1.1」（与图鉴页同写法，A11），点版本号打开资料版本。没有资料写「—」。 */
 function StatusRow({ items }: { items: Items }) {
   const { gameVersion, openSettings } = useShell();
-  const coverage = items.release?.manifest.coverage;
+  const coverage = items.manifest?.coverage;
   let content;
   if (coverage && gameVersion) {
     const total = coverage.count.toLocaleString("zh-CN");

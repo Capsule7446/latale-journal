@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import { ITEMS_CONTRACT } from "./items-contract-lock";
 import { ItemsLoadError, loadItemsRelease } from "./load-items";
 import type {
@@ -54,6 +55,8 @@ const checkInWorker: ItemsCheck = (bytes, signal) => {
 type LoadState = {
   status: "unconnected" | "loading" | "ready" | "error";
   release?: ItemsRelease;
+  /** 第一次读取时已通过校验、items.json 还没读完的清单。 */
+  early?: Manifest;
   error?: string;
 };
 
@@ -79,6 +82,14 @@ export function useItems() {
       checkItems: typeof Worker === "undefined" ? undefined : checkInWorker,
       verified: localMark,
       previous: latest.current,
+      onManifest: (manifest) => {
+        if (!controller.signal.aborted)
+          setState((previous) =>
+            previous.status === "loading" && !previous.release
+              ? { ...previous, early: manifest }
+              : previous,
+          );
+      },
     }).then(
       (release) => {
         if (!controller.signal.aborted) setState({ status: "ready", release });
@@ -105,5 +116,13 @@ export function useItems() {
     return () => removeEventListener("online", onOnline);
   }, [root]);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  return { ...state, retry };
+  const { early, ...rest } = state;
+  /**
+   * 只需要清单的界面（外壳的版本号和计数、首页状态行、羁绊）用它：有 release 就是 release 的清单
+   * （新版本整体切换，读取中、失败都继续用已验证的旧版）；第一次读取时清单一验证完就提前给出；
+   * 第一次就失败时没有。
+   */
+  const manifest =
+    state.release?.manifest ?? (state.status === "loading" ? early : undefined);
+  return { ...rest, manifest, retry };
 }

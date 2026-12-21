@@ -89,6 +89,7 @@ export async function loadItemsRelease({
   checkItems,
   verified,
   previous,
+  onManifest,
 }: {
   root: string;
   contract: Contract;
@@ -103,6 +104,11 @@ export async function loadItemsRelease({
    * 不再请求清单和 items.json。
    */
   previous?: ItemsRelease;
+  /**
+   * 清单通过契约身份和版本身份校验后、请求 items.json 之前调用，让只需要清单的界面先用上它。
+   * 之后 items.json 失败时整次读取照常失败。
+   */
+  onManifest?: (manifest: Manifest) => void;
 }): Promise<ItemsRelease> {
   const base = dataRoot(root);
   if (!base) return fail("configuration", "资料地址配置无效，资料未接入。");
@@ -220,6 +226,8 @@ export async function loadItemsRelease({
       current.dataVersion
   )
     return fail("version", "资料版本身份不一致，未展示该资料包。");
+  signal?.throwIfAborted();
+  onManifest?.(manifest);
   const document = await itemsDocument(
     await read(
       new URL(manifest.items.path, manifestUrl),

@@ -611,3 +611,40 @@ test("an unchanged pointer returns the previous release as is, without requestin
     { code: "integrity" },
   );
 });
+
+test("onManifest hands out the verified manifest before items.json is requested, and only then", async () => {
+  const events: string[] = [];
+  const requests: string[] = [];
+  const files = fixtureFetcher(fixture.files, requests);
+  const release = await loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    fetcher: (input, init) => {
+      events.push(`request ${new URL(input.toString()).pathname.split("/").pop()}`);
+      return files(input, init);
+    },
+    onManifest: (manifest) => {
+      events.push("manifest");
+      assert.deepEqual(manifest, fixture.manifest);
+    },
+  });
+  assert.deepEqual(events, [
+    "request current.json",
+    "request manifest.json",
+    "manifest",
+    "request items.json",
+  ]);
+  assert.deepEqual(release.manifest, fixture.manifest);
+  // A manifest that fails its identity checks is never handed out.
+  let called = false;
+  await assert.rejects(
+    loadItemsRelease({
+      root: DATA_ROOT,
+      contract: { ...ITEMS_CONTRACT, sha256: "0".repeat(64) },
+      fetcher: fixtureFetcher(fixture.files),
+      onManifest: () => (called = true),
+    }),
+    { code: "contract" },
+  );
+  assert.equal(called, false);
+});
