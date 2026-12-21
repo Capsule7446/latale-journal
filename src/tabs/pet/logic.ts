@@ -5,7 +5,6 @@ import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
 /* ---- 潜力 ---------------------------------------------------------------------------------- */
 
 export type PotentialTier = RuleRows["petPotentials"]["tiers"][number];
-export type PotentialMaterial = RuleRows["petPotentials"]["activationMaterials"][number];
 
 /** 候选潜能 two groups, in this order; a group the pet has no tier for is not drawn. */
 export const POTENTIAL_MODES = [

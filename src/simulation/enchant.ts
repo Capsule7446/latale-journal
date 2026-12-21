@@ -131,8 +131,6 @@ export type EnchantLogLine = {
   effect?: "destroy" | "down";
 };
 
-export type EnchantStatus = "completed" | "limit";
-
 export interface EnchantSeries {
   rounds: number;
   filled: number;

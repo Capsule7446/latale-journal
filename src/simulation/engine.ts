@@ -18,7 +18,7 @@ import type { Rng } from "./rng.ts";
 export const ENHANCE_ATTEMPT_LIMIT = 100_000;
 /** 镶嵌单轮上限：10,000,000 次操作。 */
 export const SOCKET_OPERATION_LIMIT = 10_000_000;
-/** 多轮模拟的轮数上限（防止误传超大数撑爆内存；界面只提供 100/1,000/10,000）。 */
+/** 多轮模拟的轮数上限（防止误传超大数撑爆内存）；界面可选的轮数见 SimParts.tsx 的 `ROUND_CHOICES`、`DEFAULT_SIM_ROUNDS`。 */
 export const MAX_ROUNDS = 100_000;
 
 export type FailOutcome =
