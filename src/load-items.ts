@@ -170,8 +170,8 @@ export async function loadItemsRelease({
   /** 不传就每次都校验（Node 单测默认）；浏览器里由 `use-items` 传入本机存储版本。 */
   verified?: VerifiedMark;
   /**
-   * 上一次交出的 release。入口里的资料版本和清单登记（路径、长度、SHA-256）都没变时原样返回它，
-   * 不再请求清单和 items.json。
+   * 上一次交出的 release。入口里的资料版本和清单登记（路径、长度、SHA-256）都没变、清单照常通过
+   * 校验时原样返回它，不再请求 items.json。
    */
   previous?: ItemsRelease;
   /**
@@ -284,16 +284,6 @@ export async function loadItemsRelease({
     "pointer",
     documentJson(await read(new URL("current.json", base), "资料入口")),
   );
-  const before = previous && pointerOf.get(previous);
-  if (
-    previous &&
-    before &&
-    previous.manifest.dataVersion === current.dataVersion &&
-    before.path === current.manifest.path &&
-    before.bytes === current.manifest.bytes &&
-    before.sha256 === current.manifest.sha256
-  )
-    return previous;
   const manifestUrl = new URL(current.manifest.path, base);
   const manifest = validate(
     "manifest",
@@ -311,6 +301,18 @@ export async function loadItemsRelease({
   )
     return fail("version", "资料版本身份不一致，未展示该资料包。");
   signal?.throwIfAborted();
+  // 清单（不到 1 KB）每次照样请求并校验，坏了照常报错；它与上次交出的 release 读自同一份登记
+  // （路径、长度、SHA-256 都相同）就是同一个版本，不再请求 items.json。
+  const before = previous && pointerOf.get(previous);
+  if (
+    previous &&
+    before &&
+    previous.manifest.dataVersion === manifest.dataVersion &&
+    before.path === current.manifest.path &&
+    before.bytes === current.manifest.bytes &&
+    before.sha256 === current.manifest.sha256
+  )
+    return previous;
   onManifest?.(manifest);
   const document = await itemsDocument(
     new URL(manifest.items.path, manifestUrl),

@@ -578,7 +578,7 @@ test("a matching verified mark skips checkItems; changed bytes still fail integr
   assert.equal(release.items.length, fixture.document.items.length);
 });
 
-test("an unchanged pointer returns the previous release as is, without requesting the manifest or items.json", async () => {
+test("an unchanged pointer returns the previous release as is, without requesting items.json", async () => {
   const first = await load();
   const requests: string[] = [];
   const again = await loadItemsRelease({
@@ -588,7 +588,17 @@ test("an unchanged pointer returns the previous release as is, without requestin
     previous: first,
   });
   assert.equal(again, first);
-  assert.deepEqual(requests, [`${DATA_PREFIX}current.json`]);
+  assert.deepEqual(requests, [
+    `${DATA_PREFIX}current.json`,
+    `${DATA_PREFIX}${fixture.current.manifest.path}`,
+  ]);
+  // The small manifest is still checked, so a damaged copy is an update failure, not "unchanged".
+  const damaged = new Map(fixture.files);
+  damaged.set(`${DATA_PREFIX}${fixture.current.manifest.path}`, Buffer.from(" "));
+  await assert.rejects(
+    loadItemsRelease({ root: DATA_ROOT, contract: ITEMS_CONTRACT, fetcher: fixtureFetcher(damaged), previous: first }),
+    { code: "integrity" },
+  );
 
   // A release this loader did not hand out, or a pointer to other bytes, is read again in full.
   const copy = { ...first };
