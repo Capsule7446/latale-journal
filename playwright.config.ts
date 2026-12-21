@@ -4,7 +4,9 @@ import { defineConfig } from "@playwright/test";
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 4175);
 const origin = `http://127.0.0.1:${port}`;
 // 用例各自用 page.route 提供资料，不共享服务端状态，所以按用例并行。PLAYWRIGHT_WORKERS 可覆盖进程数。
-const workers = process.env.PLAYWRIGHT_WORKERS ?? (process.env.CI ? "2" : "50%");
+// 本机默认取四分之一逻辑核（32 核时 8 个）：每个进程带一个浏览器，取一半（16 个）时前一分钟 CPU 一直在 90%～100%，
+// 机器上另有负载就会有用例在 page.goto 或资料读取上超时；8 个进程跑完反而更快，再加 12 个忙线程也全过。
+const workers = process.env.PLAYWRIGHT_WORKERS ?? (process.env.CI ? "2" : "25%");
 
 // 预览服务把空闲连接的保持时间从 Node 默认的 5 秒放长到 10 分钟。page.route 里的 route.fetch 复用保持中的连接，
 // 并行时用例之间常空闲 5 秒左右，正好撞上服务端关连接，route.fetch 就报 read ECONNRESET。
