@@ -5,7 +5,7 @@ import { ENCHANT_PARAMS, readInteger, readRulePicks } from "../../routes.ts";
 import { BonusFields, bonusFraction, useBonusModel } from "../../simulation/BonusFields";
 import type { BonusModel } from "../../simulation/BonusFields";
 import { runEnchantInWorker } from "../../simulation/client.ts";
-import { expectedEnchantOperations } from "../../simulation/enchant.ts";
+import { SOCKET_TOTAL_BUDGET, expectedEnchantOperations } from "../../simulation/enchant.ts";
 import type { EnchantFailure, EnchantLogLine, EnchantStats } from "../../simulation/enchant.ts";
 import { PriceInput, usePrefersReducedMotion } from "../../simulation/PriceInput";
 import { useRestoredResult } from "../../simulation/result-cache.ts";
@@ -30,7 +30,6 @@ import {
 } from "../../simulation/SimParts";
 import type { TableRow } from "../../simulation/SimParts";
 import { chooseBonus, elyToRmb, priceTable, useSimSettings } from "../../simulation/settings.ts";
-import { SOCKET_TOTAL_BUDGET } from "../../simulation/socket.ts";
 import { useMultiRun } from "../../simulation/use-multi-run.ts";
 import { formatCount } from "../shared/format";
 import { plainName } from "./affix-format";

@@ -386,9 +386,15 @@ export function runEnchant(
   return { seed, stats: summarizeEnchant(model, series, prices), log: series.log };
 }
 
+/** 一次点击允许的预计总操作次数上限（`expectedEnchantOperations` × 轮数），超过就让玩家减少轮数。 */
+export const SOCKET_TOTAL_BUDGET = 20_000_000;
+
 /**
  * 一轮预计操作次数（只用来挡掉明显跑不完的设置）。成功率按「走到这一阶时的平均剩余耐久」取，
- * 所以比真实偏低一点；任何一阶成功率为 0 时为无穷大。
+ * 所以比真实偏低一点；任何一阶成功率为 0 时为无穷大。p 是这一阶的成功率：
+ * - 留在本阶：每阶几何分布，期望 1/p 次，各阶相加。
+ * - 降一级：e_k＝1＋(1−p)(e_{k−1}＋e_k)，即 e_k＝(1＋(1−p)e_{k−1})/p（失败先花 e_{k−1} 回到本阶再试），各阶相加。
+ * - 从头再来：T_k＝T_{k−1}＋1＋(1−p)T_k，即 T_k＝(T_{k−1}＋1)/p，取最后一阶的 T。
  */
 export function expectedEnchantOperations(plan: EnchantPlan): number {
   let durability = plan.durability;
@@ -398,11 +404,12 @@ export function expectedEnchantOperations(plan: EnchantPlan): number {
   for (const stage of plan.stages) {
     const p = stageChance(stage, durability, plan.ignoreDurability, plan.bonus);
     if (p <= 0) return Infinity;
-    if (plan.failure === "stay") total += 1 / p;
+    if (plan.failure === "stay") total += 1 / p; // 1/p
     else if (plan.failure === "down") {
+      // e_k = (1 + (1 − p)·e_{k−1}) / p
       previous = (1 + (1 - p) * previous) / p;
       total += previous;
-    } else restartTotal = (restartTotal + 1) / p;
+    } else restartTotal = (restartTotal + 1) / p; // T_k = (T_{k−1} + 1) / p
     if (stage.durabilityCost) durability -= (stage.durabilityCost.min + stage.durabilityCost.max) / 2;
   }
   return plan.failure === "destroy" ? restartTotal : total;
