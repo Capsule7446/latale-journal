@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ITEMS_CONTRACT } from "../src/items-contract-lock.ts";
-import { ItemsLoadError, loadItemsRelease, parseItemsText } from "../src/load-items.ts";
+import { ItemsLoadError, decodeInSlices, loadItemsRelease, parseItemsText } from "../src/load-items.ts";
 import { assertDocument } from "../contracts/items-v1/validate.mjs";
 import type { Item } from "../contracts/items-v1/types.d.ts";
 import {
@@ -688,4 +688,86 @@ test("sliced parsing finishes while timers are frozen, so it never waits on setT
   const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
   const text = fixture.files.get(itemsPath)!.toString("utf8");
   assert.deepEqual(await parseItemsText(text, 64), JSON.parse(text));
+});
+
+test("cancelling between slices stops decoding and parsing with the abort reason, without falling back to one JSON.parse", async () => {
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const raw = fixture.files.get(itemsPath)!;
+  const bytes = new Uint8Array(raw.byteLength);
+  bytes.set(raw);
+  const text = raw.toString("utf8");
+
+  // 第一段已经同步解完，取消发生在让出主线程的间隙：下一段开始前就停。
+  const decoding = new AbortController();
+  const decoded = decodeInSlices(bytes, decoding.signal, 64);
+  decoding.abort();
+  await assert.rejects(decoded, { name: "AbortError" });
+  assert.equal(await decodeInSlices(bytes, new AbortController().signal, 64), text);
+
+  const parsing = new AbortController();
+  const reason = new Error("left the page");
+  const parsed = parseItemsText(text, 64, parsing.signal);
+  parsing.abort(reason);
+  await assert.rejects(parsed, (error) => error === reason);
+  // 坏 JSON 没有取消时照旧整份解析、抛 SyntaxError。
+  await assert.rejects(parseItemsText('{"formatVersion":"items-v2","items":[{"id":"1"},{"id":]}', 1, new AbortController().signal), SyntaxError);
+});
+
+test("a load cancelled while items.json is being decoded rejects with the abort reason, not a document error", async () => {
+  const controller = new AbortController();
+  const reason = new Error("left the page");
+  const release = loadItemsRelease({
+    root: DATA_ROOT,
+    contract: ITEMS_CONTRACT,
+    signal: controller.signal,
+    fetcher: fixtureFetcher(fixture.files),
+    // 字节长度一相符就会调用：此时取消，解码和解析的下一段开始前就停。
+    checkItems: () => {
+      queueMicrotask(() => controller.abort(reason));
+      return undefined;
+    },
+  });
+  await assert.rejects(release, (error) => error === reason);
+});
+
+test("when the copy for checkItems cannot be allocated, checkItems is skipped and this thread validates", async () => {
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const size = fixture.files.get(itemsPath)!.byteLength;
+  const slice = Uint8Array.prototype.slice;
+  let refused = 0;
+  Uint8Array.prototype.slice = function (this: Uint8Array, ...args: [number?, number?]) {
+    if (args.length === 0 && this.byteLength === size && !Buffer.isBuffer(this)) {
+      refused += 1;
+      throw new RangeError("Array buffer allocation failed");
+    }
+    return slice.apply(this, args);
+  } as typeof slice;
+  try {
+    const run = (files: Map<string, Buffer>) => {
+      let called = 0;
+      const release = loadItemsRelease({
+        root: DATA_ROOT,
+        contract: ITEMS_CONTRACT,
+        fetcher: fixtureFetcher(files),
+        checkItems: () => {
+          called += 1;
+          return Promise.resolve("valid");
+        },
+      });
+      return { release, called: () => called };
+    };
+    const good = run(fixture.files);
+    assert.deepEqual((await good.release).items, fixture.document.items);
+    assert.equal(good.called(), 0);
+    assert.equal(refused, 1);
+    // 本线程校验照样拒绝坏资料（checkItems 本来会说 valid，但没轮到它）。
+    const broken = invalidPackage(fixture, (document) => {
+      document.items.reverse();
+    });
+    const bad = run(broken);
+    await assert.rejects(bad.release, { code: "document", message: "资料不符合 items-v1 格式，未展示该资料包。" });
+    assert.equal(bad.called(), 0);
+  } finally {
+    Uint8Array.prototype.slice = slice;
+  }
 });
