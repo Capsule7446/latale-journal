@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
-import type { DetailPanelProps } from "../../ItemDetails";
-import type { TabKey } from "../../detail-tabs";
+import type { DetailPanelProps, TabKey } from "../../detail-tabs";
 import { tabPanel } from "../shared/rule-data";
 import { BoxTab } from "./BoxTab";
 import { ExchangeTab } from "./ExchangeTab";

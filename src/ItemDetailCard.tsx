@@ -9,8 +9,6 @@ import { originOf } from "./navigation";
  * 道具详情的容器（评审记录第十四节、第二十一节）：桌面是 960 宽的弹出卡，手机是整页（同一层，
  * 样式铺满）。Esc、点遮罩、点「关闭」都等于后退一步；列表一直挂在下面，所以页码、搜索、筛选、
  * 滚动位置原样还在，焦点由 React Aria 还给打开前的那一格。
- *
- * 内容区归各标签：#58–#60 只改 `ItemDetails` 里各标签的内容，不管外壳。
  */
 export function ItemDetailCard({
   onClose,

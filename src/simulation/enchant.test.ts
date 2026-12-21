@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  SOCKET_TOTAL_BUDGET,
   compileEnchant,
   expectedEnchantOperations,
   runEnchant,
@@ -93,6 +94,13 @@ test("三种失败后果：只扣材料留在原级；降 1 级；损坏重来",
   assert.equal(expectedEnchantOperations(plan({ failure: "stay" }, stages)), 4);
   assert.equal(expectedEnchantOperations(plan({ failure: "down" }, stages)), 6);
   assert.equal(expectedEnchantOperations(plan({ failure: "destroy" }, stages)), 6);
+});
+
+test("预计操作量：任一阶成功率为 0 时为无穷；超预算由界面按 SOCKET_TOTAL_BUDGET 拦下", () => {
+  const zero = [stage({ fromLevel: 0, level: 1, banded: false, rateMin: 0, rateMax: 0 })];
+  for (const failure of ["stay", "down", "destroy"] as const)
+    assert.equal(expectedEnchantOperations(plan({ failure }, zero)), Infinity);
+  assert.ok(SOCKET_TOTAL_BUDGET > 1_000_000);
 });
 
 test("耐久度越低成功率越低：同一路线低耐久平均尝试次数更多", () => {

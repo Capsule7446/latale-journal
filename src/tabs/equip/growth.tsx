@@ -1,5 +1,5 @@
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
-import { formatCount, formatPercentRange } from "../shared/format";
+import { formatCount } from "../shared/format";
 import { MaterialList } from "../shared/parts";
 import { ItemRefView } from "../shared/rule-data";
 import { useRuleQuery } from "../../use-reading-rules";
@@ -178,117 +178,6 @@ export function useRefiningChain(startId: number, items: Manifest | undefined) {
   );
 }
 
-/** Configured success rate: only an open, valid range is a percentage. */
-export function ForgeProbability({ probability }: { probability: ForgeRecipe["probability"] }) {
-  const raw = `${probability.minRaw}～${probability.maxRaw}`;
-  if (probability.state === "open" && probability.configuredRangePercent)
-    return (
-      <span data-probability="open">
-        {formatPercentRange(
-          probability.configuredRangePercent.min,
-          probability.configuredRangePercent.max,
-        )}
-      </span>
-    );
-  return (
-    <span data-probability={probability.state} className="muted">
-      {probability.state === "closed" ? "未开放" : "区间异常"}（配置原值 {raw}）
-    </span>
-  );
-}
-
-export function ForgeFailure({ failure }: { failure: ForgeRecipe["failure"] }) {
-  return (
-    <ul className="plain-list failure-list">
-      <li>
-        失败提示：
-        {failure.hint ? (
-          <span className="original-text">{failure.hint}</span>
-        ) : (
-          <span className="muted">—</span>
-        )}
-      </li>
-      <li>
-        失败后得到：
-        {failure.result ? (
-          <ItemRefView item={failure.result} />
-        ) : (
-          <span className="muted">—</span>
-        )}
-      </li>
-      {failure.extra && (
-        <li>
-          额外产物：
-          <ItemRefView item={failure.extra.item} count={failure.extra.count} />
-        </li>
-      )}
-    </ul>
-  );
-}
-
-/** "疑似配置错误" marks the 4 advance rows whose part changes (PANELS 三 升阶). */
-export function PartChange({ partChange }: { partChange: Route["partChange"] }) {
-  return null;
-}
-
-export function ForgeRows({
-  options,
-  resultLabel,
-  showPartChange = false,
-}: {
-  options: ForgeCandidate[];
-  resultLabel: string;
-  showPartChange?: boolean;
-}) {
-  return (
-    <table className="rule-table growth-table" data-kind="forge">
-      <thead>
-        <tr>
-          <th scope="col">{resultLabel}</th>
-          <th scope="col">主件</th>
-          <th scope="col">另投材料（每次）</th>
-          <th scope="col">成功率（配置）</th>
-          <th scope="col">失败</th>
-        </tr>
-      </thead>
-      <tbody>
-        {options.map(({ route, recipe }) => (
-          <tr key={route.recipeId} data-recipe={route.recipeId}>
-            {recipe ? (
-              <>
-                <th scope="row">
-                  <ItemRefView item={recipe.result} />
-                  {showPartChange && <PartChange partChange={route.partChange} />}
-                </th>
-                <td>
-                  <ItemRefView item={recipe.mainItem} />
-                  <small className="muted">
-                    {" "}
-                    · 品质检查原值 {recipe.mainQualityCheck}
-                  </small>
-                </td>
-                <td>
-                  <MaterialList materials={recipe.materials} showQuality />
-                </td>
-                <td>
-                  <ForgeProbability probability={recipe.probability} />
-                </td>
-                <td>
-                  <ForgeFailure failure={recipe.failure} />
-                </td>
-              </>
-            ) : (
-              <td colSpan={5} className="muted">
-                —
-              </td>
-            )}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
 export function RefiningRows({ options }: { options: AbyssCandidate[] }) {
   return (
     <table className="rule-table growth-table" data-kind="refining">
@@ -333,11 +222,3 @@ export function RefiningRows({ options }: { options: AbyssCandidate[] }) {
     </table>
   );
 }
-
-export const CHAIN_END_NOTE: Record<Chain<unknown>["end"], string> = {
-  end: "路线到此为止：本件之后没有同类方案。",
-  fork: "此处通往不同的成品，后续由玩家选择；列表不替玩家选分支。",
-  unresolved: "此阶的成品是缺失或非公开道具，路线无法继续。",
-  cycle: "路线回到了已经出现过的道具，已停止。",
-  limit: "已读到本页上限，后续阶段未列出。",
-};

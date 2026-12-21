@@ -4,9 +4,10 @@ import { runAwakeningInWorker, runEngineInWorker } from "./client.ts";
 import type { WorkerFactory, WorkerLike } from "./client.ts";
 import { compileAwakening, simulateAwakening } from "./awakening.ts";
 import type { PoolCandidate } from "./awakening.ts";
+import { SOCKET_OPERATION_LIMIT, compileModel, createSeries, runRounds } from "./engine.ts";
+import type { SimConfig } from "./engine.ts";
 import { createRng } from "./rng.ts";
-import { buildSimConfig, runSocket } from "./socket.ts";
-import type { SocketPlan } from "./socket.ts";
+import { summarizeSeries } from "./stats.ts";
 import { createSimulationController } from "./worker.ts";
 import type { WorkerRequest, WorkerResponse } from "./worker.ts";
 
@@ -33,22 +34,20 @@ function inProcess(log: { terminated: boolean; posted: WorkerRequest[] }): Worke
 }
 const fresh = () => ({ terminated: false, posted: [] as WorkerRequest[] });
 
-const plan: SocketPlan = {
-  startLevel: 0,
-  failure: "destroy",
-  startValue: null,
-  targetValue: 3,
+const config: SimConfig = {
   stages: [
-    { fromLevel: 0, level: 1, kind: "addOption", chance: 0.6, ely: 10, materials: { "1": 1 }, valueRange: { min: 1, max: 5 } },
-    { fromLevel: 1, level: 2, kind: "accumulate", chance: 0.5, ely: 20, materials: { "1": 2 }, valueRange: { min: 1, max: 5 } },
+    { chance: 0.6, ely: 10, materials: { "1": 1 }, onFail: { kind: "destroy" } },
+    { chance: 0.5, ely: 20, materials: { "1": 2 }, onFail: { kind: "destroy" } },
   ],
+  bonus: 0,
+  limit: SOCKET_OPERATION_LIMIT,
 };
 
 test("后台多轮：报告进度，结束时给出和直接计算一致的统计", async () => {
   const log = fresh();
   const progress: [number, number][] = [];
   const handle = runEngineInWorker(
-    { config: buildSimConfig(plan), rounds: 500, seed: "client", prices: { "1": 100 } },
+    { config, rounds: 500, seed: "client", prices: { "1": 100 } },
     (done, total) => progress.push([done, total]),
     inProcess(log),
   );
@@ -60,29 +59,16 @@ test("后台多轮：报告进度，结束时给出和直接计算一致的统�
   assert.deepEqual(progress.at(-1), [500, 500]);
   assert.ok(progress.every(([finished, total]) => finished <= total && total === 500));
   assert.equal(log.terminated, true, "跑完就关掉 Worker");
-  const direct = runSocket({ plan, rounds: 500, seed: "client", prices: { "1": 100 } });
-  assert.deepEqual(done.stats, direct.stats);
-});
-
-test("镶嵌：后台带回最终等级与数值，和同步 runSocket 完全一致", async () => {
-  const handle = runEngineInWorker(
-    { config: buildSimConfig(plan), rounds: 300, seed: 7, socket: plan },
-    undefined,
-    inProcess(fresh()),
-  );
-  const done = await handle.result;
-  assert.ok(done?.socket);
-  const direct = runSocket({ plan, rounds: 300, seed: 7 });
-  assert.deepEqual(done.socket.finalLevel, direct.finalLevel);
-  assert.deepEqual(done.socket.finalValue, direct.finalValue);
-  assert.deepEqual(done.socket.target, direct.target);
-  assert.equal(done.socket.valueRounds, direct.valueRounds);
+  const model = compileModel(config);
+  const series = createSeries(model, 500);
+  runRounds(model, createRng("client"), series, 500);
+  assert.deepEqual(done.stats, summarizeSeries(model, series, { prices: { "1": 100 } }));
 });
 
 test("取消：得到 null、Worker 被关掉，不会再收到结果", async () => {
   const log = fresh();
   const handle = runEngineInWorker(
-    { config: buildSimConfig(plan), rounds: 100_000, seed: 1 },
+    { config, rounds: 100_000, seed: 1 },
     undefined,
     inProcess(log),
   );

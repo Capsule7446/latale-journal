@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
-import { Empty } from "../../components";
 import { fillRange, formatCount, formatPercentRange, templateName } from "../shared/format";
 import {
   Gate,

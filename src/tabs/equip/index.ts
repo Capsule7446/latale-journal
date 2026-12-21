@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
-import type { DetailPanelProps } from "../../ItemDetails";
-import type { TabKey } from "../../detail-tabs";
+import type { DetailPanelProps, TabKey } from "../../detail-tabs";
 import { tabPanel } from "../shared/rule-data";
 import { AdvanceTab } from "./AdvanceTab";
 import { AffixTab } from "./AffixTab";
@@ -11,9 +10,9 @@ import { GemSlotTab } from "./GemSlotTab";
 import { MaterialTab } from "./MaterialTab";
 import { PuppetPartsTab } from "./PuppetPartsTab";
 import { SetTab } from "./SetTab";
-import { UseEffectTab } from "./UseEffectTab";
+import { UseEffectTab } from "../shared/UseEffectTab";
 
-/** 装备栏 tab contents (J#22). Static lists only; J#9/10/11 add simulation inside these components. */
+/** 装备栏 tab contents; the simulations live inside the tab components. */
 export const equipTabPanels: Partial<Record<TabKey, ComponentType<DetailPanelProps>>> = {
   set: tabPanel(SetTab),
   candidates: tabPanel(AffixTab),

@@ -51,9 +51,6 @@ export async function walkChain<T>(
   }
 }
 
-/** "+N · 共 k 阶" label for the target-stage heading (stage count only; names come from data). */
-export const stageCountLabel = (stages: number) => `共 ${stages} 阶`;
-
 /**
  * 按玩家的选择逐阶连接路线（J#9）。`picks` 是已选的配方 ID：某阶的选项里有被选中的就走它；
  * 只有一个方案就直接走；多个方案又没选，停在该阶（end: "choose"）。主件一律是上一阶的成品。

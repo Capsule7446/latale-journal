@@ -1,4 +1,4 @@
-import { UseEffects } from "../equip/UseEffectTab";
+import { UseEffects } from "../shared/UseEffectTab";
 import { Gate, useItemId, useRelated, useTabEnv } from "../shared/rule-data";
 import { TitleBookGrants } from "./TitleBookGrants";
 

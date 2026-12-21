@@ -1,5 +1,4 @@
 import type { EnchantFailure, EnchantPlan, EnchantStage } from "../../simulation/enchant.ts";
-import type { SocketPlan, SocketFailure, SocketStage } from "../../simulation/socket.ts";
 import { alternativeSlots } from "./enchant-rules.ts";
 import type { Operation, SeriesRow } from "./enchant-rules.ts";
 import type { RuleRows } from "../../../contracts/reading-rules-v1/types.d.ts";
@@ -145,16 +144,6 @@ export function walk(chain: SimChain, start: number, pick: RulePick = {}): SimRu
 export const reachableTargets = (chain: SimChain, start: number, pick: RulePick = {}): number[] =>
   walk(chain, start, pick).map((rule) => rule.level);
 
-export type RateMode = "min" | "mid" | "max";
-export const RATE_MODES: readonly { mode: RateMode; label: string }[] = [
-  { mode: "min", label: "区间下限（默认）" },
-  { mode: "mid", label: "区间中点" },
-  { mode: "max", label: "区间上限" },
-];
-
-export const pickPercent = (range: { min: number; max: number }, mode: RateMode): number =>
-  mode === "min" ? range.min : mode === "max" ? range.max : (range.min + range.max) / 2;
-
 /** 材料键：公开道具用 ID 字符串；非公开道具无 ID，用槽号占位且无法定价。 */
 export const materialKey = (material: Operation["materials"][number]): string =>
   material.item.id === null ? `hidden:${material.slot}` : String(material.item.id);
@@ -180,62 +169,6 @@ export function chargedMaterials(
     charged[key] = (charged[key] ?? 0) + material.count;
   }
   return charged;
-}
-
-export interface PlanInput {
-  start: number;
-  target: number;
-  pick?: RulePick;
-  /** 二选一方案，从 0 起。 */
-  scheme: number;
-  rate: RateMode;
-  failure: SocketFailure;
-  startValue: number | null;
-  targetValue: number | null;
-}
-
-export type PlanResult =
-  | { ok: true; plan: SocketPlan; rules: SimRule[] }
-  | { ok: false; reason: string };
-
-/** 把选择变成引擎计划；起点到目标走不通时给出原因，不硬凑。 */
-export function buildPlan(
-  chain: SimChain,
-  series: ReadonlyMap<number, SeriesRow>,
-  input: PlanInput,
-): PlanResult {
-  const path = walk(chain, input.start, input.pick);
-  const cut = path.findIndex((rule) => rule.level >= input.target);
-  if (cut < 0 || path[cut]!.level !== input.target) {
-    return { ok: false, reason: "起点到目标等级之间有一级没有可模拟的规则。" };
-  }
-  const rules = path.slice(0, cut + 1);
-  const stages: SocketStage[] = rules.map((rule) => ({
-    fromLevel: rule.fromLevel,
-    level: rule.level,
-    kind: rule.kind,
-    chance: pickPercent(rule.operation.probabilityRange, input.rate) / 100,
-    ely: rule.operation.ely,
-    materials: chargedMaterials(
-      rule.operation,
-      series.get(rule.operation.id)?.materialChoice,
-      input.scheme,
-    ),
-    valueRange: rule.kind === "addOption" ? rule.option.initialRange : rule.option.operationRange,
-  }));
-  // 起点是 Lv.0 时没有数值；起点 ≥ 1 且没填数值，数值保持未知。
-  const startValue = input.start === 0 ? null : input.startValue;
-  return {
-    ok: true,
-    rules,
-    plan: {
-      startLevel: input.start,
-      stages,
-      failure: input.failure,
-      startValue,
-      targetValue: input.targetValue,
-    },
-  };
 }
 
 export interface EnchantPlanInput {

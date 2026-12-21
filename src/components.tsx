@@ -1,73 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CircleAlert,
-  Copy,
-  PackageOpen,
-  RotateCcw,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, CircleAlert, PackageOpen, RotateCcw } from "lucide-react";
 import { pageState } from "./catalog";
-import type { ItemView, Stat } from "./display-model";
-import { flagLabels } from "./display-model";
 import type { Update } from "./navigation";
 
-export function ItemIcon({ item }: { item: ItemView }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [item.icon]);
-  return (
-    <span className="item-icon" aria-hidden="true">
-      {item.icon && !failed ? (
-        <img
-          src={item.icon}
-          alt=""
-          width="40"
-          height="40"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <Sparkles />
-      )}
-    </span>
-  );
-}
-export function ItemName({ item }: { item: ItemView }) {
-  return (
-    <span
-      className="game-name"
-      style={item.color ? { color: item.color } : undefined}
-    >
-      {item.name}
-    </span>
-  );
-}
-export function CheckLabel({
-  checked,
-  onChange,
-  children,
-  disabled = false,
-}: {
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  children: ReactNode;
-  disabled?: boolean;
-}) {
-  return (
-    <label className="check-label" title={disabled ? "资料未接入" : undefined}>
-      <input
-        type="checkbox"
-        disabled={disabled}
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span>{children}</span>
-    </label>
-  );
-}
 export function Tabs({
   tabs,
   value,
@@ -108,51 +44,6 @@ export function Tabs({
         </button>
       ))}
     </div>
-  );
-}
-export function Stats({ rows }: { rows: Stat[] }) {
-  return rows.length ? (
-    <dl className="stat-list">
-      {rows.map((row, i) => (
-        <div key={i}>
-          <dt>{row.label}</dt>
-          <dd>
-            {row.value === null ? (
-              <span className="muted">—</span>
-            ) : (
-              <>
-                {row.value}
-                {row.unit && <span className="unit"> {row.unit}</span>}
-              </>
-            )}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  ) : (
-    <p className="muted">—</p>
-  );
-}
-export function Permissions({ item }: { item: ItemView }) {
-  return (
-    <ul className="permissions" aria-label="道具特性">
-      {Object.entries(flagLabels).map(([key, label]) => {
-        const value = item.flags[key as keyof typeof item.flags];
-        return (
-          <li key={key} data-allowed={String(value)}>
-            {value === true ? (
-              <Check />
-            ) : value === false ? (
-              <X />
-            ) : (
-              <span aria-hidden="true">-</span>
-            )}
-            {label}
-            {value === true ? "可以" : value === false ? "不可以" : "未知"}
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 export function Empty({
@@ -338,40 +229,5 @@ export function Paged({
         />
       )}
     </>
-  );
-}
-export function CopyNames({
-  names,
-  label = "复制全部名称",
-}: {
-  names: string[];
-  label?: string;
-}) {
-  const [message, setMessage] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return (
-    <span className="copy-control">
-      <button
-        className="button"
-        disabled={!names.length}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(names.join("\n"));
-            setMessage("已复制名称");
-          } catch {
-            setMessage("复制失败，请选中文字复制。");
-          }
-          clearTimeout(timer.current);
-          timer.current = setTimeout(() => setMessage(""), 3500);
-        }}
-      >
-        <Copy />
-        {label}
-      </button>
-      <span className="muted" role="status">
-        {message}
-      </span>
-    </span>
   );
 }

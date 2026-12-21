@@ -6,9 +6,9 @@ import {
   formatDuration,
   formatEffectDuration,
   formatValidity,
-} from "../shared/format";
-import { Facts } from "../shared/parts";
-import { Gate, Rule, Section, useItemId, useRelated } from "../shared/rule-data";
+} from "./format";
+import { Facts } from "./parts";
+import { Gate, Rule, Section, useItemId, useRelated } from "./rule-data";
 
 type Row = RuleRows["itemUseEffects"];
 
