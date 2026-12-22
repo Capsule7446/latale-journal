@@ -81,7 +81,7 @@ export function useIcon(wanted: IconTarget | null): IconView {
   // An item id that is not a positive integer cannot be a package key: nothing to look up.
   const target =
     wanted?.kind === "item" && !(Number.isSafeInteger(wanted.id) && wanted.id > 0) ? null : wanted;
-  // A frame without a resource id has a fixed answer and is never looked up.
+  // 没有 resourceId 的帧结果固定（missing noResource），不查资料包。
   const noResource = target?.kind === "frame" && target.resourceId === null;
   const { state } = useDataQuery<IconView>(
     iconsRoot(),

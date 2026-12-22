@@ -183,8 +183,6 @@ export async function openQuestsRelease({
 /**
  * One source per data root. Opens lazily, keeps the opened reader and every page in memory
  * (a list reopened offline reads these), and forgets failures so retry works.
- * `find` reads only the shard whose manifest range holds the id; `undefined` means the package
- * has no such row (not that the read failed — that throws).
  */
 export function createQuestsSource(options: QuestsSourceOptions) {
   return createShardSource<Manifest, CollectionRows, { [K in QuestsName]: number }, QuestsReader>(

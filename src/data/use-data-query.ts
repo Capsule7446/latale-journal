@@ -35,7 +35,7 @@ export function useDataQuery<S>(
     return () => {
       current = false;
     };
-    // `settle` is fully described by `scope`.
+    // `settle` 由 `scope` 完整描述，不放进依赖。
   }, [root, key]);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   const state = useMemo<DataQueryState<S>>(
