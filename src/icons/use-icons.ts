@@ -3,6 +3,7 @@ import type { Manifest } from "../../contracts/icons-v1/types.d.ts";
 import { IconsLoadError, createIconsSource } from "./load-icons.ts";
 import type { FrameMissingReason, IconLookup, IconsSource, ItemMissingReason } from "./load-icons.ts";
 import { ICONS_CONTRACT } from "./icons-contract-lock.ts";
+import { useDataQuery } from "../data/use-data-query.ts";
 
 /**
  * What an icon slot shows.
@@ -77,29 +78,23 @@ const targetKey = (target: IconTarget | null) =>
 
 /** `null` target (nothing to look up) stays `unconnected`. */
 export function useIcon(wanted: IconTarget | null): IconView {
-  const root = iconsRoot();
   // An item id that is not a positive integer cannot be a package key: nothing to look up.
   const target =
     wanted?.kind === "item" && !(Number.isSafeInteger(wanted.id) && wanted.id > 0) ? null : wanted;
-  const key = targetKey(target);
-  const [settled, setSettled] = useState<{ key: string; view: IconView }>();
-  useEffect(() => {
-    if (!root || !target) return;
-    if (target.kind === "frame" && target.resourceId === null) return;
-    let current = true;
-    resolveIcon(iconsSource(root), target).then(
-      (view) => current && setSettled({ key, view }),
-      (error) => current && setSettled({ key, view: { status: "error", message: iconsErrorText(error) } }),
-    );
-    return () => {
-      current = false;
-    };
-    // `target` is fully described by `key`.
-  }, [root, key]);
-  if (!root || !target) return { status: "unconnected" };
-  if (target.kind === "frame" && target.resourceId === null)
-    return { status: "missing", reason: "noResource" };
-  return settled?.key === key ? settled.view : { status: "loading" };
+  // 没有 resourceId 的帧结果固定（missing noResource），不查资料包。
+  const noResource = target?.kind === "frame" && target.resourceId === null;
+  const { state } = useDataQuery<IconView>(
+    iconsRoot(),
+    target && !noResource ? targetKey(target) : null,
+    (root) =>
+      resolveIcon(iconsSource(root), target!).catch((error) => ({
+        status: "error",
+        message: iconsErrorText(error),
+      })),
+  );
+  if (state.status === "idle")
+    return target ? { status: "missing", reason: "noResource" } : { status: "unconnected" };
+  return state;
 }
 
 export type IconsNotice =

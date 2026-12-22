@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Manifest } from "../contracts/items-v1/types.d.ts";
 import type { RuleRows } from "../contracts/reading-rules-v1/types.d.ts";
+import { useDataQuery } from "./data/use-data-query.ts";
 import { rulesMatchItems } from "./item-data.ts";
+import { READING_RULES_CONTRACT } from "./reading-rules-contract-lock.ts";
 import { RulesLoadError, createRulesSource } from "./load-reading-rules.ts";
 import type { RuleName, RulesSource } from "./load-reading-rules.ts";
-
-// Injected by vite.config.ts from the contract files this build ships.
-declare const __READING_RULES_CONTRACT_SHA256__: string;
 
 /**
  * loading     request in flight (also while the items release is not ready yet)
@@ -53,12 +51,12 @@ export function rulesRoot() {
 
 /** One shared source (and in-memory page cache) per root and items release. */
 function sourceFor(root: string, items: Manifest) {
-  const key = `${root}\n${__READING_RULES_CONTRACT_SHA256__}\n${items.dataVersion}`;
+  const key = `${root}\n${READING_RULES_CONTRACT.sha256}\n${items.dataVersion}`;
   let source = sources.get(key);
   if (!source) {
     source = createRulesSource({
       root,
-      contractSha256: __READING_RULES_CONTRACT_SHA256__,
+      contractSha256: READING_RULES_CONTRACT.sha256,
       sameRelease: (rules) => rulesMatchItems(items, rules),
     });
     sources.set(key, source);
@@ -81,35 +79,13 @@ export function useRuleQuery<T>(
   run: (source: RulesSource) => Promise<T | undefined>,
   isEmpty: (value: T) => boolean = () => false,
 ): RuleResult<T> {
-  const root = rulesRoot();
-  const [attempt, setAttempt] = useState(0);
-  const queryKey = `${items?.dataVersion}\n${scope}\n${attempt}`;
-  const [settled, setSettled] = useState<{
-    key: string;
-    state: RuleState<T>;
-  }>();
-  useEffect(() => {
-    if (!root || !items) return;
-    let current = true;
-    settleRule(() => run(sourceFor(root, items)), isEmpty).then((state) => {
-      if (current) setSettled({ key: queryKey, state });
-    });
-    return () => {
-      current = false;
-    };
-    // `run` and `isEmpty` are fully described by `scope` and `items`.
-  }, [root, items, queryKey]);
-  const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  const state = useMemo<RuleState<T>>(
-    () =>
-      !root
-        ? { status: "unconnected" }
-        : settled?.key === queryKey
-          ? settled.state
-          : { status: "loading" },
-    [root, settled, queryKey],
+  // 道具清单没到之前不查，显示加载中。
+  const { state, retry } = useDataQuery<RuleState<T>>(
+    rulesRoot(),
+    items ? `${items.dataVersion}\n${scope}` : null,
+    (root) => settleRule(() => run(sourceFor(root, items!)), isEmpty),
   );
-  return { ...state, retry };
+  return { ...(state.status === "idle" ? { status: "loading" } : state), retry };
 }
 
 /** One record by business id: 加载中 / 未接入 / 读取失败 / 无记录 / 有记录. */

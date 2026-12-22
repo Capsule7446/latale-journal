@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useDataQuery } from "../data/use-data-query.ts";
 import { QuestsLoadError, createQuestsSource } from "./load-quests.ts";
 import type { QuestsSource } from "./load-quests.ts";
 import { QUESTS_CONTRACT } from "./quests-contract-lock.ts";
@@ -44,41 +44,14 @@ export function useQuestsQuery<T>(
   run: (source: QuestsSource) => Promise<T>,
   enabled = true,
 ): QuestsResult<T> {
-  const root = questsRoot();
-  const [attempt, setAttempt] = useState(0);
-  const queryKey = `${scope}\n${attempt}`;
-  const [settled, setSettled] = useState<{ key: string; state: QuestsState<T> }>();
-  useEffect(() => {
-    if (!root || !enabled) return;
-    let current = true;
-    run(questsSource(root)).then(
-      (value) => {
-        if (current) setSettled({ key: queryKey, state: { status: "ready", value } });
-      },
-      (error) => {
-        if (current)
-          setSettled({
-            key: queryKey,
-            state: { status: "error", error: questsErrorText(error) },
-          });
-      },
-    );
-    return () => {
-      current = false;
-    };
-    // `run` is fully described by `scope`.
-  }, [root, enabled, queryKey]);
-  const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  const state = useMemo<QuestsState<T>>(
-    () =>
-      !root
-        ? { status: "unconnected" }
-        : !enabled
-          ? { status: "idle" }
-          : settled?.key === queryKey
-            ? settled.state
-            : { status: "loading" },
-    [root, enabled, settled, queryKey],
+  const { state, retry } = useDataQuery<QuestsState<T>>(
+    questsRoot(),
+    enabled ? scope : null,
+    (root) =>
+      run(questsSource(root)).then(
+        (value) => ({ status: "ready", value }),
+        (error) => ({ status: "error", error: questsErrorText(error) }),
+      ),
   );
   return { ...state, retry };
 }

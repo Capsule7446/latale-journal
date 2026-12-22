@@ -17,7 +17,7 @@ export const sha256 = (bytes: string | Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
 
 const contractDirectory = new URL("../../../contracts/quests-v1/", import.meta.url);
-// Same identity algorithm as contracts/quests-v1/build.mjs and vite.config.ts.
+// Same identity algorithm as contracts/quests-v1/build.mjs.
 export const contractSha256 = sha256(
   [
     "README.md", "build.mjs", "model.mjs", "samples.mjs", "schema.json", "shape.mjs",
