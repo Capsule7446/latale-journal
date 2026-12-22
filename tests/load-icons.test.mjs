@@ -104,7 +104,7 @@ test("a package with beauty color portraits opens; a color resolves to its own 5
     assert.deepEqual(await icons.beautyColor(row.styleId, row.slot), { state: "missing", reason: row.frame.reason });
     reasons.push(row.frame.reason);
   }
-  assert.deepEqual(reasons.sort(), [...BEAUTY_COLOR_REASONS].sort());
+  assert.deepEqual([...new Set(reasons)].sort(), [...BEAUTY_COLOR_REASONS].sort());
   assert.equal(requests.filter((p) => p.includes("/beautyColorIcons/")).length, 1);
 });
 

@@ -1,5 +1,5 @@
 // 两侧共用校验：生产者验证导出文件，消费者验证读取结果。结构由 model.mjs 的描述符解释，业务规则写在本文件。
-import { collections, collectionNames, Manifest, Pointer, formatVersion, pageSize, FRAME_REASONS, BEAUTY_COLOR_REASONS, BEAUTY_GRID } from './model.mjs';
+import { collections, collectionNames, Manifest, Pointer, formatVersion, pageSize, FRAME_REASONS, BEAUTY_COLOR_REASONS, BEAUTY_STYLE_REASONS, BEAUTY_GRID } from './model.mjs';
 
 export { formatVersion, pageSize, collections, collectionNames };
 const own = (o, k) => Object.hasOwn(o, k);
@@ -174,6 +174,18 @@ export function assertPackage(rows, manifest) {
     need(images.has(pixelSha256), `beautyColorIcons/${key}: image ${frame.file} absent from images`);
     need((used.get(pixelSha256) ?? frame.width) === frame.width, `beautyColorIcons/${key}: image ${frame.file} used at two sizes`);
     used.set(pixelSha256, frame.width);
+  }
+  // 美容颜色的款式级判定：前四个原因一出现就覆盖该款每种颜色（原因相同）；selfCheckFailed 整款不出图（该款没有 ok 行）。
+  // 行已按 (styleId, slot) 升序，同款相邻。
+  for (let i = 0; i < rows.beautyColorIcons.length;) {
+    const styleId = rows.beautyColorIcons[i].styleId;
+    let j = i;
+    while (j < rows.beautyColorIcons.length && rows.beautyColorIcons[j].styleId === styleId) j++;
+    const style = rows.beautyColorIcons.slice(i, j).map(row => row.frame);
+    const styleReason = style.find(f => f.state === 'missing' && BEAUTY_STYLE_REASONS.includes(f.reason))?.reason;
+    if (styleReason) need(style.every(f => f.state === 'missing' && f.reason === styleReason), `beautyColorIcons/${styleId}: style-level reason ${styleReason} must cover every color`);
+    if (style.some(f => f.state === 'missing' && f.reason === 'selfCheckFailed')) need(!style.some(f => f.state === 'ok'), `beautyColorIcons/${styleId}: selfCheckFailed style has an ok color`);
+    i = j;
   }
   for (const pixelSha256 of images) need(used.has(pixelSha256), `images/${pixelSha256}: not used by any ok frame or beauty color`);
   // 道具 → 帧：frame 引用必须有帧行（缺的帧不能靠“没有行”表达）。

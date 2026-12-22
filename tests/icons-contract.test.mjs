@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import schema from '../contracts/icons-v1/schema.json' with { type: 'json' };
-import { FRAME_REASONS, ITEM_REASONS, BEAUTY_COLOR_REASONS, FRAME_SIZES, BEAUTY_GRID } from '../contracts/icons-v1/model.mjs';
+import { FRAME_REASONS, ITEM_REASONS, BEAUTY_COLOR_REASONS, BEAUTY_STYLE_REASONS, FRAME_SIZES, BEAUTY_GRID } from '../contracts/icons-v1/model.mjs';
 import { assertManifest, assertPointer, assertChunk, assertRow, assertPackage, assertBeautyColorRefs, computeStats, frameKey, beautyColorKey, imageName, versionInput, collectionNames, formatVersion, pageSize } from '../contracts/icons-v1/validate.mjs';
 import { inspectWebp, assertImageFile } from '../contracts/icons-v1/webp.mjs';
 import { validPackage, validSamples, invalidSamples, invalidPackages, invalidBeautyColorRefs, beautyStylesSample, manifestFor, webpSamples } from '../contracts/icons-v1/samples.mjs';
@@ -57,6 +57,16 @@ test('美容每色头像：合法行、缺图行覆盖整个词表，图片与�
   const beautyFrame = validPackage.frames.find(r => r.resourceId === 10002105 && r.index === 59).frame.file;
   assert.ok(ok.some(r => r.frame.file === beautyFrame));
   assert.equal(validPackage.images.filter(r => imageName(r.pixelSha256) === beautyFrame).length, 1);
+  // 款式级原因是词表前四个，一出现就覆盖整款、原因相同；selfCheckFailed 的款没有 ok 色（可与颜色级原因共存）。
+  assert.deepEqual(BEAUTY_COLOR_REASONS.slice(0, BEAUTY_STYLE_REASONS.length), BEAUTY_STYLE_REASONS);
+  const byStyle = Map.groupBy(colors, r => r.styleId);
+  for (const reason of BEAUTY_STYLE_REASONS) {
+    const styles = [...byStyle.values()].filter(list => list.some(r => r.frame.reason === reason));
+    assert.equal(styles.length, 1, reason);
+    assert.ok(styles[0].every(r => r.frame.state === 'missing' && r.frame.reason === reason), reason);
+  }
+  const selfCheck = [...byStyle.values()].find(list => list.some(r => r.frame.reason === 'selfCheckFailed'));
+  assert.ok(selfCheck.every(r => r.frame.state === 'missing') && new Set(selfCheck.map(r => r.frame.reason)).size > 1);
   // 键是 (styleId, slot)：行里没有外观编号
   assert.deepEqual(Object.keys(colors[0]).sort(), ['frame', 'slot', 'styleId']);
   assert.equal(beautyColorKey(12480, 3), '12480:3');

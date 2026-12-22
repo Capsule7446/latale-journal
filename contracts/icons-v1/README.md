@@ -63,11 +63,11 @@
 - **形状沿用 `frames`。** `frame` 是 `ok`（`file`＝`<像素哈希>.webp`，`width＝height＝54`）或 `missing`（`reason`）；与款式头像（美容帧）同尺寸、同取景。图片与 `frames` 共用 `files/` 与 `images`：同像素只存一份，美容颜色头像与美容帧像素相同时引用同一文件；只能与 54×54 的帧共用，不会与 32×32 共用。
 - **缺图不补造。** 出不了图就写 `missing` 与原因：不借同款别色、不借款式头像、不用颜色道具的通用图、不画默认图。
 - **分片。** 每片 1～2048 行，按 `(styleId, slot)` 数值升序（先款式、再颜色序号），清单登记首末键，读取方按首末键二分定位，只下载一片。依据：界面按款式查颜色，一款的颜色在键序上相邻，几乎总落在同一片；与 `frames` 的二元键同一做法。2026-12 快照 166 款 1217 色，只有一片。
-- **核对。** `assertPackage` 核对键序、`ok` 指向的图片在 `images`、每张图片至少被一个 `ok` 帧或 `ok` 美容颜色使用、同一图片只有一种尺寸。图标包不含款式，所以「键必须是 `beautyStyles` 里存在的款式和颜色、不重复、全量时每款每色一行」由 `assertBeautyColorRefs(rows, beautyStyles, { complete })` 核对：生产者出口对同一输入（清单 `databaseSha256` 相同）的 `beautyStyles` 调用，`scope=full-public` 时 `complete: true`；读取方不需要全量款式。
+- **核对。** `assertPackage` 核对键序、`ok` 指向的图片在 `images`、每张图片至少被一个 `ok` 帧或 `ok` 美容颜色使用、同一图片只有一种尺寸；款式级原因（`BEAUTY_STYLE_REASONS`，即前四个）出现在某款任一行时，该款每行都是 `missing` 且原因相同；某款任一行是 `selfCheckFailed` 时，该款没有 `ok` 行。图标包不含款式，所以「键必须是 `beautyStyles` 里存在的款式和颜色、不重复、全量时每款每色一行」由 `assertBeautyColorRefs(rows, beautyStyles, { complete })` 核对：生产者出口对同一输入（清单 `databaseSha256` 相同）的 `beautyStyles` 调用，`scope=full-public` 时 `complete: true`；读取方不需要全量款式。
 - **读取。** 全量包里查不到某款某色是资料包不完整（读取失败），不能当没有头像；测试子集按「图标资料未接入」显示。
 - **不进包。** 自对照分数、批次、底座来源、素材条目名都是生产过程的证据，只进 wiki-data 的报告；行里只有键和结果。
 
-缺图原因（固定词表）。一行只写一个原因：按下表顺序取第一个不满足的步骤；前四个与第十个按款式判定，其余按颜色判定。
+缺图原因（固定词表）。一行只写一个原因：按下表顺序取第一个不满足的步骤。前四个（`BEAUTY_STYLE_REASONS`）按款式判定：一出现就覆盖该款每种颜色，原因相同。第十个也按款式判定：整款不出图，该款没有 `ok` 行（个别颜色可以先因颜色级原因缺图）。其余按颜色判定。
 
 | `reason` | 含义（判定细节由 wiki-data#92 报告定稿） |
 | --- | --- |
@@ -119,7 +119,7 @@
 
 ## 一致性（`assertPackage`）
 
-生产者出口与测试对完整行集合调用：各集合按键严格递增；`ok` 帧与 `ok` 美容颜色指向的图片必须在 `images`；每张图片至少被一个 `ok` 帧或 `ok` 美容颜色使用；同一图集的 `ok` 帧、同一图片都只有一种尺寸，54×54 帧格号在 1..81（见「格子规则」）；`itemIcons` 的 `frame` 引用必须有对应帧行；给出清单时 `stats` 与各集合计数同行集合一致。测试子集同样须闭合。美容颜色键与 `beautyStyles` 的对应另由 `assertBeautyColorRefs` 核对（见「美容每色头像」）。
+生产者出口与测试对完整行集合调用：各集合按键严格递增；`ok` 帧与 `ok` 美容颜色指向的图片必须在 `images`；每张图片至少被一个 `ok` 帧或 `ok` 美容颜色使用；同一图集的 `ok` 帧、同一图片都只有一种尺寸，54×54 帧格号在 1..81（见「格子规则」）；美容颜色的款式级原因覆盖该款每行且原因相同，`selfCheckFailed` 的款没有 `ok` 行（见「美容每色头像」）；`itemIcons` 的 `frame` 引用必须有对应帧行；给出清单时 `stats` 与各集合计数同行集合一致。测试子集同样须闭合。美容颜色键与 `beautyStyles` 的对应另由 `assertBeautyColorRefs` 核对（见「美容每色头像」）。
 
 ## 与 journal#35 建议形状的差异
 
@@ -136,7 +136,7 @@
 
 **J#173 修订（2026-12-21，美容帧 54×54）。** `frames` 的 `ok` 分支增加 `width＝height＝54`，`assertImageFile` 接受 54×54 并可按帧核对尺寸，`assertPackage` 增加「格子规则」三条。**兼容性判断**：按上段属于结构变化，旧读取方会拒绝含 54×54 帧的新包；新校验器仍接受只有 32×32 帧的旧形状行。应用尚未部署（0.2.x 只发源码），icons-v1 仍是草案，与 quests-v1 的 J#159、reading-rules-v1 的 J#146 同样处理：沿用 `icons-v1`，不升格式版本，靠契约内容身份区分；旧身份的包会在读清单时因 `contractSha256` 不符被拒，不会被误读。哈希的文件清单不变（10 个文件，不含 `samples.mjs`、`LOCK.md`）。wiki-data 须按 [LOCK.md](LOCK.md) 重锁后重导图标包（wiki-data#89）。
 
-**wiki-data#92 修订（2026-12-22，美容每色头像；界面接入为 journal#185）。** 新增集合 `beautyColorIcons`、缺图词表 `BEAUTY_COLOR_REASONS`、`stats.beautyColors`、清单 `collections.beautyColorIcons` 与 `assertBeautyColorRefs`；其余集合与字段不变。**兼容性判断**：按上段属于结构变化（清单必填新集合与新分母），旧读取方会拒绝新包，旧包也不再通过新校验器；同 J#173 处理：应用未部署、icons-v1 仍是草案，沿用 `icons-v1`，靠契约内容身份区分。哈希的文件清单不变。wiki-data 须按 [LOCK.md](LOCK.md) 重锁后重导图标包（wiki-data#92）。
+**wiki-data#92 修订（2026-12-22，美容每色头像；界面接入为 journal#185）。** 新增集合 `beautyColorIcons`、缺图词表 `BEAUTY_COLOR_REASONS`、`stats.beautyColors`、清单 `collections.beautyColorIcons` 与 `assertBeautyColorRefs`，`assertPackage` 核对款式级原因与 `selfCheckFailed` 覆盖整款；其余集合与字段不变。**兼容性判断**：按上段属于结构变化（清单必填新集合与新分母），旧读取方会拒绝新包，旧包也不再通过新校验器；同 J#173 处理：应用未部署、icons-v1 仍是草案，沿用 `icons-v1`，靠契约内容身份区分。哈希的文件清单不变。wiki-data 须按 [LOCK.md](LOCK.md) 重锁后重导图标包（wiki-data#92）。
 
 ## 生成与契约内容身份
 

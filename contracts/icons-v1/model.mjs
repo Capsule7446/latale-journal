@@ -17,8 +17,11 @@ export const imageDirectory = 'files';
 export const FRAME_REASONS = ['noResource', 'notConfigured', 'noAtlas', 'badIndex', 'blank', 'undecodable'];
 export const ITEM_REASONS = ['noResource', 'notConfigured'];
 // 美容每色头像（beautyColorIcons）的缺图原因：生产者按外观编号从角色素材合成头像时可能失败的每一步（wiki-data#92）。
-// 一行一个原因：按词表顺序取第一个不满足的步骤；前四个与 selfCheckFailed 按款式判定，其余按颜色判定。判定细节与自对照分数只进 wiki-data 报告。
-export const BEAUTY_COLOR_REASONS = ['unsupportedPart', 'noStyleIcon', 'unknownBatch', 'noBase',
+// 一行一个原因：按词表顺序取第一个不满足的步骤。判定细节与自对照分数只进 wiki-data 报告。
+// 款式级原因（BEAUTY_STYLE_REASONS）一出现就覆盖该款每种颜色、原因相同；selfCheckFailed 也按款式判定：该款没有 ok 颜色
+// （个别颜色可以先因颜色级原因缺图）。其余按颜色判定。
+export const BEAUTY_STYLE_REASONS = ['unsupportedPart', 'noStyleIcon', 'unknownBatch', 'noBase'];
+export const BEAUTY_COLOR_REASONS = [...BEAUTY_STYLE_REASONS,
   'noAppearance', 'noEntry', 'ambiguousEntry', 'frameCountMismatch', 'noTexture', 'selfCheckFailed'];
 
 // 帧键 = resourceId:index，与 reading-rules-v1 的 icon { resourceId, index } 同形同义（index 不做范围假设，非法格号由 badIndex 记录）。

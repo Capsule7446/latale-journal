@@ -19,11 +19,16 @@ const byKey = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const color = (styleId, slot, value) => ({ styleId, slot, frame: value });
 
 // reading-rules-v1 beautyStyles 的最小形状（只要 id 与 colors[].slot），供 assertBeautyColorRefs 核对键。
-// 月歌 11585、彩虹菇 12480 各 7 色；11101 没有颜色，不出行。
+// 形状样本：款式编号取真实款式，颜色只列样本行用到的（11306～11323 各 2 色）；月歌 11585、彩虹菇 12480 各 7 色；11101 没有颜色，不出行。
+const slots = n => Array.from({ length: n }, (_, i) => ({ slot: i + 1 }));
 export const beautyStylesSample = [
   { id: 11101, colors: [] },
-  { id: 11585, colors: [1, 2, 3, 4, 5, 6, 7].map(slot => ({ slot })) },
-  { id: 12480, colors: [1, 2, 3, 4, 5, 6, 7].map(slot => ({ slot })) },
+  { id: 11306, colors: slots(2) },
+  { id: 11318, colors: slots(2) },
+  { id: 11322, colors: slots(2) },
+  { id: 11323, colors: slots(2) },
+  { id: 11585, colors: slots(7) },
+  { id: 12480, colors: slots(7) },
 ];
 
 export const validPackage = {
@@ -47,21 +52,26 @@ export const validPackage = {
     { id: 130128508, icon: missing('notConfigured') },
     { id: 170199001, icon: { state: 'frame', resourceId: 22002102, index: 41 } }, // 帧存在但缺图：原因在帧上
   ],
-  // 美容每色头像：键 (styleId, slot)，只有 54×54；每种缺图原因各一例。12480 第 6、7 色没有行，所以本样本只是测试子集的形状
+  // 美容每色头像：键 (styleId, slot)，只有 54×54；每种缺图原因至少一例。12480 第 6、7 色没有行，所以本样本只是测试子集的形状
   // （每款每色恰好一行的完整性由 assertBeautyColorRefs 的 complete 核对，见契约测试）。
+  // 款式级原因（前四个）各占一款、覆盖该款每色；selfCheckFailed 的款（月歌）没有 ok 色，可与颜色级原因共存；颜色级原因与 ok 同在彩虹菇。
   beautyColorIcons: [
-    color(11585, 1, missing('unsupportedPart')),
-    color(11585, 2, missing('noStyleIcon')),
-    color(11585, 3, missing('unknownBatch')),
-    color(11585, 4, missing('noBase')),
-    color(11585, 5, missing('noAppearance')),
-    color(11585, 6, missing('noEntry')),
-    color(11585, 7, missing('ambiguousEntry')),
+    color(11306, 1, missing('unsupportedPart')),
+    color(11306, 2, missing('unsupportedPart')),
+    color(11318, 1, missing('noStyleIcon')),
+    color(11318, 2, missing('noStyleIcon')),
+    color(11322, 1, missing('unknownBatch')),
+    color(11322, 2, missing('unknownBatch')),
+    color(11323, 1, missing('noBase')),
+    color(11323, 2, missing('noBase')),
+    color(11585, 1, missing('frameCountMismatch')),
+    color(11585, 2, missing('noTexture')),
+    ...[3, 4, 5, 6, 7].map(slot => color(11585, slot, missing('selfCheckFailed'))),
     color(12480, 1, ok(pixelC, 54)), // 与美容帧 10002105:59 同像素：共用同一个文件（同一份 files/ 去重）
     color(12480, 2, ok(pixelD, 54)),
-    color(12480, 3, missing('frameCountMismatch')),
-    color(12480, 4, missing('noTexture')),
-    color(12480, 5, missing('selfCheckFailed')),
+    color(12480, 3, missing('noAppearance')),
+    color(12480, 4, missing('noEntry')),
+    color(12480, 5, missing('ambiguousEntry')),
   ],
 };
 export const validSamples = Object.fromEntries(collectionNames.map(name => [name, clone(validPackage[name])]));
@@ -93,7 +103,7 @@ const frameRow = validPackage.frames[2];
 const itemRow = validPackage.itemIcons[1];
 const withFrame = patch => ({ ...clone(frameRow), frame: { ...clone(frameRow.frame), ...patch } });
 const withIcon = icon => ({ ...clone(itemRow), icon });
-const colorRow = validPackage.beautyColorIcons[8];
+const colorRow = validPackage.beautyColorIcons.find(row => row.styleId === 12480 && row.slot === 2);
 const withColor = frame => ({ ...clone(colorRow), frame });
 export const invalidSamples = [
   { collection: 'frames', why: '帧只有 32×32 与 54×54（宽）', row: withFrame({ width: 64, height: 64 }) },
@@ -163,6 +173,15 @@ export const invalidPackages = [
   } },
   { why: '只被美容颜色使用的图片去掉引用后成孤儿', error: /not used by any ok frame or beauty color/, mutate: rows => {
     rows.beautyColorIcons.find(row => row.styleId === 12480 && row.slot === 2).frame = missing('noTexture');
+  } },
+  { why: '款式级原因只出现在部分颜色', error: /beautyColorIcons\/11306: style-level reason unsupportedPart must cover every color/, mutate: rows => {
+    rows.beautyColorIcons.find(row => row.styleId === 11306 && row.slot === 2).frame = missing('noEntry');
+  } },
+  { why: '同一款写了两种款式级原因', error: /beautyColorIcons\/11323: style-level reason/, mutate: rows => {
+    rows.beautyColorIcons.find(row => row.styleId === 11323 && row.slot === 2).frame = missing('unknownBatch');
+  } },
+  { why: 'selfCheckFailed 的款里有 ok 色', error: /beautyColorIcons\/11585: selfCheckFailed style has an ok color/, mutate: rows => {
+    rows.beautyColorIcons.find(row => row.styleId === 11585 && row.slot === 3).frame = ok(pixelD, 54);
   } },
   { why: '缺少美容颜色集合', mutate: rows => { delete rows.beautyColorIcons; } },
 ];
