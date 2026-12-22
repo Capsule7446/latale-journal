@@ -1,10 +1,10 @@
 # icons-v1 契约锁
 
-供 `latale-wiki-data`（wiki-data#32；J#173 起另有 wiki-data#89）锁版本。身份算法与文件清单见 [README](README.md)「生成与契约内容身份」。
+供 `latale-wiki-data`（wiki-data#32；J#173 起另有 wiki-data#89，美容每色头像起另有 wiki-data#92）锁版本。身份算法与文件清单见 [README](README.md)「生成与契约内容身份」。
 
 - 格式入口：`icons-v1`
-- 契约内容身份：`b0b8dde6a4b07e68730548e40c0fd6306df14003cb951c38edb073bf63881e2c`
-- 契约提交：`0e798d9aceddcd85ca3869bb31576531e66055fe`
+- 契约内容身份：`abd5cd73bcc0530069af93bd1c65f4aebda412b55b2ef3ea9711c2d281b8a5b2`
+- 契约提交：`c26bf072481109ad24083c95cd2ec0c5a618348a`
 
 ## 使用方式
 
@@ -19,3 +19,7 @@
 ## J#173 更新（2026-12-21）
 
 本锁在上一把（契约提交 `1e0a069`、身份 `ae9fa470…6144`）之上，只放开美容帧尺寸：`frames` 的 `ok` 分支增加 `width＝height＝54`；`assertImageFile` 接受 54×54，可传帧行尺寸核对；`assertPackage` 增加「同一图集一种尺寸、同一图片一种尺寸、54×54 帧格号 1..81」三条（见 README「格子规则」与「J#173 修订」）。哈希的文件清单不变。只有 32×32 帧的旧包行仍能通过新校验器（2026-12-20 正式包 25,814 帧已核），但清单的契约身份变了，wiki-data 须重锁并重导图标包（wiki-data#89），`dataVersion` 随之变化。契约提交 `0e798d9` 在分支 `feature/design-polish/beauty-icons`，合入 `epic/design-polish` 用保留祖先的合并，提交号不会变；若 squash 或变基，须重新锁定。
+
+## wiki-data#92 更新（2026-12-22，美容每色头像）
+
+本锁在 J#173 那把（契约提交 `0e798d9`、身份 `b0b8dde6…81e2c`）之上，新增集合 `beautyColorIcons`（键 `(styleId, slot)`，`frame` 为 54×54 的 `ok` 或带十种原因之一的 `missing`）、`manifest.collections.beautyColorIcons`、`manifest.stats.beautyColors` 与 `assertBeautyColorRefs`（见 README「美容每色头像」与「wiki-data#92 修订」）。哈希的文件清单不变。清单必填新集合与新分母，旧包不再通过新校验器：wiki-data 须按此提交与身份重锁 icons-v1 后重导图标包（wiki-data#92），没有颜色头像时也要写空集合（`count: 0`、`parts: []`）与全零 `beautyColors`；`dataVersion` 随之变化。契约提交在分支 `feature/beauty-color-icons`，合入用保留祖先的合并，提交号不会变；若 squash 或变基，须重新锁定。
