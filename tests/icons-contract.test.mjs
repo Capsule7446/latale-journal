@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import schema from '../contracts/icons-v1/schema.json' with { type: 'json' };
-import { FRAME_REASONS, ITEM_REASONS, FRAME_SIZES, BEAUTY_GRID } from '../contracts/icons-v1/model.mjs';
-import { assertManifest, assertPointer, assertChunk, assertRow, assertPackage, computeStats, frameKey, imageName, versionInput, collectionNames, formatVersion, pageSize } from '../contracts/icons-v1/validate.mjs';
+import { FRAME_REASONS, ITEM_REASONS, BEAUTY_COLOR_REASONS, FRAME_SIZES, BEAUTY_GRID } from '../contracts/icons-v1/model.mjs';
+import { assertManifest, assertPointer, assertChunk, assertRow, assertPackage, assertBeautyColorRefs, computeStats, frameKey, beautyColorKey, imageName, versionInput, collectionNames, formatVersion, pageSize } from '../contracts/icons-v1/validate.mjs';
 import { inspectWebp, assertImageFile } from '../contracts/icons-v1/webp.mjs';
-import { validPackage, validSamples, invalidSamples, invalidPackages, manifestFor, webpSamples } from '../contracts/icons-v1/samples.mjs';
+import { validPackage, validSamples, invalidSamples, invalidPackages, invalidBeautyColorRefs, beautyStylesSample, manifestFor, webpSamples } from '../contracts/icons-v1/samples.mjs';
 
 const hash = v => createHash('sha256').update(v).digest('hex');
 const clone = v => structuredClone(v);
@@ -42,6 +42,46 @@ test('合法样本覆盖 ok 与每一种缺图原因', () => {
   // 32×32 与 54×54（美容图集）两种尺寸都有 ok 帧。
   const sizes = new Set(validPackage.frames.filter(r => r.frame.state === 'ok').map(r => `${r.frame.width}x${r.frame.height}`));
   assert.deepEqual([...sizes].sort(), FRAME_SIZES.map(size => `${size}x${size}`).sort());
+});
+
+test('美容每色头像：合法行、缺图行覆盖整个词表，图片与美容帧同一份存储', () => {
+  assertPackage(validPackage);
+  const colors = validPackage.beautyColorIcons;
+  const reasons = new Set(colors.filter(r => r.frame.state === 'missing').map(r => r.frame.reason));
+  assert.deepEqual([...reasons].sort(), [...BEAUTY_COLOR_REASONS].sort());
+  // 词表覆盖资料仓库出图的失败步骤：找不到素材条目、条目不唯一、帧数不符、贴图缺失、批次未知、底座缺失。
+  for (const reason of ['noEntry', 'ambiguousEntry', 'frameCountMismatch', 'noTexture', 'unknownBatch', 'noBase']) assert.ok(BEAUTY_COLOR_REASONS.includes(reason), reason);
+  const ok = colors.filter(r => r.frame.state === 'ok');
+  assert.ok(ok.length >= 2 && ok.every(r => r.frame.width === 54 && r.frame.height === 54));
+  // 与美容帧 10002105:59 同像素：两处引用同一个 files/ 文件，images 只登记一次。
+  const beautyFrame = validPackage.frames.find(r => r.resourceId === 10002105 && r.index === 59).frame.file;
+  assert.ok(ok.some(r => r.frame.file === beautyFrame));
+  assert.equal(validPackage.images.filter(r => imageName(r.pixelSha256) === beautyFrame).length, 1);
+  // 键是 (styleId, slot)：行里没有外观编号
+  assert.deepEqual(Object.keys(colors[0]).sort(), ['frame', 'slot', 'styleId']);
+  assert.equal(beautyColorKey(12480, 3), '12480:3');
+});
+
+test('美容每色头像 → reading-rules-v1 beautyStyles：不存在的款式或颜色、重复键被拒绝；全量要求每款每色一行', () => {
+  assertBeautyColorRefs(validPackage.beautyColorIcons, beautyStylesSample);
+  for (const { why, mutate, error } of invalidBeautyColorRefs) {
+    const rows = clone(validPackage.beautyColorIcons);
+    mutate(rows);
+    assert.throws(() => assertBeautyColorRefs(rows, beautyStylesSample), error, why);
+  }
+  // 样本缺 12480 第 6、7 色：子集可以，全量（complete）不行；补上后通过。没有颜色的 11101 不需要行。
+  assert.throws(() => assertBeautyColorRefs(validPackage.beautyColorIcons, beautyStylesSample, { complete: true }), /12480:6: beauty style color has no row/);
+  const full = [...clone(validPackage.beautyColorIcons), { styleId: 12480, slot: 6, frame: { state: 'missing', reason: 'noEntry' } }, { styleId: 12480, slot: 7, frame: { state: 'missing', reason: 'noEntry' } }];
+  assertBeautyColorRefs(full, beautyStylesSample, { complete: true });
+});
+
+test('美容每色头像的图片：只收 54×54 无损 WebP（有损、32×32 拒绝）', () => {
+  const portrait = { width: 54, height: 54 };
+  const lossless54 = webpSamples.valid.find(sample => sample.size === 54).bytes;
+  assertImageFile(lossless54, { bytes: lossless54.length }, portrait);
+  const lossless32 = webpSamples.valid.find(sample => sample.size === 32).bytes;
+  rejects(() => assertImageFile(lossless32, { bytes: lossless32.length }, portrait), /frame row says 54x54/);
+  for (const { why, bytes } of webpSamples.invalid.filter(sample => /有损/.test(sample.why))) rejects(() => assertImageFile(bytes, { bytes: bytes.length }, portrait), /lossy WebP/);
 });
 
 test('格子规则：美容图集 54×54、每行 9 格、格号 1..81', () => {
@@ -116,6 +156,10 @@ test('清单：结构与分母篡改被拒绝', () => {
   tamper('未知字段', m => { m.extra = 1; });
   tamper('分母与行不符', m => { m.stats.frames.missing.blank -= 1; m.stats.frames.missing.badIndex += 1; }, true);
   tamper('图片总字节不符', m => { m.stats.images.bytes += 1; }, true);
+  tamper('美容颜色分母相加不符', m => { m.stats.beautyColors.ok += 1; });
+  tamper('美容颜色分母与集合计数不符', m => { m.stats.beautyColors.total += 1; m.stats.beautyColors.missing.noEntry += 1; });
+  tamper('美容颜色分母与行不符', m => { m.stats.beautyColors.missing.noEntry -= 1; m.stats.beautyColors.missing.noBase += 1; }, true);
+  tamper('美容颜色分片首键在末键之后', m => { m.collections.beautyColorIcons.parts[0].first = { styleId: 99999, slot: 1 }; });
   const noDelta = clone(manifest);
   noDelta.stats.images.count = 0;
   rejects(() => assertManifest(noDelta));

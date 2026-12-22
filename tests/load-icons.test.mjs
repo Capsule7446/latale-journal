@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { FRAME_REASONS, ITEM_REASONS } from "../contracts/icons-v1/model.mjs";
+import { BEAUTY_COLOR_REASONS, FRAME_REASONS, ITEM_REASONS } from "../contracts/icons-v1/model.mjs";
 import { versionInput } from "../contracts/icons-v1/validate.mjs";
 import { manifestFor, validPackage, webpSamples } from "../contracts/icons-v1/samples.mjs";
 import { createIconsSource, IconsLoadError } from "../src/icons/load-icons.ts";
@@ -21,7 +21,8 @@ const webp54 = webpOf(54);
 
 function build({ scope = "full-public", kind = "workspace-candidate", contract = ICONS_CONTRACT.sha256, sizeOf } = {}) {
   const rows = structuredClone(validPackage);
-  const frameSize = new Map(rows.frames.filter((row) => row.frame.state === "ok").map((row) => [row.frame.file.slice(0, 64), row.frame.width]));
+  // beauty color portraits share images with frames (same files/, 54×54 only)
+  const frameSize = new Map([...rows.frames, ...rows.beautyColorIcons].filter((row) => row.frame.state === "ok").map((row) => [row.frame.file.slice(0, 64), row.frame.width]));
   const bytesOf = (pixelSha256) => webpOf(sizeOf?.(pixelSha256) ?? frameSize.get(pixelSha256));
   rows.images = rows.images.map((row) => ({
     pixelSha256: row.pixelSha256,
@@ -30,7 +31,7 @@ function build({ scope = "full-public", kind = "workspace-candidate", contract =
   }));
   const manifest = manifestFor(rows, { scope, kind, contractSha256: contract }) ;
   const files = new Map();
-  for (const name of ["frames", "images", "itemIcons"]) {
+  for (const name of ["beautyColorIcons", "frames", "images", "itemIcons"]) {
     const bytes = Buffer.from(JSON.stringify({ formatVersion: "icons-v1", collection: name, rows: rows[name] }));
     const part = manifest.collections[name].parts[0];
     part.bytes = bytes.byteLength;
@@ -81,6 +82,46 @@ test("an image whose size differs from its frame row is an integrity failure", a
   const icons = source(build({ sizeOf: () => 32 }).files);
   await assert.rejects(icons.frame(10002105, 59), code("integrity"));
   assert.equal((await icons.item(13000035)).state, "ok");
+});
+
+test("a package with beauty color portraits opens; a color resolves to its own 54×54 image or reason", async () => {
+  const requests = [];
+  const icons = source(build().files, requests);
+  // existing lookups are unaffected by the new collection
+  assert.equal((await icons.item(13000035)).state, "ok");
+  const shared = await icons.beautyColor(12480, 1);
+  assert.ok(shared.state === "ok" && shared.width === 54 && shared.height === 54);
+  assert.equal(shared.bytes.byteLength, webp54.byteLength);
+  // same pixels as the beauty frame 10002105:59: one file, read once, whichever asks first
+  assert.equal(shared.file, validPackage.frames.find((row) => row.resourceId === 10002105).frame.file);
+  const beauty = await icons.frame(10002105, 59);
+  assert.ok(beauty.state === "ok" && beauty.bytes === shared.bytes);
+  assert.equal(requests.filter((p) => p.endsWith(shared.file)).length, 1);
+  assert.equal((await icons.beautyColor(12480, 2)).state, "ok");
+  const reasons = [];
+  for (const row of validPackage.beautyColorIcons) {
+    if (row.frame.state !== "missing") continue;
+    assert.deepEqual(await icons.beautyColor(row.styleId, row.slot), { state: "missing", reason: row.frame.reason });
+    reasons.push(row.frame.reason);
+  }
+  assert.deepEqual(reasons.sort(), [...BEAUTY_COLOR_REASONS].sort());
+  assert.equal(requests.filter((p) => p.includes("/beautyColorIcons/")).length, 1);
+});
+
+test("a beauty color the full package lacks is incomplete; a test subset says uncovered", async () => {
+  await assert.rejects(source(build().files).beautyColor(12480, 6), code("incomplete"));
+  assert.deepEqual(await source(build({ scope: "producer-test-subset" }).files).beautyColor(12480, 6), { state: "uncovered" });
+});
+
+test("a beauty color portrait that is not a 54×54 lossless WebP is an integrity failure", async () => {
+  const only = validPackage.beautyColorIcons.find((row) => row.styleId === 12480 && row.slot === 2).frame.file.slice(0, 64);
+  // registered 32×32 file (length and hash match the images row) for a 54×54 portrait
+  await assert.rejects(source(build({ sizeOf: (pixel) => (pixel === only ? 32 : undefined) }).files).beautyColor(12480, 2), code("integrity"));
+  const { files } = build();
+  const path = [...files.keys()].find((p) => p.endsWith(`/files/${only}.webp`));
+  const lossy = new Map(files);
+  lossy.set(path, Buffer.from(webpSamples.invalid[0].bytes));
+  await assert.rejects(source(lossy).beautyColor(12480, 2), code("integrity"));
 });
 
 test("item-level and frame-level reasons come back as the fixed vocabulary", async () => {

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { computeStats, versionInput } from "../../../contracts/icons-v1/validate.mjs";
-import type { FramesRow, ImagesRow, ItemIconsRow, Manifest } from "../../../contracts/icons-v1/types.d.ts";
+import type { BeautyColorIconsRow, FramesRow, ImagesRow, ItemIconsRow, Manifest } from "../../../contracts/icons-v1/types.d.ts";
 import { ICONS_CONTRACT } from "../../../src/icons/icons-contract-lock.ts";
 
 export const ICONS_PREFIX = "/data/icons-v1/";
@@ -30,21 +30,26 @@ export const ICON_FILES = { red: `${PIXEL.red}.webp`, blue: `${PIXEL.blue}.webp`
 export type IconsFixtureOptions = {
   items: ItemIconsRow[];
   frames: FramesRow[];
+  /** Beauty style color portraits (54×54, `green54` only); none by default. */
+  beautyColors?: BeautyColorIconsRow[];
   scope?: Manifest["scope"];
 };
 export type IconsFixture = ReturnType<typeof buildIconsFixture>;
 
 /** A complete icons-v1 version (workspace-candidate, one shard per collection) under the pinned contract. */
-export function buildIconsFixture({ items, frames, scope = "producer-test-subset" }: IconsFixtureOptions) {
-  const used = new Set(frames.flatMap((row) => (row.frame.state === "ok" ? [row.frame.file] : [])));
+export function buildIconsFixture({ items, frames, beautyColors = [], scope = "producer-test-subset" }: IconsFixtureOptions) {
+  const used = new Set(
+    [...frames, ...beautyColors].flatMap((row) => (row.frame.state === "ok" ? [row.frame.file] : [])),
+  );
   const served = NAMES.filter((name) => used.has(ICON_FILES[name]));
   const images: ImagesRow[] = served
     .map((name) => ({ pixelSha256: PIXEL[name], bytes: WEBP[name].byteLength, sha256: sha256(WEBP[name]) }))
     .sort((a, b) => (a.pixelSha256 < b.pixelSha256 ? -1 : 1));
-  const rows = { frames, images, itemIcons: items };
+  const rows = { beautyColorIcons: beautyColors, frames, images, itemIcons: items };
   const shards = new Map<string, Buffer>();
   const parts = (name: keyof typeof rows, key: (row: any) => unknown) => {
     const list = rows[name] as any[];
+    if (list.length === 0) return { count: 0, parts: [] };
     const bytes = Buffer.from(JSON.stringify({ formatVersion: "icons-v1", collection: name, rows: list }));
     shards.set(name, bytes);
     return {
@@ -65,6 +70,7 @@ export function buildIconsFixture({ items, frames, scope = "producer-test-subset
     producerSha256: sha256("fixture-producer"),
     producerCommit: null,
     collections: {
+      beautyColorIcons: parts("beautyColorIcons", (r) => ({ styleId: r.styleId, slot: r.slot })),
       frames: parts("frames", (r) => ({ resourceId: r.resourceId, index: r.index })),
       images: parts("images", (r) => r.pixelSha256),
       itemIcons: parts("itemIcons", (r) => r.id),

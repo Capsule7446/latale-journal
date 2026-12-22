@@ -62,8 +62,8 @@ export function questsPackage(manifest: QuestsManifest): PackageRow {
 }
 
 export function iconsPackage(manifest: IconsManifest): PackageRow {
-  const { frames, images, itemIcons } = manifest.collections;
-  const parts: Part[] = [...frames.parts, ...images.parts, ...itemIcons.parts];
+  const { beautyColorIcons, frames, images, itemIcons } = manifest.collections;
+  const parts: Part[] = [...beautyColorIcons.parts, ...frames.parts, ...images.parts, ...itemIcons.parts];
   return {
     id: "icons",
     name: "图标",

@@ -19,7 +19,7 @@
 | `current.json` | `Pointer`：格式、`dataVersion`、清单路径／字节数／SHA-256 |
 | `versions/<dataVersion>/manifest.json` | `Manifest`：格式、游戏版本 `11.2.1.1`、`kind`、`scope`、输入／契约／生产代码身份、各集合分片登记、`stats` 分母 |
 | `versions/<dataVersion>/<集合名>/<序号>.json` | `{formatVersion, collection, rows}`，每片 1～2048 行，按业务键严格递增；清单登记路径、字节数、SHA-256、行数、首末键 |
-| `files/<像素哈希>.webp` | 无损 WebP，32×32 或 54×54（同引用它的帧行）；字节数与文件哈希登记在 `images` 行 |
+| `files/<像素哈希>.webp` | 无损 WebP，32×32 或 54×54（同引用它的帧行或美容颜色行）；字节数与文件哈希登记在 `images` 行 |
 
 - `dataVersion = SHA256(UTF8(versionInput(manifest)))`（`validate.mjs` 导出 `versionInput`）。`kind=workspace-candidate` 不得当正式依据；`versioned-export` 必须带 `contractCommit` 与 `producerCommit`。
 - `scope=full-public` 为完整包；`producer-test-subset` 是测试子集，页面必须标明范围，不能冒充全量。子集仍须闭合（见「一致性」）。
@@ -30,6 +30,7 @@
 
 | 集合 | 业务键 | 一行是 | 读法 |
 | --- | --- | --- | --- |
+| `beautyColorIcons` | `(styleId, slot)` 升序 | 一款美容的一种颜色的头像 | `frame.state=ok` 带 `file` 与 `width＝height＝54`；`missing` 带 `reason`（见「美容每色头像」） |
 | `frames` | `(resourceId, index)` 升序 | 一个帧键的结果 | `frame.state=ok` 带 `file` 与真实尺寸 `width`、`height`（32×32 或 54×54，见「格子规则」）；`missing` 带 `reason` |
 | `images` | `pixelSha256` 升序 | 一个图片文件 | `bytes`、`sha256` 是 WebP 文件字节的长度与哈希（文件名用像素哈希，不是这个哈希） |
 | `itemIcons` | 道具编号（1～4294967295）升序 | 一个公开道具的图标引用 | `icon.state=frame` 带 `resourceId`、`index`（指向 `frames`）；`missing` 带 `reason`（只有 `noResource`、`notConfigured`） |
@@ -55,6 +56,33 @@
 - 格号从 1 起，第 `n` 格左上角为 `((n−1) mod 列数 × 边长, ⌊(n−1) ÷ 列数⌋ × 边长)`。例：「印度安GG」（`beautyStyles` 11303）是 `10002105` 第 59 格，54×54。
 - 同一图集（`resourceId`）的 `ok` 帧只有一种尺寸；54×54 的 `ok` 帧格号必须在 1..81；同一图片只被一种尺寸的帧使用。三条由 `assertPackage` 核对。
 - 两种尺寸的像素字节长度不同（4096／11664 字节），尺寸已含在像素哈希的输入里，文件名不另混入尺寸。
+
+### 美容每色头像（`beautyColorIcons`，wiki-data#92）
+
+- **一行一款一色。** `styleId`、`slot` 是 `reading-rules-v1` `beautyStyles` 的 `id` 与 `colors[].slot`；该集合里有颜色的款式，每种颜色恰好一行，没有颜色的款式不出行。键里不用 `appearance`：头像按款式自己的头像取景（批次）并画在底座上，同一外观在不同款式下可以出不同的图。
+- **形状沿用 `frames`。** `frame` 是 `ok`（`file`＝`<像素哈希>.webp`，`width＝height＝54`）或 `missing`（`reason`）；与款式头像（美容帧）同尺寸、同取景。图片与 `frames` 共用 `files/` 与 `images`：同像素只存一份，美容颜色头像与美容帧像素相同时引用同一文件；只能与 54×54 的帧共用，不会与 32×32 共用。
+- **缺图不补造。** 出不了图就写 `missing` 与原因：不借同款别色、不借款式头像、不用颜色道具的通用图、不画默认图。
+- **分片。** 每片 1～2048 行，按 `(styleId, slot)` 数值升序（先款式、再颜色序号），清单登记首末键，读取方按首末键二分定位，只下载一片。依据：界面按款式查颜色，一款的颜色在键序上相邻，几乎总落在同一片；与 `frames` 的二元键同一做法。2026-12 快照 166 款 1217 色，只有一片。
+- **核对。** `assertPackage` 核对键序、`ok` 指向的图片在 `images`、每张图片至少被一个 `ok` 帧或 `ok` 美容颜色使用、同一图片只有一种尺寸。图标包不含款式，所以「键必须是 `beautyStyles` 里存在的款式和颜色、不重复、全量时每款每色一行」由 `assertBeautyColorRefs(rows, beautyStyles, { complete })` 核对：生产者出口对同一输入（清单 `databaseSha256` 相同）的 `beautyStyles` 调用，`scope=full-public` 时 `complete: true`；读取方不需要全量款式。
+- **读取。** 全量包里查不到某款某色是资料包不完整（读取失败），不能当没有头像；测试子集按「图标资料未接入」显示。
+- **不进包。** 自对照分数、批次、底座来源、素材条目名都是生产过程的证据，只进 wiki-data 的报告；行里只有键和结果。
+
+缺图原因（固定词表）。一行只写一个原因：按下表顺序取第一个不满足的步骤；前四个与第十个按款式判定，其余按颜色判定。
+
+| `reason` | 含义（判定细节由 wiki-data#92 报告定稿） |
+| --- | --- |
+| `unsupportedPart` | 该部位还没有已证的出图方法（目前已证发型、脸型） |
+| `noStyleIcon` | 款式没有可用的头像帧，无从取景 |
+| `unknownBatch` | 款式头像所在图集与格号不在已证的取景批次里 |
+| `noBase` | 没有该款可用的底座（发型按性别、脸型按图集） |
+| `noAppearance` | 这一色没有外观编号 |
+| `noEntry` | 角色素材里找不到这一色外观对应的条目 |
+| `ambiguousEntry` | 对应条目不唯一，且内容不同 |
+| `frameCountMismatch` | 条目的帧数与登记不符，或缺少出图要用的帧 |
+| `noTexture` | 条目引用的贴图缺失 |
+| `selfCheckFailed` | 这款按同一方法重画款式头像对不上（低于生产者公布的门槛），整款不出图 |
+
+界面文字不在契约内，由 journal#185 按此词表写固定文案。
 
 ### 缺图原因（固定词表）
 
@@ -85,12 +113,13 @@
 | `items.total`、`frame`、`noResource`、`notConfigured` | 道具引用总数，及各状态数（三者之和等于总数） |
 | `frames.total`、`ok`、`missing.<六种原因>` | 帧键总数、成功数、各缺图原因数（成功＋各原因＝总数） |
 | `images.count`、`bytes` | 图片文件数与总字节数 |
+| `beautyColors.total`、`ok`、`missing.<十种原因>` | 美容颜色行数、出图数、各缺图原因数（成功＋各原因＝总数） |
 
 清单校验另外要求：分片路径为 `<集合名>/<序号>.json`、首末键升序且片间不重叠、除末片外每片满 2048 行、计数与 `stats` 一致。
 
 ## 一致性（`assertPackage`）
 
-生产者出口与测试对完整行集合调用：各集合按键严格递增；`ok` 帧指向的图片必须在 `images`；每张图片至少被一个 `ok` 帧使用；同一图集的 `ok` 帧、同一图片都只有一种尺寸，54×54 帧格号在 1..81（见「格子规则」）；`itemIcons` 的 `frame` 引用必须有对应帧行；给出清单时 `stats` 与各集合计数同行集合一致。测试子集同样须闭合。
+生产者出口与测试对完整行集合调用：各集合按键严格递增；`ok` 帧与 `ok` 美容颜色指向的图片必须在 `images`；每张图片至少被一个 `ok` 帧或 `ok` 美容颜色使用；同一图集的 `ok` 帧、同一图片都只有一种尺寸，54×54 帧格号在 1..81（见「格子规则」）；`itemIcons` 的 `frame` 引用必须有对应帧行；给出清单时 `stats` 与各集合计数同行集合一致。测试子集同样须闭合。美容颜色键与 `beautyStyles` 的对应另由 `assertBeautyColorRefs` 核对（见「美容每色头像」）。
 
 ## 与 journal#35 建议形状的差异
 
@@ -107,14 +136,16 @@
 
 **J#173 修订（2026-12-21，美容帧 54×54）。** `frames` 的 `ok` 分支增加 `width＝height＝54`，`assertImageFile` 接受 54×54 并可按帧核对尺寸，`assertPackage` 增加「格子规则」三条。**兼容性判断**：按上段属于结构变化，旧读取方会拒绝含 54×54 帧的新包；新校验器仍接受只有 32×32 帧的旧形状行。应用尚未部署（0.2.x 只发源码），icons-v1 仍是草案，与 quests-v1 的 J#159、reading-rules-v1 的 J#146 同样处理：沿用 `icons-v1`，不升格式版本，靠契约内容身份区分；旧身份的包会在读清单时因 `contractSha256` 不符被拒，不会被误读。哈希的文件清单不变（10 个文件，不含 `samples.mjs`、`LOCK.md`）。wiki-data 须按 [LOCK.md](LOCK.md) 重锁后重导图标包（wiki-data#89）。
 
+**wiki-data#92 修订（2026-12-22，美容每色头像；界面接入为 journal#185）。** 新增集合 `beautyColorIcons`、缺图词表 `BEAUTY_COLOR_REASONS`、`stats.beautyColors`、清单 `collections.beautyColorIcons` 与 `assertBeautyColorRefs`；其余集合与字段不变。**兼容性判断**：按上段属于结构变化（清单必填新集合与新分母），旧读取方会拒绝新包，旧包也不再通过新校验器；同 J#173 处理：应用未部署、icons-v1 仍是草案，沿用 `icons-v1`，靠契约内容身份区分。哈希的文件清单不变。wiki-data 须按 [LOCK.md](LOCK.md) 重锁后重导图标包（wiki-data#92）。
+
 ## 生成与契约内容身份
 
 - `node contracts/icons-v1/build.mjs` 由 [model.mjs](model.mjs) 生成 [schema.json](schema.json)、[types.d.ts](types.d.ts)、[validate.d.mts](validate.d.mts)、[webp.d.mts](webp.d.mts) 并打印身份；`--check` 检查生成文件未漂移、目录文件与清单一致。生成文件不手改，已进 `npm run ci`。
 - 固定文件清单（10 个）：`README.md`、`build.mjs`、`model.mjs`、`schema.json`、`shape.mjs`、`types.d.ts`、`validate.d.mts`、`validate.mjs`、`webp.d.mts`、`webp.mjs`。按文件名 ASCII 排序，逐个计算原始字节 SHA-256，形成每行 `<文件SHA256>  <文件名>\n`，对整段 UTF-8 文本再算 SHA-256，即契约内容身份（`build.mjs` 末行输出）。**不含 `samples.mjs`**（只是结构样本，运行时不用）**与 `LOCK.md`**（记录身份本身，含它会自引用）。
 - 身份与契约提交记录在 [LOCK.md](LOCK.md)，供 wiki-data#32 锁版本；`scripts/check-icons-contract.mjs` 在 CI 中复算身份，并逐文件核对该提交里的字节与当前文件一致。契约文件之后若有改动，必须重新写 `LOCK.md`。该提交须保留在 epic／master 历史中（合并用保留祖先的方式，不 squash），否则核对会失败。
-- [samples.mjs](samples.mjs) 是契约自带的**结构样本**：一个整包合法样本（覆盖 32×32、54×54 两种 `ok` 与每种缺图原因）、逐条单点破坏的错误样本、整包错误样本与 WebP 头部样本。道具与资源编号取自资料证据中的真实位置，像素哈希与 WebP 字节是合成占位，不是游戏图标，不进可浏览包；可浏览正例须来自 wiki-data#32 同版本真实导出。
+- [samples.mjs](samples.mjs) 是契约自带的**结构样本**：一个整包合法样本（覆盖 32×32、54×54 两种 `ok`、每种缺图原因与每种美容颜色缺图原因）、逐条单点破坏的错误样本、整包错误样本、美容颜色键与款式对应的错误样本（附最小 `beautyStyles` 形状）与 WebP 头部样本。道具与资源编号取自资料证据中的真实位置，像素哈希与 WebP 字节是合成占位，不是游戏图标，不进可浏览包；可浏览正例须来自 wiki-data#32 同版本真实导出。
 - Schema 是标准 JSON Schema 2020-12，只使用 `$ref`、`enum`、`type`、`pattern`、`minLength`、`minimum`、`maximum`、`minItems`、`maxItems`、`items`、`required`、`properties`、`additionalProperties`、`anyOf`。排序、联动、引用闭合等业务规则只在 [validate.mjs](validate.mjs) 中，外部校验器无法替代。
 
 ## 不覆盖
 
-技能、成就、Buff、怪物、NPC 等其他图标与插画；32×32、54×54 以外尺寸的图；动画；游戏原始图集与 SPF 档案（不进公开包）；云端发布。契约存在不表示图标包导出或界面接入完成。
+技能、成就、Buff、怪物、NPC 等其他图标与插画；美容颜色以外的角色外观合成图（如整身预览）；32×32、54×54 以外尺寸的图；动画；游戏原始图集与 SPF 档案（不进公开包）；云端发布。契约存在不表示图标包导出或界面接入完成。

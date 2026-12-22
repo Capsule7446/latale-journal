@@ -16,9 +16,16 @@ export const imageDirectory = 'files';
 // 帧层六种都可能出现；道具层只有 noResource／notConfigured（没有资源编号，组不出帧键）。
 export const FRAME_REASONS = ['noResource', 'notConfigured', 'noAtlas', 'badIndex', 'blank', 'undecodable'];
 export const ITEM_REASONS = ['noResource', 'notConfigured'];
+// 美容每色头像（beautyColorIcons）的缺图原因：生产者按外观编号从角色素材合成头像时可能失败的每一步（wiki-data#92）。
+// 一行一个原因：按词表顺序取第一个不满足的步骤；前四个与 selfCheckFailed 按款式判定，其余按颜色判定。判定细节与自对照分数只进 wiki-data 报告。
+export const BEAUTY_COLOR_REASONS = ['unsupportedPart', 'noStyleIcon', 'unknownBatch', 'noBase',
+  'noAppearance', 'noEntry', 'ambiguousEntry', 'frameCountMismatch', 'noTexture', 'selfCheckFailed'];
 
 // 帧键 = resourceId:index，与 reading-rules-v1 的 icon { resourceId, index } 同形同义（index 不做范围假设，非法格号由 badIndex 记录）。
 export const FrameKey = define('FrameKey', obj({ resourceId: I, index: I }));
+// 美容颜色键 = (styleId, slot)：reading-rules-v1 beautyStyles 的 id 与 colors[].slot。不用 appearance 作键：
+// 同一外观的出图取决于款式的批次（取景）与底座，不同款式同一外观可以出不同的图。
+export const BeautyColorKey = define('BeautyColorKey', obj({ styleId: pos, slot: pos }));
 export const ImageFile = { type: 'string', pattern: '^[a-f0-9]{64}\.webp$' };
 
 // 帧：ok 带无损 WebP 文件名（文件名＝解码后 RGBA 像素 SHA-256 + .webp）与真实宽高（32×32 或 54×54，宽高相同）；
@@ -27,6 +34,11 @@ export const Frame = define('Frame', union(
   ...FRAME_SIZES.map(size => tag('ok', { file: ImageFile, width: enm(size), height: enm(size) })),
   tag('missing', { reason: enm(...FRAME_REASONS) }),
 ));
+// 美容每色头像：与 Frame 同形，只有 54×54（与美容帧同尺寸、同取景）；missing 带原因，不补图、不借别色。
+export const BeautyColorFrame = define('BeautyColorFrame', union(
+  tag('ok', { file: ImageFile, width: enm(BEAUTY_GRID.size), height: enm(BEAUTY_GRID.size) }),
+  tag('missing', { reason: enm(...BEAUTY_COLOR_REASONS) }),
+));
 // 道具的图标引用：frame 指向 frames 中的帧键；missing 表示该道具行没有可组成帧键的引用。
 export const ItemIcon = define('ItemIcon', union(
   tag('frame', { resourceId: I, index: I }),
@@ -34,6 +46,7 @@ export const ItemIcon = define('ItemIcon', union(
 ));
 
 export const collections = {
+  beautyColorIcons: obj({ styleId: pos, slot: pos, frame: BeautyColorFrame }),
   frames: obj({ resourceId: I, index: I, frame: Frame }),
   images: obj({ pixelSha256: Hash, bytes: pos, sha256: Hash }), // bytes／sha256 是 WebP 文件字节的长度与哈希；文件名用像素哈希
   itemIcons: obj({ id: between(1, maxItemId), icon: ItemIcon }),
@@ -44,18 +57,20 @@ export const collectionNames = Object.keys(collections).sort();
 const part = key => obj({ path: NonEmpty, bytes: pos, sha256: Hash, count: pos, first: key, last: key });
 const coll = key => obj({ count: nonneg, parts: list(part(key)) });
 const counts = obj(Object.fromEntries(FRAME_REASONS.map(reason => [reason, nonneg])));
+const colorCounts = obj(Object.fromEntries(BEAUTY_COLOR_REASONS.map(reason => [reason, nonneg])));
 // 分母：可由集合行完整复算（assertPackage 核对）；报告里的成功数与各原因计数以此为准。
 export const Stats = define('Stats', obj({
   items: obj({ total: nonneg, frame: nonneg, noResource: nonneg, notConfigured: nonneg }),
   frames: obj({ total: nonneg, ok: nonneg, missing: counts }),
   images: obj({ count: nonneg, bytes: nonneg }),
+  beautyColors: obj({ total: nonneg, ok: nonneg, missing: colorCounts }),
 }));
 export const Manifest = define('Manifest', obj({
   formatVersion: enm(formatVersion), dataVersion: Hash, gameVersion: enm(gameVersion),
   kind: enm('workspace-candidate', 'versioned-export'),
   scope: enm('full-public', 'producer-test-subset'),
   databaseSha256: Hash, archiveSha256: Hash, contractSha256: Hash, contractCommit: opt(Commit), producerSha256: Hash, producerCommit: opt(Commit),
-  collections: obj({ frames: coll(FrameKey), images: coll(Hash), itemIcons: coll(between(1, maxItemId)) }),
+  collections: obj({ beautyColorIcons: coll(BeautyColorKey), frames: coll(FrameKey), images: coll(Hash), itemIcons: coll(between(1, maxItemId)) }),
   stats: Stats,
 }));
 export const Pointer = define('Pointer', obj({ formatVersion: enm(formatVersion), dataVersion: Hash, manifest: obj({ path: NonEmpty, bytes: pos, sha256: Hash }) }));

@@ -8,6 +8,7 @@ import {
 } from "../../contracts/icons-v1/validate.mjs";
 import { assertImageFile } from "../../contracts/icons-v1/webp.mjs";
 import type {
+  BeautyColorIconsRow,
   CollectionRows,
   FramesRow,
   ImagesRow,
@@ -203,6 +204,12 @@ type FrameValue = FramesRow["frame"];
 type ItemValue = ItemIconsRow["icon"];
 export type FrameMissingReason = Extract<FrameValue, { state: "missing" }>["reason"];
 export type ItemMissingReason = Extract<ItemValue, { state: "missing" }>["reason"];
+export type BeautyColorMissingReason = Extract<BeautyColorIconsRow["frame"], { state: "missing" }>["reason"];
+/** One beauty style color's portrait (beautyColorIcons): its own vocabulary, so it is not an IconLookup. */
+export type BeautyColorLookup =
+  | { state: "ok"; file: string; bytes: Uint8Array<ArrayBuffer>; width: number; height: number }
+  | { state: "missing"; reason: BeautyColorMissingReason }
+  | { state: "uncovered" };
 
 /**
  * One source per data root. Opens lazily, keeps the reader, every page and every verified image in
@@ -246,11 +253,13 @@ export function createIconsSource(options: IconsSourceOptions) {
     return rows.find((row) => compare(rowKey(name, row) as ShardKeys[K], key) === 0);
   };
   const rowKey = (name: IconsName, row: CollectionRows[IconsName]) =>
-    name === "frames"
-      ? { resourceId: (row as FramesRow).resourceId, index: (row as FramesRow).index }
-      : name === "images"
-        ? (row as ImagesRow).pixelSha256
-        : (row as ItemIconsRow).id;
+    name === "beautyColorIcons"
+      ? { styleId: (row as BeautyColorIconsRow).styleId, slot: (row as BeautyColorIconsRow).slot }
+      : name === "frames"
+        ? { resourceId: (row as FramesRow).resourceId, index: (row as FramesRow).index }
+        : name === "images"
+          ? (row as ImagesRow).pixelSha256
+          : (row as ItemIconsRow).id;
   const image = async (file: string, size?: FrameSize): Promise<Uint8Array<ArrayBuffer>> => {
     const key = size ? `${file}@${size.width}x${size.height}` : file;
     let bytes = images.get(key);
@@ -291,6 +300,21 @@ export function createIconsSource(options: IconsSourceOptions) {
     if (row.icon.state === "missing") return { state: "missing", reason: row.icon.reason };
     return frame(row.icon.resourceId, row.icon.index);
   };
-  return { reader, page, find, image, frame, item };
+  /**
+   * One beauty style color's 54×54 portrait, keyed by (styleId, slot) as in reading-rules-v1 beautyStyles.
+   * A full package that lacks the key is `incomplete` (an error), never "no portrait".
+   */
+  const beautyColor = async (styleId: number, slot: number): Promise<BeautyColorLookup> => {
+    const row = (await find("beautyColorIcons", { styleId, slot })) as BeautyColorIconsRow | undefined;
+    if (!row) {
+      const { manifest } = await reader();
+      if (manifest.scope === "producer-test-subset") return { state: "uncovered" };
+      return fail("incomplete", "图标包缺少该美容颜色的头像记录，图标资料不完整。");
+    }
+    if (row.frame.state === "missing") return { state: "missing", reason: row.frame.reason };
+    const { file, width, height } = row.frame;
+    return { state: "ok", file, width, height, bytes: await image(file, { width, height }) };
+  };
+  return { reader, page, find, image, frame, item, beautyColor };
 }
 export type IconsSource = ReturnType<typeof createIconsSource>;

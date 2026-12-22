@@ -228,6 +228,11 @@ test.describe("美容", () => {
         { resourceId: 10002105, index: 59, frame: ok54 },
         { resourceId: 10002108, index: 14, frame: ok54 },
       ],
+      // 包里带每色头像集合（wiki-data#92）：本单界面不读它，页面与图标照常（journal#185 才接入染色表）。
+      beautyColors: [
+        { styleId: 12101, slot: 1, frame: ok54 },
+        { styleId: 12101, slot: 2, frame: { state: "missing", reason: "noEntry" } },
+      ],
     });
     const linked = buildBeautyPackage(fixture.manifest.databaseSha256, (rows) => {
       rows.beautyStyles.find((style) => style.id === 12101)!.pItems[0]!.item = {

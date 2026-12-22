@@ -7,6 +7,7 @@ export const collections: Record<keyof CollectionRows, unknown>;
 export const keyOf: { [K in keyof CollectionRows]: (row: CollectionRows[K]) => ShardKeys[K] };
 export const compareKeys: { [K in keyof CollectionRows]: (a: ShardKeys[K], b: ShardKeys[K]) => number };
 export function frameKey(resourceId: number, index: number): string;
+export function beautyColorKey(styleId: number, slot: number): string;
 export function imageName(pixelSha256: string): string;
 export function versionInput(manifest: Omit<Manifest, "dataVersion">): string;
 export function assertManifest(value: unknown): Manifest;
@@ -15,3 +16,4 @@ export function assertRow<K extends keyof CollectionRows>(name: K, row: unknown)
 export function assertChunk<K extends keyof CollectionRows>(name: K, doc: unknown, descriptor?: { count: number; first: ShardKeys[K]; last: ShardKeys[K] }): Shard<K>;
 export function computeStats(rows: { [K in keyof CollectionRows]: Array<CollectionRows[K]> }): Stats;
 export function assertPackage(rows: { [K in keyof CollectionRows]: Array<CollectionRows[K]> }, manifest?: Manifest): { [K in keyof CollectionRows]: Array<CollectionRows[K]> };
+export function assertBeautyColorRefs(rows: Array<CollectionRows["beautyColorIcons"]>, beautyStyles: ReadonlyArray<{ id: number; colors: ReadonlyArray<{ slot: number }> }>, options?: { complete?: boolean }): Array<CollectionRows["beautyColorIcons"]>;
