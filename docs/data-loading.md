@@ -22,7 +22,7 @@
 
 ## 联网后重试
 
-道具包在 `online` 事件时重读一次入口（`use-items.ts`）。图标格和页脚的图标提示读取失败后各等一次 `online` 事件，到来时重新读取（`use-icons.ts` 的 `useOnlineRetry`）；资料源已忘掉失败的读取，所以这次真的会重新请求，再失败就再等下一次联网。
+道具包在 `online` 事件时重读一次入口（`use-items.ts`）。图标格和页脚的图标提示读取失败后各等一次 `online` 事件，到来时重新读取（`use-icons.ts` 的 `useRetryWhenOnline`）；资料源已忘掉失败的读取，所以这次真的会重新请求，再失败就再等下一次联网。
 
 ## 部署必须压缩 JSON
 
