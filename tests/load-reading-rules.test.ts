@@ -387,3 +387,24 @@ test("every reader message in READER_MESSAGES is what read.mjs really throws, an
   const other = classified(new Error("unexpected"));
   assert.ok(other instanceof RulesLoadError && other.code === "document");
 });
+
+test("a bad cached copy of the manifest or a shard is read once more with cache: reload", async () => {
+  for (const path of [`${paired.base}manifest.json`, `${paired.base}forgeRecipes/0.json`]) {
+    const modes: string[] = [];
+    const good = fixtureFetcher(paired.files);
+    const stale: typeof fetch = async (input, init) => {
+      if (new URL(input.toString()).pathname === path) {
+        modes.push(String(init?.cache));
+        if (init?.cache === "force-cache") return new Response(new Uint8Array(paired.files.get(path)!.subarray(1)));
+      }
+      return good(input, init);
+    };
+    const rules = createRulesSource({ root: RULES_ROOT, contractSha256, sameRelease, fetcher: stale });
+    assert.deepEqual(await rules.page("forgeRecipes", 0), forgeRecipes);
+    assert.deepEqual(modes, ["force-cache", "reload"]);
+  }
+  // still damaged after the reload: integrity
+  const damaged = new Map(paired.files);
+  damaged.set(`${paired.base}forgeRecipes/0.json`, paired.files.get(`${paired.base}forgeRecipes/0.json`)!.subarray(1));
+  await assert.rejects(source({ ...paired, files: damaged }).page("forgeRecipes", 0), code("integrity"));
+});

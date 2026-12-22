@@ -11,7 +11,7 @@ import type {
 } from "../../contracts/quests-v1/types.d.ts";
 
 import { compareIds, createShardSource, rowId } from "../data/shard-source.ts";
-import { dataRoot, readBytes, sha256Hex, utf8Json } from "../data/verified-fetch.ts";
+import { dataRoot, readBytes, readImmutable, sha256Hex, utf8Json } from "../data/verified-fetch.ts";
 
 export type QuestsName = keyof CollectionRows;
 export type QuestsLoadErrorCode =
@@ -127,18 +127,22 @@ export async function openQuestsRelease({
     return fail("document", "任务资料入口不符合 quests-v1 格式，未展示该资料包。");
   }
   const versionBase = new URL(`versions/${pointer.dataVersion}/`, base);
-  const manifestBytes = await fetchBytes(
-    fetcher,
-    new URL(pointer.manifest.path, base),
-    "任务资料清单",
-    pointer.manifest.bytes,
-    "force-cache",
-  );
-  if (
-    manifestBytes.byteLength !== pointer.manifest.bytes ||
-    (await sha256Hex(manifestBytes)) !== pointer.manifest.sha256
-  )
-    return fail("integrity", "任务资料清单内容校验失败，未展示该资料包。");
+  // 不可变文件的坏副本由 `readImmutable` 绕过浏览器缓存重读一次。
+  const manifestBytes = await readImmutable(async (cache) => {
+    const bytes = await fetchBytes(
+      fetcher,
+      new URL(pointer.manifest.path, base),
+      "任务资料清单",
+      pointer.manifest.bytes,
+      cache,
+    );
+    if (
+      bytes.byteLength !== pointer.manifest.bytes ||
+      (await sha256Hex(bytes)) !== pointer.manifest.sha256
+    )
+      return fail("integrity", "任务资料清单内容校验失败，未展示该资料包。");
+    return bytes;
+  });
   const raw = documentJson(manifestBytes, "任务资料清单");
   // A manifest from another contract is reported as such even if its structure is also unknown.
   const declared = (raw as { contractSha256?: unknown } | null)?.contractSha256;
@@ -161,15 +165,18 @@ export async function openQuestsRelease({
   const page = async <K extends QuestsName>(name: K, ordinal: number) => {
     const part = manifest.collections.find((c) => c.name === name)?.parts[ordinal];
     if (!part) throw new RangeError(`no such quests page: ${name}/${ordinal}`);
-    const bytes = await fetchBytes(
-      fetcher,
-      new URL(part.path, versionBase),
-      "任务资料分片",
-      part.bytes,
-      "force-cache",
-    );
-    if (bytes.byteLength !== part.bytes || (await sha256Hex(bytes)) !== part.sha256)
-      return fail("integrity", "任务资料分片校验失败，未展示该资料。");
+    const bytes = await readImmutable(async (cache) => {
+      const read = await fetchBytes(
+        fetcher,
+        new URL(part.path, versionBase),
+        "任务资料分片",
+        part.bytes,
+        cache,
+      );
+      if (read.byteLength !== part.bytes || (await sha256Hex(read)) !== part.sha256)
+        return fail("integrity", "任务资料分片校验失败，未展示该资料。");
+      return read;
+    });
     try {
       return assertChunk(name, documentJson(bytes, "任务资料分片"), part).rows;
     } catch (error) {

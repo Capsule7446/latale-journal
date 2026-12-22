@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Manifest } from "../../contracts/icons-v1/types.d.ts";
 import { IconsLoadError, createIconsSource } from "./load-icons.ts";
 import type { FrameMissingReason, IconLookup, IconsSource, ItemMissingReason } from "./load-icons.ts";
@@ -69,6 +69,19 @@ export async function resolveIcon(source: IconsSource, target: IconTarget): Prom
   return { status: "ok", url: objectUrl(lookup.file, lookup.bytes), width: lookup.width, height: lookup.height };
 }
 
+/**
+ * 读取失败后等下一次 `online` 事件调一次 `retry`；资料源已忘掉失败的读取，所以这一次真的会重新请求。
+ * `failure` 是这次失败的状态对象（没失败为 null）：每次失败只等一次 `online`，重读后再失败是新的对象，
+ * 重新挂上监听，等下一次联网。
+ */
+function useRetryWhenOnline(failure: object | null, retry: () => void) {
+  useEffect(() => {
+    if (!failure) return;
+    addEventListener("online", retry, { once: true });
+    return () => removeEventListener("online", retry);
+  }, [failure, retry]);
+}
+
 const targetKey = (target: IconTarget | null) =>
   !target
     ? ""
@@ -83,7 +96,7 @@ export function useIcon(wanted: IconTarget | null): IconView {
     wanted?.kind === "item" && !(Number.isSafeInteger(wanted.id) && wanted.id > 0) ? null : wanted;
   // 没有 resourceId 的帧结果固定（missing noResource），不查资料包。
   const noResource = target?.kind === "frame" && target.resourceId === null;
-  const { state } = useDataQuery<IconView>(
+  const { state, retry } = useDataQuery<IconView>(
     iconsRoot(),
     target && !noResource ? targetKey(target) : null,
     (root) =>
@@ -92,6 +105,7 @@ export function useIcon(wanted: IconTarget | null): IconView {
         message: iconsErrorText(error),
       })),
   );
+  useRetryWhenOnline(state.status === "error" ? state : null, retry);
   if (state.status === "idle")
     return target ? { status: "missing", reason: "noResource" } : { status: "unconnected" };
   return state;
@@ -106,6 +120,9 @@ export type IconsNotice =
 export function useIconsNotice(): IconsNotice {
   const root = iconsRoot();
   const [state, setState] = useState<IconsNotice>({ status: "none" });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
+  useRetryWhenOnline(state.status === "error" ? state : null, retry);
   useEffect(() => {
     if (!root) return;
     let current = true;
@@ -118,6 +135,6 @@ export function useIconsNotice(): IconsNotice {
     return () => {
       current = false;
     };
-  }, [root]);
+  }, [root, attempt]);
   return root ? state : { status: "none" };
 }

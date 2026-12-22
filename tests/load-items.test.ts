@@ -794,3 +794,92 @@ test("when the copy for checkItems cannot be allocated, checkItems is skipped an
     Uint8Array.prototype.slice = slice;
   }
 });
+
+test("offline: current.json falls back to the browser's cached copy only when the request itself fails", async () => {
+  const stored = new Map(fixture.files);
+  const modes: string[] = [];
+  // Stand-in for the HTTP cache: offline, only `force-cache` is answered from what was stored.
+  const offline: typeof fetch = async (input, init) => {
+    const path = new URL(input.toString()).pathname;
+    modes.push(`${path.split("/").pop()} ${init?.cache}`);
+    const cached = stored.get(path);
+    if (init?.cache === "force-cache" && cached) return new Response(new Uint8Array(cached));
+    throw new TypeError("network down");
+  };
+  const release = await loadItemsRelease({ root: DATA_ROOT, contract: ITEMS_CONTRACT, fetcher: offline });
+  assert.deepEqual(release.items, fixture.document.items);
+  assert.deepEqual(modes, [
+    "current.json no-cache",
+    "current.json force-cache",
+    "manifest.json force-cache",
+    "items.json force-cache",
+  ]);
+  // never visited: still a request failure
+  stored.delete(`${DATA_PREFIX}current.json`);
+  await assert.rejects(
+    loadItemsRelease({ root: DATA_ROOT, contract: ITEMS_CONTRACT, fetcher: offline }),
+    { code: "request" },
+  );
+  // the server answered with an error: no stale copy
+  const files = fixtureFetcher(fixture.files);
+  const broken: typeof fetch = async (input, init) =>
+    new URL(input.toString()).pathname.endsWith("current.json")
+      ? new Response(null, { status: 503 })
+      : files(input, init);
+  await assert.rejects(
+    loadItemsRelease({ root: DATA_ROOT, contract: ITEMS_CONTRACT, fetcher: broken }),
+    { code: "request" },
+  );
+});
+
+test("a bad cached copy of an immutable file is read once more with cache: reload", async () => {
+  const itemsPath = `${DATA_PREFIX}versions/${fixture.current.dataVersion}/items.json`;
+  const manifestPath = `${DATA_PREFIX}${fixture.current.manifest.path}`;
+  for (const [path, damage] of [
+    [itemsPath, (bytes: Buffer) => Buffer.concat([bytes.subarray(0, -1), Buffer.from("x")])],
+    [itemsPath, (bytes: Buffer) => bytes.subarray(1)],
+    [manifestPath, (bytes: Buffer) => Buffer.concat([bytes, Buffer.from(" ")])],
+  ] as const) {
+    const modes: string[] = [];
+    const files = fixtureFetcher(fixture.files);
+    const stale: typeof fetch = async (input, init) => {
+      const url = new URL(input.toString());
+      if (url.pathname === path) modes.push(String(init?.cache));
+      if (url.pathname === path && init?.cache === "force-cache")
+        return new Response(new Uint8Array(damage(fixture.files.get(path)!)));
+      return files(input, init);
+    };
+    const seen: number[] = [];
+    const release = await loadItemsRelease({
+      root: DATA_ROOT,
+      contract: ITEMS_CONTRACT,
+      fetcher: stale,
+      checkItems: (bytes) => {
+        seen.push(bytes.byteLength);
+        return Promise.resolve("valid");
+      },
+    });
+    assert.deepEqual(release.items, fixture.document.items);
+    assert.deepEqual(modes, ["force-cache", "reload"]);
+    // the worker check of a damaged copy is dropped; the reread bytes are checked again
+    if (path === itemsPath) assert.equal(seen.at(-1), fixture.files.get(itemsPath)!.byteLength);
+  }
+  // still damaged after the reload: integrity, and no third request
+  const modes: string[] = [];
+  const files = fixtureFetcher(fixture.files);
+  const broken = new Map(fixture.files);
+  broken.set(itemsPath, fixture.files.get(itemsPath)!.subarray(1));
+  const always = fixtureFetcher(broken);
+  await assert.rejects(
+    loadItemsRelease({
+      root: DATA_ROOT,
+      contract: ITEMS_CONTRACT,
+      fetcher: async (input, init) => {
+        if (new URL(input.toString()).pathname === itemsPath) modes.push(String(init?.cache));
+        return (new URL(input.toString()).pathname === itemsPath ? always : files)(input, init);
+      },
+    }),
+    { code: "integrity" },
+  );
+  assert.deepEqual(modes, ["force-cache", "reload"]);
+});

@@ -63,6 +63,21 @@ export type ReadOptions = {
   signal?: AbortSignal;
 };
 
+/**
+ * 读一个不可变文件（`versions/<sha>/` 下的清单、资料、分片，`files/` 下的图标）：`read` 先用
+ * `force-cache` 跑一遍；它报 `integrity`（长度、哈希或图片头不符）时，浏览器缓存里可能是一份坏副本，
+ * 就用 `reload` 绕过缓存再跑一遍（同时替换缓存里的副本），这次再不符才把错误交出去。别的错误
+ * （请求失败、格式、取消）原样抛出，不重读。`read` 必须自己做完长度和哈希校验。
+ */
+export async function readImmutable<T>(read: (cache: RequestCache) => Promise<T>): Promise<T> {
+  try {
+    return await read("force-cache");
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code !== "integrity") throw error;
+    return read("reload");
+  }
+}
+
 /** 请求一个资料文件并读出全部字节；不做哈希，哈希与长度相符由调用方校验。 */
 export async function readBytes(
   url: URL,

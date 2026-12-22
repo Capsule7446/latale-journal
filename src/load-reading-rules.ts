@@ -4,7 +4,7 @@ import type {
   RuleRows,
 } from "../contracts/reading-rules-v1/types.d.ts";
 import { compareIds, createShardSource, rowId } from "./data/shard-source.ts";
-import { dataRoot, readBytes, sha256Hex, utf8Json } from "./data/verified-fetch.ts";
+import { dataRoot, readBytes, readImmutable, sha256Hex, utf8Json } from "./data/verified-fetch.ts";
 
 export type RuleName = keyof RuleRows;
 export type RulesLoadErrorCode =
@@ -188,18 +188,22 @@ export async function openRulesRelease({
   }
   const pointer = parsePointer(pointerBytes);
   const versionBase = new URL(`versions/${pointer.dataVersion}/`, base);
-  const manifestBytes = await fetchBytes(
-    fetcher,
-    new URL(pointer.manifest.path, base),
-    "规则资料清单",
-    pointer.manifest.bytes,
-    "force-cache",
-  );
-  if (
-    manifestBytes.byteLength !== pointer.manifest.bytes ||
-    (await sha256Hex(manifestBytes)) !== pointer.manifest.sha256
-  )
-    return fail("integrity", "规则资料清单内容校验失败，未展示该资料包。");
+  // 不可变文件的坏副本由 `readImmutable` 绕过浏览器缓存重读一次。
+  const manifestBytes = await readImmutable(async (cache) => {
+    const bytes = await fetchBytes(
+      fetcher,
+      new URL(pointer.manifest.path, base),
+      "规则资料清单",
+      pointer.manifest.bytes,
+      cache,
+    );
+    if (
+      bytes.byteLength !== pointer.manifest.bytes ||
+      (await sha256Hex(bytes)) !== pointer.manifest.sha256
+    )
+      return fail("integrity", "规则资料清单内容校验失败，未展示该资料包。");
+    return bytes;
+  });
 
   // `openRules` validates the manifest and its identity but requests no page yet, so the
   // pairing check below still runs before any collection data is read.
@@ -210,13 +214,19 @@ export async function openRulesRelease({
       .flatMap((c) => c.parts)
       .find((p) => p.path === path);
     if (!part) return fail("document", "规则资料分片不在清单中。");
-    return fetchBytes(
-      fetcher,
-      new URL(path, versionBase),
-      "规则资料分片",
-      part.bytes,
-      "force-cache",
-    );
+    // 这里先核对一遍长度和哈希，坏副本才能重读；读取器照常再核对。
+    return readImmutable(async (cache) => {
+      const bytes = await fetchBytes(
+        fetcher,
+        new URL(path, versionBase),
+        "规则资料分片",
+        part.bytes,
+        cache,
+      );
+      if (bytes.byteLength !== part.bytes || (await sha256Hex(bytes)) !== part.sha256)
+        return fail("integrity", "规则资料分片校验失败，未展示该资料。");
+      return bytes;
+    });
   };
   try {
     reader = await openRules(readBytes, pointer.dataVersion, contractSha256);
