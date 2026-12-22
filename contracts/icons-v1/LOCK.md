@@ -3,8 +3,8 @@
 供 `latale-wiki-data`（wiki-data#32；J#173 起另有 wiki-data#89，美容每色头像起另有 wiki-data#92）锁版本。身份算法与文件清单见 [README](README.md)「生成与契约内容身份」。
 
 - 格式入口：`icons-v1`
-- 契约内容身份：`abd5cd73bcc0530069af93bd1c65f4aebda412b55b2ef3ea9711c2d281b8a5b2`
-- 契约提交：`c26bf072481109ad24083c95cd2ec0c5a618348a`
+- 契约内容身份：`9756395cd910b8d8c86ef352abc4feaa9ff3c353a917af1520cf2c02f1cceaaa`
+- 契约提交：`e45e7428e30af52062c396fd56fe2db0550a2a2b`
 
 ## 使用方式
 
@@ -22,4 +22,4 @@
 
 ## wiki-data#92 更新（2026-12-22，美容每色头像）
 
-本锁在 J#173 那把（契约提交 `0e798d9`、身份 `b0b8dde6…81e2c`）之上，新增集合 `beautyColorIcons`（键 `(styleId, slot)`，`frame` 为 54×54 的 `ok` 或带十种原因之一的 `missing`）、`manifest.collections.beautyColorIcons`、`manifest.stats.beautyColors` 与 `assertBeautyColorRefs`（见 README「美容每色头像」与「wiki-data#92 修订」）。哈希的文件清单不变。清单必填新集合与新分母，旧包不再通过新校验器：wiki-data 须按此提交与身份重锁 icons-v1 后重导图标包（wiki-data#92），没有颜色头像时也要写空集合（`count: 0`、`parts: []`）与全零 `beautyColors`；`dataVersion` 随之变化。契约提交在分支 `feature/beauty-color-icons`，合入用保留祖先的合并，提交号不会变；若 squash 或变基，须重新锁定。
+本锁在 J#173 那把（契约提交 `0e798d9`、身份 `b0b8dde6…81e2c`）之上（同日先锁过一次 `c26bf07`／`abd5cd73…a5b2`，复审后补了款式级一致性，以本锁为准），新增集合 `beautyColorIcons`（键 `(styleId, slot)`，`frame` 为 54×54 的 `ok` 或带十种原因之一的 `missing`）、`manifest.collections.beautyColorIcons`、`manifest.stats.beautyColors` 与 `assertBeautyColorRefs`，`assertPackage` 核对款式级原因（`BEAUTY_STYLE_REASONS`）覆盖整款且原因相同、`selfCheckFailed` 的款没有 `ok` 色（见 README「美容每色头像」与「wiki-data#92 修订」）。哈希的文件清单不变。清单必填新集合与新分母，旧包不再通过新校验器：wiki-data 须按此提交与身份重锁 icons-v1 后重导图标包（wiki-data#92），没有颜色头像时也要写空集合（`count: 0`、`parts: []`）与全零 `beautyColors`；`dataVersion` 随之变化。契约提交在分支 `feature/beauty-color-icons`，合入用保留祖先的合并，提交号不会变；若 squash 或变基，须重新锁定。
