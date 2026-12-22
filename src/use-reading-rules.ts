@@ -82,8 +82,7 @@ export function useRuleQuery<T>(
   // 道具清单没到之前不查，显示加载中。
   const { state, retry } = useDataQuery<RuleState<T>>(
     rulesRoot(),
-    items ? `${items.dataVersion}
-${scope}` : null,
+    items ? `${items.dataVersion}\n${scope}` : null,
     (root) => settleRule(() => run(sourceFor(root, items!)), isEmpty),
   );
   return { ...(state.status === "idle" ? { status: "loading" } : state), retry };
