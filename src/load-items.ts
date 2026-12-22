@@ -13,6 +13,7 @@ import type {
 import {
   dataRoot,
   readBytes,
+  readImmutable,
   sha256Hex,
   utf8Json,
 } from "./data/verified-fetch.ts";
@@ -208,31 +209,57 @@ export async function loadItemsRelease({
   const base = dataRoot(root);
   if (!base) return fail("configuration", "资料地址配置无效，资料未接入。");
 
-  // 只有入口 current.json 会变，每次向服务器确认；versions/<sha>/ 下的清单和道具资料不可变，
-  // 长度和 SHA-256 照样逐字节校验，所以可以直接用浏览器缓存里的副本。
-  async function read(
+  /**
+   * 入口 current.json 是唯一会变的文件，每次向服务器确认；请求本身失败（断网）时退回浏览器缓存里的
+   * 上一份，与规则、任务、图标三包相同。服务器答了错误（HTTP 错误、坏内容）不退回。
+   */
+  async function readEntry(url: URL, label: string) {
+    let unreachable = false;
+    const probe: typeof fetch = async (input, init) => {
+      try {
+        return await fetcher(input, init);
+      } catch (error) {
+        unreachable = true;
+        throw error;
+      }
+    };
+    const entry = (through: typeof fetch, cache: RequestCache) =>
+      readBytes(url, { fetcher: through, label, cache, fail, tooLong: "未展示该资料包。", signal });
+    try {
+      return await entry(probe, "no-cache");
+    } catch (error) {
+      if (!unreachable || signal?.aborted) throw error;
+      return entry(fetcher, "force-cache");
+    }
+  }
+
+  // versions/<sha>/ 下的清单和道具资料不可变，长度和 SHA-256 照样逐字节校验，所以可以直接用浏览器
+  // 缓存里的副本；副本坏了由 `readImmutable` 绕过缓存重读一次。
+  function read(
     url: URL,
     label: string,
-    expected?: File,
-    /** 长度相符后、算哈希之前拿到字节（items.json 用它提前开始契约校验）。 */
+    expected: File,
+    /** 长度相符后、算哈希之前拿到字节（items.json 用它提前开始契约校验）；重读时再调一次。 */
     beforeHash?: (bytes: Uint8Array<ArrayBuffer>) => void,
   ) {
-    const bytes = await readBytes(url, {
-      fetcher,
-      label,
-      cache: expected ? "force-cache" : "no-cache",
-      fail,
-      tooLong: "未展示该资料包。",
-      expectedBytes: expected?.bytes,
-      signal,
+    return readImmutable(async (cache) => {
+      const bytes = await readBytes(url, {
+        fetcher,
+        label,
+        cache,
+        fail,
+        tooLong: "未展示该资料包。",
+        expectedBytes: expected.bytes,
+        signal,
+      });
+      if (bytes.byteLength !== expected.bytes)
+        return fail("integrity", `${label}字节长度不符，未展示该资料包。`);
+      beforeHash?.(bytes);
+      if ((await sha256Hex(bytes)) !== expected.sha256)
+        return fail("integrity", `${label}内容校验失败，未展示该资料包。`);
+      signal?.throwIfAborted();
+      return bytes;
     });
-    if (expected && bytes.byteLength !== expected.bytes)
-      return fail("integrity", `${label}字节长度不符，未展示该资料包。`);
-    beforeHash?.(bytes);
-    if (expected && (await sha256Hex(bytes)) !== expected.sha256)
-      return fail("integrity", `${label}内容校验失败，未展示该资料包。`);
-    signal?.throwIfAborted();
-    return bytes;
   }
 
   function validate(kind: "pointer", value: unknown): Pointer;
@@ -256,12 +283,16 @@ export async function loadItemsRelease({
    */
   async function itemsDocument(url: URL, expected: File, mark: string): Promise<Items> {
     const known = readMark() === mark;
-    const checking = new AbortController();
+    // 每读一遍换一个：坏副本重读时，上一遍交出去的校验作废停掉，换成重读字节的校验。
+    let checking = new AbortController();
     const stop = () => checking.abort();
     signal?.addEventListener("abort", stop, { once: true });
     let elsewhere: Promise<ItemsCheckResult> | undefined;
     try {
       const bytes = await read(url, "道具资料", expected, (raw) => {
+        checking.abort();
+        checking = new AbortController();
+        elsewhere = undefined;
         if (known || !checkItems) return;
         // 副本和原件一样大（正式包约 88 MB），内存紧时可能分配不出来：那就不交给别处，由本线程校验。
         let copy: Uint8Array<ArrayBuffer>;
@@ -317,7 +348,7 @@ export async function loadItemsRelease({
 
   const current = validate(
     "pointer",
-    documentJson(await read(new URL("current.json", base), "资料入口")),
+    documentJson(await readEntry(new URL("current.json", base), "资料入口")),
   );
   const manifestUrl = new URL(current.manifest.path, base);
   const manifest = validate(

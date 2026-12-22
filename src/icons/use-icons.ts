@@ -68,6 +68,22 @@ export async function resolveIcon(source: IconsSource, target: IconTarget): Prom
   return { status: "ok", url: objectUrl(lookup.file, lookup.bytes), width: lookup.width, height: lookup.height };
 }
 
+/**
+ * 读取失败后，下一次 `online` 事件到来时加一，调用方据此重新读取；资料源已忘掉失败的读取，所以这一次
+ * 真的会重新请求。每次失败只等一次 `online`：再失败就是新的失败，再等下一次联网。
+ */
+function useOnlineRetry(failed: boolean) {
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!failed) return;
+    const onOnline = () => setAttempt((value) => value + 1);
+    addEventListener("online", onOnline, { once: true });
+    return () => removeEventListener("online", onOnline);
+    // 重试后仍失败时 `failed` 不变，靠 `attempt` 重新挂上监听。
+  }, [failed, attempt]);
+  return attempt;
+}
+
 const targetKey = (target: IconTarget | null) =>
   !target
     ? ""
@@ -83,6 +99,7 @@ export function useIcon(wanted: IconTarget | null): IconView {
     wanted?.kind === "item" && !(Number.isSafeInteger(wanted.id) && wanted.id > 0) ? null : wanted;
   const key = targetKey(target);
   const [settled, setSettled] = useState<{ key: string; view: IconView }>();
+  const attempt = useOnlineRetry(settled?.key === key && settled.view.status === "error");
   useEffect(() => {
     if (!root || !target) return;
     if (target.kind === "frame" && target.resourceId === null) return;
@@ -95,7 +112,7 @@ export function useIcon(wanted: IconTarget | null): IconView {
       current = false;
     };
     // `target` is fully described by `key`.
-  }, [root, key]);
+  }, [root, key, attempt]);
   if (!root || !target) return { status: "unconnected" };
   if (target.kind === "frame" && target.resourceId === null)
     return { status: "missing", reason: "noResource" };
@@ -111,6 +128,7 @@ export type IconsNotice =
 export function useIconsNotice(): IconsNotice {
   const root = iconsRoot();
   const [state, setState] = useState<IconsNotice>({ status: "none" });
+  const attempt = useOnlineRetry(state.status === "error");
   useEffect(() => {
     if (!root) return;
     let current = true;
@@ -123,6 +141,6 @@ export function useIconsNotice(): IconsNotice {
     return () => {
       current = false;
     };
-  }, [root]);
+  }, [root, attempt]);
   return root ? state : { status: "none" };
 }

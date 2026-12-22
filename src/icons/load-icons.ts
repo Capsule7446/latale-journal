@@ -17,7 +17,7 @@ import type {
   ShardKeys,
 } from "../../contracts/icons-v1/types.d.ts";
 
-import { dataRoot, readBytes, sha256Hex, utf8Json } from "../data/verified-fetch.ts";
+import { dataRoot, readBytes, readImmutable, sha256Hex, utf8Json } from "../data/verified-fetch.ts";
 
 export type IconsName = keyof CollectionRows;
 export type IconsLoadErrorCode =
@@ -129,18 +129,13 @@ export async function openIconsRelease({
     return fail("document", "图标资料入口不符合 icons-v1 格式，未使用该图标包。");
   }
   const versionBase = new URL(`versions/${pointer.dataVersion}/`, base);
-  const manifestBytes = await fetchBytes(
-    fetcher,
-    new URL(pointer.manifest.path, base),
-    "图标资料清单",
-    pointer.manifest.bytes,
-    "force-cache",
-  );
-  if (
-    manifestBytes.byteLength !== pointer.manifest.bytes ||
-    (await sha256Hex(manifestBytes)) !== pointer.manifest.sha256
-  )
-    return fail("integrity", "图标资料清单内容校验失败，未使用该图标包。");
+  // 不可变文件的坏副本由 `readImmutable` 绕过浏览器缓存重读一次。
+  const manifestBytes = await readImmutable(async (cache) => {
+    const bytes = await fetchBytes(fetcher, new URL(pointer.manifest.path, base), "图标资料清单", pointer.manifest.bytes, cache);
+    if (bytes.byteLength !== pointer.manifest.bytes || (await sha256Hex(bytes)) !== pointer.manifest.sha256)
+      return fail("integrity", "图标资料清单内容校验失败，未使用该图标包。");
+    return bytes;
+  });
   const raw = documentJson(manifestBytes, "图标资料清单");
   const declared = (raw as { contractSha256?: unknown } | null)?.contractSha256;
   if (typeof declared === "string" && declared !== contractSha256)
@@ -164,9 +159,12 @@ export async function openIconsRelease({
       | { path: string; bytes: number; sha256: string; count: number; first: ShardKeys[K]; last: ShardKeys[K] }
       | undefined;
     if (!part) throw new RangeError(`no such icons page: ${name}/${ordinal}`);
-    const bytes = await fetchBytes(fetcher, new URL(part.path, versionBase), "图标资料分片", part.bytes, "force-cache");
-    if (bytes.byteLength !== part.bytes || (await sha256Hex(bytes)) !== part.sha256)
-      return fail("integrity", "图标资料分片校验失败，未使用该分片。");
+    const bytes = await readImmutable(async (cache) => {
+      const read = await fetchBytes(fetcher, new URL(part.path, versionBase), "图标资料分片", part.bytes, cache);
+      if (read.byteLength !== part.bytes || (await sha256Hex(read)) !== part.sha256)
+        return fail("integrity", "图标资料分片校验失败，未使用该分片。");
+      return read;
+    });
     try {
       return assertChunk(name, documentJson(bytes, "图标资料分片"), part).rows as CollectionRows[K][];
     } catch (error) {
@@ -174,22 +172,23 @@ export async function openIconsRelease({
       return fail("document", "图标资料分片不符合 icons-v1 格式，未使用该分片。");
     }
   };
-  const image = async (row: ImagesRow, size?: FrameSize) => {
-    const bytes = await fetchBytes(
-      fetcher,
-      new URL(`files/${imageName(row.pixelSha256)}`, base),
-      "图标图片",
-      row.bytes,
-      "force-cache",
-    );
-    try {
-      assertImageFile(bytes, row, size);
-    } catch {
-      return fail("integrity", "图标图片不是契约规定尺寸的无损 WebP，未使用该图标。");
-    }
-    if ((await sha256Hex(bytes)) !== row.sha256) return fail("integrity", "图标图片内容校验失败，未使用该图标。");
-    return bytes;
-  };
+  const image = (row: ImagesRow, size?: FrameSize) =>
+    readImmutable(async (cache) => {
+      const bytes = await fetchBytes(
+        fetcher,
+        new URL(`files/${imageName(row.pixelSha256)}`, base),
+        "图标图片",
+        row.bytes,
+        cache,
+      );
+      try {
+        assertImageFile(bytes, row, size);
+      } catch {
+        return fail("integrity", "图标图片不是契约规定尺寸的无损 WebP，未使用该图标。");
+      }
+      if ((await sha256Hex(bytes)) !== row.sha256) return fail("integrity", "图标图片内容校验失败，未使用该图标。");
+      return bytes;
+    });
   return { manifest, page, image };
 }
 
