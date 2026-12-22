@@ -18,7 +18,7 @@
 | 各包 `current.json` | `no-cache` | 唯一会变的文件，每次向服务器确认。四个包在断网（请求本身失败）时都退回浏览器缓存里的上一份（`force-cache`），状态行照常；服务器答了错误（HTTP 错误、坏内容）不退回。缓存里也没有时照常报「请求失败」。 |
 | `versions/<sha>/` 下的清单、道具资料、分片，`files/` 下的图标 | `force-cache` | 不可变，可直接用浏览器缓存里的副本；长度和 SHA-256 照样逐字节校验。长度、哈希（图标还有 WebP 头）不符时，缓存里可能是一份坏副本，由 `readImmutable` 用 `reload` 绕过缓存重读一次（同时替换缓存里的副本），再不符才报错。 |
 
-内存里还有一层：规则、任务、图标的资料源（`createXSource`）记住已打开的读取器和读过的分片，同一分片同时被要多次也只请求一次；`all(name)` 一次最多并发 6 个分片读整个集合，结果也留在内存，失败就忘掉以便重试。道具包再检查时，清单（不到 1 KB）照样请求并校验，坏了照常报「更新失败」；入口的资料版本和清单登记（路径、长度、SHA-256）都没变，就原样沿用上一次的 release，不再请求 `items.json`。
+内存里还有一层：规则、任务、图标的资料源（`createRulesSource`、`createQuestsSource`、`createIconsSource`）都建在 `src/data/shard-source.ts` 的 `createShardSource` 上，记住已打开的读取器和读过的分片，同一分片同时被要多次也只请求一次；`all(name)` 一次最多并发 6 个分片读整个集合，结果也留在内存，失败就忘掉以便重试；`find(name, key)` 只读清单范围含这个键的分片，键的比较由各包给出（图标包取契约的 `keyOf`、`compareKeys`，多元键也一样）。三个查询 hook（`useRuleQuery`、`useQuestsQuery`、`useIcon`）共用 `src/data/use-data-query.ts` 的状态机。四个包的契约身份都取自前端锁文件（`src/items-contract-lock.ts`、`src/reading-rules-contract-lock.ts`、`src/quests/quests-contract-lock.ts`、`src/icons/icons-contract-lock.ts`），`npm run ci` 核对它们与契约文件一致（规则、任务、图标三包还核对各自的 `LOCK.md`；道具包核对锁定提交里的契约源文件字节）。道具包再检查时，清单（不到 1 KB）照样请求并校验，坏了照常报「更新失败」；入口的资料版本和清单登记（路径、长度、SHA-256）都没变，就原样沿用上一次的 release，不再请求 `items.json`。
 
 ## 联网后重试
 

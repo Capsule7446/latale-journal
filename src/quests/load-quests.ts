@@ -10,6 +10,7 @@ import type {
   Pointer,
 } from "../../contracts/quests-v1/types.d.ts";
 
+import { compareIds, createShardSource, rowId } from "../data/shard-source.ts";
 import { dataRoot, readBytes, readImmutable, sha256Hex, utf8Json } from "../data/verified-fetch.ts";
 
 export type QuestsName = keyof CollectionRows;
@@ -34,8 +35,6 @@ const fail = (code: QuestsLoadErrorCode, message: string): never => {
   throw new QuestsLoadError(code, message);
 };
 const SHA256 = /^[a-f0-9]{64}$/;
-/** Parallel shard requests; the browser multiplexes them, this only bounds memory and sockets. */
-const CONCURRENCY = 6;
 
 export type QuestsSourceOptions = {
   root: string;
@@ -193,66 +192,13 @@ export async function openQuestsRelease({
  * (a list reopened offline reads these), and forgets failures so retry works.
  */
 export function createQuestsSource(options: QuestsSourceOptions) {
-  let opened: Promise<QuestsReader> | undefined;
-  const pages = new Map<string, Promise<unknown[]>>();
-  const collections = new Map<string, Promise<unknown[]>>();
-  const reader = () =>
-    (opened ??= openQuestsRelease(options).catch((error) => {
-      opened = undefined;
-      throw error;
-    }));
-  const page = async <K extends QuestsName>(name: K, ordinal: number) => {
-    const key = `${name}/${ordinal}`;
-    let rows = pages.get(key);
-    if (!rows) {
-      rows = reader()
-        .then((r) => r.page(name, ordinal))
-        .catch((error) => {
-          pages.delete(key);
-          throw error;
-        });
-      pages.set(key, rows);
-    }
-    return rows as Promise<CollectionRows[K][]>;
-  };
-  /** Every row of a collection in id order, read a few shards at a time. */
-  const all = <K extends QuestsName>(name: K) => {
-    let rows = collections.get(name);
-    if (!rows) {
-      rows = (async () => {
-        const { manifest } = await reader();
-        const count = manifest.collections.find((c) => c.name === name)?.parts.length ?? 0;
-        const loaded: unknown[][] = new Array(count);
-        let next = 0;
-        const worker = async () => {
-          while (next < count) {
-            const ordinal = next++;
-            loaded[ordinal] = await page(name, ordinal);
-          }
-        };
-        await Promise.all(
-          Array.from({ length: Math.min(CONCURRENCY, count) }, worker),
-        );
-        return loaded.flat();
-      })().catch((error) => {
-        collections.delete(name);
-        throw error;
-      });
-      collections.set(name, rows);
-    }
-    return rows as Promise<CollectionRows[K][]>;
-  };
-  /**
-   * One row by id: finds the shard whose manifest range holds it and reads only that shard.
-   * `undefined` means the package has no such row (not that the read failed — that throws).
-   */
-  const find = async <K extends QuestsName>(name: K, id: number) => {
-    const { manifest } = await reader();
-    const parts = manifest.collections.find((c) => c.name === name)?.parts ?? [];
-    const ordinal = parts.findIndex((part) => id >= part.first && id <= part.last);
-    if (ordinal < 0) return undefined;
-    return (await page(name, ordinal)).find((row) => row.id === id);
-  };
-  return { reader, page, all, find };
+  return createShardSource<Manifest, CollectionRows, { [K in QuestsName]: number }, QuestsReader>(
+    () => openQuestsRelease(options),
+    {
+      parts: (manifest, name) => manifest.collections.find((c) => c.name === name)?.parts,
+      compare: compareIds,
+      rowKey: rowId,
+    },
+  );
 }
 export type QuestsSource = ReturnType<typeof createQuestsSource>;

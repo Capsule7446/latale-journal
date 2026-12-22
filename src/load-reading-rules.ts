@@ -3,6 +3,7 @@ import type {
   RuleManifest,
   RuleRows,
 } from "../contracts/reading-rules-v1/types.d.ts";
+import { compareIds, createShardSource, rowId } from "./data/shard-source.ts";
 import { dataRoot, readBytes, readImmutable, sha256Hex, utf8Json } from "./data/verified-fetch.ts";
 
 export type RuleName = keyof RuleRows;
@@ -27,8 +28,6 @@ const fail = (code: RulesLoadErrorCode, message: string): never => {
   throw new RulesLoadError(code, message);
 };
 const SHA256 = /^[a-f0-9]{64}$/;
-/** 同时请求的分片数（与 `quests/load-quests.ts` 相同）：浏览器会复用连接，这里只限内存和连接数。 */
-const CONCURRENCY = 6;
 
 export type RulesReader = {
   manifest: RuleManifest;
@@ -256,78 +255,26 @@ export async function openRulesRelease({
  * in memory (a tab reopened offline reads these), and forgets failures so retry works.
  */
 export function createRulesSource(options: RulesSourceOptions) {
-  let opened: Promise<RulesReader> | undefined;
-  const pages = new Map<string, Promise<unknown[]>>();
-  const collections = new Map<string, Promise<unknown[]>>();
-  const reader = () =>
-    (opened ??= openRulesRelease(options).catch((error) => {
-      opened = undefined;
-      throw error;
-    }));
-  // 缓存同步写入：同一分片同时被要多次，也只发一次请求。
-  const page = <K extends RuleName>(name: K, ordinal: number) => {
-    const key = `${name}/${ordinal}`;
-    let rows = pages.get(key);
-    if (!rows) {
-      rows = reader()
-        .then((r) => r.page(name, ordinal))
-        .catch((error) => {
-          pages.delete(key);
-          throw error;
-        });
-      pages.set(key, rows);
-    }
-    return rows as Promise<RuleRows[K][]>;
-  };
-  /**
-   * 一个集合的全部行（按分片顺序），一次读几个分片。清单里没有这个集合或它没有分片就是空数组。
-   * 整个集合的结果也留在内存里；失败忘掉，重试再读。
-   */
-  const all = <K extends RuleName>(name: K) => {
-    let rows = collections.get(name);
-    if (!rows) {
-      rows = (async () => {
-        const { manifest } = await reader();
-        const count =
-          manifest.collections.find((c) => c.name === name)?.parts.length ?? 0;
-        const loaded: unknown[][] = new Array(count);
-        let next = 0;
-        const worker = async () => {
-          while (next < count) {
-            const ordinal = next++;
-            loaded[ordinal] = await page(name, ordinal);
-          }
-        };
-        await Promise.all(
-          Array.from({ length: Math.min(CONCURRENCY, count) }, worker),
-        );
-        return loaded.flat();
-      })().catch((error) => {
-        collections.delete(name);
-        throw error;
-      });
-      collections.set(name, rows);
-    }
-    return rows as Promise<RuleRows[K][]>;
-  };
+  const shards = createShardSource<RuleManifest, RuleRows, { [K in RuleName]: number }, RulesReader>(
+    () => openRulesRelease(options),
+    {
+      parts: (manifest, name) => manifest.collections.find((c) => c.name === name)?.parts,
+      compare: compareIds,
+      rowKey: rowId,
+    },
+  );
   return {
-    reader,
-    page,
-    all,
+    reader: shards.reader,
+    page: shards.page,
+    all: shards.all,
     /** Row by business id; `undefined` only when the verified index has no such id. */
     find: async <K extends RuleName>(name: K, id: number) => {
       if (!Number.isSafeInteger(id) || id < 0) return undefined;
-      const collection = (await reader()).manifest.collections.find(
+      const collection = (await shards.reader()).manifest.collections.find(
         (c) => c.name === name,
       );
       if (!collection) throw new RangeError(`no such rules collection: ${name}`);
-      const ordinal = collection.parts.findIndex(
-        (part) => part.first <= id && id <= part.last,
-      );
-      if (ordinal < 0) return undefined;
-      return (await page(name, ordinal)).find(
-        (row) => (row as { id: number }).id === id,
-      );
+      return shards.find(name, id);
     },
   };
 }

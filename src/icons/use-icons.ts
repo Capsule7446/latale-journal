@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Manifest } from "../../contracts/icons-v1/types.d.ts";
 import { IconsLoadError, createIconsSource } from "./load-icons.ts";
 import type { FrameMissingReason, IconLookup, IconsSource, ItemMissingReason } from "./load-icons.ts";
 import { ICONS_CONTRACT } from "./icons-contract-lock.ts";
+import { useDataQuery } from "../data/use-data-query.ts";
 
 /**
  * What an icon slot shows.
@@ -69,19 +70,16 @@ export async function resolveIcon(source: IconsSource, target: IconTarget): Prom
 }
 
 /**
- * 读取失败后，下一次 `online` 事件到来时加一，调用方据此重新读取；资料源已忘掉失败的读取，所以这一次
- * 真的会重新请求。每次失败只等一次 `online`：再失败就是新的失败，再等下一次联网。
+ * 读取失败后等下一次 `online` 事件调一次 `retry`；资料源已忘掉失败的读取，所以这一次真的会重新请求。
+ * `failure` 是这次失败的状态对象（没失败为 null）：每次失败只等一次 `online`，重读后再失败是新的对象，
+ * 重新挂上监听，等下一次联网。
  */
-function useOnlineRetry(failed: boolean) {
-  const [attempt, setAttempt] = useState(0);
+function useRetryWhenOnline(failure: object | null, retry: () => void) {
   useEffect(() => {
-    if (!failed) return;
-    const onOnline = () => setAttempt((value) => value + 1);
-    addEventListener("online", onOnline, { once: true });
-    return () => removeEventListener("online", onOnline);
-    // 重试后仍失败时 `failed` 不变，靠 `attempt` 重新挂上监听。
-  }, [failed, attempt]);
-  return attempt;
+    if (!failure) return;
+    addEventListener("online", retry, { once: true });
+    return () => removeEventListener("online", retry);
+  }, [failure, retry]);
 }
 
 const targetKey = (target: IconTarget | null) =>
@@ -93,30 +91,24 @@ const targetKey = (target: IconTarget | null) =>
 
 /** `null` target (nothing to look up) stays `unconnected`. */
 export function useIcon(wanted: IconTarget | null): IconView {
-  const root = iconsRoot();
   // An item id that is not a positive integer cannot be a package key: nothing to look up.
   const target =
     wanted?.kind === "item" && !(Number.isSafeInteger(wanted.id) && wanted.id > 0) ? null : wanted;
-  const key = targetKey(target);
-  const [settled, setSettled] = useState<{ key: string; view: IconView }>();
-  const attempt = useOnlineRetry(settled?.key === key && settled.view.status === "error");
-  useEffect(() => {
-    if (!root || !target) return;
-    if (target.kind === "frame" && target.resourceId === null) return;
-    let current = true;
-    resolveIcon(iconsSource(root), target).then(
-      (view) => current && setSettled({ key, view }),
-      (error) => current && setSettled({ key, view: { status: "error", message: iconsErrorText(error) } }),
-    );
-    return () => {
-      current = false;
-    };
-    // `target` is fully described by `key`.
-  }, [root, key, attempt]);
-  if (!root || !target) return { status: "unconnected" };
-  if (target.kind === "frame" && target.resourceId === null)
-    return { status: "missing", reason: "noResource" };
-  return settled?.key === key ? settled.view : { status: "loading" };
+  // 没有 resourceId 的帧结果固定（missing noResource），不查资料包。
+  const noResource = target?.kind === "frame" && target.resourceId === null;
+  const { state, retry } = useDataQuery<IconView>(
+    iconsRoot(),
+    target && !noResource ? targetKey(target) : null,
+    (root) =>
+      resolveIcon(iconsSource(root), target!).catch((error) => ({
+        status: "error",
+        message: iconsErrorText(error),
+      })),
+  );
+  useRetryWhenOnline(state.status === "error" ? state : null, retry);
+  if (state.status === "idle")
+    return target ? { status: "missing", reason: "noResource" } : { status: "unconnected" };
+  return state;
 }
 
 export type IconsNotice =
@@ -128,7 +120,9 @@ export type IconsNotice =
 export function useIconsNotice(): IconsNotice {
   const root = iconsRoot();
   const [state, setState] = useState<IconsNotice>({ status: "none" });
-  const attempt = useOnlineRetry(state.status === "error");
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
+  useRetryWhenOnline(state.status === "error" ? state : null, retry);
   useEffect(() => {
     if (!root) return;
     let current = true;
