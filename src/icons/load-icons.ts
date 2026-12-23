@@ -4,6 +4,7 @@ import {
   assertPointer,
   compareKeys,
   imageName,
+  keyOf,
   versionInput,
 } from "../../contracts/icons-v1/validate.mjs";
 import { assertImageFile } from "../../contracts/icons-v1/webp.mjs";
@@ -17,7 +18,9 @@ import type {
   ShardKeys,
 } from "../../contracts/icons-v1/types.d.ts";
 
-import { dataRoot, readBytes, sha256Hex, utf8Json } from "../data/verified-fetch.ts";
+import { createShardSource } from "../data/shard-source.ts";
+import type { ShardRange } from "../data/shard-source.ts";
+import { dataRoot, readBytes, readImmutable, sha256Hex, utf8Json } from "../data/verified-fetch.ts";
 
 export type IconsName = keyof CollectionRows;
 export type IconsLoadErrorCode =
@@ -129,18 +132,13 @@ export async function openIconsRelease({
     return fail("document", "图标资料入口不符合 icons-v1 格式，未使用该图标包。");
   }
   const versionBase = new URL(`versions/${pointer.dataVersion}/`, base);
-  const manifestBytes = await fetchBytes(
-    fetcher,
-    new URL(pointer.manifest.path, base),
-    "图标资料清单",
-    pointer.manifest.bytes,
-    "force-cache",
-  );
-  if (
-    manifestBytes.byteLength !== pointer.manifest.bytes ||
-    (await sha256Hex(manifestBytes)) !== pointer.manifest.sha256
-  )
-    return fail("integrity", "图标资料清单内容校验失败，未使用该图标包。");
+  // 不可变文件的坏副本由 `readImmutable` 绕过浏览器缓存重读一次。
+  const manifestBytes = await readImmutable(async (cache) => {
+    const bytes = await fetchBytes(fetcher, new URL(pointer.manifest.path, base), "图标资料清单", pointer.manifest.bytes, cache);
+    if (bytes.byteLength !== pointer.manifest.bytes || (await sha256Hex(bytes)) !== pointer.manifest.sha256)
+      return fail("integrity", "图标资料清单内容校验失败，未使用该图标包。");
+    return bytes;
+  });
   const raw = documentJson(manifestBytes, "图标资料清单");
   const declared = (raw as { contractSha256?: unknown } | null)?.contractSha256;
   if (typeof declared === "string" && declared !== contractSha256)
@@ -164,9 +162,12 @@ export async function openIconsRelease({
       | { path: string; bytes: number; sha256: string; count: number; first: ShardKeys[K]; last: ShardKeys[K] }
       | undefined;
     if (!part) throw new RangeError(`no such icons page: ${name}/${ordinal}`);
-    const bytes = await fetchBytes(fetcher, new URL(part.path, versionBase), "图标资料分片", part.bytes, "force-cache");
-    if (bytes.byteLength !== part.bytes || (await sha256Hex(bytes)) !== part.sha256)
-      return fail("integrity", "图标资料分片校验失败，未使用该分片。");
+    const bytes = await readImmutable(async (cache) => {
+      const read = await fetchBytes(fetcher, new URL(part.path, versionBase), "图标资料分片", part.bytes, cache);
+      if (read.byteLength !== part.bytes || (await sha256Hex(read)) !== part.sha256)
+        return fail("integrity", "图标资料分片校验失败，未使用该分片。");
+      return read;
+    });
     try {
       return assertChunk(name, documentJson(bytes, "图标资料分片"), part).rows as CollectionRows[K][];
     } catch (error) {
@@ -174,22 +175,23 @@ export async function openIconsRelease({
       return fail("document", "图标资料分片不符合 icons-v1 格式，未使用该分片。");
     }
   };
-  const image = async (row: ImagesRow, size?: FrameSize) => {
-    const bytes = await fetchBytes(
-      fetcher,
-      new URL(`files/${imageName(row.pixelSha256)}`, base),
-      "图标图片",
-      row.bytes,
-      "force-cache",
-    );
-    try {
-      assertImageFile(bytes, row, size);
-    } catch {
-      return fail("integrity", "图标图片不是契约规定尺寸的无损 WebP，未使用该图标。");
-    }
-    if ((await sha256Hex(bytes)) !== row.sha256) return fail("integrity", "图标图片内容校验失败，未使用该图标。");
-    return bytes;
-  };
+  const image = (row: ImagesRow, size?: FrameSize) =>
+    readImmutable(async (cache) => {
+      const bytes = await fetchBytes(
+        fetcher,
+        new URL(`files/${imageName(row.pixelSha256)}`, base),
+        "图标图片",
+        row.bytes,
+        cache,
+      );
+      try {
+        assertImageFile(bytes, row, size);
+      } catch {
+        return fail("integrity", "图标图片不是契约规定尺寸的无损 WebP，未使用该图标。");
+      }
+      if ((await sha256Hex(bytes)) !== row.sha256) return fail("integrity", "图标图片内容校验失败，未使用该图标。");
+      return bytes;
+    });
   return { manifest, page, image };
 }
 
@@ -209,48 +211,18 @@ export type ItemMissingReason = Extract<ItemValue, { state: "missing" }>["reason
  * memory, and forgets failures so a retry works.
  */
 export function createIconsSource(options: IconsSourceOptions) {
-  let opened: Promise<IconsReader> | undefined;
-  const pages = new Map<string, Promise<unknown[]>>();
+  // 键与比较都取自契约（`keyOf`、`compareKeys`）：新增集合只要契约给出它的键，这里不用改。
+  const { reader, page, find } = createShardSource<Manifest, CollectionRows, ShardKeys, IconsReader>(
+    () => openIconsRelease(options),
+    {
+      parts: (manifest, name) =>
+        manifest.collections[name].parts as unknown as ShardRange<ShardKeys[typeof name]>[],
+      compare: (name, a, b) => (compareKeys[name] as (a: unknown, b: unknown) => number)(a, b),
+      rowKey: (name, row) => (keyOf[name] as (row: unknown) => ShardKeys[typeof name])(row),
+    },
+  );
   // Keyed by file and size: an image is verified against the size of the frame that asked for it.
   const images = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
-  const reader = () =>
-    (opened ??= openIconsRelease(options).catch((error) => {
-      opened = undefined;
-      throw error;
-    }));
-  const page = async <K extends IconsName>(name: K, ordinal: number) => {
-    const key = `${name}/${ordinal}`;
-    let rows = pages.get(key);
-    if (!rows) {
-      rows = reader()
-        .then((r) => r.page(name, ordinal))
-        .catch((error) => {
-          pages.delete(key);
-          throw error;
-        });
-      pages.set(key, rows);
-    }
-    return rows as Promise<CollectionRows[K][]>;
-  };
-  /** One row by key: the shard whose manifest range holds it is the only one read. */
-  const find = async <K extends IconsName>(name: K, key: ShardKeys[K]) => {
-    const { manifest } = await reader();
-    const compare = compareKeys[name] as (a: ShardKeys[K], b: ShardKeys[K]) => number;
-    const parts = manifest.collections[name].parts as unknown as Array<{
-      first: ShardKeys[K];
-      last: ShardKeys[K];
-    }>;
-    const ordinal = parts.findIndex((part) => compare(part.first, key) <= 0 && compare(key, part.last) <= 0);
-    if (ordinal < 0) return undefined;
-    const rows = await page(name, ordinal);
-    return rows.find((row) => compare(rowKey(name, row) as ShardKeys[K], key) === 0);
-  };
-  const rowKey = (name: IconsName, row: CollectionRows[IconsName]) =>
-    name === "frames"
-      ? { resourceId: (row as FramesRow).resourceId, index: (row as FramesRow).index }
-      : name === "images"
-        ? (row as ImagesRow).pixelSha256
-        : (row as ItemIconsRow).id;
   const image = async (file: string, size?: FrameSize): Promise<Uint8Array<ArrayBuffer>> => {
     const key = size ? `${file}@${size.width}x${size.height}` : file;
     let bytes = images.get(key);

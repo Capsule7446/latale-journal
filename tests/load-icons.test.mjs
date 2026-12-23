@@ -186,3 +186,38 @@ test("every reason in the contract vocabulary has fixed wording, and the states 
   assert.match(placeholderText({ status: "error", message: "校验失败" }, "x") ?? "", /^图标读取失败/);
   assert.equal(placeholderText({ status: "ok", url: "blob:x", width: 32, height: 32 }, "x"), null);
 });
+
+test("a bad cached copy of an image, shard or manifest is read once more with cache: reload", async () => {
+  const { files } = build();
+  for (const pick of [(key) => key.endsWith(".webp"), (key) => key.endsWith("/0.json"), (key) => key.endsWith("manifest.json")]) {
+    const targets = [...files.keys()].filter(pick);
+    const modes = [];
+    const good = fixtureFetcher(files);
+    const stale = async (input, init) => {
+      const path = new URL(input.toString()).pathname;
+      if (targets.includes(path)) {
+        modes.push(init?.cache);
+        if (init?.cache === "force-cache") {
+          const bytes = Buffer.from(files.get(path));
+          bytes[bytes.byteLength - 1] ^= 1;
+          return new Response(new Uint8Array(bytes));
+        }
+      }
+      return good(input, init);
+    };
+    const icons = createIconsSource({ root: ROOT, contractSha256: ICONS_CONTRACT.sha256, fetcher: stale });
+    assert.equal((await icons.item(13000035)).state, "ok");
+    assert.ok(modes.length >= 2 && modes.every((mode, index) => mode === (index % 2 ? "reload" : "force-cache")), String(modes));
+  }
+  // still damaged after the reload: integrity
+  const flipped = new Map(files);
+  for (const key of files.keys())
+    if (key.endsWith(".webp")) {
+      const bytes = Buffer.from(files.get(key));
+      bytes[bytes.byteLength - 1] ^= 1;
+      flipped.set(key, bytes);
+    }
+  const requests = [];
+  await assert.rejects(source(flipped, requests).item(13000035), code("integrity"));
+  assert.equal(requests.filter((path) => path.endsWith(".webp")).length, 2);
+});

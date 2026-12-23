@@ -21,7 +21,7 @@ const contractDirectory = new URL(
   "../../../contracts/reading-rules-v1/",
   import.meta.url,
 );
-// Same identity algorithm as scripts/verify-reading-version.mjs and vite.config.ts.
+// Same identity algorithm as scripts/verify-reading-version.mjs and scripts/check-reading-contract.mjs.
 export const contractSha256 = sha256(
   [
     "README.md", "build.mjs", "economy.mjs", "enchant.mjs", "growth.mjs",
