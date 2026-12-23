@@ -159,3 +159,20 @@ test("find() reads only the one shard whose id range holds the row; an id outsid
   broken.files.set(path, shard);
   await assert.rejects(source(broken).find("quests", rows[0].id), code("integrity"));
 });
+
+test("a bad cached copy of the manifest or a shard is read once more with cache: reload", async () => {
+  for (const path of [`${pack.base}manifest.json`, `${pack.base}questIndex/0.json`]) {
+    const modes: string[] = [];
+    const good = fixtureFetcher(pack.files);
+    const stale: typeof fetch = async (input, init) => {
+      if (new URL(input.toString()).pathname === path) {
+        modes.push(String(init?.cache));
+        if (init?.cache === "force-cache") return new Response(new Uint8Array(pack.files.get(path)!.subarray(1)));
+      }
+      return good(input, init);
+    };
+    const quests = createQuestsSource({ root: QUESTS_ROOT, contractSha256, fetcher: stale });
+    assert.ok((await quests.page("questIndex", 0)).length > 0);
+    assert.deepEqual(modes, ["force-cache", "reload"]);
+  }
+});

@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { createReadStream, readFileSync } from "node:fs";
+import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
@@ -41,23 +40,6 @@ const QUESTS_FILES = RULES_FILES;
 // icons-v1: the same pointer/manifest/numbered shards, plus content-addressed images under files/.
 const ICONS_FILES =
   /^(?:current\.json|versions\/[a-f0-9]{64}\/(?:manifest\.json|[a-z][a-zA-Z0-9]*\/[0-9]+\.json)|files\/[a-f0-9]{64}\.webp)$/;
-
-// Hash of the contract files this build bundles; same algorithm as verify-reading-version.mjs.
-function readingRulesContractSha256() {
-  const directory = resolve("contracts/reading-rules-v1");
-  const sha = (bytes: Buffer | string) =>
-    createHash("sha256").update(bytes).digest("hex");
-  return sha(
-    [
-      "README.md", "build.mjs", "economy.mjs", "enchant.mjs", "growth.mjs",
-      "read.mjs", "read.d.mts", "schema.json", "shape.mjs", "systems.mjs",
-      "types.d.ts", "validate.mjs", "world.mjs",
-    ]
-      .sort()
-      .map((file) => `${sha(readFileSync(resolve(directory, file)))}  ${file}\n`)
-      .join(""),
-  );
-}
 
 const gzipAsync = promisify(gzip);
 
@@ -199,11 +181,6 @@ export default defineConfig(({ mode }) => {
           },
         },
       },
-    },
-    define: {
-      __READING_RULES_CONTRACT_SHA256__: JSON.stringify(
-        readingRulesContractSha256(),
-      ),
     },
     plugins: [
       rejectRetiredDemo,
