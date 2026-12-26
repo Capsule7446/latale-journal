@@ -24,8 +24,10 @@ for (const domain of [economy, enchant, growth, world, systems]) {
 export const collectionNames = Object.keys(collections).sort();
 const nonnegative = { ...I, minimum: 0 }, positive = { ...I, minimum: 1 };
 const sha = { type: 'string', pattern: '^[a-f0-9]{64}$' }, commit = { type: 'string', pattern: '^[a-f0-9]{40}$' };
+// 游戏版本号取资料输入基线的版本，契约不写死具体值：四段十进制数字（如 11.2.2.1），每段无前导零。
+const gameVersion = { type: 'string', pattern: '^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){3}$' };
 const part = obj({ path: S, bytes: positive, sha256: sha, count: positive, first: nonnegative, last: nonnegative });
-export const manifestShape = obj({ formatVersion: enm(formatVersion), dataVersion: sha, gameVersion: enm('11.2.1.1'),
+export const manifestShape = obj({ formatVersion: enm(formatVersion), dataVersion: sha, gameVersion,
   kind: enm('workspace-candidate', 'versioned-export'), databaseSha256: sha, archiveSha256: sha,
   contractSha256: sha, contractCommit: opt(commit), producerSha256: sha, producerCommit: opt(commit),
   // J#95：装扮六类的「列出款数」（口径见 README 的 J#95 一节）。伤害数字与脚底特效同属 decorations，故不能用集合行数代替。

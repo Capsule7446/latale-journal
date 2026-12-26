@@ -13,6 +13,8 @@ export const Decimal = { type: 'string', pattern: '^(0|[1-9][0-9]*)(\\.[0-9]+)?$
 export const Dec2 = { type: 'string', pattern: '^(0|[1-9][0-9]*)(\\.[0-9]{1,2})?$' };
 export const Hash = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 export const Commit = { type: 'string', pattern: '^[a-f0-9]{40}$' };
+// 游戏版本号：取资料输入基线的版本，不写死具体值。四段十进制数字（如 "11.2.2.1"），每段无前导零。
+export const GameVersion = { type: 'string', pattern: '^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){3}$' };
 
 export const enm = (...values) => ({ enum: values });
 export const opt = rule => ({ anyOf: [Null, rule] });
