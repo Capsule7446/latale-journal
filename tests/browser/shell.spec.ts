@@ -273,6 +273,20 @@ test.describe("路由", () => {
   });
 });
 
+test("页面声明了图标，且每个都取得到：浏览器不再自动请求不存在的 /favicon.ico", async ({ page }) => {
+  // 测试用的无头 Chromium 不自动请求网站图标，Edge 会；所以这里核对声明，而不是等那条请求。
+  await mount(page);
+  await page.goto("/");
+  const hrefs = await page
+    .locator('link[rel~="icon"]')
+    .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
+  expect(hrefs.length).toBeGreaterThan(0);
+  for (const href of hrefs) {
+    if (href.startsWith("data:")) continue;
+    expect((await page.request.get(href)).status(), href).toBe(200);
+  }
+});
+
 test.describe("桌面顶栏与全部功能", () => {
   test("四种状态：无、道具图鉴、全部功能、全部功能展开", async ({ page }) => {
     await mount(page, true);
