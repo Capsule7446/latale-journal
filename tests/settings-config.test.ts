@@ -86,13 +86,15 @@ test("资料包表：每包的文件数和大小取自自己的清单，合计�
     dataVersion: "01".repeat(32),
     collections: {
       frames: { count: 1, parts: [{ bytes: 10 }] },
-      images: { count: 1, parts: [{ bytes: 20 }, { bytes: 30 }] },
+      images: { count: 2, parts: [{ bytes: 20 }, { bytes: 30 }] },
       itemIcons: { count: 0, parts: [] },
     },
+    // files/ 下的图片不逐个登记，个数和字节数取 stats.images，算进图标包
+    stats: { images: { count: 2, bytes: 500 } },
   } as never);
-  assert.deepEqual([items.files, rules.files, quests.files, icons.files], [1, 2, 1, 3]);
-  assert.deepEqual([items.bytes, rules.bytes, quests.bytes, icons.bytes], [2048, 300, 1024, 60]);
-  assert.deepEqual(packageTotal([items, rules, quests, icons]), { files: 7, bytes: 3432 });
+  assert.deepEqual([items.files, rules.files, quests.files, icons.files], [1, 2, 1, 5]);
+  assert.deepEqual([items.bytes, rules.bytes, quests.bytes, icons.bytes], [2048, 300, 1024, 560]);
+  assert.deepEqual(packageTotal([items, rules, quests, icons]), { files: 9, bytes: 3932 });
   assert.equal(packageTotal([items, rules, quests, undefined]), undefined, "缺一个包不给合计，不把缺的当 0");
   assert.equal(PACKAGE_ORDER.length, 4);
   assert.equal(shortHash(items.dataVersion), "abababab");

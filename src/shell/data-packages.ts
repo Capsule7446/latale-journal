@@ -6,6 +6,8 @@ import type { RuleManifest } from "../../contracts/reading-rules-v1/types.d.ts";
 /**
  * 设置·资料版本里的资料包表：每个包一行，数字全部来自该包自己的清单，
  * 清单里没有的写「—」（读不到的包整行用「—」）。下载、切换、移除不在这里。
+ * 文件数和大小只算这一版的资料：数据分片，图标包再加 `files/` 下的图片；
+ * 入口 `current.json` 和清单 `manifest.json` 本身不算。
  */
 
 export type PackageId = "items" | "rules" | "quests" | "icons";
@@ -17,7 +19,7 @@ export interface PackageRow {
   dataVersion: string;
   /** 清单的 `formatVersion`。 */
   format: string;
-  /** 清单列出的数据文件个数。 */
+  /** 清单登记的资料文件个数（数据分片，图标包含图片）。 */
   files: number;
   /** 这些文件的字节数之和。 */
   bytes: number;
@@ -61,6 +63,7 @@ export function questsPackage(manifest: QuestsManifest): PackageRow {
   };
 }
 
+/** 图片文件不逐个进清单，个数和总字节数取 `stats.images`（契约要求它与 `images` 集合一致）。 */
 export function iconsPackage(manifest: IconsManifest): PackageRow {
   const { frames, images, itemIcons } = manifest.collections;
   const parts: Part[] = [...frames.parts, ...images.parts, ...itemIcons.parts];
@@ -69,8 +72,8 @@ export function iconsPackage(manifest: IconsManifest): PackageRow {
     name: "图标",
     dataVersion: manifest.dataVersion,
     format: manifest.formatVersion,
-    files: parts.length,
-    bytes: sum(parts),
+    files: parts.length + manifest.stats.images.count,
+    bytes: sum(parts) + manifest.stats.images.bytes,
   };
 }
 
