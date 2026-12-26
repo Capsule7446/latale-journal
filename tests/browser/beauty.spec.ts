@@ -93,7 +93,7 @@ test.describe("美容", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "美容", level: 1 })).toBeVisible();
     await expect(page.locator("#fashion-nav-beauty")).toHaveAttribute("aria-current", "page");
-    await expect(page.locator("#data-status")).toHaveText(`已接入 ${num(styles.length)} 款 · 11.2.1.1`);
+    await expect(page.locator("#data-status")).toHaveText(`已接入 ${num(styles.length)} 款 · ${fixture.manifest.gameVersion}`);
     const parts = page.getByRole("radiogroup", { name: "子类" });
     await expect(parts.getByRole("radio", { name: "发型" })).toBeChecked();
     await expect(heading(page)).toHaveText("共 1,211 款");

@@ -439,7 +439,7 @@ refused("initial form success without a boolean", equipmentAuction, (item) => {
 
 test("manifest carries gameVersion and databaseSha256 that match the rules package names", async () => {
   for (const source of [fixture, second]) {
-    assert.equal(source.manifest.gameVersion, "11.2.1.1");
+    assert.match(source.manifest.gameVersion, /^\d+\.\d+\.\d+\.\d+$/);
     assert.equal(source.manifest.databaseSha256, source.manifest.producer.inputSha256);
   }
   await rejects(
@@ -448,12 +448,24 @@ test("manifest carries gameVersion and databaseSha256 that match the rules packa
     }),
     "document",
   );
-  await rejects(
-    invalidPackage(fixture, (_, manifest) => {
-      (manifest as { gameVersion: string }).gameVersion = "11.2.1.2";
-    }),
-    "document",
-  );
+  // gameVersion follows the producer's input baseline: any four-part version opens and is shown as declared
+  for (const gameVersion of ["11.2.1.1", "11.2.2.1"]) {
+    const release = await load(
+      invalidPackage(fixture, (_, manifest) => {
+        manifest.gameVersion = gameVersion;
+      }),
+    );
+    assert.equal(release.manifest.gameVersion, gameVersion);
+    assert.deepEqual(release.items, fixture.document.items);
+  }
+  for (const gameVersion of ["", "11.2.2", "11.2.2.1.1", "11.2.2.a", "v11.2.2.1", "11.2.2.1 ", "011.2.2.1"]) {
+    await rejects(
+      invalidPackage(fixture, (_, manifest) => {
+        manifest.gameVersion = gameVersion;
+      }),
+      "document",
+    );
+  }
   await rejects(
     invalidPackage(fixture, (_, manifest) => {
       delete (manifest as Partial<typeof manifest>).databaseSha256;

@@ -98,6 +98,22 @@ test('清单：合法、dataVersion 与分母复算', () => {
   assert.notEqual(other.dataVersion, manifest.dataVersion);
 });
 
+test('清单：游戏版本只限四段数字格式，不写死具体值（journal#187）', () => {
+  const versions = ['11.2.1.1', '11.2.2.1'].map(gameVersion => {
+    const m = manifestFor(validPackage, { gameVersion });
+    assertManifest(m);
+    assertPackage(validPackage, m);
+    assert.ok(accepts({ $ref: '#/$defs/Manifest' }, m), gameVersion);
+    return m.dataVersion;
+  });
+  assert.notEqual(versions[0], versions[1]);
+  for (const gameVersion of ['', '11.2.2', '11.2.2.1.1', '11.2.2.a', 'v11.2.2.1', '11.2.2.1 ', '011.2.2.1', null, 11221]) {
+    const m = manifestFor(validPackage, { gameVersion });
+    rejects(() => assertManifest(m));
+    assert.ok(!accepts({ $ref: '#/$defs/Manifest' }, m), JSON.stringify(gameVersion));
+  }
+});
+
 test('清单：结构与分母篡改被拒绝', () => {
   const manifest = manifestFor(validPackage);
   const tamper = (why, mutate, extra) => {
@@ -106,7 +122,8 @@ test('清单：结构与分母篡改被拒绝', () => {
     assert.throws(() => (extra ? assertPackage(validPackage, m) : assertManifest(m)), /icons-v1/, why);
   };
   tamper('格式', m => { m.formatVersion = 'icons-v2'; });
-  tamper('游戏版本', m => { m.gameVersion = '11.0.0.0'; });
+  for (const gameVersion of ['', '11.2.2', '11.2.2.1.1', '11.2.2.a', 'v11.2.2.1', '11.2.2.1 ', '011.2.2.1', 11221])
+    tamper(`游戏版本 ${JSON.stringify(gameVersion)}`, m => { m.gameVersion = gameVersion; });
   tamper('versioned-export 缺提交', m => { m.kind = 'versioned-export'; });
   tamper('分片路径', m => { m.collections.frames.parts[0].path = 'frames/1.json'; });
   tamper('总数与分片不符', m => { m.collections.frames.count += 1; });

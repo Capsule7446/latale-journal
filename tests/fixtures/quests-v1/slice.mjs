@@ -4,6 +4,9 @@
 //   node tests/fixtures/quests-v1/slice.mjs --version-dir <versions/dataVersion> [--out rows.json]
 // Regenerated for journal#159 from a versioned-export package of the producer at 3bbd7f9 (contract 35af6b20…):
 // every NPC placement carries the producer's real mapId/mapName/x/y; nothing was patched by hand.
+// J#187 transition: the contract only relaxed manifest `gameVersion` to the four-part format, so the rows are
+// unchanged; source.contractSha256/contractCommit were moved to the J#187 lock (d787a5c0…, bdbfb79) by hand.
+// Re-run this program on a package exported under that lock to replace them.
 // The subset is NOT a producer package: package.ts repackages it with scope producer-test-subset.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";

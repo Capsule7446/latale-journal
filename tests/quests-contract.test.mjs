@@ -216,6 +216,22 @@ test('清单：缺集合、旧格式、冒充冻结的工作区、分片登记�
   assert.notEqual(m.dataVersion, manifest({ scope: 'full-public' }).dataVersion);
 });
 
+test('清单：游戏版本只限四段数字格式，不写死具体值（journal#187）', () => {
+  const manifestRule = { $ref: '#/$defs/Manifest' };
+  const versions = ['11.2.1.1', '11.2.2.1'].map(gameVersion => {
+    const m = manifest({ gameVersion });
+    assert.doesNotThrow(() => assertManifest(m), gameVersion);
+    assert.ok(accepts(manifestRule, m), gameVersion);
+    return m.dataVersion;
+  });
+  assert.notEqual(versions[0], versions[1]);
+  for (const gameVersion of ['', '11.2.2', '11.2.2.1.1', '11.2.2.a', 'v11.2.2.1', '11.2.2.1 ', '011.2.2.1', null, 11221]) {
+    const m = manifest({ gameVersion });
+    assert.throws(() => assertManifest(m), /quests-v1/, JSON.stringify(gameVersion));
+    assert.ok(!accepts(manifestRule, m), JSON.stringify(gameVersion));
+  }
+});
+
 test('指针：清单路径必须与 dataVersion 对应', () => {
   const p = { formatVersion, dataVersion: zero, manifest: { path: `versions/${zero}/manifest.json`, bytes: 10, sha256: zero } };
   assertPointer(p);
