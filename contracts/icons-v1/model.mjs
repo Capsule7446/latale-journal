@@ -1,7 +1,6 @@
-import { I, pos, nonneg, between, NonEmpty, Hash, Commit, enm, opt, list, obj, tag, union, define } from './shape.mjs';
+import { I, pos, nonneg, between, NonEmpty, Hash, Commit, GameVersion, enm, opt, list, obj, tag, union, define } from './shape.mjs';
 
 export const formatVersion = 'icons-v1';
-export const gameVersion = '11.2.1.1';
 export const pageSize = 2048;
 // 帧尺寸（正方形边长，像素）是图集的属性，不随引用方变：美容图集按 54×54 切，道具等其他图集按 32×32 切。
 // 同一图集（resourceId）的 ok 帧只有一种尺寸，同一图片也只有一种尺寸（assertPackage 核对）。
@@ -51,7 +50,7 @@ export const Stats = define('Stats', obj({
   images: obj({ count: nonneg, bytes: nonneg }),
 }));
 export const Manifest = define('Manifest', obj({
-  formatVersion: enm(formatVersion), dataVersion: Hash, gameVersion: enm(gameVersion),
+  formatVersion: enm(formatVersion), dataVersion: Hash, gameVersion: GameVersion,
   kind: enm('workspace-candidate', 'versioned-export'),
   scope: enm('full-public', 'producer-test-subset'),
   databaseSha256: Hash, archiveSha256: Hash, contractSha256: Hash, contractCommit: opt(Commit), producerSha256: Hash, producerCommit: opt(Commit),

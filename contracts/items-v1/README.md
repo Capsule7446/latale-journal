@@ -18,7 +18,13 @@
 
 ### 清单新增：与 reading-rules 包比对资料版本
 
-manifest 新增必填 `gameVersion`（现为 `11.2.1.1`）与 `databaseSha256`，名称与取值规则同 reading-rules-v1 清单，供前端核对 items 包与 rules 包来自同一份输入。`databaseSha256` 必须等于 `producer.inputSha256`（校验器强制）；读取方优先用 `databaseSha256`，旧包没有时才退回 `producer.inputSha256`。`archiveSha256` 不在本格式内。
+manifest 新增必填 `gameVersion`（取资料输入基线的版本）与 `databaseSha256`，名称与取值规则同 reading-rules-v1 清单，供前端核对 items 包与 rules 包来自同一份输入。`databaseSha256` 必须等于 `producer.inputSha256`（校验器强制）；读取方优先用 `databaseSha256`，旧包没有时才退回 `producer.inputSha256`。`archiveSha256` 不在本格式内。
+
+### 游戏版本不写死（journal#187）
+
+项目只提供单一游戏版本（当前客户端版本），换版本整体迁移（wiki-data#99、wiki-data ADR 0002）。`gameVersion` 不再是固定常量，改为游戏版本号格式：四段十进制数字，每段无前导零（如 `11.2.1.1`、`11.2.2.1`）；空串、三段或五段、带字母、带空格、前导零都拒绝。值由资料仓库取当前输入基线的版本写入，前端照清单显示。
+
+兼容性判断（[数据契约协作](../../docs/data-contract.md) 第 4 条）：只放宽这一个字段的取值，字段名、类型、必填与含义都不变，旧包（`11.2.1.1`）在新校验器下仍然有效，属于兼容修改，格式版本仍为 `items-v2`，数据根不变。契约内容身份随文件字节改变，资料仓库须重新锁定后重导；同源配对（`databaseSha256`／`producer.inputSha256` 与规则包相同、`gameVersion` 与规则包相同）照旧检查。
 
 ### 新增字段（每件道具必填）
 

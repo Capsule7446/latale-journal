@@ -20,6 +20,18 @@ test('规则清单不接受缺集合、旧格式或冒充冻结的工作区',()=
   assert.throws(()=>assertManifest({...m,formatVersion:'items-v1'}));
   assert.throws(()=>assertManifest({...m,kind:'versioned-export'}));
 });
+test('规则清单的游戏版本只限四段数字格式，不写死具体值（journal#187）',async()=>{
+  const withVersion=gameVersion=>{const m={...emptyManifest(),gameVersion};m.dataVersion=hash(versionInput(m));return m;};
+  const opened=[];
+  for(const gameVersion of ['11.2.1.1','11.2.2.1']){
+    const m=withVersion(gameVersion);assertManifest(m);
+    const reader=await openRules(async()=>new TextEncoder().encode(JSON.stringify(m)),m.dataVersion,zero);
+    assert.equal(reader.manifest.gameVersion,gameVersion);opened.push(m.dataVersion);
+  }
+  assert.notEqual(opened[0],opened[1]);
+  for(const gameVersion of ['','11.2.2','11.2.2.1.1','11.2.2.a','v11.2.2.1','11.2.2.1 ','011.2.2.1',null,11221])
+    assert.throws(()=>assertManifest(withVersion(gameVersion)),/invalid manifest fields/,JSON.stringify(gameVersion));
+});
 test('静态读取拒绝版本错配，不对空集合发多余请求',async()=>{
   const m=emptyManifest(),requests=[];
   const get=async p=>{requests.push(p);return new TextEncoder().encode(JSON.stringify(m));};

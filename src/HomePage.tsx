@@ -50,7 +50,7 @@ function Decoration({ side }: { side: "left" | "right" }) {
   );
 }
 
-/** 状态行：「已接入 N 条基础道具 · 11.2.1.1」（与图鉴页同写法，A11），点版本号打开资料版本。没有资料写「—」。 */
+/** 状态行：「已接入 N 条基础道具 · <游戏版本>」（与图鉴页同写法，A11；版本取道具清单的 `gameVersion`），点版本号打开资料版本。没有资料写「—」。 */
 function StatusRow({ items }: { items: Items }) {
   const { gameVersion, openSettings } = useShell();
   const coverage = items.manifest?.coverage;

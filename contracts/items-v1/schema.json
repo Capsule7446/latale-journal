@@ -58,7 +58,7 @@
       "properties": {
         "formatVersion": { "$ref": "#/$defs/version" },
         "dataVersion": { "$ref": "#/$defs/hash" },
-        "gameVersion": { "const": "11.2.1.1" },
+        "gameVersion": { "type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){3}$" },
         "databaseSha256": { "$ref": "#/$defs/hash" },
         "contract": { "$ref": "#/$defs/contract" },
         "producer": { "$ref": "#/$defs/producer" },

@@ -60,10 +60,11 @@ const PAGE_SIZE = 1024;
  * Repackages the real subset as an immutable reading-rules-v1 version under the contract
  * this build ships: pages of at most 1024 rows per non-empty collection, every other collection
  * declared empty.
- * Only identity fields may be overridden, to build same-database and other-database pairs.
+ * Only identity fields may be overridden, to build same-database and other-database pairs
+ * (and packages on another game version: the contract fixes only its four-part format).
  */
 export function buildRulesPackage(
-  override: Partial<Pick<RuleManifest, "databaseSha256" | "contractSha256">> = {},
+  override: Partial<Pick<RuleManifest, "databaseSha256" | "contractSha256" | "gameVersion">> = {},
 ) {
   const files = new Map<string, Buffer>();
   const collections = collectionNames.map((name) => {

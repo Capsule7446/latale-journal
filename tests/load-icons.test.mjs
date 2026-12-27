@@ -19,7 +19,7 @@ const webpOf = (size) => Buffer.from(webpSamples.valid.find((sample) => sample.s
 const webp = webpOf(32);
 const webp54 = webpOf(54);
 
-function build({ scope = "full-public", kind = "workspace-candidate", contract = ICONS_CONTRACT.sha256, sizeOf } = {}) {
+function build({ scope = "full-public", kind = "workspace-candidate", contract = ICONS_CONTRACT.sha256, gameVersion, sizeOf } = {}) {
   const rows = structuredClone(validPackage);
   const frameSize = new Map(rows.frames.filter((row) => row.frame.state === "ok").map((row) => [row.frame.file.slice(0, 64), row.frame.width]));
   const bytesOf = (pixelSha256) => webpOf(sizeOf?.(pixelSha256) ?? frameSize.get(pixelSha256));
@@ -28,7 +28,7 @@ function build({ scope = "full-public", kind = "workspace-candidate", contract =
     bytes: bytesOf(row.pixelSha256).byteLength,
     sha256: sha(bytesOf(row.pixelSha256)),
   }));
-  const manifest = manifestFor(rows, { scope, kind, contractSha256: contract }) ;
+  const manifest = manifestFor(rows, { scope, kind, contractSha256: contract, ...(gameVersion !== undefined && { gameVersion }) }) ;
   const files = new Map();
   for (const name of ["frames", "images", "itemIcons"]) {
     const bytes = Buffer.from(JSON.stringify({ formatVersion: "icons-v1", collection: name, rows: rows[name] }));
@@ -114,6 +114,15 @@ test("a workspace-candidate manifest opens and says so", async () => {
   const release = source(build({ kind: "versioned-export", scope: "full-public" }).files);
   // versioned-export needs commits; the sample has none, so the contract rejects it as a document
   await assert.rejects(release.reader(), code("document"));
+});
+
+test("any four-part game version opens; a malformed one is a document failure", async () => {
+  for (const gameVersion of ["11.2.1.1", "11.2.2.1"]) {
+    const { manifest } = await source(build({ gameVersion }).files).reader();
+    assert.equal(manifest.gameVersion, gameVersion);
+  }
+  for (const gameVersion of ["", "11.2.2", "11.2.2.1.1", "11.2.2.a", "v11.2.2.1", "11.2.2.1 ", "011.2.2.1"])
+    await assert.rejects(source(build({ gameVersion }).files).reader(), code("document"), JSON.stringify(gameVersion));
 });
 
 test("only the shard that holds a key is requested, and pages are reused", async () => {

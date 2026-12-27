@@ -121,6 +121,43 @@ test("a rules package from another release is rejected as 版本 before any page
   assert.equal(rulesMatchItems(items, paired.manifest), true);
 });
 
+test("rules packages on any four-part game version open; items and rules must still name the same one", async () => {
+  for (const gameVersion of ["11.2.1.1", "11.2.2.1"]) {
+    const pack = buildRulesPackage({ databaseSha256: items.databaseSha256, gameVersion });
+    const onItems = { ...items, gameVersion };
+    const rules = createRulesSource({
+      root: RULES_ROOT,
+      contractSha256,
+      sameRelease: (manifest) => rulesMatchItems(onItems, manifest),
+      fetcher: fixtureFetcher(pack.files),
+    });
+    assert.deepEqual(await rules.find("forgeRecipes", forgeRecipes[0].id), forgeRecipes[0]);
+    assert.equal(pack.manifest.gameVersion, gameVersion);
+  }
+  // same database, another game version: a mixed release, refused before any page is requested
+  const requests: string[] = [];
+  const newer = buildRulesPackage({ databaseSha256: items.databaseSha256, gameVersion: "11.2.2.1" });
+  await assert.rejects(
+    createRulesSource({
+      root: RULES_ROOT,
+      contractSha256,
+      sameRelease: (manifest) => rulesMatchItems({ ...items, gameVersion: "11.2.1.1" }, manifest),
+      fetcher: fixtureFetcher(newer.files, requests),
+    }).find("forgeRecipes", forgeRecipes[0].id),
+    code("version"),
+  );
+  assert.equal(requests.length, 2);
+  // malformed game versions are not a reading-rules-v1 manifest
+  for (const gameVersion of ["", "11.2.2", "11.2.2.1.1", "11.2.2.a", "v11.2.2.1", "11.2.2.1 ", "011.2.2.1"]) {
+    const pack = buildRulesPackage({ databaseSha256: items.databaseSha256, gameVersion });
+    await assert.rejects(
+      source(pack, [], { pair: false }).find("forgeRecipes", forgeRecipes[0].id),
+      code("document"),
+      JSON.stringify(gameVersion),
+    );
+  }
+});
+
 test("items databaseSha256 decides; producer.inputSha256 is only the fallback", () => {
   const other = foreign.manifest.databaseSha256;
   // the items manifest names a database: producer.inputSha256 no longer counts
@@ -156,7 +193,12 @@ test("pointer, manifest, contract and shard failures are classified and never sh
   await assert.rejects(open({ ...paired, files: badPointer }), code("document"));
   // manifest bytes differ from what the pointer promised
   const tampered = new Map(paired.files);
-  tampered.set(`${paired.base}manifest.json`, Buffer.from(paired.files.get(`${paired.base}manifest.json`)!.toString().replace("11.2.1.1", "11.2.1.2")));
+  // same length, still a well-formed game version: only the byte hash can tell
+  const { gameVersion } = paired.manifest;
+  const original = paired.files.get(`${paired.base}manifest.json`)!.toString();
+  const altered = original.replace(`"gameVersion":"${gameVersion}"`, `"gameVersion":"${gameVersion.slice(0, -1)}${gameVersion.endsWith("1") ? "2" : "1"}"`);
+  assert.ok(altered !== original && altered.length === original.length);
+  tampered.set(`${paired.base}manifest.json`, Buffer.from(altered));
   await assert.rejects(open({ ...paired, files: tampered }), code("integrity"));
   // untrusted contract identity, and an identity that does not hash to its dataVersion
   await assert.rejects(open(buildRulesPackage({ contractSha256: "0".repeat(64) })), code("contract"));

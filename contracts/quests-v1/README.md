@@ -16,7 +16,7 @@
 
 | 路径（相对版本目录） | 内容 |
 | --- | --- |
-| `manifest.json` | `Manifest`：格式、游戏版本 `11.2.1.1`、`kind`、`scope`、输入／契约／生产代码身份、各集合分片登记 |
+| `manifest.json` | `Manifest`：格式、游戏版本 `gameVersion`（取资料输入基线的版本，见「兼容与版本」）、`kind`、`scope`、输入／契约／生产代码身份、各集合分片登记 |
 | `<集合名>/<序号>.json` | `{formatVersion, collection, rows}`，每片 1～256 行，按 `id` 严格递增；清单登记路径、字节数、SHA-256、行数、首末 `id` |
 
 - `dataVersion = SHA256(UTF8(versionInput(manifest)))`（`validate.mjs` 导出 `versionInput`）。`kind=workspace-candidate` 不得当正式依据；`versioned-export` 必须带 `contractCommit` 与 `producerCommit`。
@@ -196,6 +196,8 @@
 ## 兼容与版本
 
 格式入口 `quests-v1`。兼容追加（新集合、新状态值不改旧含义）须验证旧读取方仍可用；改字段含义、删字段、改必填结构要新格式入口，先准备支持它的前端再切换资料（见 [数据契约协作](../../docs/data-contract.md) 第 4 条）。共用校验器遇到未知字段整体拒绝，因此**任何字段增补都会让旧读取方拒绝新包**，视为结构变化，按新格式入口处理。
+
+**J#187 修订（2026-12-27，`gameVersion` 不写死）。** 项目只提供单一游戏版本（当前客户端版本），换版本整体迁移（wiki-data#99、wiki-data ADR 0002）。清单的 `gameVersion` 不再是固定常量 `11.2.1.1`，改为游戏版本号格式（`shape.mjs` 的 `GameVersion`）：四段十进制数字，每段无前导零（如 `11.2.1.1`、`11.2.2.1`）；空串、三段或五段、带字母、带空格、前导零都拒绝。值由资料仓库取当前输入基线的版本写入，前端照清单显示；`model.mjs` 不再导出 `gameVersion` 常量。**兼容性判断**：只放宽这一个字段的取值，字段名、类型、必填与含义都不变，旧清单（`11.2.1.1`）在新校验器下仍然有效，属于兼容修改，格式入口仍是 `quests-v1`，`versionInput` 不变。契约内容身份随文件字节改变，wiki-data 须按 [LOCK.md](LOCK.md) 重锁后重导。本文其余位置出现的 `11.2.1.1` 是当时那份输入的核验记录，不是契约限定的版本。
 
 ## 生成与契约内容身份
 
