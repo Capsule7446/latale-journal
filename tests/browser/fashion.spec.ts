@@ -109,7 +109,7 @@ test.describe("装扮六类", () => {
       "脚底特效",
     ]);
     await expect(page.locator("#fashion-nav-damage")).toHaveAttribute("aria-current", "page");
-    await expect(page.locator("#data-status")).toHaveText(`已接入 127 款 · 11.2.1.1`);
+    await expect(page.locator("#data-status")).toHaveText(`已接入 127 款 · ${fixture.manifest.gameVersion}`);
     await expect(heading(page)).toHaveText("共 127 款");
     // 导航切到下一类：地址变、当前项变、上一类的参数清掉。
     await search(page).fill("黑月");

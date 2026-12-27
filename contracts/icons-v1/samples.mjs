@@ -2,12 +2,14 @@
 // 道具编号与资源编号取自资料仓库证据文档里的真实位置，像素哈希与 WebP 字节全是合成占位：
 // 不是游戏图标，不得进入可浏览包。可浏览正例须来自 wiki-data#32 用真实客户端资源导出的同版本图标包。
 import { createHash } from 'node:crypto';
-import { collectionNames, formatVersion, gameVersion } from './model.mjs';
+import { collectionNames, formatVersion } from './model.mjs';
 import { keyOf, versionInput } from './validate.mjs';
 
 const sha = text => createHash('sha256').update(text).digest('hex');
 const clone = value => structuredClone(value);
 const zero = '0'.repeat(64);
+// 样本清单的游戏版本：契约只限定四段数字格式，具体值由资料输入基线决定。
+const gameVersion = '11.2.2.1';
 
 // ---- 合法整包：每种缺图原因各一例（帧层六种、道具层两种），32×32 与 54×54（美容图集）各有 ok 帧 ------------------
 const pixelA = sha('样例·像素A'), pixelB = sha('样例·像素B'), pixelC = sha('样例·像素C（54×54）');

@@ -1,7 +1,6 @@
-import { I, nonneg, pos, between, S, NonEmpty, MapId, Null, Decimal, Dec2, Hash, Commit, enm, opt, union, list, obj, tag, define } from './shape.mjs';
+import { I, nonneg, pos, between, S, NonEmpty, MapId, Null, Decimal, Dec2, Hash, Commit, GameVersion, enm, opt, union, list, obj, tag, define } from './shape.mjs';
 
 export const formatVersion = 'quests-v1';
-export const gameVersion = '11.2.1.1';
 export const pageSize = 256;
 
 // ---- 固定事实表（校验器按它核对，不是可配置项）----------------------------------------------------------
@@ -213,7 +212,7 @@ export const collectionNames = Object.keys(collections).sort();
 // ---- 清单与指针 ----------------------------------------------------------------------------------------------
 const part = obj({ path: NonEmpty, bytes: pos, sha256: Hash, count: pos, first: pos, last: pos });
 export const Manifest = define('Manifest', obj({
-  formatVersion: enm(formatVersion), dataVersion: Hash, gameVersion: enm(gameVersion),
+  formatVersion: enm(formatVersion), dataVersion: Hash, gameVersion: GameVersion,
   kind: enm('workspace-candidate', 'versioned-export'),
   scope: enm('full-public', 'producer-test-subset'),
   databaseSha256: Hash, archiveSha256: Hash, contractSha256: Hash, contractCommit: opt(Commit), producerSha256: Hash, producerCommit: opt(Commit),

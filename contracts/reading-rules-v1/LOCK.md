@@ -3,8 +3,8 @@
 供 `latale-wiki-data` 锁版本（wiki-data#42、#43、#46、#50、#51、#57 的统一重导；J#50 起另有 wiki-data#61～#65，J#97 另有第 2 步导出，J#95 起另有清单计数导出）。身份算法与文件清单见 [README](README.md)「R3 修订」的「契约身份」：13 个文件，不含 `samples.mjs`，也不含本文件（记录身份本身，含它会自引用）。
 
 - 格式入口：`reading-rules-v1`
-- 契约内容身份：`9af790a71321935a3773e74a6f91621b7cfa51738c16e7a9d5075f09e73e40b3`
-- 契约提交：`1d5714272a862e5bfe8242294d35120504b29c72`
+- 契约内容身份：`ede2a3080b0ba81d4f145e7b1ec9e5e8e8b6ca86c7b3bbce9728d322015c74f3`
+- 契约提交：`bdbfb79b70bc7956ff4fe03372aa844ec7f29d06`
 
 ## 使用方式
 
@@ -23,3 +23,7 @@
 ## J#146 更新（2026-12-11）
 
 本锁在上一把（契约提交 `2d0f556`、身份 `b9e88958…8875`）之上，只改 `equipmentAwakeningPools.candidates[]`：新增必填 `reference85`（觉醒候选的 85% 参考，整数或 null，见 README「J#146 修订」）。按旧形状生成的 `equipmentAwakeningPools` 分片不再通过校验，wiki-data 须重锁并重导该集合（其余集合内容不变，但清单的契约身份与 `dataVersion` 随之变化）。契约提交 `1d57142` 在分支 `feature/design-fixes/df146-awaken`，合入 `epic/design-fixes` 用保留祖先的合并，提交号不会变；若 squash 或变基，须重新锁定。
+
+## J#187 更新（2026-12-27）
+
+本锁在上一把（契约提交 `1d57142`、身份 `9af790a7…40b3`）之上，只放宽清单 `gameVersion`：从固定 `11.2.1.1` 改为游戏版本号格式（四段十进制数字、每段无前导零，见 README「J#187 修订」）。兼容修改，旧清单仍能通过新校验器；但清单的契约身份变了，wiki-data 须重锁并重导（wiki-data#99 正式导出 11.2.2.1）。契约提交 `bdbfb79` 在分支 `feature/contract-game-version`；合入时用保留祖先的合并，提交号不会变；若 squash 或变基，须重新锁定。

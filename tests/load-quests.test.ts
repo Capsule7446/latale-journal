@@ -66,6 +66,19 @@ test("a package from another contract is rejected as 契约 before any shard is 
   await assert.rejects(source(foreign).all("categories"), code("contract"));
 });
 
+test("packages on any four-part game version open; a malformed one is a document failure", async () => {
+  for (const gameVersion of ["11.2.1.1", "11.2.2.1"]) {
+    const other = buildQuestsPackage({ manifest: (m) => { m.gameVersion = gameVersion; } });
+    const opened = await openQuestsRelease({ root: QUESTS_ROOT, contractSha256, fetcher: fixtureFetcher(other.files) });
+    assert.equal(opened.manifest.gameVersion, gameVersion);
+    assert.deepEqual(await source(other).all("categories"), slice.collections.categories);
+  }
+  for (const gameVersion of ["", "11.2.2", "11.2.2.1.1", "11.2.2.a", "v11.2.2.1", "11.2.2.1 ", "011.2.2.1"]) {
+    const bad = buildQuestsPackage({ manifest: (m) => { m.gameVersion = gameVersion; } });
+    await assert.rejects(source(bad).all("categories"), code("document"), JSON.stringify(gameVersion));
+  }
+});
+
 test("pointer, manifest, version and shard failures are classified and never shown as data", async () => {
   const open = (p: QuestsPackage, contract = contractSha256) =>
     openQuestsRelease({ root: QUESTS_ROOT, contractSha256: contract, fetcher: fixtureFetcher(p.files) });
@@ -78,12 +91,13 @@ test("pointer, manifest, version and shard failures are classified and never sho
   const badPointer = new Map(pack.files);
   badPointer.set(`${QUESTS_PREFIX}current.json`, Buffer.from('{"formatVersion":"reading-rules-v1"}'));
   await assert.rejects(open({ ...pack, files: badPointer }), code("document"));
-  // manifest bytes differ from what the pointer promised
+  // manifest bytes differ from what the pointer promised (same length, still a well-formed game version)
   const tampered = new Map(pack.files);
-  tampered.set(
-    `${pack.base}manifest.json`,
-    Buffer.from(pack.files.get(`${pack.base}manifest.json`)!.toString().replace("11.2.1.1", "11.2.1.2")),
-  );
+  const { gameVersion } = pack.manifest;
+  const original = pack.files.get(`${pack.base}manifest.json`)!.toString();
+  const altered = original.replace(`"gameVersion":"${gameVersion}"`, `"gameVersion":"${gameVersion.slice(0, -1)}${gameVersion.endsWith("1") ? "2" : "1"}"`);
+  assert.ok(altered !== original && altered.length === original.length);
+  tampered.set(`${pack.base}manifest.json`, Buffer.from(altered));
   await assert.rejects(open({ ...pack, files: tampered }), code("integrity"));
   // identity that does not hash to its dataVersion, or disagrees with the pointer
   await assert.rejects(open(withManifest(pack, (m) => { m.databaseSha256 = "1".repeat(64); })), code("version"));
